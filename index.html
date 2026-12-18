@@ -400,6 +400,18 @@ function updateCamera(){
 // ---------- face tracking ----------
 const video = $('v');
 let landmarker = null, lastT = -1;
+function OneEuro(minCutoff, beta){
+  let x = null, dx = 0, last = 0;
+  const alpha = (c, dt) => 1 / (1 + 1/(2*Math.PI*c*dt));
+  return {filter(v, t){
+    if (x === null){ x = v; last = t; return v; }
+    const dt = Math.max(1e-3, t - last); last = t;
+    dx += alpha(1, dt) * ((v - x)/dt - dx);
+    x += alpha(minCutoff + beta*Math.abs(dx), dt) * (v - x);
+    return x;
+  }};
+}
+const fx = OneEuro(1.2, .08), fy = OneEuro(1.2, .08), fz = OneEuro(.8, .05);
 
 async function startCamera(){
   $('err').textContent = 'Starting camera and loading face tracker…';
@@ -412,7 +424,7 @@ async function startCamera(){
     const files = await vision.FilesetResolver.forVisionTasks(base + '/wasm');
     const opts = d => ({
       baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate:d},
-      runningMode:'VIDEO', numFaces:1
+      runningMode:'VIDEO', numFaces:1, outputFaceBlendshapes:true
     });
     try { landmarker = await vision.FaceLandmarker.createFromOptions(files, opts('GPU')); }
     catch { landmarker = await vision.FaceLandmarker.createFromOptions(files, opts('CPU')); }
@@ -429,16 +441,25 @@ function track(){
   const res = landmarker.detectForVideo(video, performance.now());
   const lm = res.faceLandmarks && res.faceLandmarks[0];
   if (!lm){ $('status').textContent = 'No face found'; return; }
+  // hold still while blinking: eyelid movement disturbs the landmarks
+  const bs = res.faceBlendshapes && res.faceBlendshapes[0];
+  if (bs){
+    const blink = Math.max(...bs.categories.filter(c => c.categoryName === 'eyeBlinkLeft' || c.categoryName === 'eyeBlinkRight').map(c => c.score), 0);
+    if (blink > .4) return;
+  }
   const vw = video.videoWidth, vh = video.videoHeight;
-  const L = lm[468] || lm[33], Rt = lm[473] || lm[263];  // iris centres (fallback: eye corners)
-  const dpx = Math.hypot((L.x-Rt.x)*vw, (L.y-Rt.y)*vh);
+  // eye centres from the inner and outer corners, which don't move when the lids close
+  const mid = (a, b) => ({x:(lm[a].x + lm[b].x)/2*vw, y:(lm[a].y + lm[b].y)/2*vh});
+  const L = mid(33, 133), Rt = mid(362, 263);
+  const dpx = Math.hypot(L.x - Rt.x, L.y - Rt.y);
   const f = (vw/2) / Math.tan(hfov * Math.PI / 360);     // focal length in pixels
-  const z = f * 6.3 / dpx;                                 // distance from 6.3 cm average pupil spacing
-  const cx = ((L.x+Rt.x)/2 - 0.5) * vw, cy = ((L.y+Rt.y)/2 - 0.5) * vh;
-  target.x = -cx * z / f;                                  // mirror: your right is screen right
-  target.y = -cy * z / f + (screenWcm * screen.height / screen.width) / 2 + 1; // camera sits just above the screen
-  target.z = z;
-  $('status').textContent = `Eye position: x ${target.x.toFixed(0)} · y ${target.y.toFixed(0)} · distance ${z.toFixed(0)} cm`;
+  const z = f * 6.3 / dpx;                                 // distance from 6.3 cm average eye spacing
+  const cx = (L.x + Rt.x)/2 - vw/2, cy = (L.y + Rt.y)/2 - vh/2;
+  const t = performance.now()/1000;
+  target.x = fx.filter(-cx * z / f, t);                    // mirror: your right is screen right
+  target.y = fy.filter(-cy * z / f + (screenWcm * screen.height / screen.width) / 2 + 1, t); // camera sits just above the screen
+  target.z = fz.filter(z, t);
+  $('status').textContent = `Eye position: x ${target.x.toFixed(0)} · y ${target.y.toFixed(0)} · distance ${target.z.toFixed(0)} cm`;
 }
 
 // ---------- mouse / touch fallback ----------
