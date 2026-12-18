@@ -3,53 +3,85 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Head-tracked 3D window</title>
-<meta name="claude:search" content="A head-tracked 3D window: the webcam follows your eyes and redraws a 3D scene from your viewpoint so the screen looks like a window into a deep box. It opens on a night photo of the northern lights over a fjord, split into depth layers with moving 3D aurora curtains. Three more scenes: a neon grid room with a glowing knot and crystals, an aquarium with fish, seaweed and bubbles, and deep space with a ringed planet and drifting asteroids. Also known as off-axis projection or fish-tank VR parallax.">
+<title>Through the Glass</title>
+<meta name="theme-color" content="#04110d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Through the Glass">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;600;700&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Through the Glass, a head-tracked 3D window app by canningla: the camera follows your eyes and redraws the scene from your viewpoint so the screen looks like a window. It opens on a night photo of the northern lights over a fjord, split into depth layers with moving aurora and rippling water; three more scenes are a neon room, an aquarium and deep space. Also known as off-axis projection or fish-tank VR parallax.">
 <style>
-html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:#eee}
+:root{--deep:#04110d;--ink:#eafff4;--dim:#a8c9bb;--accent:#6ff5b0;--violet:#b48cff;--glass:rgba(5,22,17,.58);--line:rgba(160,255,210,.16)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html,body{margin:0;height:100%;background:var(--deep);overflow:hidden;touch-action:none;color:var(--ink);font:15px/1.5 Manrope,system-ui,-apple-system,sans-serif}
 #c{display:block;width:100vw;height:100vh}
-#top{position:fixed;top:12px;right:12px;display:flex;gap:6px}
-#ui{position:fixed;left:12px;bottom:12px;background:rgba(0,0,0,.7);padding:10px 14px;border-radius:10px;width:min(280px,calc(100vw - 24px))}
-#ui label{display:block;margin-top:8px}
-#ui input[type=range]{width:100%}
-#status{font-variant-numeric:tabular-nums;opacity:.85}
-#sn{font-size:16px;font-weight:700}
-video{position:fixed;right:12px;bottom:12px;width:160px;transform:scaleX(-1);border-radius:6px;opacity:.75}
-@media(max-width:600px){video{width:90px;bottom:auto;top:64px}}
-button{font:inherit;padding:10px 14px;border-radius:8px;border:0;background:#0d7680;color:#fff;cursor:pointer;margin:4px;min-height:44px}
-#top button{margin:0;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25)}
-#start{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.88);text-align:center;z-index:5}
-#start div{max-width:440px;padding:20px}
-#start h1{font-size:28px;margin:0 0 10px}
-#err{color:#ff9a8a}
+button{font:inherit;font-weight:600;cursor:pointer;min-height:44px;border-radius:999px;padding:10px 18px;border:1px solid var(--line);background:var(--glass);color:var(--ink);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mark{width:22px;height:22px;flex:none}
+#brand{position:fixed;top:max(14px,env(safe-area-inset-top));left:14px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;letter-spacing:.01em;padding:8px 14px 8px 10px;border-radius:999px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#top{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;display:flex;gap:6px}
+@media(max-width:520px){#brand span.t{display:none}#brand{padding:8px}}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-weight:600;opacity:0;transition:opacity .4s;pointer-events:none}
+#toast.on{opacity:1}
+#ui{position:fixed;left:14px;bottom:max(14px,env(safe-area-inset-bottom));width:min(300px,calc(100vw - 28px));padding:14px 16px;border-radius:20px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+#ui label{display:block;margin-top:10px;font-size:13px;color:var(--dim)}
+#ui label span{color:var(--ink);font-weight:600}
+#ui input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+#ui input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px;vertical-align:-3px}
+#sn{font-size:17px;font-weight:700}
+#status{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.credit{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
+.credit b{color:var(--accent);font-weight:600}
+video{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));width:150px;transform:scaleX(-1);border-radius:14px;border:1px solid var(--line);opacity:.85}
+@media(max-width:600px){video{width:84px;bottom:auto;top:76px}}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,rgba(4,17,13,.25),rgba(4,17,13,.75));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:5;padding:20px}
+#start .card{max-width:400px;text-align:center}
+#start .mark{width:72px;height:72px;margin:0 auto 18px;filter:drop-shadow(0 8px 30px rgba(111,245,176,.35))}
+#start h1{white-space:nowrap;font-size:clamp(34px,9vw,46px);line-height:1.05;font-weight:300;margin:0;letter-spacing:-.01em}
+#start .by{margin:8px 0 22px;color:var(--accent);font-weight:600}
+#start .lead{color:var(--ink);margin:0 0 26px;font-size:16px}
+#start .primary{display:block;width:100%;background:var(--accent);color:#03130d;border:0;font-weight:700;font-size:16px;padding:14px;margin-bottom:10px}
+#start .ghost{display:block;width:100%}
+#start .tip{color:var(--dim);font-size:13px;margin:18px 0 0}
+#err{color:#ffb4a8;font-size:14px;min-height:1em}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<video id="v" playsinline muted></video>
 
+<div id="brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="ag" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#6ff5b0"/><stop offset=".6" stop-color="#6ff5b0" stop-opacity=".35"/><stop offset="1" stop-color="#b48cff" stop-opacity=".25"/></linearGradient></defs><rect x="3" y="2.5" width="18" height="19" rx="3.5" fill="#06221a"/><path d="M4 15 C8 11 12 16 20 11 V4 H4Z" fill="url(#ag)"/><rect x="3" y="2.5" width="18" height="19" rx="3.5" fill="none" stroke="#eafff4" stroke-width="1.6"/><path d="M12 2.5v19M3 12h18" stroke="#eafff4" stroke-width="1.3"/></svg><span class="t">Through the Glass</span></div>
 <div id="top"><button id="next">Next scene</button><button id="tog">Settings</button></div>
+<div id="toast" role="status"></div>
 
-<div id="start"><div>
-  <h1>Head-tracked 3D window</h1>
-  <p>Uses your camera to find your eyes and redraws the scene from where your head is, so the screen becomes a window. It opens on your aurora photo; tap Next scene for a neon room, an aquarium and deep space. Tracking runs on your device; no video is uploaded.</p>
-  <p>Laptop: go full screen (press F) and sit about 50 cm away. Phone: hold it upright at arm's length. Close one eye for the strongest effect.</p>
-  <button id="go">Start camera</button><button id="mouse" style="background:#444">Use mouse / touch instead</button>
+<div id="start"><div class="card">
+  <svg class="mark big" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="ag2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#6ff5b0"/><stop offset=".6" stop-color="#6ff5b0" stop-opacity=".35"/><stop offset="1" stop-color="#b48cff" stop-opacity=".25"/></linearGradient></defs><rect x="3" y="2.5" width="18" height="19" rx="3.5" fill="#06221a"/><path d="M4 15 C8 11 12 16 20 11 V4 H4Z" fill="url(#ag2)"/><rect x="3" y="2.5" width="18" height="19" rx="3.5" fill="none" stroke="#eafff4" stroke-width="1.6"/><path d="M12 2.5v19M3 12h18" stroke="#eafff4" stroke-width="1.3"/></svg>
+  <h1>Through the Glass</h1>
+  <p class="by">by canningla</p>
+  <p class="lead">Your screen becomes a window. The camera follows your eyes, and the northern lights over the fjord shift as you move.</p>
+  <button id="go" class="primary">Start camera</button>
+  <button id="mouse" class="ghost">Look around by touch</button>
+  <p class="tip">Hold your phone upright at arm's length, or sit about 50 cm from a laptop, and close one eye for the deepest effect. Tracking runs on your device; no video leaves it.</p>
   <p id="err"></p>
 </div></div>
 
 <div id="ui">
   <div id="sn"></div>
   <div id="status">Not started</div>
-  <label>Physical screen width (cm): <span id="wv">30</span>
+  <label>Screen width <span id="wv">30</span> cm
     <input id="w" type="range" min="5" max="80" step="0.1" value="30"></label>
-  <label>Camera field of view (°): <span id="fv">60</span>
+  <label>Camera field of view <span id="fv">60</span>°
     <input id="f" type="range" min="40" max="90" step="1" value="60"></label>
-  <label>Smoothing: <span id="smv">50</span>
+  <label>Smoothing <span id="smv">50</span>
     <input id="sm" type="range" min="0" max="100" step="1" value="50"></label>
   <label><input id="showv" type="checkbox" checked> Show camera preview</label>
-  <div style="margin-top:8px;opacity:.7">Keys: N next scene · F full screen · H hide panel</div>
+  <div class="credit"><b>Through the Glass</b> · made by canningla<br>Keys: N next scene · F full screen · H hide panel</div>
 </div>
+
+<video id="v" playsinline muted style="display:none"></video>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="module">
@@ -630,6 +662,7 @@ async function startCamera(){
     const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}}});
     video.srcObject = stream;
     await video.play();
+    if ($('showv').checked) video.style.display = '';
     const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
     const vision = await import(base + '/+esm');
     const files = await vision.FilesetResolver.forVisionTasks(base + '/wasm');
@@ -679,7 +712,7 @@ function track(){
 function useMouse(){
   mode = 'mouse';
   $('start').remove();
-  $('status').textContent = 'Mouse / touch mode: move the pointer or drag a finger';
+  $('status').textContent = 'Touch mode: drag a finger, or move the pointer';
   addEventListener('pointermove', e => {
     target.x = (e.clientX/innerWidth - 0.5) * W * 1.6;
     target.y = -(e.clientY/innerHeight - 0.5) * H * 1.6;
@@ -688,7 +721,9 @@ function useMouse(){
 }
 
 // ---------- controls ----------
-const nextScene = () => { sceneIdx = (sceneIdx + 1) % SCENES.length; build(); };
+let toastTimer = 0;
+const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600); };
+const nextScene = () => { sceneIdx = (sceneIdx + 1) % SCENES.length; build(); toast(SCENES[sceneIdx].name); };
 const togglePanel = () => { const u = $('ui'); u.style.display = u.style.display === 'none' ? '' : 'none'; };
 $('go').onclick = startCamera;
 $('mouse').onclick = useMouse;
@@ -697,7 +732,7 @@ $('tog').onclick = togglePanel;
 $('w').oninput = e => { screenWcm = +e.target.value; $('wv').textContent = screenWcm; build(); };
 $('f').oninput = e => { hfov = +e.target.value; $('fv').textContent = hfov; };
 $('sm').oninput = e => { smooth = e.target.value/100; $('smv').textContent = e.target.value; };
-$('showv').onchange = e => { video.style.display = e.target.checked ? '' : 'none'; };
+$('showv').onchange = e => { video.style.display = e.target.checked && mode === 'cam' ? '' : 'none'; };
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'h') togglePanel();
