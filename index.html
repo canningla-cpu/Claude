@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Through the Glass</title>
 <meta name="theme-color" content="#04110d">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -31,6 +31,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 #ui label{display:block;margin-top:10px;font-size:13px;color:var(--dim)}
 #ui label span{color:var(--ink);font-weight:600}
 #ui input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.cal{width:100%;margin-top:12px;font-size:13px;min-height:40px}
 #ui input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px;vertical-align:-3px}
 #sn{font-size:17px;font-weight:700}
 #status{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -77,6 +78,9 @@ video{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));wid
     <input id="f" type="range" min="40" max="90" step="1" value="60"></label>
   <label>Smoothing <span id="smv">50</span>
     <input id="sm" type="range" min="0" max="100" step="1" value="50"></label>
+  <button id="cal" class="cal">Hold 30 cm away, then tap to calibrate</button>
+  <label><input id="refl" type="checkbox" checked> Reflections in the glass</label>
+  <label><input id="gyro" type="checkbox" checked> Use motion sensors</label>
   <label><input id="showv" type="checkbox" checked> Show camera preview</label>
   <div class="credit"><b>Through the Glass</b> · made by canningla<br>Keys: N next scene · F full screen · H hide panel</div>
 </div>
@@ -90,10 +94,23 @@ const $ = id => document.getElementById(id);
 const phone = Math.min(screen.width, screen.height) < 600;
 const EZ0 = phone ? 30 : 55;               // typical viewing distance, cm
 const POP = .3*EZ0;                        // how far in front of the glass the nearest objects float, cm
-let screenWcm = phone ? 7 : 30, hfov = 60, mode = 'none', sceneIdx = 0;
+// settings remembered on this device
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('ttg') || '{}'); } catch {}
+const store = o => { Object.assign(saved, o); try { localStorage.setItem('ttg', JSON.stringify(saved)); } catch {} };
+// iPhone displays by CSS width x pixel ratio: [physical width of the display in cm (portrait),
+// how far the front camera sits below the top edge of the display in cm; negative = in the bezel above].
+// Worked out from Apple's published resolutions and pixel densities; approximate.
+const IPHONES = {'375x2':[5.84,-1.2], '414x2':[6.45,.3], '375x3':[6.0,.3], '414x3':[6.87,.3], '390x3':[6.46,.3], '428x3':[7.12,.3],
+                 '393x3':[6.51,.55], '402x3':[6.66,.55], '420x3':[6.96,.55], '430x3':[7.12,.55], '440x3':[7.29,.55]};
+const dev = /iPhone/.test(navigator.userAgent) && IPHONES[Math.min(screen.width, screen.height) + 'x' + Math.round(devicePixelRatio)];
+const standalone = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+const camBelowTop = dev ? dev[1] : (phone ? .4 : -1);   // laptops: webcam about 1 cm above the screen
+let screenWcm = saved.screenWcm || (dev ? dev[0] : (phone ? 7 : 30)), hfov = saved.hfov || 60, mode = 'none', sceneIdx = 0;
 let W = 30, H = 20, D = 90;                // window size and box depth in cm; screen plane is z = 0
 const head = {x:0, y:0, z:EZ0}, target = {x:0, y:0, z:EZ0};
 $('w').value = screenWcm; $('wv').textContent = screenWcm;
+$('f').value = hfov; $('fv').textContent = hfov;
 if (phone) $('ui').style.display = 'none';
 
 const R = Math.random, rr = (a,b) => a + R()*(b-a);
@@ -197,7 +214,8 @@ function photoLayer(tex, depth, u0, u1, v0, v1, nx, ny, order, material){
 const AURORA_V = `uniform float uTime; uniform float uSeed; uniform float uWave;
 varying vec2 vUv;
 void main(){ vUv = uv; vec3 p = position;
-  p.x += sin(p.z*0.15 + uTime*0.25 + uSeed)*uWave + sin(uv.x*9.0 - uTime*0.4 + uSeed)*uWave*0.4;
+  p.x += sin(p.z*0.15 + uTime*0.45 + uSeed)*uWave + sin(uv.x*9.0 - uTime*0.7 + uSeed)*uWave*0.5;
+  p.z += sin(uv.x*5.0 + uTime*0.35 + uSeed)*uWave*0.8;
   gl_Position = projectionMatrix*modelViewMatrix*vec4(p, 1.0); }`;
 const AURORA_F = `uniform float uTime; uniform float uSeed; uniform float uAlpha;
 varying vec2 vUv;
@@ -205,9 +223,9 @@ float h(float n){ return fract(sin(n)*43758.5453); }
 float n1(float x){ float i = floor(x), f = fract(x); return mix(h(i), h(i + 1.0), f*f*(3.0 - 2.0*f)); }
 void main(){
   float s = vUv.x, v = vUv.y;
-  float rays = n1(s*48.0 + uSeed + uTime*0.6)*0.5 + n1(s*13.0 - uTime*0.25 + uSeed*3.0)*0.7;
+  float rays = n1(s*48.0 + uSeed + uTime*1.0)*0.5 + n1(s*13.0 - uTime*0.45 + uSeed*3.0)*0.7;
   rays = pow(rays, 2.0);
-  float pulse = 0.65 + 0.35*sin(s*10.0 + uTime*0.5 + uSeed);
+  float pulse = 0.55 + 0.45*sin(s*10.0 + uTime*0.9 + uSeed);
   float vb = v - 0.3*n1(s*7.0 + uSeed*5.0) - 0.1*n1(s*23.0 - uTime*0.2);
   float bottom = smoothstep(0.0, 0.35, vb);
   float fade = pow(1.0 - v, 1.6);
@@ -226,24 +244,29 @@ float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p), u = f*f*(3.0 - 2.0*f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y); }
 void main(){
-  vec2 uv = vUv; float t = uTime;
+  vec2 uv = vUv; float t = uTime*1.8;
   // sky: slow flowing warp, strongest overhead
   float sky = smoothstep(uSky, uSky + 0.08, uv.y), high = smoothstep(uSky, 1.0, uv.y);
-  float n1 = noise(vec2(uv.x*5.0 + t*0.07, uv.y*2.5 - t*0.04));
-  float n2 = noise(vec2(uv.x*16.0 - t*0.12, uv.y*1.2 + t*0.02));
-  vec2 warp = vec2((n1 - 0.5)*0.016 + (n2 - 0.5)*0.006, (n1 - 0.5)*0.006)*sky*(0.5 + high);
+  // only the aurora's light flows; the dark sky and its stars stay put
+  vec4 c0 = texture2D(map, uv);
+  float aur = smoothstep(0.03, 0.25, c0.g - max(c0.r, c0.b));
+  float n0 = noise(vec2(uv.x*1.6 + t*0.05, t*0.04));
+  float n1 = noise(vec2(uv.x*5.0 + t*0.09, uv.y*2.5 - t*0.06));
+  float n2 = noise(vec2(uv.x*16.0 - t*0.16, uv.y*1.2 + t*0.03));
+  vec2 warp = vec2((n0 - 0.5)*0.03 + (n1 - 0.5)*0.04 + (n2 - 0.5)*0.014, (n1 - 0.5)*0.016)*sky*(0.5 + high)*aur;
   // water: ripples that get smaller and slower towards the horizon
   float water = 1.0 - smoothstep(uHz - 0.02, uHz - 0.004, uv.y);
   float near = clamp((uHz - uv.y)/uHz, 0.0, 1.0);
   float dist = 1.0/(near + 0.04);
-  float w1 = noise(vec2(uv.x*14.0*dist, dist*3.0 - t*0.9));
-  float w2 = noise(vec2(uv.x*31.0*dist + t*0.3, dist*7.0 - t*1.4));
+  float w1 = noise(vec2(uv.x*7.0*dist, dist*2.5 - t*0.7));
+  float w2 = noise(vec2(uv.x*15.0*dist + t*0.25, dist*5.0 - t*1.1));
   warp += vec2((w1 - 0.5)*0.006, (w2 - 0.5)*0.004)*near*water;
   vec4 c = texture2D(map, uv + warp);
   // aurora shimmer: brighten and dim the green light in slow travelling waves
   float green = clamp((c.g - max(c.r, c.b))*3.0, 0.0, 1.0);
-  float pulse = noise(vec2(uv.x*3.0 + t*0.25, uv.y*2.0 - t*0.15)) - 0.5;
-  c.rgb += c.rgb*green*sky*pulse*0.7;
+  float pulse = noise(vec2(uv.x*3.0 + t*0.6, uv.y*2.0 - t*0.35)) - 0.5;
+  float rays = noise(vec2(uv.x*70.0 + n1*6.0, t*0.9)) - 0.5;      // flickering vertical rays
+  c.rgb += c.rgb*green*sky*(pulse*1.1 + rays*0.45);
   // glints of aurora light on the water
   float glint = pow(max(w2, w1), 10.0)*water*near;
   c.rgb += vec3(0.25, 0.9, 0.55)*glint*0.5 + c.rgb*green*water*(w1 - 0.5)*0.5;
@@ -275,13 +298,14 @@ function curtain(path, n, height, alpha, seed, wave){
 function buildPhoto(){
   scene.background = new THREE.Color(0x020806);
   pm = photoMapping();
-  const Zs = .7*EZ0, Dn = .3*EZ0, Zr = .12*EZ0;           // sky, nearest water, railing (cm behind the glass)
+  const FD = .06*EZ0;                                       // depth of the window frame
+  const Zs = .7*EZ0 + FD, Dn = .3*EZ0 + FD, Zr = .12*EZ0 + FD;  // sky, nearest water, railing (cm behind the screen)
   pz = {Zs, Dn, Zr};
   const syH = pm.sy(PHOTO.horizon), syB = pm.sy(1);
   const A = (EZ0 + Dn)*(syH - syB);
   // water is a real receding surface: depth grows towards the horizon; everything above it is far away
   // the sky is a dome: far at the mountains, much closer overhead, so the aurora above you moves the most
-  const syM = pm.sy(.6), syT = pm.sy(0), nT = .3*Zs;
+  const syM = pm.sy(.6), syT = pm.sy(0), nT = .22*Zs;
   const syV = ((EZ0 + Zs)*syM - (EZ0 + nT)*syT)/(Zs - nT), A2 = (EZ0 + Zs)*(syM - syV);
   const bgDepth = sy => sy < syH ? Math.max(-Zs, Math.min(-.4*Dn, EZ0 - A/(syH - sy)))
                       : sy <= syM ? -Zs : Math.max(-Zs, Math.min(-.2*Zs, EZ0 - A2/(sy - syV)));
@@ -291,19 +315,19 @@ function buildPhoto(){
       uHz:{value:1 - (PHOTO.horizon + py)/(1 + 2*py)}, uSky:{value:1 - (.6 + py)/(1 + 2*py)}}});
   scene.add(photoLayer(photoTex['bg.jpg'], bgDepth, -px, 1 + px, -py, 1 + py, 48, 260, 0, live));
   scene.add(photoLayer(photoTex['rail.webp'], () => -Zr, 0, 1, 0, 1, 1, 1, 1));
-  scene.add(photoLayer(photoTex['person.webp'], () => 0, 0, 1, 0, 1, 1, 1, 2));
+  scene.add(photoLayer(photoTex['person.webp'], () => -FD, 0, 1, 0, 1, 1, 1, 2));
 
   // 3D aurora: curtains at several depths above the mountains, and one arching overhead towards you
   auroraMats.length = 0;
   const skyLine = pm.sy(.5), topEdge = H/2;
   const span = z => W/2*(EZ0 - z)/EZ0*1.25;
-  [[-.95, .0, .3, .9], [-.7, .35, .26, 1.7], [-.45, -.3, .22, 2.6]].forEach(([zf, xo, a, seed]) => {
+  [[-.95, .0, .38, .9], [-.7, .35, .32, 1.7], [-.45, -.3, .28, 2.6]].forEach(([zf, xo, a, seed]) => {
     const z0 = zf*Zs;
     scene.add(curtain(s => ({x:(s*2 - 1 + xo*.3)*span(z0), z:z0 + Math.sin(s*5 + seed)*.12*Zs, sy:skyLine + Math.sin(s*3 + seed)*.12*H}),
-      80, .7*H, a, seed, .04*W));
+      80, .7*H, a, seed, .07*W));
   });
-  scene.add(curtain(s => ({x:(-.25 + .4*s)*W + Math.sin(s*4)*.08*W, z:-.95*Zs + s*(.95*Zs - .05*EZ0), sy:skyLine + (topEdge*1.05 - skyLine)*Math.pow(s, 1.4)}),
-    120, .6*H, .4, 4.2, .03*W));
+  scene.add(curtain(s => ({x:(-.25 + .4*s)*W + Math.sin(s*4)*.08*W, z:-.95*Zs + s*(.95*Zs - .05*EZ0 - FD), sy:skyLine + (topEdge*1.05 - skyLine)*Math.pow(s, 1.4)}),
+    120, .6*H, .5, 4.2, .05*W));
 
   // extra stars spread through the depth of the sky
   const n = 160, p = new Float32Array(n*3);
@@ -322,6 +346,80 @@ function buildPhoto(){
     live.uniforms.uTime.value = t;
     stars.material.opacity = .7 + .25*Math.sin(t*3.1);
   });
+  buildWindow(FD);
+}
+
+
+// ---------- the window: a frame with depth, glass with faint smudges, and your reflection ----------
+let win = null, videoTex = null;
+const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); KEEP.add(t); return t; };
+const woodTex = canvasTex(512, 64, (g, w, h) => {
+  g.fillStyle = '#a58d72'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++){                    // light oak grain running along the frame
+    const y = Math.random()*h, a = .04 + Math.random()*.1;
+    g.strokeStyle = `rgba(70,50,32,${a})`; g.lineWidth = .5 + Math.random()*1.5;
+    g.beginPath(); g.moveTo(0, y);
+    for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x*.02 + i)*2);
+    g.stroke();
+  }
+});
+woodTex.wrapS = THREE.RepeatWrapping;
+const smudgeTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++){                    // soft smudges
+    const x = Math.random()*w, y = Math.random()*h, r = 20 + Math.random()*70;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(255,255,255,.10)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, 2*r, 2*r);
+  }
+  const fog = g.createLinearGradient(0, h, 0, h*.72); // a little condensation along the bottom
+  fog.addColorStop(0, 'rgba(255,255,255,.16)'); fog.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = fog; g.fillRect(0, h*.72, w, h*.28);
+});
+
+function buildWindow(FD){
+  const gz = -.6*FD, w = W/2, h = H/2;
+  const pos = [], col = [], uv = [], idx = [];
+  const quad = (a, b, c, d, cIn, cOut, len) => {
+    const i = pos.length/3, u = len/(FD*4);
+    pos.push(...a, ...b, ...c, ...d); col.push(...cIn, ...cIn, ...cOut, ...cOut);
+    uv.push(0, 0, u, 0, u, 1, 0, 1); idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  };
+  // each wall runs from the screen edge (room side, dim) back to the outside (lit green by the aurora)
+  const inC = [.16, .14, .12], outC = [.24, .36, .3];
+  quad([-w,-h,0], [w,-h,0], [w,-h,-FD], [-w,-h,-FD], [.22,.19,.16], [.32,.46,.38], W);  // sill
+  quad([w,h,0], [-w,h,0], [-w,h,-FD], [w,h,-FD], inC, outC, W);                       // head
+  quad([-w,h,0], [-w,-h,0], [-w,-h,-FD], [-w,h,-FD], inC, outC, H);                   // left
+  quad([w,-h,0], [w,h,0], [w,h,-FD], [w,-h,-FD], inC, outC, H);                       // right
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  const frame = new THREE.Mesh(g, new THREE.MeshBasicMaterial({map:woodTex, vertexColors:true, transparent:true, side:THREE.DoubleSide}));
+  frame.renderOrder = 8;
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({map:smudgeTex, transparent:true, opacity:.5,
+    blending:THREE.AdditiveBlending, depthTest:false, depthWrite:false}));
+  glass.position.z = gz; glass.renderOrder = 7;
+  const refl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color:0xa9c9bc, transparent:true, opacity:.13,
+    blending:THREE.AdditiveBlending, depthTest:false, depthWrite:false}));
+  refl.renderOrder = 6; refl.visible = false;
+  scene.add(frame, glass, refl);
+  win = {gz, refl};
+}
+
+// your reflection: what the front camera sees (you and the room behind you), mirrored in the glass
+// and placed as far behind the glass as you are in front of it
+function updateWindow(){
+  if (!win) return;
+  const r = win.refl, on = mode === 'cam' && videoTex && $('refl').checked && video.videoWidth > 0;
+  r.visible = !!on;
+  if (!on) return;
+  if (r.material.map !== videoTex){ r.material.map = videoTex; r.material.needsUpdate = true; }
+  const c = cameraOffset(), d = view.z - win.gz;
+  const wid = 2*d*Math.tan(hfov*Math.PI/360);
+  r.position.set(c.x, c.y, win.gz - d);
+  r.scale.set(-wid, wid*video.videoHeight/video.videoWidth, 1);
 }
 
 // limit head movement in the photo scene so you never see past the extended background
@@ -611,7 +709,7 @@ function build(){
     if (o.material) [].concat(o.material).forEach(m => { if (m.map && !KEEP.has(m.map)) m.map.dispose(); m.dispose(); });
   });
   while (scene.children.length) scene.remove(scene.children[0]);
-  scene.fog = null; updaters = [];
+  scene.fog = null; updaters = []; win = null;
   SCENES[sceneIdx].build();
   $('sn').textContent = SCENES[sceneIdx].name;
 }
@@ -622,11 +720,14 @@ resize();
 
 // ---------- off-axis projection: the window is a fixed rectangle, the eye moves ----------
 function updateCamera(dt){
-  const ease = 1 - Math.exp(-dt*14);
-  for (const k of ['x','y','z']) head[k] += (target[k] - head[k]) * ease;
+  // tracker estimates are already predicted to "now"; only a light ease to hide tiny steps
+  const ease = 1 - Math.exp(-dt*(mode === 'cam' ? 30 : 14));
+  const goal = mode === 'cam' ? estimateNow() : target;
+  for (const k of ['x','y','z']) head[k] += (goal[k] - head[k]) * ease;
   let ex = head.x, ey = head.y, ez = Math.max(head.z, POP*1.6);  // keep your eye safely behind the nearest objects
   const cl = SCENES[sceneIdx].clamp;
   if (cl) [ex, ey, ez] = cl(ex, ey, ez);
+  view.x = ex; view.y = ey; view.z = ez;
   const near = .5, far = 100*D, s = near / ez;
   cam.position.set(ex, ey, ez);
   cam.rotation.set(0, 0, 0);
@@ -634,6 +735,23 @@ function updateCamera(dt){
   cam.projectionMatrix.makePerspective((-W/2-ex)*s, (W/2-ex)*s, (H/2-ey)*s, (-H/2-ey)*s, near, far);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   if (scene.fog){ scene.fog.near = ez + .15*D; scene.fog.far = ez + 1.35*D; }
+}
+
+// ---------- where the camera is, relative to the middle of this page ----------
+function cameraOffset(){
+  const cmPx = screenWcm / screen.width;             // cm per CSS pixel
+  let top = 0;                                       // how far the page starts below the top of the screen, px
+  if (!standalone){
+    if (phone) top = Math.round(devicePixelRatio) >= 3 ? 50 : 20;              // Safari's status bar
+    else if (window.outerHeight) top = Math.max(0, (window.screenY || 0) + outerHeight - innerHeight);
+  }
+  const angle = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  if (phone && (angle === 90 || angle === -90 || angle === 270)){
+    // landscape: the camera is on the left or right edge
+    const side = angle === 90 ? -1 : 1;
+    return {x: side*(W/2 - camBelowTop), y: 0};
+  }
+  return {x: 0, y: H/2 + top*cmPx - camBelowTop};
 }
 
 // ---------- face tracking ----------
@@ -654,15 +772,129 @@ function OneEuro(scale, beta){
   }};
 }
 const fx = OneEuro(1, .1), fy = OneEuro(1, .1), fz = OneEuro(.6, .06);
-let openBase = 0;                                   // your usual eye openness, learned as you go
+const view = {x:0, y:0, z:EZ0};                    // the eye position actually used for the last frame
+
+// your own eye spacing, learned from your irises: the human iris is about 11.7 mm across for nearly everyone
+const IRIS_CM = 1.17;
+let ipd = saved.ipd || 6.3, ipdSamples = [];
+const lidBase = {L:0, R:0};
+let last = null;                                   // last measurement: filtered position, velocity, capture time
+const clamp01 = v => Math.min(1, Math.max(0, v));
+
+function measure(lm, vw, vh){
+  const P = i => ({x:lm[i].x*vw, y:lm[i].y*vh});
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const mid = (a, b) => ({x:(a.x + b.x)/2, y:(a.y + b.y)/2});
+  // eye centres from the inner and outer corners, which don't move when the lids close
+  const cL = mid(P(33), P(133)), cR = mid(P(362), P(263));
+  const oL = dist(P(159), P(145))/dist(P(33), P(133)), oR = dist(P(386), P(374))/dist(P(362), P(263));
+  for (const [k, o] of [['L', oL], ['R', oR]])
+    lidBase[k] = !lidBase[k] ? o : lidBase[k] + (o - lidBase[k])*(o > .7*lidBase[k] ? .03 : .003);
+  const wL = clamp01((oL/lidBase.L - .35)/.35), wR = clamp01((oR/lidBase.R - .35)/.35);
+  const trust = Math.max(wL, wR);
+  if (trust < .05) return null;                    // both eyes closed: a blink
+  const spacing = dist(cL, cR);
+  if (wL > .9 && wR > .9 && ipdSamples.length < 120 && lm.length > 477){
+    const iris = (dist(P(469), P(471)) + dist(P(470), P(472)) + dist(P(474), P(476)) + dist(P(475), P(477)))/4;
+    if (iris > 2) ipdSamples.push(IRIS_CM*spacing/iris);
+    if (ipdSamples.length % 20 === 0){
+      const s = [...ipdSamples].sort((a, b) => a - b);
+      ipd = Math.min(7.5, Math.max(5.2, s[s.length >> 1]));
+      if (ipdSamples.length === 120) store({ipd});
+    }
+  }
+  // the eye you're looking with: both open -> between them; one closed -> the open one
+  const e = {x:(cL.x*wL + cR.x*wR)/(wL + wR), y:(cL.y*wL + cR.y*wR)/(wL + wR)};
+  const f = (vw/2) / Math.tan(hfov*Math.PI/360);   // focal length in pixels
+  const z = f*ipd/spacing;
+  const c = cameraOffset();
+  return {x: c.x - (e.x - vw/2)*z/f, y: c.y - (e.y - vh/2)*z/f, z, trust, spacing, f, wink: Math.abs(wL - wR) > .6};
+}
+
+// ---------- motion sensors: the gyroscope sees phone tilts instantly; the camera sees them late ----------
+// tilting the phone moves your eye relative to the screen by (rotation x distance). The app learns the
+// direction and scale of that effect by comparing the gyroscope with what the camera sees.
+const gyro = {log:[], prev:0, Sxy:0, Sxx:0, Syy:0, k:0, on:false};
+function onMotion(ev){
+  const r = ev.rotationRate; if (!r || r.beta === null || r.beta === undefined) return;
+  const t = performance.now(), dt = gyro.prev ? Math.min(.05, (t - gyro.prev)/1000) : 0; gyro.prev = t;
+  const rad = Math.PI/180, z = view.z;
+  gyro.log.push({t, x: -(r.gamma || 0)*rad*dt*z, y: (r.beta || 0)*rad*dt*z});
+  while (gyro.log.length && t - gyro.log[0].t > 1500) gyro.log.shift();
+}
+function gyroSince(t0, t1 = Infinity){
+  let x = 0, y = 0;
+  for (const g of gyro.log) if (g.t > t0 && g.t <= t1){ x += g.x; y += g.y; }
+  return {x, y};
+}
+function learnGyro(prevM, m){
+  const G = gyroSince(prevM.t, m.t), dx = m.rx - prevM.rx, dy = m.ry - prevM.ry;
+  const decay = .997;
+  gyro.Sxy = gyro.Sxy*decay + G.x*dx + G.y*dy;
+  gyro.Sxx = gyro.Sxx*decay + G.x*G.x + G.y*G.y;
+  gyro.Syy = gyro.Syy*decay + dx*dx + dy*dy;
+  const corr = gyro.Sxy/Math.sqrt(gyro.Sxx*gyro.Syy + 1e-9);
+  gyro.on = $('gyro').checked && gyro.Syy > 2 && gyro.Sxx > 1e-6 && Math.abs(corr) > .45;  // enough movement seen, and the two agree
+  if (gyro.on) gyro.k = Math.max(-80, Math.min(80, gyro.Sxy/gyro.Sxx));
+}
+
+// ---------- one camera frame ----------
+function processFrame(tc){
+  if (!landmarker || video.readyState < 2) return;
+  const res = landmarker.detectForVideo(video, performance.now());
+  const lm = res.faceLandmarks && res.faceLandmarks[0];
+  if (!lm){ $('status').textContent = 'No face found'; return; }
+  const m = measure(lm, video.videoWidth, video.videoHeight);
+  lastMeasure = m;
+  if (!m) return;
+  const t = tc/1000;
+  const feed = (flt, v) => flt.filter(flt.value === null ? v : flt.value + (v - flt.value)*m.trust, t);
+  const now = {x: feed(fx, m.x), y: feed(fy, m.y), z: feed(fz, m.z), t: tc, rx: m.x, ry: m.y};
+  if (last){
+    const dts = Math.max(.008, (tc - last.t)/1000), a = .5;
+    now.vx = last.vx + ((now.x - last.x)/dts - last.vx)*a;
+    now.vy = last.vy + ((now.y - last.y)/dts - last.vy)*a;
+    now.vz = last.vz + ((now.z - last.z)/dts - last.vz)*a;
+    learnGyro(last, now);
+  } else { now.vx = now.vy = now.vz = 0; }
+  last = now;
+  target.x = now.x; target.y = now.y; target.z = now.z;
+  $('status').textContent = `Distance ${now.z.toFixed(0)} cm · eye spacing ${ipd.toFixed(1)} cm` +
+    (m.wink ? ' · one eye' : '') + (gyro.on ? ' · motion sensors on' : '');
+}
+let lastMeasure = null;
+
+// where your eye is right now: the last camera reading moved forward to the present,
+// by the phone's own rotation since that frame (gyroscope) or by your recent velocity
+function estimateNow(){
+  if (!last) return target;
+  const now = performance.now(), lag = Math.min(.12, (now - last.t)/1000 + .016);
+  if (gyro.on){
+    const g = gyroSince(last.t);
+    return {x: last.x + gyro.k*g.x, y: last.y + gyro.k*g.y, z: last.z + last.vz*lag*.5};
+  }
+  const lead = (v, cap) => Math.max(-cap, Math.min(cap, v*lag));
+  return {x: last.x + lead(last.vx, 3), y: last.y + lead(last.vy, 3), z: last.z + lead(last.vz, 4)};
+}
+
+function onVideoFrame(nowMs, meta){
+  video.requestVideoFrameCallback(onVideoFrame);
+  // capture time when the browser knows it; otherwise assume the frame is ~35 ms old
+  const tc = meta && meta.captureTime ? meta.captureTime : nowMs - 35;
+  processFrame(tc);
+}
 
 async function startCamera(){
+  // ask for motion sensors first: iOS only allows this straight from the tap
+  const motionAsk = (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) ? DeviceMotionEvent.requestPermission().catch(() => 'denied') : Promise.resolve('granted');
   $('err').textContent = 'Starting camera and loading face tracker…';
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}}});
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:60}}});
     video.srcObject = stream;
     await video.play();
     if ($('showv').checked) video.style.display = '';
+    if (!videoTex){ videoTex = new THREE.VideoTexture(video); videoTex.minFilter = THREE.LinearFilter; KEEP.add(videoTex); }
+    if ((await motionAsk) === 'granted') addEventListener('devicemotion', onMotion);
     const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
     const vision = await import(base + '/+esm');
     const files = await vision.FilesetResolver.forVisionTasks(base + '/wasm');
@@ -674,38 +906,28 @@ async function startCamera(){
     catch { landmarker = await vision.FaceLandmarker.createFromOptions(files, opts('CPU')); }
     mode = 'cam';
     $('start').remove();
+    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onVideoFrame);
   } catch (e) {
-    $('err').textContent = 'Could not start: ' + (e.message || e) + '. Try Chrome, Edge or Safari over https, allow camera access, or use mouse / touch mode.';
+    $('err').textContent = 'Could not start: ' + (e.message || e) + '. Try Safari or Chrome over https, allow camera access, or look around by touch.';
   }
 }
 
-function track(){
-  if (!landmarker || video.readyState < 2 || video.currentTime === lastT) return;
+// browsers without per-frame callbacks: check for a new frame on every screen refresh
+function pollFrame(){
+  if (video.requestVideoFrameCallback || video.currentTime === lastT) return;
   lastT = video.currentTime;
-  const res = landmarker.detectForVideo(video, performance.now());
-  const lm = res.faceLandmarks && res.faceLandmarks[0];
-  if (!lm){ $('status').textContent = 'No face found'; return; }
-  const vw = video.videoWidth, vh = video.videoHeight;
-  // eye centres from the inner and outer corners, which don't move when the lids close
-  const mid = (a, b) => ({x:(lm[a].x + lm[b].x)/2*vw, y:(lm[a].y + lm[b].y)/2*vh});
-  const L = mid(33, 133), Rt = mid(362, 263);
-  const dpx = Math.hypot(L.x - Rt.x, L.y - Rt.y);
-  const f = (vw/2) / Math.tan(hfov * Math.PI / 360);     // focal length in pixels
-  const z = f * 6.3 / dpx;                                 // distance from 6.3 cm average eye spacing
-  const cx = (L.x + Rt.x)/2 - vw/2, cy = (L.y + Rt.y)/2 - vh/2;
-  // blinks: compare the lid gap with your usual openness and trust the reading less as the lids close
-  const d2 = (a, b) => Math.hypot((lm[a].x - lm[b].x)*vw, (lm[a].y - lm[b].y)*vh);
-  const open = (d2(159,145)/d2(33,133) + d2(386,374)/d2(362,263))/2;
-  if (!openBase) openBase = open;
-  else openBase += (open - openBase)*(open > .7*openBase ? .03 : .003);  // adapts within seconds to a lower gaze, not to a blink
-  const trust = Math.min(1, Math.max(0, (open/openBase - .45)/.35));
-  if (trust < .05) return;
-  const t = performance.now()/1000;
-  const feed = (flt, v) => flt.filter(flt.value === null ? v : flt.value + (v - flt.value)*trust, t);
-  target.x = feed(fx, -cx * z / f);                        // mirror: your right is screen right
-  target.y = feed(fy, -cy * z / f + (screenWcm * screen.height / screen.width) / 2 + 1); // camera sits just above the screen
-  target.z = feed(fz, z);
-  $('status').textContent = `Eye position: x ${target.x.toFixed(0)} · y ${target.y.toFixed(0)} · distance ${target.z.toFixed(0)} cm`;
+  processFrame(performance.now() - 35);
+}
+
+// one-tap distance calibration: hold the screen 30 cm away and tap
+function calibrateDistance(){
+  const m = lastMeasure;
+  if (mode !== 'cam' || !m){ toast('Start the camera first'); return; }
+  const f = 30*m.spacing/ipd;
+  hfov = Math.round(2*Math.atan(video.videoWidth/2/f)*180/Math.PI*10)/10;
+  $('f').value = hfov; $('fv').textContent = hfov;
+  store({hfov});
+  toast('Calibrated: 30 cm');
 }
 
 // ---------- mouse / touch fallback ----------
@@ -729,8 +951,9 @@ $('go').onclick = startCamera;
 $('mouse').onclick = useMouse;
 $('next').onclick = nextScene;
 $('tog').onclick = togglePanel;
-$('w').oninput = e => { screenWcm = +e.target.value; $('wv').textContent = screenWcm; build(); };
-$('f').oninput = e => { hfov = +e.target.value; $('fv').textContent = hfov; };
+$('cal').onclick = calibrateDistance;
+$('w').oninput = e => { screenWcm = +e.target.value; $('wv').textContent = screenWcm; store({screenWcm}); build(); };
+$('f').oninput = e => { hfov = +e.target.value; $('fv').textContent = hfov; store({hfov}); };
 $('sm').oninput = e => { smooth = e.target.value/100; $('smv').textContent = e.target.value; };
 $('showv').onchange = e => { video.style.display = e.target.checked && mode === 'cam' ? '' : 'none'; };
 addEventListener('keydown', e => {
@@ -745,9 +968,10 @@ const clock = new THREE.Clock();
 function loop(){
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
-  if (mode === 'cam') track();
+  if (mode === 'cam') pollFrame();
   for (const u of updaters) u(t, dt);
   updateCamera(dt);
+  updateWindow();
   renderer.render(scene, cam);
 }
 loop();
