@@ -24,7 +24,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .mark{width:22px;height:22px;flex:none}
 #brand{position:fixed;top:max(14px,env(safe-area-inset-top));left:14px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;letter-spacing:.01em;padding:8px 14px 8px 10px;border-radius:999px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 #top{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;display:flex;gap:6px}
-@media(max-width:520px){#brand span.t{display:none}#brand{padding:8px}}
+@media(max-width:520px){#brand span.t{display:none}#brand{padding:8px}#top button{padding:10px 13px;font-size:14px}}
 #toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-weight:600;opacity:0;transition:opacity .4s;pointer-events:none}
 #toast.on{opacity:1}
 #ui{position:fixed;left:14px;bottom:max(14px,env(safe-area-inset-bottom));width:min(300px,calc(100vw - 28px));padding:14px 16px;border-radius:20px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
@@ -55,7 +55,7 @@ video{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));wid
 <canvas id="c"></canvas>
 
 <div id="brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="ag" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#6ff5b0"/><stop offset=".6" stop-color="#6ff5b0" stop-opacity=".35"/><stop offset="1" stop-color="#b48cff" stop-opacity=".25"/></linearGradient></defs><rect x="3" y="2.5" width="18" height="19" rx="3.5" fill="#06221a"/><path d="M4 15 C8 11 12 16 20 11 V4 H4Z" fill="url(#ag)"/><rect x="3" y="2.5" width="18" height="19" rx="3.5" fill="none" stroke="#eafff4" stroke-width="1.6"/><path d="M12 2.5v19M3 12h18" stroke="#eafff4" stroke-width="1.3"/></svg><span class="t">Through the Glass</span></div>
-<div id="top"><button id="next">Next scene</button><button id="tog">Settings</button></div>
+<div id="top"><button id="snd">Sound off</button><button id="next">Next scene</button><button id="tog">Settings</button></div>
 <div id="toast" role="status"></div>
 
 <div id="start"><div class="card">
@@ -76,6 +76,8 @@ video{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));wid
     <input id="w" type="range" min="5" max="80" step="0.1" value="30"></label>
   <label>Camera field of view <span id="fv">60</span>°
     <input id="f" type="range" min="40" max="90" step="1" value="60"></label>
+  <label>Volume
+    <input id="vol" type="range" min="0" max="100" step="1" value="70"></label>
   <label>Smoothing <span id="smv">50</span>
     <input id="sm" type="range" min="0" max="100" step="1" value="50"></label>
   <button id="cal" class="cal">Hold 30 cm away, then tap to calibrate</button>
@@ -711,6 +713,7 @@ function build(){
   while (scene.children.length) scene.remove(scene.children[0]);
   scene.fog = null; updaters = []; win = null;
   SCENES[sceneIdx].build();
+  const sb = document.getElementById('snd'); if (sb) sb.style.display = SCENES[sceneIdx].build === buildPhoto ? '' : 'none';
   $('sn').textContent = SCENES[sceneIdx].name;
 }
 
@@ -885,6 +888,7 @@ function onVideoFrame(nowMs, meta){
 }
 
 async function startCamera(){
+  startSound();
   // ask for motion sensors first: iOS only allows this straight from the tap
   const motionAsk = (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) ? DeviceMotionEvent.requestPermission().catch(() => 'denied') : Promise.resolve('granted');
   $('err').textContent = 'Starting camera and loading face tracker…';
@@ -930,8 +934,138 @@ function calibrateDistance(){
   toast('Calibrated: 30 cm');
 }
 
+
+// ---------- sound: synthesised on the device, no recordings ----------
+// the boat's engine, water along the hull, wind, and muffled Norwegian-sounding chatter along the deck
+// (Norwegian vowels and its "sing-song" melody: stressed syllables dip then rise, phrases end on a rise)
+const VOWELS = [[280,2250,2900],[280,1800,2300],[400,2050,2650],[400,1550,2300],[650,1750,2550],
+                [700,1200,2500],[450,800,2500],[330,700,2400],[300,1500,2300]];   // i y e ø æ a å o ʉ (Hz)
+function buildSound(ctx, dest){
+  const S = {ctx}, R = Math.random;
+  const noise = (sec, brown) => {
+    const n = ctx.sampleRate*sec, b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++){ const d = b.getChannelData(ch); let l = 0;
+      for (let i = 0; i < n; i++){ const w = R()*2 - 1; if (brown){ l = (l + .02*w)/1.02; d[i] = l*3.5; } else d[i] = w; } }
+    return b;
+  };
+  const white = noise(4, false), brown = noise(4, true);
+  const src = buf => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.start(0, R()*3); return s; };
+  const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
+  const filt = (type, f, q, to) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q !== undefined) b.Q.value = q; if (to) b.connect(to); return b; };
+  const lfo = (f, depth, param) => { const o = ctx.createOscillator(); o.frequency.value = f; const g = gain(depth); o.connect(g); g.connect(param); o.start(); };
+  const pan = (p, to) => { const n = ctx.createStereoPanner ? ctx.createStereoPanner() : gain(1); if (n.pan) n.pan.value = p; n.connect(to); return n; };
+
+  S.out = gain(1, dest);
+  const verb = ctx.createConvolver();
+  { const n = ctx.sampleRate*2.2, b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++){ const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (R()*2 - 1)*Math.pow(1 - i/n, 3); }
+    verb.buffer = b; }
+  verb.connect(gain(.5, S.out));
+
+  // engine: a low diesel hum with a slow throb, felt through the deck
+  const eng = gain(.5, S.out), throb = gain(.75, filt('lowpass', 420, .7, eng));
+  lfo(5.2, .25, throb.gain);
+  // low fundamentals for headphones, plus upper harmonics so it's audible on a phone's small speakers
+  for (const [f, type, v] of [[47,'sawtooth',.26],[47.6,'sawtooth',.22],[94,'sine',.18],[23.5,'sine',.25],[141,'triangle',.14],[188,'triangle',.1],[235,'sine',.07],[282,'sine',.05]]){
+    const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(gain(v, throb)); o.start();
+    lfo(.07, f*.006, o.frequency);
+  }
+  src(brown).connect(filt('lowpass', 90, .5, gain(.35, eng)));
+
+  // outside the glass: water along the hull, foam, wind and the odd splash
+  S.outside = gain(1, S.out);
+  S.swells = [-1, 1].map(side => {
+    const g = gain(.3, pan(side*.7, gain(1.4, S.outside)));
+    src(white).connect(filt('bandpass', 650, .6, filt('lowpass', 2200, .7, g)));
+    const foam = gain(.04, g); src(white).connect(filt('highpass', 3500, .7, foam));
+    g.connect(verb);
+    return g;
+  });
+  const wind = gain(.05, S.outside), wbp = filt('bandpass', 500, .8, wind);
+  lfo(.08, 250, wbp.frequency); lfo(.05, .03, wind.gain);
+  src(white).connect(wbp);
+  S.splash = t => {
+    const s = ctx.createBufferSource(); s.buffer = white;
+    const g = gain(0, pan(R()*1.4 - .7, S.outside)); g.connect(verb);
+    s.connect(filt('bandpass', 1500 + R()*1500, .8, g));
+    const v = .12 + R()*.15;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .06); g.gain.exponentialRampToValueAtTime(.001, t + .9);
+    s.start(t, R()*3); s.stop(t + 1);
+  };
+
+  // voices: muffled, a little way along the deck
+  const vbus = gain(.55, S.out), muffle = filt('lowpass', 750, .7, vbus);
+  vbus.connect(gain(.7, verb));
+  S.voices = [{pitch:105, k:1}, {pitch:195, k:1.15}, {pitch:125, k:1.03}].map((p, i) => {
+    const out = pan([-.5, .35, .1][i], muffle);
+    const env = gain(0, out), fenv = gain(0, out);
+    const osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = p.pitch; osc.start();
+    const f = [0, 1, 2].map(j => { const b = filt('bandpass', VOWELS[5][j], [5, 8, 10][j]); osc.connect(b); b.connect(gain([1, .5, .25][j], env)); return b; });
+    src(white).connect(filt('highpass', 3500, .7, fenv));
+    return Object.assign(p, {osc, f, env, fenv});
+  });
+  function phrase(v, t){
+    const n = 5 + Math.floor(R()*10), base = v.pitch*(.92 + R()*.16);
+    for (let i = 0; i < n; i++){
+      const d = .12 + R()*.16, vow = VOWELS[Math.floor(R()*VOWELS.length)], last = i === n - 1, acc = i % 3 === 0;
+      v.osc.frequency.setValueAtTime(base*(acc ? 1.12 : 1), t);
+      v.osc.frequency.linearRampToValueAtTime(base*(acc ? .9 : .97)*(last ? 1.25 : 1), t + d);
+      v.f.forEach((b, j) => b.frequency.setTargetAtTime(vow[j]*v.k, t, .02));
+      const c = R();
+      if (c < .3){ v.fenv.gain.setValueAtTime(0, t); v.fenv.gain.linearRampToValueAtTime(.2, t + .02); v.fenv.gain.linearRampToValueAtTime(0, t + .06); }
+      const on = t + (c < .6 ? .04 : .015);
+      v.env.gain.setValueAtTime(0, t); v.env.gain.linearRampToValueAtTime(acc ? 1 : .7, on + .03); v.env.gain.linearRampToValueAtTime(0, t + d);
+      t += d;
+    }
+    return t;
+  }
+  let talkAt = ctx.currentTime + 1.5, who = 0, swellAt = 0;
+  // schedule everything up to time `until`: conversation turns, wave swells and splashes
+  S.tick = until => {
+    while (talkAt < until){
+      if (R() < .7) who = (who + 1 + Math.floor(R()*2)) % 3;
+      talkAt = phrase(S.voices[who], talkAt) + (R() < .15 ? 2.5 + R()*3 : .2 + R()*1.2);
+    }
+    while (swellAt < until){
+      for (const g of S.swells) g.gain.setTargetAtTime(.12 + R()*.45, swellAt, .6 + R()*.8);
+      if (R() < .3) S.splash(swellAt + R());
+      swellAt += 1 + R()*2;
+    }
+  };
+  return S;
+}
+
+const sound = {ctx:null, S:null, master:null, timer:0, vol:.7};
+function startSound(){
+  if (sound.ctx) return;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}   // play even with the iPhone's silent switch on
+  const ctx = new AC();
+  const comp = ctx.createDynamicsCompressor(); comp.connect(ctx.destination);
+  sound.master = ctx.createGain(); sound.master.gain.value = 0; sound.master.connect(comp);
+  sound.ctx = ctx; sound.S = buildSound(ctx, sound.master);
+  sound.timer = setInterval(() => sound.S.tick(ctx.currentTime + 2), 250);
+  ctx.resume();
+  setSoundButton();
+}
+function toggleSound(){
+  if (!sound.ctx) startSound();
+  else if (sound.ctx.state === 'running') sound.ctx.suspend().then(setSoundButton);
+  else sound.ctx.resume().then(setSoundButton);
+  setSoundButton();
+}
+function setSoundButton(){ $('snd').textContent = sound.ctx && sound.ctx.state !== 'suspended' ? 'Sound on' : 'Sound off'; }
+// the boat sounds belong to the photo; leaning towards the glass brings the outside closer
+function updateSound(){
+  if (!sound.ctx) return;
+  const t = sound.ctx.currentTime, photo = SCENES[sceneIdx].build === buildPhoto;
+  sound.master.gain.setTargetAtTime(photo ? sound.vol : 0, t, .4);
+  sound.S.outside.gain.setTargetAtTime(Math.min(1.8, Math.max(.6, Math.pow(EZ0/view.z, .8))), t, .15);
+}
+
 // ---------- mouse / touch fallback ----------
 function useMouse(){
+  startSound();
   mode = 'mouse';
   $('start').remove();
   $('status').textContent = 'Touch mode: drag a finger, or move the pointer';
@@ -952,6 +1086,8 @@ $('mouse').onclick = useMouse;
 $('next').onclick = nextScene;
 $('tog').onclick = togglePanel;
 $('cal').onclick = calibrateDistance;
+$('snd').onclick = toggleSound;
+$('vol').oninput = e => { sound.vol = e.target.value/100; };
 $('w').oninput = e => { screenWcm = +e.target.value; $('wv').textContent = screenWcm; store({screenWcm}); build(); };
 $('f').oninput = e => { hfov = +e.target.value; $('fv').textContent = hfov; store({hfov}); };
 $('sm').oninput = e => { smooth = e.target.value/100; $('smv').textContent = e.target.value; };
@@ -972,6 +1108,7 @@ function loop(){
   for (const u of updaters) u(t, dt);
   updateCamera(dt);
   updateWindow();
+  updateSound();
   renderer.render(scene, cam);
 }
 loop();
