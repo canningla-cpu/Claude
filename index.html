@@ -138,7 +138,7 @@ function photoMapping(){
 
 // a grid over part of the photo; every vertex sits on the ray from the default eye through
 // its spot in the photo, so from the default position the layers line up exactly
-function photoLayer(tex, depth, u0, u1, v0, v1, nx, ny, order){
+function photoLayer(tex, depth, u0, u1, v0, v1, nx, ny, order, material){
   const pos = [], uv = [], idx = [];
   for (let j = 0; j <= ny; j++){
     const v = v0 + (v1 - v0)*j/ny;
@@ -156,7 +156,7 @@ function photoLayer(tex, depth, u0, u1, v0, v1, nx, ny, order){
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({map:tex, transparent:order > 0, depthWrite:order === 0, side:THREE.DoubleSide}));
+  const m = new THREE.Mesh(g, material || new THREE.MeshBasicMaterial({map:tex, transparent:order > 0, depthWrite:order === 0, side:THREE.DoubleSide}));
   m.renderOrder = order;
   return m;
 }
@@ -185,6 +185,38 @@ void main(){
   gl_FragColor = vec4(col, rays*pulse*bottom*fade*ends*uAlpha);
 }`;
 const auroraMats = [];
+
+// the background photo, brought to life: the aurora flows and shimmers, the water ripples and glints
+const LIVE_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }`;
+const LIVE_F = `uniform sampler2D map; uniform float uTime; uniform float uHz; uniform float uSky;
+varying vec2 vUv;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p), u = f*f*(3.0 - 2.0*f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y); }
+void main(){
+  vec2 uv = vUv; float t = uTime;
+  // sky: slow flowing warp, strongest overhead
+  float sky = smoothstep(uSky, uSky + 0.08, uv.y), high = smoothstep(uSky, 1.0, uv.y);
+  float n1 = noise(vec2(uv.x*5.0 + t*0.07, uv.y*2.5 - t*0.04));
+  float n2 = noise(vec2(uv.x*16.0 - t*0.12, uv.y*1.2 + t*0.02));
+  vec2 warp = vec2((n1 - 0.5)*0.016 + (n2 - 0.5)*0.006, (n1 - 0.5)*0.006)*sky*(0.5 + high);
+  // water: ripples that get smaller and slower towards the horizon
+  float water = 1.0 - smoothstep(uHz - 0.02, uHz - 0.004, uv.y);
+  float near = clamp((uHz - uv.y)/uHz, 0.0, 1.0);
+  float dist = 1.0/(near + 0.04);
+  float w1 = noise(vec2(uv.x*14.0*dist, dist*3.0 - t*0.9));
+  float w2 = noise(vec2(uv.x*31.0*dist + t*0.3, dist*7.0 - t*1.4));
+  warp += vec2((w1 - 0.5)*0.006, (w2 - 0.5)*0.004)*near*water;
+  vec4 c = texture2D(map, uv + warp);
+  // aurora shimmer: brighten and dim the green light in slow travelling waves
+  float green = clamp((c.g - max(c.r, c.b))*3.0, 0.0, 1.0);
+  float pulse = noise(vec2(uv.x*3.0 + t*0.25, uv.y*2.0 - t*0.15)) - 0.5;
+  c.rgb += c.rgb*green*sky*pulse*0.7;
+  // glints of aurora light on the water
+  float glint = pow(max(w2, w1), 10.0)*water*near;
+  c.rgb += vec3(0.25, 0.9, 0.55)*glint*0.5 + c.rgb*green*water*(w1 - 0.5)*0.5;
+  gl_FragColor = c;
+}`;
 function curtain(path, n, height, alpha, seed, wave){
   // path(s) -> {x, z, sy}: position along the ground and the screen height its lower edge should appear at
   const rows = 10, pos = [], uv = [], idx = [];
@@ -222,7 +254,10 @@ function buildPhoto(){
   const bgDepth = sy => sy < syH ? Math.max(-Zs, Math.min(-.4*Dn, EZ0 - A/(syH - sy)))
                       : sy <= syM ? -Zs : Math.max(-Zs, Math.min(-.2*Zs, EZ0 - A2/(sy - syV)));
   const {padX:px, padY:py} = PHOTO;
-  scene.add(photoLayer(photoTex['bg.jpg'], bgDepth, -px, 1 + px, -py, 1 + py, 48, 260, 0));
+  const live = new THREE.ShaderMaterial({vertexShader:LIVE_V, fragmentShader:LIVE_F, side:THREE.DoubleSide,
+    uniforms:{map:{value:photoTex['bg.jpg']}, uTime:{value:0},
+      uHz:{value:1 - (PHOTO.horizon + py)/(1 + 2*py)}, uSky:{value:1 - (.6 + py)/(1 + 2*py)}}});
+  scene.add(photoLayer(photoTex['bg.jpg'], bgDepth, -px, 1 + px, -py, 1 + py, 48, 260, 0, live));
   scene.add(photoLayer(photoTex['rail.webp'], () => -Zr, 0, 1, 0, 1, 1, 1, 1));
   scene.add(photoLayer(photoTex['person.webp'], () => 0, 0, 1, 0, 1, 1, 1, 2));
 
@@ -252,6 +287,7 @@ function buildPhoto(){
 
   updaters.push(t => {
     for (const m of auroraMats) m.uniforms.uTime.value = t;
+    live.uniforms.uTime.value = t;
     stars.material.opacity = .7 + .25*Math.sin(t*3.1);
   });
 }
