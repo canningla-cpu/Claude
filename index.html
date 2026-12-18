@@ -4,16 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Head-tracked 3D window</title>
+<meta name="claude:search" content="A head-tracked 3D window: the webcam follows your eyes and redraws a 3D scene from your viewpoint so the screen looks like a window into a deep box. Three scenes: a neon grid room with a glowing knot and crystals, an aquarium with fish, seaweed and bubbles, and deep space with a ringed planet and drifting asteroids. Also known as off-axis projection or fish-tank VR parallax.">
 <style>
-html,body{margin:0;height:100%;touch-action:none;background:#000;overflow:hidden;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:#eee}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:#eee}
 #c{display:block;width:100vw;height:100vh}
-#ui{position:fixed;left:12px;bottom:12px;background:rgba(0,0,0,.65);padding:10px 14px;border-radius:8px;width:280px}
+#top{position:fixed;top:12px;right:12px;display:flex;gap:6px}
+#ui{position:fixed;left:12px;bottom:12px;background:rgba(0,0,0,.7);padding:10px 14px;border-radius:10px;width:min(280px,calc(100vw - 24px))}
 #ui label{display:block;margin-top:8px}
 #ui input[type=range]{width:100%}
-#status{font-variant-numeric:tabular-nums}
+#status{font-variant-numeric:tabular-nums;opacity:.85}
+#sn{font-size:16px;font-weight:700}
 video{position:fixed;right:12px;bottom:12px;width:160px;transform:scaleX(-1);border-radius:6px;opacity:.75}
-button{font:inherit;padding:10px 14px;border-radius:6px;border:0;background:#0d7680;color:#fff;cursor:pointer;margin:4px}
-#start{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.88);text-align:center}
+@media(max-width:600px){video{width:90px;bottom:auto;top:64px}}
+button{font:inherit;padding:10px 14px;border-radius:8px;border:0;background:#0d7680;color:#fff;cursor:pointer;margin:4px;min-height:44px}
+#top button{margin:0;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25)}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.88);text-align:center;z-index:5}
 #start div{max-width:440px;padding:20px}
 #start h1{font-size:28px;margin:0 0 10px}
 #err{color:#ff9a8a}
@@ -23,86 +28,346 @@ button{font:inherit;padding:10px 14px;border-radius:6px;border:0;background:#0d7
 <canvas id="c"></canvas>
 <video id="v" playsinline muted></video>
 
+<div id="top"><button id="next">Next scene</button><button id="tog">Settings</button></div>
+
 <div id="start"><div>
   <h1>Head-tracked 3D window</h1>
-  <p>Uses your webcam to find your eyes and redraws the scene from where your head is, so the screen behaves like a window into a box. Tracking runs locally in the browser; no video is uploaded.</p>
+  <p>Uses your camera to find your eyes and redraws the scene from where your head is, so the screen becomes a window. Three scenes: neon room, aquarium and deep space. Tracking runs on your device; no video is uploaded.</p>
   <p>Laptop: go full screen (press F) and sit about 50 cm away. Phone: hold it upright at arm's length. Close one eye for the strongest effect.</p>
   <button id="go">Start camera</button><button id="mouse" style="background:#444">Use mouse / touch instead</button>
   <p id="err"></p>
 </div></div>
 
 <div id="ui">
+  <div id="sn"></div>
   <div id="status">Not started</div>
   <label>Physical screen width (cm): <span id="wv">30</span>
     <input id="w" type="range" min="5" max="80" step="0.1" value="30"></label>
-  <label>Webcam field of view (°): <span id="fv">60</span>
+  <label>Camera field of view (°): <span id="fv">60</span>
     <input id="f" type="range" min="40" max="90" step="1" value="60"></label>
   <label><input id="showv" type="checkbox" checked> Show camera preview</label>
-  <div style="margin-top:8px;opacity:.7">F = full screen · H = hide panel</div>
+  <div style="margin-top:8px;opacity:.7">Keys: N next scene · F full screen · H hide panel</div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="module">
 {
 const $ = id => document.getElementById(id);
-let screenWcm = Math.min(screen.width, screen.height) < 600 ? 7 : 30, hfov = 60, mode = 'none'; // phones ~7 cm wide upright
+const phone = Math.min(screen.width, screen.height) < 600;
+const EZ0 = phone ? 30 : 55;               // typical viewing distance, cm
+let screenWcm = phone ? 7 : 30, hfov = 60, mode = 'none', sceneIdx = 0;
+let W = 30, H = 20, D = 90;                // window size and box depth in cm; screen plane is z = 0
+const head = {x:0, y:0, z:EZ0}, target = {x:0, y:0, z:EZ0};
 $('w').value = screenWcm; $('wv').textContent = screenWcm;
-let W = 30, H = 20;            // window size in cm (world units = cm, screen plane at z=0)
-const D = 60;                  // depth of the box behind the screen, cm
-const head = {x:0, y:0, z:55}; // smoothed eye position relative to window centre, cm
-const target = {x:0, y:0, z:55};
 
-// ---------- renderer & scene ----------
+const R = Math.random, rr = (a,b) => a + R()*(b-a);
+const V = (x,y,z) => new THREE.Vector3(x,y,z);
+
+// ---------- renderer ----------
 const renderer = new THREE.WebGLRenderer({canvas:$('c'), antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x05070a);
 const cam = new THREE.PerspectiveCamera();
-scene.add(new THREE.AmbientLight(0xffffff, 0.35));
-const sun = new THREE.DirectionalLight(0xffffff, 0.9);
-sun.position.set(20, 40, 60);
-scene.add(sun);
-const room = new THREE.Group(), objs = new THREE.Group();
-scene.add(room, objs);
-const V = (x,y,z) => new THREE.Vector3(x,y,z);
+let updaters = [];
 
-function build(){
-  // map the physical screen width onto this window (assumes full screen or a proportionally sized window)
-  W = screenWcm * innerWidth / screen.width;
-  H = W * innerHeight / innerWidth;
-  room.clear(); objs.clear();
+// soft round glow texture for additive sprites
+const GLOW = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.2,'rgba(255,255,255,.55)');
+  gr.addColorStop(.5,'rgba(255,255,255,.12)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0,0,64,64);
+  return new THREE.CanvasTexture(c);
+})();
+function glow(color, size, opacity = 1){
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW, color, transparent:true, opacity, blending:THREE.AdditiveBlending, depthWrite:false}));
+  s.scale.set(size, size, 1);
+  return s;
+}
 
-  const p = [], n = 10;
-  const seg = (a,b) => p.push(a.x,a.y,a.z,b.x,b.y,b.z);
+// line grid on chosen walls of the box: b=bottom t=top l=left r=right k=back
+function gridBox(color, n, opacity, sides){
+  const p = [], s = (a,b,c,d,e,f) => p.push(a,b,c,d,e,f), w = W/2, h = H/2;
   for (let i = 0; i <= n; i++){
-    const t = i/n, z = -D*t, x = -W/2 + W*t, y = -H/2 + H*t;
-    seg(V(-W/2,-H/2,z),V(W/2,-H/2,z)); seg(V(W/2,-H/2,z),V(W/2,H/2,z));
-    seg(V(W/2,H/2,z),V(-W/2,H/2,z));   seg(V(-W/2,H/2,z),V(-W/2,-H/2,z));
-    seg(V(x,-H/2,0),V(x,-H/2,-D)); seg(V(x,H/2,0),V(x,H/2,-D));
-    seg(V(-W/2,y,0),V(-W/2,y,-D)); seg(V(W/2,y,0),V(W/2,y,-D));
-    seg(V(x,-H/2,-D),V(x,H/2,-D)); seg(V(-W/2,y,-D),V(W/2,y,-D));
+    const t = i/n, z = -D*t, x = -w + W*t, y = -h + H*t;
+    if (sides.includes('b')){ s(-w,-h,z, w,-h,z); s(x,-h,0, x,-h,-D); }
+    if (sides.includes('t')){ s(-w,h,z, w,h,z);   s(x,h,0, x,h,-D); }
+    if (sides.includes('l')){ s(-w,-h,z, -w,h,z); s(-w,y,0, -w,y,-D); }
+    if (sides.includes('r')){ s(w,-h,z, w,h,z);   s(w,y,0, w,y,-D); }
+    if (sides.includes('k')){ s(x,-h,-D, x,h,-D); s(-w,y,-D, w,y,-D); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  room.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({color:0x2fa4b0})));
+  return new THREE.LineSegments(g, new THREE.LineBasicMaterial({color, transparent:true, opacity}));
+}
 
-  // [x frac, y frac, z cm, shape, colour]; positive z floats in front of the glass
-  const items = [
-    [-0.28,-0.22,-48,'box',0xff5a36], [0.24,0.12,-28,'sphere',0xffffff],
-    [0.02,-0.30,-12,'box',0x0d7680],  [-0.16,0.22,-55,'sphere',0xffc145],
-    [0.20,-0.12,8,'sphere',0xff3d7f]
-  ];
-  const s = W * 0.07;
-  for (const [fx,fy,z,k,c] of items){
-    const geo = k === 'box' ? new THREE.BoxGeometry(s,s,s) : new THREE.SphereGeometry(s*0.6, 32, 16);
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color:c, roughness:.4, metalness:.1}));
-    m.position.set(fx*W, fy*H, z);
-    objs.add(m);
-    if (z < 0){
-      const lg = new THREE.BufferGeometry().setFromPoints([V(fx*W,fy*H,z), V(fx*W,-H/2,z)]);
-      objs.add(new THREE.Line(lg, new THREE.LineBasicMaterial({color:0x556677})));
-    }
+// half-width/height of the visible area at depth z, seen from the usual viewing distance
+const halfW = z => W/2 * (EZ0 - z) / EZ0;
+const halfH = z => H/2 * (EZ0 - z) / EZ0;
+
+// ---------- scene 1: neon room ----------
+function buildNeon(){
+  const bg = 0x07020f;
+  scene.background = new THREE.Color(bg);
+  scene.fog = new THREE.Fog(bg, 1, 2);
+  scene.add(gridBox(0xff2bd6, 14, .85, 'b'), gridBox(0x22e6ff, 10, .4, 'tlrk'));
+  scene.add(new THREE.AmbientLight(0xffffff, .25));
+  const p1 = new THREE.PointLight(0xff2bd6, 1.6); p1.position.set(-.3*W, .3*H, -.3*D);
+  const p2 = new THREE.PointLight(0x22e6ff, 1.6); p2.position.set(.3*W, -.2*H, -.7*D);
+  scene.add(p1, p2);
+
+  // chrome torus knot with a neon wireframe skin
+  const kg = new THREE.TorusKnotGeometry(.13*W, .035*W, 180, 20);
+  const knot = new THREE.Mesh(kg, new THREE.MeshStandardMaterial({color:0x1a1a26, metalness:.9, roughness:.25, emissive:0x2a0040}));
+  knot.add(new THREE.Mesh(kg, new THREE.MeshBasicMaterial({color:0x22e6ff, wireframe:true, transparent:true, opacity:.22, blending:THREE.AdditiveBlending, depthWrite:false})));
+  knot.position.set(0, 0, -.5*D);
+  const halo = glow(0xb04dff, W, .45); halo.position.set(0, 0, -.6*D);
+  scene.add(knot, halo);
+
+  // floating crystals with light beams down to the floor
+  const cg = new THREE.OctahedronGeometry(.035*W);
+  const cols = [0xff2bd6, 0x22e6ff, 0xfff04d, 0x7cff6b, 0xb04dff, 0xff6a3d];
+  const crystals = [];
+  for (let i = 0; i < 9; i++){
+    const c = cols[i % cols.length], g = new THREE.Group();
+    const m = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({color:c, emissive:c, emissiveIntensity:.7, metalness:.3, roughness:.2, flatShading:true}));
+    m.scale.y = 1.8;
+    g.add(m, glow(c, .22*W, .8));
+    const x = rr(-.4,.4)*W, y = rr(-.25,.35)*H, z = -rr(.1,.95)*D;
+    g.position.set(x, y, z);
+    const beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(x,-H/2,z), V(x,y,z)]),
+      new THREE.LineBasicMaterial({color:c, transparent:true, opacity:.35}));
+    scene.add(g, beam);
+    crystals.push({g, m, y, ph:R()*6});
   }
+
+  // light orbs that swing out through the glass towards you
+  const og = new THREE.SphereGeometry(.018*W, 16, 12);
+  const orbs = [0xffffff, 0x22e6ff, 0xff2bd6].map((c,i) => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(og, new THREE.MeshBasicMaterial({color:c})), glow(c, .16*W, .95), new THREE.PointLight(c, .7, W*.7));
+    scene.add(g);
+    return {g, ph:i*2.1};
+  });
+
+  updaters.push((t, dt) => {
+    knot.rotation.x += dt*.25; knot.rotation.y += dt*.4;
+    for (const c of crystals){ c.g.position.y = c.y + Math.sin(t*1.3 + c.ph)*.03*H; c.m.rotation.y += dt*1.2; }
+    for (const o of orbs){
+      const a = t*.45 + o.ph;
+      o.g.position.set(Math.cos(a)*.3*W, Math.sin(a*2)*.18*H, -.45*D + Math.sin(a)*(.45*D + .2*W));
+    }
+  });
+}
+
+// ---------- scene 2: aquarium ----------
+function buildAquarium(){
+  const fogC = 0x0a4d66;
+  scene.background = new THREE.Color(0x06303f);
+  scene.fog = new THREE.Fog(fogC, 1, 2);
+  scene.add(new THREE.HemisphereLight(0x9fe8ff, 0x8a6a3a, .9));
+  const sun = new THREE.DirectionalLight(0xffffff, .6); sun.position.set(.2*W, 2*H, .5*D); scene.add(sun);
+
+  // tank: sand floor, walls, bright water surface
+  const plane = (w,h,mat) => new THREE.Mesh(new THREE.PlaneGeometry(w,h), mat);
+  const floor = plane(W, D, new THREE.MeshStandardMaterial({color:0xd9bf86, roughness:1}));
+  floor.rotation.x = -Math.PI/2; floor.position.set(0, -H/2, -D/2);
+  const wm = new THREE.MeshStandardMaterial({color:0x0b5d73, roughness:1, side:THREE.DoubleSide});
+  const back = plane(W, H, wm); back.position.set(0, 0, -D);
+  const lw = plane(D, H, wm); lw.rotation.y = Math.PI/2; lw.position.set(-W/2, 0, -D/2);
+  const rw = plane(D, H, wm); rw.rotation.y = -Math.PI/2; rw.position.set(W/2, 0, -D/2);
+  const top = plane(W, D, new THREE.MeshBasicMaterial({color:0x7fd6e8, side:THREE.DoubleSide}));
+  top.rotation.x = Math.PI/2; top.position.set(0, H/2, -D/2);
+  scene.add(floor, back, lw, rw, top);
+
+  // rocks
+  const rockM = new THREE.MeshStandardMaterial({color:0x6b6158, roughness:1, flatShading:true});
+  const rockG = new THREE.DodecahedronGeometry(1);
+  for (let i = 0; i < 7; i++){
+    const m = new THREE.Mesh(rockG, rockM), s = rr(.03,.08)*W;
+    m.scale.set(s*rr(1,1.8), s*rr(.5,.9), s);
+    m.position.set(rr(-.42,.42)*W, -H/2, -rr(.1,.95)*D);
+    m.rotation.y = R()*6;
+    scene.add(m);
+  }
+
+  // swaying seaweed made of jointed segments
+  const segG = new THREE.CylinderGeometry(.6, 1, 1, 6);
+  const wmats = [0x2f9e44, 0x51c26a, 0x1f7a3a].map(c => new THREE.MeshStandardMaterial({color:c, roughness:.8}));
+  const weeds = [];
+  for (let i = 0; i < 10; i++){
+    const root = new THREE.Group(); root.position.set(rr(-.45,.45)*W, -H/2, -rr(.15,.95)*D); scene.add(root);
+    const segs = 8, sh = rr(.35,.75)*H/segs, r = .012*W, arr = [];
+    let p = root;
+    for (let j = 0; j < segs; j++){
+      const g = new THREE.Group(); g.position.y = j ? sh : 0;
+      const m = new THREE.Mesh(segG, wmats[i % 3]), k = 1 - j/segs*.6;
+      m.scale.set(r*k, sh, r*k); m.position.y = sh/2;
+      g.add(m); p.add(g); arr.push(g); p = g;
+    }
+    weeds.push({arr, ph:R()*6});
+  }
+
+  // sunlight shafts
+  const rayM = new THREE.MeshBasicMaterial({color:0xcff6ff, transparent:true, opacity:.07, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide});
+  const rays = [];
+  for (let i = 0; i < 6; i++){
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(rr(.04,.12)*W, H*1.4), rayM);
+    m.position.set(rr(-.4,.4)*W, 0, -rr(.2,.9)*D);
+    scene.add(m); rays.push({m, ph:R()*6});
+  }
+
+  // fish
+  const sph = new THREE.SphereGeometry(1, 20, 14), cone = new THREE.ConeGeometry(1, 1, 12), eyeG = new THREE.SphereGeometry(1, 8, 6);
+  const eyeM = new THREE.MeshBasicMaterial({color:0x111111});
+  function makeFish(color, s){
+    const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({color, roughness:.45, metalness:.15});
+    const body = new THREE.Mesh(sph, mat); body.scale.set(1.6*s, .85*s, .5*s);
+    const tail = new THREE.Group(); tail.position.x = -1.35*s;
+    const tm = new THREE.Mesh(cone, mat); tm.rotation.z = -Math.PI/2; tm.scale.set(.75*s, s, .12*s); tm.position.x = -.5*s;
+    tail.add(tm);
+    const fin = new THREE.Mesh(cone, mat); fin.scale.set(.35*s, .6*s, .08*s); fin.position.set(-.1*s, .85*s, 0); fin.rotation.z = .5;
+    g.add(body, tail, fin);
+    for (const side of [1, -1]){
+      const e = new THREE.Mesh(eyeG, eyeM); e.scale.setScalar(.13*s); e.position.set(1.05*s, .2*s, .38*s*side); g.add(e);
+    }
+    return {g, tail};
+  }
+  const fishCols = [0xff7a1a, 0xffd23f, 0x2a7fff, 0xff4f9a, 0x34e0c4, 0xffffff];
+  const fishes = [];
+  function addFish(s, z, lim, spd, col, y0, dir){
+    const f = makeFish(col, s);
+    scene.add(f.g);
+    fishes.push(Object.assign(f, {x:rr(-lim,lim), z, lim, spd, dir, y0, ph:R()*6, ang:dir > 0 ? 0 : Math.PI}));
+  }
+  for (let i = 0; i < 12; i++) addFish(rr(.025,.05)*W, -rr(.1,.9)*D, .38*W, rr(.04,.09)*W, fishCols[i % 6], rr(-.3,.35)*H, R() < .5 ? 1 : -1);
+  // a small school that swims in front of the glass
+  for (let i = 0; i < 5; i++) addFish(.016*W, .09*W + rr(-.02,.02)*W, .22*W, .06*W, 0xffd23f, .05*H + rr(-.06,.06)*H, 1);
+
+  // bubbles, a few of them outside the tank
+  const bG = new THREE.SphereGeometry(1, 10, 8);
+  const bM = new THREE.MeshStandardMaterial({color:0xe8fbff, transparent:true, opacity:.5, roughness:.1, metalness:.4, emissive:0x224455});
+  const bubbles = [];
+  for (let i = 0; i < (phone ? 30 : 50); i++){
+    const front = i < 6, m = new THREE.Mesh(bG, bM);
+    m.scale.setScalar(rr(.004,.012)*W);
+    bubbles.push({m, x:(front ? rr(-.2,.2) : rr(-.42,.42))*W, z:front ? rr(.03,.12)*W : -rr(.05,.95)*D, y:rr(-.5,.5)*H, v:rr(.08,.18)*H, ph:R()*6});
+    scene.add(m);
+  }
+
+  updaters.push((t, dt) => {
+    for (const w of weeds) w.arr.forEach((g,i) => {
+      g.rotation.z = Math.sin(t*1.2 + w.ph + i*.5)*.12;
+      g.rotation.x = Math.cos(t*.9 + w.ph + i*.4)*.08;
+    });
+    for (const r of rays) r.m.rotation.z = .25 + Math.sin(t*.3 + r.ph)*.06;
+    for (const f of fishes){
+      f.x += f.dir*f.spd*dt;
+      if (f.x > f.lim) f.dir = -1; else if (f.x < -f.lim) f.dir = 1;
+      f.ang += ((f.dir > 0 ? 0 : Math.PI) - f.ang)*Math.min(1, dt*3);
+      f.g.rotation.y = f.ang;
+      f.g.position.set(f.x, f.y0 + Math.sin(t*.8 + f.ph)*.03*H, f.z);
+      f.tail.rotation.y = Math.sin(t*9 + f.ph)*.45;
+    }
+    for (const b of bubbles){
+      b.y += b.v*dt; if (b.y > H/2) b.y = -H/2;
+      b.m.position.set(b.x + Math.sin(t*2 + b.ph)*.01*W, b.y, b.z);
+    }
+  });
+}
+
+// ---------- scene 3: deep space ----------
+function bandTexture(){
+  const c = document.createElement('canvas'); c.width = 16; c.height = 256;
+  const g = c.getContext('2d'), pal = ['#c98a54','#e8c79a','#a05a32','#f3e0bf','#b77445','#7a3d22','#d9a66f'];
+  for (let y = 0; y < 256;){ const h = rr(3,24); g.fillStyle = pal[Math.floor(R()*pal.length)]; g.fillRect(0, y, 16, h + 1); y += h; }
+  return new THREE.CanvasTexture(c);
+}
+function rockGeometry(){
+  const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++){
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const d = 1 + .25*Math.sin(3.1*x + 1.7)*Math.sin(2.7*y + .4)*Math.sin(3.7*z + 2.2) + .1*Math.sin(7*x + 5*y);
+    p.setXYZ(i, x*d, y*d, z*d);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function buildSpace(){
+  scene.background = new THREE.Color(0x000004);
+  scene.add(new THREE.AmbientLight(0xffffff, .08));
+  const sunPos = V(3*W, 2*H, -6*D);
+  const sl = new THREE.DirectionalLight(0xfff1d6, 1.4); sl.position.copy(sunPos); scene.add(sl);
+  const sun = glow(0xffe2a8, 4*W, 1); sun.position.copy(sunPos); scene.add(sun);
+
+  // nebula haze far away
+  [[0x5a1aa8, -1, .5], [0x1a6aa8, .8, -.3], [0xa81a5a, .2, .9]].forEach(([c, fx, fy]) => {
+    const s = glow(c, 9*W, .35); s.position.set(fx*2*W, fy*2*H, -8*D); scene.add(s);
+  });
+
+  // stars spread so they fill the view at every depth
+  const n = phone ? 1500 : 3000, p = new Float32Array(n*3);
+  for (let i = 0; i < n; i++){
+    const z = -(2*D + R()*25*D), k = (EZ0 - z)/EZ0*1.4;
+    p[i*3] = (R() - .5)*W*k; p[i*3+1] = (R() - .5)*H*k; p[i*3+2] = z;
+  }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({color:0xffffff, size:1.5*renderer.getPixelRatio(), sizeAttenuation:false})));
+
+  // ringed gas giant and its moon
+  const pz = -2.5*D, f = (EZ0 - pz)/EZ0, pr = .9*W;
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(pr, 64, 32), new THREE.MeshStandardMaterial({map:bandTexture(), roughness:1}));
+  planet.position.set(-.22*W*f, -.04*H*f, pz); planet.rotation.z = .35;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(pr*1.35, pr*2.1, 96),
+    new THREE.MeshStandardMaterial({color:0xd8c39a, transparent:true, opacity:.6, side:THREE.DoubleSide, roughness:1}));
+  ring.rotation.x = Math.PI/2 - .3; planet.add(ring);
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(pr*.18, 32, 16), new THREE.MeshStandardMaterial({color:0xb8b2a8, roughness:1}));
+  scene.add(planet, moon);
+
+  // asteroids drifting past, a few in front of the glass
+  const ag = rockGeometry(), am = new THREE.MeshStandardMaterial({color:0x8a8178, roughness:1, flatShading:true});
+  const rocks = [];
+  for (let i = 0; i < (phone ? 18 : 28); i++){
+    const m = new THREE.Mesh(ag, am), s = (i < 5 ? rr(.012,.025) : rr(.01,.05))*W;
+    m.scale.set(s*rr(.7,1.3), s*rr(.7,1.3), s);
+    const z = i < 5 ? rr(.03,.18)*W : -rr(.05,1.6)*D;
+    m.position.set(rr(-1,1)*halfW(z), rr(-.8,.8)*halfH(z), z);
+    m.rotation.set(R()*6, R()*6, 0);
+    rocks.push({m, s, v:(i < 5 ? rr(.02,.04) : rr(.03,.08))*W, spin:V(rr(-1,1), rr(-1,1), 0)});
+    scene.add(m);
+  }
+
+  updaters.push((t, dt) => {
+    planet.rotation.y += dt*.05;
+    const a = t*.12;
+    moon.position.set(planet.position.x + Math.cos(a)*pr*2.8, planet.position.y + Math.sin(a)*pr*.6, pz + Math.sin(a)*pr*2.8);
+    for (const r of rocks){
+      const m = r.m, lim = halfW(m.position.z) + r.s*2;
+      m.position.x += r.v*dt;
+      if (m.position.x > lim) m.position.x = -lim;
+      m.rotation.x += r.spin.x*dt*.5; m.rotation.y += r.spin.y*dt*.5;
+    }
+  });
+}
+
+const SCENES = [
+  {name:'Neon room', build:buildNeon},
+  {name:'Aquarium', build:buildAquarium},
+  {name:'Deep space', build:buildSpace}
+];
+
+function build(){
+  W = screenWcm * innerWidth / screen.width;   // cm per CSS pixel x window width
+  H = W * innerHeight / innerWidth;
+  D = 3*W;
+  scene.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) [].concat(o.material).forEach(m => { if (m.map && m.map !== GLOW) m.map.dispose(); m.dispose(); });
+  });
+  while (scene.children.length) scene.remove(scene.children[0]);
+  scene.fog = null; updaters = [];
+  SCENES[sceneIdx].build();
+  $('sn').textContent = SCENES[sceneIdx].name;
 }
 
 function resize(){ renderer.setSize(innerWidth, innerHeight, false); build(); }
@@ -113,12 +378,13 @@ resize();
 function updateCamera(){
   for (const k of ['x','y','z']) head[k] += (target[k] - head[k]) * 0.35;
   const ex = head.x, ey = head.y, ez = Math.max(head.z, 12);
-  const near = 1, far = 1000, s = near / ez;
+  const near = .5, far = 100*D, s = near / ez;
   cam.position.set(ex, ey, ez);
   cam.rotation.set(0, 0, 0);
   cam.updateMatrixWorld();
   cam.projectionMatrix.makePerspective((-W/2-ex)*s, (W/2-ex)*s, (H/2-ey)*s, (-H/2-ey)*s, near, far);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  if (scene.fog){ scene.fog.near = ez + .15*D; scene.fog.far = ez + 1.35*D; }
 }
 
 // ---------- face tracking ----------
@@ -143,7 +409,7 @@ async function startCamera(){
     mode = 'cam';
     $('start').remove();
   } catch (e) {
-    $('err').textContent = 'Could not start: ' + (e.message || e) + '. Try Chrome or Edge, allow camera access, or use mouse mode.';
+    $('err').textContent = 'Could not start: ' + (e.message || e) + '. Try Chrome, Edge or Safari over https, allow camera access, or use mouse / touch mode.';
   }
 }
 
@@ -154,13 +420,13 @@ function track(){
   const lm = res.faceLandmarks && res.faceLandmarks[0];
   if (!lm){ $('status').textContent = 'No face found'; return; }
   const vw = video.videoWidth, vh = video.videoHeight;
-  const L = lm[468] || lm[33], R = lm[473] || lm[263];   // iris centres (fallback: eye corners)
-  const dpx = Math.hypot((L.x-R.x)*vw, (L.y-R.y)*vh);
-  const f = (vw/2) / Math.tan(hfov * Math.PI / 360);      // focal length in pixels
-  const z = f * 6.3 / dpx;                                  // distance from 6.3 cm average pupil spacing
-  const cx = ((L.x+R.x)/2 - 0.5) * vw, cy = ((L.y+R.y)/2 - 0.5) * vh;
-  target.x = -cx * z / f;                                   // mirror: your right is screen right
-  target.y = -cy * z / f + (screenWcm * screen.height / screen.width) / 2 + 1; // webcam sits just above the screen
+  const L = lm[468] || lm[33], Rt = lm[473] || lm[263];  // iris centres (fallback: eye corners)
+  const dpx = Math.hypot((L.x-Rt.x)*vw, (L.y-Rt.y)*vh);
+  const f = (vw/2) / Math.tan(hfov * Math.PI / 360);     // focal length in pixels
+  const z = f * 6.3 / dpx;                                 // distance from 6.3 cm average pupil spacing
+  const cx = ((L.x+Rt.x)/2 - 0.5) * vw, cy = ((L.y+Rt.y)/2 - 0.5) * vh;
+  target.x = -cx * z / f;                                  // mirror: your right is screen right
+  target.y = -cy * z / f + (screenWcm * screen.height / screen.width) / 2 + 1; // camera sits just above the screen
   target.z = z;
   $('status').textContent = `Eye position: x ${target.x.toFixed(0)} · y ${target.y.toFixed(0)} · distance ${z.toFixed(0)} cm`;
 }
@@ -169,31 +435,39 @@ function track(){
 function useMouse(){
   mode = 'mouse';
   $('start').remove();
-  $('status').textContent = 'Mouse / touch mode: move the pointer or drag a finger to move your "head"';
+  $('status').textContent = 'Mouse / touch mode: move the pointer or drag a finger';
   addEventListener('pointermove', e => {
     target.x = (e.clientX/innerWidth - 0.5) * W * 1.6;
     target.y = -(e.clientY/innerHeight - 0.5) * H * 1.6;
-    target.z = 55;
+    target.z = EZ0;
   });
 }
 
 // ---------- controls ----------
+const nextScene = () => { sceneIdx = (sceneIdx + 1) % SCENES.length; build(); };
+const togglePanel = () => { const u = $('ui'); u.style.display = u.style.display === 'none' ? '' : 'none'; };
 $('go').onclick = startCamera;
 $('mouse').onclick = useMouse;
+$('next').onclick = nextScene;
+$('tog').onclick = togglePanel;
 $('w').oninput = e => { screenWcm = +e.target.value; $('wv').textContent = screenWcm; build(); };
 $('f').oninput = e => { hfov = +e.target.value; $('fv').textContent = hfov; };
 $('showv').onchange = e => { video.style.display = e.target.checked ? '' : 'none'; };
 addEventListener('keydown', e => {
-  if (e.key === 'h' || e.key === 'H'){ const u = $('ui'); u.style.display = u.style.display === 'none' ? '' : 'none'; }
-  if (e.key === 'f' || e.key === 'F'){ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(()=>{}); }
+  const k = e.key.toLowerCase();
+  if (k === 'h') togglePanel();
+  if (k === 'n') nextScene();
+  if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
 });
 
 // ---------- loop ----------
+const clock = new THREE.Clock();
 function loop(){
   requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
   if (mode === 'cam') track();
+  for (const u of updaters) u(t, dt);
   updateCamera();
-  objs.children.forEach((o,i) => { if (o.isMesh){ o.rotation.y += 0.004*(i%3+1); o.rotation.x += 0.002; } });
   renderer.render(scene, cam);
 }
 loop();
