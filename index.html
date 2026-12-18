@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Head-tracked 3D window</title>
+<style>
+html,body{margin:0;height:100%;touch-action:none;background:#000;overflow:hidden;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:#eee}
+#c{display:block;width:100vw;height:100vh}
+#ui{position:fixed;left:12px;bottom:12px;background:rgba(0,0,0,.65);padding:10px 14px;border-radius:8px;width:280px}
+#ui label{display:block;margin-top:8px}
+#ui input[type=range]{width:100%}
+#status{font-variant-numeric:tabular-nums}
+video{position:fixed;right:12px;bottom:12px;width:160px;transform:scaleX(-1);border-radius:6px;opacity:.75}
+button{font:inherit;padding:10px 14px;border-radius:6px;border:0;background:#0d7680;color:#fff;cursor:pointer;margin:4px}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.88);text-align:center}
+#start div{max-width:440px;padding:20px}
+#start h1{font-size:28px;margin:0 0 10px}
+#err{color:#ff9a8a}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video id="v" playsinline muted></video>
+
+<div id="start"><div>
+  <h1>Head-tracked 3D window</h1>
+  <p>Uses your webcam to find your eyes and redraws the scene from where your head is, so the screen behaves like a window into a box. Tracking runs locally in the browser; no video is uploaded.</p>
+  <p>Laptop: go full screen (press F) and sit about 50 cm away. Phone: hold it upright at arm's length. Close one eye for the strongest effect.</p>
+  <button id="go">Start camera</button><button id="mouse" style="background:#444">Use mouse / touch instead</button>
+  <p id="err"></p>
+</div></div>
+
+<div id="ui">
+  <div id="status">Not started</div>
+  <label>Physical screen width (cm): <span id="wv">30</span>
+    <input id="w" type="range" min="5" max="80" step="0.1" value="30"></label>
+  <label>Webcam field of view (°): <span id="fv">60</span>
+    <input id="f" type="range" min="40" max="90" step="1" value="60"></label>
+  <label><input id="showv" type="checkbox" checked> Show camera preview</label>
+  <div style="margin-top:8px;opacity:.7">F = full screen · H = hide panel</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+let screenWcm = Math.min(screen.width, screen.height) < 600 ? 7 : 30, hfov = 60, mode = 'none'; // phones ~7 cm wide upright
+$('w').value = screenWcm; $('wv').textContent = screenWcm;
+let W = 30, H = 20;            // window size in cm (world units = cm, screen plane at z=0)
+const D = 60;                  // depth of the box behind the screen, cm
+const head = {x:0, y:0, z:55}; // smoothed eye position relative to window centre, cm
+const target = {x:0, y:0, z:55};
+
+// ---------- renderer & scene ----------
+const renderer = new THREE.WebGLRenderer({canvas:$('c'), antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070a);
+const cam = new THREE.PerspectiveCamera();
+scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+sun.position.set(20, 40, 60);
+scene.add(sun);
+const room = new THREE.Group(), objs = new THREE.Group();
+scene.add(room, objs);
+const V = (x,y,z) => new THREE.Vector3(x,y,z);
+
+function build(){
+  // map the physical screen width onto this window (assumes full screen or a proportionally sized window)
+  W = screenWcm * innerWidth / screen.width;
+  H = W * innerHeight / innerWidth;
+  room.clear(); objs.clear();
+
+  const p = [], n = 10;
+  const seg = (a,b) => p.push(a.x,a.y,a.z,b.x,b.y,b.z);
+  for (let i = 0; i <= n; i++){
+    const t = i/n, z = -D*t, x = -W/2 + W*t, y = -H/2 + H*t;
+    seg(V(-W/2,-H/2,z),V(W/2,-H/2,z)); seg(V(W/2,-H/2,z),V(W/2,H/2,z));
+    seg(V(W/2,H/2,z),V(-W/2,H/2,z));   seg(V(-W/2,H/2,z),V(-W/2,-H/2,z));
+    seg(V(x,-H/2,0),V(x,-H/2,-D)); seg(V(x,H/2,0),V(x,H/2,-D));
+    seg(V(-W/2,y,0),V(-W/2,y,-D)); seg(V(W/2,y,0),V(W/2,y,-D));
+    seg(V(x,-H/2,-D),V(x,H/2,-D)); seg(V(-W/2,y,-D),V(W/2,y,-D));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  room.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({color:0x2fa4b0})));
+
+  // [x frac, y frac, z cm, shape, colour]; positive z floats in front of the glass
+  const items = [
+    [-0.28,-0.22,-48,'box',0xff5a36], [0.24,0.12,-28,'sphere',0xffffff],
+    [0.02,-0.30,-12,'box',0x0d7680],  [-0.16,0.22,-55,'sphere',0xffc145],
+    [0.20,-0.12,8,'sphere',0xff3d7f]
+  ];
+  const s = W * 0.07;
+  for (const [fx,fy,z,k,c] of items){
+    const geo = k === 'box' ? new THREE.BoxGeometry(s,s,s) : new THREE.SphereGeometry(s*0.6, 32, 16);
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color:c, roughness:.4, metalness:.1}));
+    m.position.set(fx*W, fy*H, z);
+    objs.add(m);
+    if (z < 0){
+      const lg = new THREE.BufferGeometry().setFromPoints([V(fx*W,fy*H,z), V(fx*W,-H/2,z)]);
+      objs.add(new THREE.Line(lg, new THREE.LineBasicMaterial({color:0x556677})));
+    }
+  }
+}
+
+function resize(){ renderer.setSize(innerWidth, innerHeight, false); build(); }
+addEventListener('resize', resize);
+resize();
+
+// ---------- off-axis projection: the window is a fixed rectangle, the eye moves ----------
+function updateCamera(){
+  for (const k of ['x','y','z']) head[k] += (target[k] - head[k]) * 0.35;
+  const ex = head.x, ey = head.y, ez = Math.max(head.z, 12);
+  const near = 1, far = 1000, s = near / ez;
+  cam.position.set(ex, ey, ez);
+  cam.rotation.set(0, 0, 0);
+  cam.updateMatrixWorld();
+  cam.projectionMatrix.makePerspective((-W/2-ex)*s, (W/2-ex)*s, (H/2-ey)*s, (-H/2-ey)*s, near, far);
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+}
+
+// ---------- face tracking ----------
+const video = $('v');
+let landmarker = null, lastT = -1;
+
+async function startCamera(){
+  $('err').textContent = 'Starting camera and loading face tracker…';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}}});
+    video.srcObject = stream;
+    await video.play();
+    const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const vision = await import(base + '/+esm');
+    const files = await vision.FilesetResolver.forVisionTasks(base + '/wasm');
+    const opts = d => ({
+      baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate:d},
+      runningMode:'VIDEO', numFaces:1
+    });
+    try { landmarker = await vision.FaceLandmarker.createFromOptions(files, opts('GPU')); }
+    catch { landmarker = await vision.FaceLandmarker.createFromOptions(files, opts('CPU')); }
+    mode = 'cam';
+    $('start').remove();
+  } catch (e) {
+    $('err').textContent = 'Could not start: ' + (e.message || e) + '. Try Chrome or Edge, allow camera access, or use mouse mode.';
+  }
+}
+
+function track(){
+  if (!landmarker || video.readyState < 2 || video.currentTime === lastT) return;
+  lastT = video.currentTime;
+  const res = landmarker.detectForVideo(video, performance.now());
+  const lm = res.faceLandmarks && res.faceLandmarks[0];
+  if (!lm){ $('status').textContent = 'No face found'; return; }
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const L = lm[468] || lm[33], R = lm[473] || lm[263];   // iris centres (fallback: eye corners)
+  const dpx = Math.hypot((L.x-R.x)*vw, (L.y-R.y)*vh);
+  const f = (vw/2) / Math.tan(hfov * Math.PI / 360);      // focal length in pixels
+  const z = f * 6.3 / dpx;                                  // distance from 6.3 cm average pupil spacing
+  const cx = ((L.x+R.x)/2 - 0.5) * vw, cy = ((L.y+R.y)/2 - 0.5) * vh;
+  target.x = -cx * z / f;                                   // mirror: your right is screen right
+  target.y = -cy * z / f + (screenWcm * screen.height / screen.width) / 2 + 1; // webcam sits just above the screen
+  target.z = z;
+  $('status').textContent = `Eye position: x ${target.x.toFixed(0)} · y ${target.y.toFixed(0)} · distance ${z.toFixed(0)} cm`;
+}
+
+// ---------- mouse / touch fallback ----------
+function useMouse(){
+  mode = 'mouse';
+  $('start').remove();
+  $('status').textContent = 'Mouse / touch mode: move the pointer or drag a finger to move your "head"';
+  addEventListener('pointermove', e => {
+    target.x = (e.clientX/innerWidth - 0.5) * W * 1.6;
+    target.y = -(e.clientY/innerHeight - 0.5) * H * 1.6;
+    target.z = 55;
+  });
+}
+
+// ---------- controls ----------
+$('go').onclick = startCamera;
+$('mouse').onclick = useMouse;
+$('w').oninput = e => { screenWcm = +e.target.value; $('wv').textContent = screenWcm; build(); };
+$('f').oninput = e => { hfov = +e.target.value; $('fv').textContent = hfov; };
+$('showv').onchange = e => { video.style.display = e.target.checked ? '' : 'none'; };
+addEventListener('keydown', e => {
+  if (e.key === 'h' || e.key === 'H'){ const u = $('ui'); u.style.display = u.style.display === 'none' ? '' : 'none'; }
+  if (e.key === 'f' || e.key === 'F'){ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(()=>{}); }
+});
+
+// ---------- loop ----------
+function loop(){
+  requestAnimationFrame(loop);
+  if (mode === 'cam') track();
+  updateCamera();
+  objs.children.forEach((o,i) => { if (o.isMesh){ o.rotation.y += 0.004*(i%3+1); o.rotation.x += 0.002; } });
+  renderer.render(scene, cam);
+}
+loop();
+}
+</script>
+</body>
+</html>
