@@ -2329,6 +2329,7 @@ function renderHome() {
   const d = activeDog(); paintChip();
   const h = new Date().getHours(), wx = store.get('wx', null);
   $('hHello').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (wx && Date.now() - wx.at < 3 * 3600000 ? ` · ${Math.round(wx.now)}°` : '');
+  if (!d) $('hLog').hidden = true;
   for (const id of ['qlog', 'hNext', 'hLast', 'hWeek', 'chal', 'hAlert', 'hFc']) $(id).hidden = !d;
   if (!d) {
     $('hName').textContent = 'Welcome to Pawlez-vous'; $('hAv').innerHTML = ''; $('hAv').hidden = true; $('hHero').classList.remove('photo'); $('hHero').style.backgroundImage = '';
@@ -2345,6 +2346,7 @@ function renderHome() {
   $('hName').textContent = d.name;
   const hm = homeMsg(d); $('hSay').textContent = hm.t; $('hKind').textContent = hm.k; $('hKind').dataset.r = hm.r ? hm.r.id : '';
   const today = c.log.filter(x => x.t >= day0(Date.now()));
+  renderTodayLog(d, today);
   $('qlog').innerHTML = QLOG.map(([k, l]) => { const n = today.filter(x => x.k === k).length; return `<button type="button" data-log="${k}" class="${n ? 'on' : ''}"><i>${icon(k)}${n ? `<em>${n}</em>` : ''}</i><span>${l}</span></button>`; }).join('');
   // one alert at a time, most useful first
   const al = seasonNote(d), m = lowMeds(c), fd = foodDays(c);
@@ -2409,7 +2411,7 @@ $('qlog').addEventListener('click', e => {
   if (qlLong) { qlLong = false; return; }
   if (e.target.closest('em')) return openDayLog(b.dataset.log);
   const c = careOf(d), entry = { id: uidGen(), t: Date.now(), k: b.dataset.log };
-  c.log.push(entry); c.totals[entry.k] = (c.totals[entry.k] || 0) + 1; saveCare(d); homeMsg.away = ''; renderHome();
+  c.log.push(entry); c.totals[entry.k] = (c.totals[entry.k] || 0) + 1; saveCare(d); homeMsg.away = ''; renderHome(); renderToday();
   b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
   toast(lines(d).log[entry.k], () => openLog(entry.id), entry.k === 'walk' || entry.k === 'potty' || entry.k === 'meal' ? 'Add details' : 'Edit');
   checkMilestones(d, 1500);
@@ -2457,7 +2459,7 @@ function renderJournal() {
     if (e.k === 'thought') {
       const r = e.r, im = S.sessionImg[r.id] || safeImg(r.img);
       html += `<button class="jthought" data-r="${esc(r.id)}">${im ? `<img src="${esc(im)}" alt="">` : ''}<div><p class="vq">“${esc(r.translation || '')}”</p><span>${esc(r.state_label || '')} · ${time}${r.feedback && r.feedback.rating ? ` · you said ${esc(RATE_TXT[r.feedback.rating])}` : ''}</span></div></button>`;
-    } else html += `<div class="jrow j-${e.k}"${e.doc ? ` data-doc="${esc(e.doc)}"` : ''}${e.go ? ` data-go="${e.go}"` : ''}${e.logid ? ` data-logid="${esc(e.logid)}"` : ''}><i>${icon(e.ic)}</i><div><b>${esc(e.text)}</b><span>${esc(e.sub)}${time ? ` · ${time}` : ''}</span></div>${e.img ? `<img src="${esc(safeImg(e.img))}" alt="">` : e.route ? routeSVG(e.route, 64, 44) : ''}</div>`;
+    } else html += `<div class="jrow j-${e.k}"${e.doc ? ` data-doc="${esc(e.doc)}"` : ''}${e.go ? ` data-go="${e.go}"` : ''}${e.logid ? ` data-logid="${esc(e.logid)}"` : ''}><i>${icon(e.ic)}</i><div><b>${esc(e.text)}</b><span>${esc(e.sub)}${time ? ` · ${time}` : ''}</span></div>${e.img ? `<img src="${esc(safeImg(e.img))}" alt="">` : e.route ? routeSVG(e.route, 64, 44) : ''}${e.logid ? `<button type="button" class="hlx" data-logdel="${esc(e.logid)}" aria-label="Remove">×</button>` : ''}</div>`;
   }
   $('jList').innerHTML = html || `<div class="jempty"><b>A blank page</b><p class="muted">Either nothing's happened, or nobody wrote it down. Log a walk, tick off some care or film ${esc(d.name)}.</p></div>`;
   $('jMore').hidden = list.length <= jShown;
@@ -3415,11 +3417,7 @@ $('lgSave').addEventListener('click', () => {
   else if (isNew) toast(lines(d).log[x.k]);
   checkMilestones(d, 1500);
 });
-$('lgDel').addEventListener('click', () => {
-  const d = activeDog(), c = careOf(d), i = c.log.findIndex(e => uidOf(e) === logEd.id); if (i < 0) return closeSheets();
-  const [x] = c.log.splice(i, 1); c.totals[x.k] = Math.max(0, (c.totals[x.k] || 1) - 1); saveCare(d); closeSheets(); renderHome(); renderToday(); if (curView === 'journal') renderJournal();
-  toast(`${LOGNAME[x.k]} removed.`, () => { c.log.push(x); c.totals[x.k]++; saveCare(d); renderHome(); renderToday(); if (curView === 'journal') renderJournal(); }, 'Undo');
-});
+$('lgDel').addEventListener('click', () => { closeSheets(); removeLog(logEd.id); });
 // Long-press a quick-log button to log with details; tap the count to see and edit today's entries.
 let qlT = null, qlLong = false;
 $('qlog').addEventListener('pointerdown', e => { const b = e.target.closest('[data-log]'); if (!b) return; qlLong = false; qlT = setTimeout(() => { qlLong = true; openLog(null, b.dataset.log); }, 500); });
@@ -3434,15 +3432,34 @@ function openDayLog(k) {
 }
 $('dlAdd').addEventListener('click', () => openLog(null, $('dlAdd').dataset.k));
 
+function renderTodayLog(d, today) {
+  const xs = [...today].sort((a, b) => b.t - a.t), box = $('hLog'); box.hidden = !xs.length; if (!xs.length) return;
+  const shown = box.dataset.all ? xs : xs.slice(0, 4);
+  box.innerHTML = `<div class="hlhead"><h3>Logged today</h3><span class="small muted">Tap to edit</span></div>` + shown.map(x => `<div class="hlrow"><button type="button" class="hlmain" data-logid="${esc(uidOf(x))}" aria-label="Edit ${LOGNAME[x.k]} at ${new Date(x.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}"><i>${icon(x.k)}</i><span><b>${LOGNAME[x.k]}${x.k === 'potty' && x.poo ? ': poo' : ''}</b><small>${new Date(x.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${logSummary(x) ? ' · ' + esc(logSummary(x)) : ''}</small></span>${x.route ? routeSVG(x.route, 48, 32) : ''}</button><button type="button" class="hlx" data-logdel="${esc(uidOf(x))}" aria-label="Remove ${LOGNAME[x.k]}">×</button></div>`).join('') + (xs.length > 4 ? `<button type="button" class="pill hlmore" data-hlmore>${box.dataset.all ? 'Show less' : `Show all ${xs.length}`}</button>` : '');
+}
+function removeLog(id) {
+  const d = activeDog(), c = careOf(d), i = c.log.findIndex(e => uidOf(e) === id); if (i < 0) return;
+  const [x] = c.log.splice(i, 1); c.totals[x.k] = Math.max(0, (c.totals[x.k] || 1) - 1); saveCare(d); renderHome(); renderToday(); if (curView === 'journal') renderJournal();
+  toast(`${LOGNAME[x.k]} removed.`, () => { c.log.push(x); c.totals[x.k]++; saveCare(d); renderHome(); renderToday(); if (curView === 'journal') renderJournal(); }, 'Undo');
+}
+document.addEventListener('click', e => {
+  const del = e.target.closest('[data-logdel]'); if (del) { e.stopPropagation(); return removeLog(del.dataset.logdel); }
+  if (e.target.closest('[data-hlmore]')) { const b = $('hLog'); b.dataset.all ? delete b.dataset.all : (b.dataset.all = '1'); renderHome(); }
+}, true);
+
 /* ---------- Live walk: timer, distance, route ---------- */
 const W = { on: false, paused: false, t0: 0, pausedMs: 0, pauseAt: 0, route: [], km: 0, watch: null, timer: null, lock: null, map: null, line: null, dot: null, potties: [] };
-let leafletP = null;
-function loadLeaflet() {
-  return leafletP || (leafletP = new Promise((res, rej) => {
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
-    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = () => res(window.L); s.onerror = () => { leafletP = null; rej(new Error('map')); }; document.head.appendChild(s);
+let mapP = null;
+function loadMap() {
+  return mapP || (mapP = new Promise((res, rej) => {
+    if (window.maplibregl) return res(window.maplibregl);
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'maplibre-gl.css'; document.head.appendChild(css);
+    const s = document.createElement('script'); s.src = 'maplibre-gl.js?v=471'; s.onload = () => window.maplibregl ? res(window.maplibregl) : rej(new Error('map')); s.onerror = () => { mapP = null; rej(new Error('map')); }; document.head.appendChild(s);
   }));
 }
+const mapStyle = () => `https://tiles.openfreemap.org/styles/${matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'positron'}`;
+const asLine = r => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.map(p => [p[1], p[0]]) } });
+function mapFallback() { if (W.map) { try { W.map.remove(); } catch {} W.map = null; } $('wkMap').innerHTML = `<div class="wkfallback" id="wkTrace">${routeSVG(W.route, 340, 260)}</div>`; }
 function wPaint() {
   const ms = W.on ? (W.paused ? W.pauseAt : Date.now()) - W.t0 - W.pausedMs : 0, s = Math.floor(ms / 1000);
   $('wkTime').textContent = `${Math.floor(s / 3600) ? Math.floor(s / 3600) + ':' : ''}${String(Math.floor(s / 60) % 60).padStart(Math.floor(s / 3600) ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -3457,26 +3474,35 @@ async function startWalk() {
   $('wkGps').textContent = 'Finding you…';
   try { W.lock = await navigator.wakeLock.request('screen'); } catch {}
   W.timer = setInterval(wPaint, 1000); wPaint();
-  loadLeaflet().then(L => {
-    if (!W.on) return; if (W.map) { W.map.remove(); W.map = null; }
-    W.map = L.map('wkMap', { zoomControl: false, attributionControl: true }).setView([53.35, -6.26], 16);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors © CARTO' }).addTo(W.map);
-    W.line = L.polyline([], { color: '#e2457a', weight: 6, opacity: .9, lineCap: 'round' }).addTo(W.map);
-    W.dot = L.circleMarker([0, 0], { radius: 8, color: '#fff', weight: 3, fillColor: '#e2457a', fillOpacity: 1 });
-    if (W.route.length) { W.line.setLatLngs(W.route); W.map.setView(W.route[W.route.length - 1], 17); }
-  }).catch(() => { $('wkMap').innerHTML = '<div class="wkfallback" id="wkTrace"></div>'; });
+  $('wkMap').innerHTML = ''; W.ready = false;
+  loadMap().then(ML => {
+    if (!W.on) return; if (W.map) { try { W.map.remove(); } catch {} }
+    const m = W.map = new ML.Map({ container: 'wkMap', style: mapStyle(), center: [-6.26, 53.35], zoom: 15.5, attributionControl: false, pitchWithRotate: false, dragRotate: false });
+    m.addControl(new ML.AttributionControl({ compact: false }), 'bottom-right');
+    const el = document.createElement('div'); el.className = 'wkdot'; W.dot = new ML.Marker({ element: el });
+    let ok = false; m.on('load', () => {
+      ok = true; W.ready = true;
+      m.addSource('walk', { type: 'geojson', data: asLine(W.route) });
+      m.addLayer({ id: 'walk-casing', type: 'line', source: 'walk', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9 } });
+      m.addLayer({ id: 'walk', type: 'line', source: 'walk', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#e2457a', 'line-width': 5 } });
+      const last = W.route[W.route.length - 1]; if (last) { W.dot.setLngLat([last[1], last[0]]).addTo(m); m.jumpTo({ center: [last[1], last[0]], zoom: 16.5 }); }
+    });
+    m.on('error', () => { if (!ok) mapFallback(); });
+    setTimeout(() => { if (W.on && !ok) mapFallback(); }, 12000);
+  }).catch(mapFallback);
   W.watch = navigator.geolocation.watchPosition(p => {
     if (!W.on) return; const acc = p.coords.accuracy; $('wkGps').textContent = acc <= 20 ? 'GPS good' : acc <= 50 ? 'GPS okay' : 'Weak GPS';
     if (W.paused || acc > 50) return;
+    if (!W.route.length && W.map && W.ready) { W.dot.setLngLat([p.coords.longitude, p.coords.latitude]).addTo(W.map); W.map.jumpTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 16.5 }); }
     const pt = [p.coords.latitude, p.coords.longitude], last = W.route[W.route.length - 1];
     if (last) { const dk = hav(last, pt); if (dk < 0.004) return; if (dk > 0.5) return; W.km += dk; }
     W.route.push(pt);
-    if (W.map && W.line) { W.line.addLatLng(pt); W.dot.setLatLng(pt).addTo(W.map); W.map.panTo(pt); } else if ($('wkTrace')) $('wkTrace').innerHTML = routeSVG(W.route, 340, 260);
+    if (W.map && W.ready) { W.map.getSource('walk').setData(asLine(W.route)); W.dot.setLngLat([pt[1], pt[0]]).addTo(W.map); W.route.length === 1 ? W.map.jumpTo({ center: [pt[1], pt[0]], zoom: 16.5 }) : W.map.easeTo({ center: [pt[1], pt[0]], duration: 800 }); } else if ($('wkTrace')) $('wkTrace').innerHTML = routeSVG(W.route, 340, 260);
     wPaint();
   }, er => { $('wkGps').textContent = er.code === 1 ? 'Location blocked' : 'No GPS yet'; if (er.code === 1) toast('Location is blocked for this site. Allow it in Settings > Safari > Location, or log the walk by hand.'); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
 }
 function stopWalk(save) {
-  const d = activeDog(); clearInterval(W.timer); if (W.watch != null) navigator.geolocation.clearWatch(W.watch); W.watch = null;
+  const d = activeDog(); clearInterval(W.timer); if (W.map) { try { W.map.remove(); } catch {} W.map = null; } if (W.watch != null) navigator.geolocation.clearWatch(W.watch); W.watch = null;
   try { W.lock && W.lock.release(); } catch {} W.lock = null;
   const ms = (W.paused ? W.pauseAt : Date.now()) - W.t0 - W.pausedMs; W.on = false;
   $('walkView').hidden = true; document.body.style.overflow = '';
