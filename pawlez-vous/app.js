@@ -927,19 +927,17 @@ function celebrate(a, b, r) {
 
 /* ---------- Feedback: "Was I right?" ---------- */
 let currentRec = null;
-function canReread(rec) { return !!((lastMedia && lastMedia.recId === rec.id) || S.sessionImg[rec.id] || safeImg(rec.img)); }
 function feedbackForm(box, rec) {
   const d = activeDog() || {}; const P = pron(d); const fb = rec.feedback || {};
   const felt = new Set(fb.felt || []);
-  const rr = canReread(rec);
   box.innerHTML = `<h3>Did I get ${esc(d.name || P.obj)} right?</h3>
 <div class="rate">${RATES.map(([k, l]) => `<button type="button" data-r="${k}" class="${fb.rating === k ? 'on' : ''}" aria-pressed="${fb.rating === k}">${l}</button>`).join('')}</div>
 <div class="fbmore">
 <label class="field"><span class="small muted" style="font-weight:700">What was really going on? Optional</span><textarea maxlength="500" placeholder="e.g. The postman had just been. ${esc(P.Subj)} always squints in the sun."></textarea></label>
 <div class="small muted" style="font-weight:700;margin-top:10px">How do you think ${P.subj} was feeling? Optional</div>
 <div class="fbemos">${EMO_WORDS.map(e => `<button type="button" data-e="${e}" aria-pressed="${felt.has(e)}">${cap(e)}</button>`).join('')}</div>
-<div class="fbrow"><button type="button" class="btn dark" data-act="save">Save</button>${rr ? '<button type="button" class="btn" data-act="reread">Save and re-read</button>' : ''}</div>
-<p class="small muted" style="margin:8px 0 0">${rr ? 'Re-read checks your view against the clip and the research, and tells you whether the evidence supports it.' : 'No photo was saved with this reading, so it can\'t be re-read, but your view still shapes future readings.'}</p>
+<div class="fbrow"><button type="button" class="btn dark" data-act="save">Save</button></div>
+<p class="small muted" style="margin:8px 0 0">Your view is saved with this reading. Future readings weigh it against what they see and the research, so it sharpens ${esc(d.name || P.pos)}${d.name ? '\'s' : ''} profile over time without being taken as fact.</p>
 </div>${rec.ownerCheck && rec.ownerCheck.verdict ? `<div class="care" style="margin-top:12px;color:var(--ink);background:var(--soft)"><b>Your view: ${esc(rec.ownerCheck.verdict)}.</b> ${esc(rec.ownerCheck.why || '')}</div>` : ''}<p class="small fbdone" style="margin:10px 0 0;font-weight:700" ${fb.at ? '' : 'hidden'}>${fb.at ? `Saved${fb.rating ? `: you said ${RATE_TXT[fb.rating]}` : ''}. You can change it.` : ''}</p>`;
   box.querySelector('textarea').value = fb.note || '';
   let rating = fb.rating || '';
@@ -957,29 +955,12 @@ function feedbackForm(box, rec) {
       const fbNew = { rating, note, felt: [...felt], at: Date.now() };
       const res = await saveFeedback(rec, fbNew);
       done.hidden = false; done.textContent = res; ab.textContent = 'Saved ✓';
-      if (ab.dataset.act === 'reread') { closeSheets(); rereadRecord(rec, fbNew); }
-      else toast('Saved');
+      toast('Saved');
     } catch (err) {
       done.hidden = false; done.textContent = 'Something went wrong saving that' + (err && err.message ? `: ${err.message}` : '') + '. Please try again.';
       ab.textContent = label;
     } finally { setTimeout(() => { btns.forEach(b => { b.disabled = false; }); if (ab.textContent === 'Saved ✓') ab.textContent = label; }, 1500); }
   };
-}
-async function rereadRecord(rec, fb) {
-  if (busy) { toast('Hang on, I\'m still working on the last one.'); return; }
-  showTab(false); window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (lastMedia && lastMedia.recId === rec.id) {
-    const lm = lastMedia;
-    return fullReading(async () => lm.media, async () => lm.audio, lm.kind, { owner: fb, recId: rec.id });
-  }
-  const src = S.sessionImg[rec.id] || safeImg(rec.img);
-  if (!src) { toast('No photo was saved with this reading, so it can\'t be re-read.'); return; }
-  let blob;
-  try {
-    if (src.startsWith('data:')) { const bin = atob(src.split(',')[1]); const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); blob = new Blob([arr], { type: 'image/jpeg' }); }
-    else blob = await withTimeout(fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }), 15000, 'x');
-  } catch { toast('Couldn\'t load the saved photo for this reading. Try again in a moment.'); return; }
-  return fullReading(async () => ({ frames: [{ t: 0, blob, thumb: src }], duration: 0 }), async () => null, 'image', { owner: fb, recId: rec.id, prior: rec });
 }
 async function saveFeedback(rec, fb) {
   const d = activeDog(); if (!d) return '';
@@ -1013,13 +994,14 @@ function knownBlock(d) {
     if (p.calibration && p.calibration.length) out.push(`- How to read ${P.obj} differently from a typical dog: ${p.calibration.join('; ')}.`);
   }
   if (d.ownerView) out.push(`- Owner's view of ${P.pos} personality (0-100, 50 = typical dog): ${TRAITS.map(t => `${t.n.toLowerCase()} ${d.ownerView[t.k] ?? 50}`).join(', ')}.`);
+  const hasView = f => !!(f && (f.rating || f.note || (f.felt || []).length));
   const rated = S.readings.filter(r => r.feedback && r.feedback.rating);
   if (rated.length) {
     const spot = rated.slice(0, 10).filter(r => r.feedback.rating === 'spot').length;
     out.push(`- The owner fully agreed with ${spot} of the last ${Math.min(10, rated.length)} rated readings.`);
-    const lessons = rated.filter(r => r.feedback.rating !== 'spot' || r.feedback.note || (r.feedback.felt || []).length).slice(0, 8);
-    if (lessons.length) out.push('- The owner\'s views on earlier readings, newest first. Treat these as HYPOTHESES, not facts: factual context about what happened is usually reliable, but their interpretations of feelings must be weighed against the evidence. A view repeated across several readings is stronger than a one-off:\n' + lessons.map(r => `  * ${new Date(r.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${r.situation ? `, ${SITS[r.situation] || r.situation}` : ''}: app read "${r.state_label}"; owner said ${RATE_TXT[r.feedback.rating]}${r.feedback.note ? ` - "${r.feedback.note}"` : ''}${(r.feedback.felt || []).length ? `; ${P.subj} actually felt ${r.feedback.felt.join(', ')}` : ''}`).join('\n'));
   }
+  const lessons = S.readings.filter(r => hasView(r.feedback) && (r.feedback.rating !== 'spot' || r.feedback.note || (r.feedback.felt || []).length)).slice(0, 8);
+  if (lessons.length) out.push('- The owner\'s views on earlier readings, newest first. Treat these as HYPOTHESES, not facts: factual context about what happened is usually reliable, but their interpretations of feelings must be weighed against the evidence. A view repeated across several readings is stronger than a one-off:\n' + lessons.map(r => `  * ${new Date(r.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${r.situation ? `, ${SITS[r.situation] || r.situation}` : ''}: app read "${r.state_label}"; owner ${r.feedback.rating ? `said ${RATE_TXT[r.feedback.rating]}` : 'gave no rating'}${r.feedback.note ? ` - "${r.feedback.note}"` : ''}${(r.feedback.felt || []).length ? `; owner thinks ${P.subj} felt ${r.feedback.felt.join(', ')}` : ''}`).join('\n'));
   if (!out.length) return '';
   return `\nWHAT WE ALREADY KNOW ABOUT ${(d.name || 'THIS DOG').toUpperCase()}
 Use this as ${P.pos} individual baseline, but the current clip's evidence and the research still decide: if the clip contradicts the profile or the owner's earlier views, trust the clip and say so in "mixed_signals".
@@ -1206,7 +1188,7 @@ function renderMoments() {
   const list = S.readings;
   $('momCount').textContent = list.length;
   $('moments').innerHTML = list.slice(0, momShown).map(r => { const img = S.sessionImg[r.id] || safeImg(r.img); const fb = r.feedback;
-    return `<div class="mom">${img ? `<img src="${esc(img)}" alt="">` : '<img alt="">'}<div><span class="small muted">${esc(new Date(r.t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}${r.situation && SITS[r.situation] ? ` · ${esc(SITS[r.situation])}` : ''}</span><p>“${esc(r.translation)}”</p><div class="row"><span class="tag2">${esc(r.state_label || '')}</span>${fb ? `<span class="tag2 ${fb.rating}">You: ${esc(RATE_TXT[fb.rating])}</span>` : ''}<button type="button" class="pill" data-fb="${esc(r.id)}" style="min-height:32px">${fb ? 'Edit rating' : 'Was I right?'}</button></div></div></div>`; }).join('') || `<div class="locked">Every reading lands here. Film ${esc((activeDog() || {}).name || 'your dog')} to start.</div>`;
+    return `<div class="mom">${img ? `<img src="${esc(img)}" alt="">` : '<img alt="">'}<div><span class="small muted">${esc(new Date(r.t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}${r.situation && SITS[r.situation] ? ` · ${esc(SITS[r.situation])}` : ''}</span><p>“${esc(r.translation)}”</p><div class="row"><span class="tag2">${esc(r.state_label || '')}</span>${fb && fb.rating ? `<span class="tag2 ${fb.rating}">You: ${esc(RATE_TXT[fb.rating])}</span>` : fb ? '<span class="tag2">You added a note</span>' : ''}<button type="button" class="pill" data-fb="${esc(r.id)}" style="min-height:32px">${fb ? 'Edit your view' : 'Was I right?'}</button></div></div></div>`; }).join('') || `<div class="locked">Every reading lands here. Film ${esc((activeDog() || {}).name || 'your dog')} to start.</div>`;
   $('momMore').hidden = list.length <= momShown;
 }
 $('moments').addEventListener('click', e => { const b = e.target.closest('[data-fb]'); if (!b) return; const r = S.readings.find(x => x.id === b.dataset.fb); if (r) openFeedbackSheet(r); });
