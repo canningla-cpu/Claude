@@ -1238,21 +1238,41 @@ async function gate() {
       if (ACCESS_HASHES.includes(h)) { store.set('access', h); store.set('accessCode', code); $('gate').hidden = true; document.body.style.overflow = ''; res(true); }
       else { fails++; $('gateMsg').textContent = 'That code isn\'t right.'; if (fails >= 5) { lockUntil = Date.now() + 30000; fails = 0; } }
     };
-    $('gateGo').addEventListener('click', go);
-    $('gateCode').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    const done = () => { $('gate').hidden = true; document.body.style.overflow = ''; res(true); };
+    const trySetup = async text => {
+      const r = await applySetup(text);
+      if (r === 'ok' && store.get('access', '') && ACCESS_HASHES.includes(store.get('access', ''))) { done(); return true; }
+      if (r) { $('gateMsg').textContent = 'That setup link looks incomplete. Ask for a new one.'; return true; }
+      return false;
+    };
+    $('gatePaste').addEventListener('click', async () => {
+      let t = '';
+      try { t = await navigator.clipboard.readText(); } catch { $('gateMsg').textContent = 'Couldn\'t read the clipboard. Paste the link into the box above instead.'; return; }
+      if (!(await trySetup(t))) $('gateMsg').textContent = 'No setup link found. Copy the link you were sent, then tap Paste setup again.';
+    });
+    $('gateGo').addEventListener('click', async () => { if (!(await trySetup($('gateCode').value))) go(); });
+    $('gateCode').addEventListener('keydown', async e => { if (e.key === 'Enter' && !(await trySetup($('gateCode').value))) go(); });
   });
 }
 
 /* ---------- Tester links: #k=<key>&c=<code> set everything up in one tap ---------- */
-async function applyTesterLink() {
-  if (inClaude || !location.hash || location.hash.indexOf('k=') < 0) return;
-  const p = new URLSearchParams(location.hash.slice(1)), k = (p.get('k') || '').trim(), c = (p.get('c') || '').trim().toLowerCase();
-  history.replaceState(null, '', location.pathname + location.search);
-  if (!/^sk-ant-[\w-]{20,}$/.test(k)) { toast('That setup link looks incomplete. Ask for a new one.'); return; }
+// Takes a tester link (or just its #k=…&c=… part); returns 'ok', 'bad' or '' (not a setup link).
+async function applySetup(text) {
+  const t = String(text || ''), i = t.indexOf('k=sk-ant');
+  if (i < 0) return '';
+  const p = new URLSearchParams(t.slice(i).split(/\s/)[0]), k = (p.get('k') || '').trim(), c = (p.get('c') || '').trim().toLowerCase();
+  if (!/^sk-ant-[\w-]{20,}$/.test(k)) return 'bad';
   const fresh = store.get('apikey', '') !== k;
   store.set('apikey', k); renderKey();
   if (c && window.crypto && crypto.subtle) { const h = await sha256(c); if (ACCESS_HASHES.includes(h)) { store.set('access', h); store.set('accessCode', c); } }
   if (fresh) setTimeout(() => toast('You\'re all set. Film your dog to start.'), 400);
+  return 'ok';
+}
+async function applyTesterLink() {
+  if (inClaude || !location.hash || location.hash.indexOf('k=') < 0) return;
+  const h = location.hash;
+  history.replaceState(null, '', location.pathname + location.search);
+  if ((await applySetup(h)) !== 'ok') toast('That setup link looks incomplete. Ask for a new one.');
 }
 
 /* ---------- Add to Home Screen (iPhone) ---------- */
@@ -1264,8 +1284,8 @@ const a2hsOK = !inClaude && !isStandalone;
 function setupHash() { const k = store.get('apikey', ''), c = store.get('accessCode', ''); return k ? '#k=' + encodeURIComponent(k) + (c ? '&c=' + encodeURIComponent(c) : '') : ''; }
 function openA2hs() {
   const hsh = setupHash();
-  if (hsh) history.replaceState(null, '', location.pathname + location.search + hsh);
-  $('a2hsNote').textContent = hsh ? 'Your Home Screen app starts with your setup, so there\'s nothing to type. Your dogs and diary from Safari don\'t carry over: iPhone keeps them separate.' : 'Your dogs and diary in Safari don\'t carry over to the Home Screen app: iPhone keeps them separate.';
+  if (hsh) { history.replaceState(null, '', location.pathname + location.search + hsh); try { navigator.clipboard.writeText(location.origin + location.pathname + hsh).catch(() => {}); } catch {} }
+  $('a2hsNote').textContent = hsh ? 'Your Home Screen app should start already set up. If it asks for a code, tap Paste setup there: I\'ve copied your setup for you. Your dogs and diary from Safari don\'t carry over: iPhone keeps them separate.' : 'Your dogs and diary in Safari don\'t carry over to the Home Screen app: iPhone keeps them separate.';
   openSheetById('a2hsSheet');
 }
 function closeA2hs() { if (location.hash) history.replaceState(null, '', location.pathname + location.search); closeSheets(); }
