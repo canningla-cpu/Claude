@@ -1567,6 +1567,15 @@ async function shareReading() {
   const b = $('shareBtn'); b.disabled = true;
   try {
     const blob = await makeShareCard(); const name = `${(dogName() || 'my-dog').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-pawlez-vous.png`;
+    if (inClaude) {
+      // In Claude, saving a file opens the share sheet on iPhone and a download elsewhere
+      const dl = await claudeUse('downloads').catch(() => null);
+      if (dl) {
+        try { await dl.save({ filename: name, data: blob }); return; }
+        catch (e) { if (e && (e.code === 'declined' || e.code === 'rate_limited')) return; }
+      }
+      const url = URL.createObjectURL(blob); $('shareImg').src = url; $('shareDl').hidden = true; $('shareView').hidden = false; return;
+    }
     const file = new File([blob], name, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: 'Pawlez-vous' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
