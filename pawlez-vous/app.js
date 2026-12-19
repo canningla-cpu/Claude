@@ -1293,6 +1293,7 @@ const L = { on: false, paused: false, stream: null, ac: null, proc: null, buf: n
 const LIVE_ENABLED = false;
 const liveOK = LIVE_ENABLED && !inClaude && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 $('liveBtn').hidden = !liveOK;
+$('liveModelBox').hidden = !LIVE_ENABLED;
 if (liveOK) { $('filmBtn').classList.add('alt'); $('filmBtn').setAttribute('aria-label', 'Record a clip'); $('filmTxt').hidden = true; }
 const setStatus = (t, thinking) => { $('lStatusTxt').textContent = t; $('lStatus').classList.toggle('think', !!thinking); };
 function liveMsg(text, btn) { $('lMsgTxt').textContent = text; $('lMsgBtn').hidden = !btn; $('lMsg').classList.toggle('on', !!text); }
