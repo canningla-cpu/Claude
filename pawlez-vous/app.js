@@ -1754,7 +1754,7 @@ async function applySetup(text) {
   // A link carrying the owner's key is itself the owner's approval, so it unlocks the app even without the code.
   if (c && window.crypto && crypto.subtle) { const h = await sha256(c); if (ACCESS_HASHES.includes(h)) store.set('accessCode', c); }
   store.set('access', ACCESS_HASHES[0]);
-  if (fresh) setTimeout(() => toast('You\'re all set. Film your dog to start.'), 400);
+  if (fresh) setTimeout(() => toast(`You're all set. Film ${dogName() || 'your dog'} to start.`), 400);
   return 'ok';
 }
 async function applyTesterLink() {
@@ -2089,10 +2089,42 @@ async function voiceFont() {
   if (!brandIcon) { try { brandIcon = await loadImg('icon-512.png'); } catch {} } try { await Promise.all([document.fonts.load('700 64px "Bricolage Grotesque"'), document.fonts.load('600 30px "Bricolage Grotesque"')]); } catch {} }
 const VF = (w, px) => `${w} ${px}px "Bricolage Grotesque", -apple-system, system-ui, sans-serif`;
 const UF = (w, px) => `${w} ${px}px -apple-system, "SF Pro Display", system-ui, sans-serif`;
+// A consistent 'house grade' for shared photos: auto-exposure, filmic contrast with lifted blacks,
+// a little warmth and colour, a soft vignette and fine grain (which also hides soft video frames).
+function gradePhoto(g, x, y, w, h) {
+  x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+  let img; try { img = g.getImageData(x, y, w, h); } catch { return; }
+  const p = img.data, hist = new Uint32Array(256);
+  for (let i = 0; i < p.length; i += 16) hist[(p[i] * 77 + p[i + 1] * 150 + p[i + 2] * 29) >> 8]++;
+  const tot = hist.reduce((s, v) => s + v, 0); let acc = 0, lo = 0, hi = 255;
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc <= tot * 0.01) lo = i; if (acc <= tot * 0.995) hi = i; }
+  hi = Math.max(hi, lo + 60);
+  let mid = 0; acc = 0; for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= tot / 2) { mid = i; break; } }
+  const midN = Math.min(0.9, Math.max(0.1, (mid - lo) / (hi - lo))), gamma = Math.log(0.46) / Math.log(midN);
+  const lut = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++) {
+    let t = Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
+    t = Math.pow(t, Math.min(1.6, Math.max(0.55, gamma)));          // auto exposure
+    t = t + 0.16 * t * (1 - t) * (2 * t - 1) * -1 + 0.1 * (t - 0.5) * (1 - Math.abs(2 * t - 1)); // gentle S-curve
+    t = 0.045 + t * 0.94;                                              // lifted, filmic blacks
+    lut[v] = Math.round(t * 255);
+  }
+  const cx = w / 2, cy = h / 2, rr = cx * cx + cy * cy;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = (j * w + i) * 4; let r = lut[p[k]], gg = lut[p[k + 1]], b = lut[p[k + 2]];
+    const l = 0.299 * r + 0.587 * gg + 0.114 * b;
+    r = l + (r - l) * 1.1; gg = l + (gg - l) * 1.1; b = l + (b - l) * 1.1;           // a touch more colour
+    r *= 1.035; b *= 0.955;                                                       // warm
+    const dx = i - cx, dy = j - cy, vig = 1 - 0.22 * Math.pow((dx * dx + dy * dy) / rr, 1.4); // soft vignette
+    const n = (Math.random() - 0.5) * 7;                                          // fine grain
+    p[k] = r * vig + n; p[k + 1] = gg * vig + n; p[k + 2] = b * vig + n;
+  }
+  g.putImageData(img, x, y);
+}
 async function drawHero(g, d, x, y, w, h, src) {
   const pal = palOf(d);
   const bg = g.createLinearGradient(x, y, x + w, y + h); bg.addColorStop(0, pal.stage[0]); bg.addColorStop(1, pal.stage[1]); g.fillStyle = bg; g.fillRect(x, y, w, h);
-  if (src) { try { const im = await loadImg(src); const sc = Math.max(w / im.width, h / im.height); g.drawImage(im, x + (w - im.width * sc) / 2, y + (h - im.height * sc) / 2, im.width * sc, im.height * sc); return true; } catch {} }
+  if (src) { try { const im = await loadImg(src); const sc = Math.max(w / im.width, h / im.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, x + (w - im.width * sc) / 2, y + (h - im.height * sc) / 2, im.width * sc, im.height * sc); gradePhoto(g, x, y, w, h); return true; } catch {} }
   const art = Breeds.dogSVG(Breeds.artFor(d.breeds || []), pal).replace(/<text class="zz"[^>]*>z<\/text>/g, '').replace(/<path class="flat"[^>]*\/>/, '');
   try { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 250" width="780" height="750">${art}</svg>`)); const s = Math.min(w, h) * 0.8; g.drawImage(im, x + (w - s) / 2, y + (h - s * 0.96) / 2 - h * 0.08, s, s * 0.96); } catch {}
   return false;
@@ -2234,14 +2266,6 @@ function seasonNote(d) {
   }
   return null;
 }
-async function refreshWeather(force) {
-  const geo = store.get('geo', null); if (!geo || inClaude) return;
-  const wx = store.get('wx', null); if (!force && wx && Date.now() - wx.at < 3600000) return;
-  try {
-    const r = await withTimeout(fetch(`https://api.open-meteo.com/v1/forecast?latitude=${geo.lat}&longitude=${geo.lon}&current=temperature_2m&daily=temperature_2m_max&timezone=auto&forecast_days=1`), 8000, 'weather');
-    const j = await r.json(); store.set('wx', { at: Date.now(), now: j.current.temperature_2m, max: j.daily.temperature_2m_max[0] }); renderHome();
-  } catch {}
-}
 async function dailyLine(d) {
   if (!d || dailyLine.busy || (d.daily && d.daily.day === ymd(Date.now()))) return;
   if (!inClaude && !store.get('apiKey', '') && !(window.PAWLEZ_SERVER)) return;
@@ -2297,7 +2321,7 @@ function renderHome() {
   const d = activeDog(); paintChip();
   const h = new Date().getHours(), wx = store.get('wx', null);
   $('hHello').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (wx && Date.now() - wx.at < 3 * 3600000 ? ` · ${Math.round(wx.now)}°` : '');
-  for (const id of ['qlog', 'hNext', 'hLast', 'hWeek', 'chal', 'hAlert', 'hWx']) $(id).hidden = !d;
+  for (const id of ['qlog', 'hNext', 'hLast', 'hWeek', 'chal', 'hAlert', 'hFc']) $(id).hidden = !d;
   if (!d) {
     $('hName').textContent = 'Welcome to Pawlez-vous'; $('hAv').innerHTML = ''; $('hAv').hidden = true; $('hHero').classList.remove('photo'); $('hHero').style.backgroundImage = '';
     $('hSay').textContent = 'Add your dog to start. I\'ll learn their voice, their routine and what they\'re really thinking.';
@@ -2345,7 +2369,7 @@ function renderHome() {
   $('hWeekT').textContent = `${d.name}'s week`;
   $('hRecapStats').innerHTML = [[wk.thoughts, wk.thoughts === 1 ? 'thought' : 'thoughts'], [wk.walks, wk.walks === 1 ? 'walk' : 'walks'], [wk.top || '–', 'top mood']].map(([v, l]) => `<div><b>${esc(String(v))}</b><span>${l}</span></div>`).join('');
   $('hRecapShare').hidden = !(wk.thoughts || wk.walks);
-  $('hWx').hidden = inClaude || !navigator.geolocation || !!store.get('geo', null) || !!store.get('wxNo', false);
+  renderForecast();
 }
 function weekStats(d) {
   const c = careOf(d), s = day0(Date.now()) - 6 * DAY;
@@ -2387,11 +2411,6 @@ $('hStart').addEventListener('click', () => openEditor(null));
 let pokeT = null;
 $('hAv').addEventListener('pointerdown', () => { pokeT = setTimeout(() => { pokeT = null; const d = activeDog(); if (!d) return; const q = lines(d).quips; const line = q[Math.floor(Math.random() * q.length)]; $('hSay').textContent = line; $('hAv').classList.remove('wig'); void $('hAv').offsetWidth; $('hAv').classList.add('wig'); }, 450); });
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('hAv').addEventListener(ev, () => { clearTimeout(pokeT); });
-$('hWxOn').addEventListener('click', () => {
-  navigator.geolocation.getCurrentPosition(p => { store.set('geo', { lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 }); renderHome(); refreshWeather(true); },
-    () => toast('Location is off for this site, so weather tips can\'t work. You can allow it in Settings > Safari > Location.'), { timeout: 10000, maximumAge: 3600000 });
-});
-$('hWxNo').addEventListener('click', () => { store.set('wxNo', true); renderHome(); });
 
 /* ---------- Journal: everything that happened ---------- */
 let jFilter = 'all', jShown = 40;
@@ -3042,7 +3061,7 @@ $('fsMode').addEventListener('click', e => { const b = e.target.closest('[data-m
 document.addEventListener('click', e => { const b = e.target.closest('[data-foodcheck]'); if (b) openFoodCheck(b.dataset.foodcheck); });
 function fsBusy(t) { $('fsOut').innerHTML = `<div class="fsbusy"><i></i>${esc(t)}</div>`; }
 let zxP = null;
-function loadZx() { return zxP || (zxP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'zxing.min.js?v=202612191747'; s.onload = () => res(window.ZXDecode); s.onerror = () => { zxP = null; rej(new Error('Barcode reader didn\'t load.')); }; document.head.appendChild(s); })); }
+function loadZx() { return zxP || (zxP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'zxing.min.js?v=202612191751'; s.onload = () => res(window.ZXDecode); s.onerror = () => { zxP = null; rej(new Error('Barcode reader didn\'t load.')); }; document.head.appendChild(s); })); }
 async function readBarcode(file) {
   if ('BarcodeDetector' in window) {
     try { const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] }); const bmp = await createImageBitmap(file); const r = await det.detect(bmp); if (r[0]) return r[0].rawValue; } catch {}
@@ -3189,6 +3208,115 @@ document.addEventListener('click', e => {
   toast(`${g} g a day it is.${c.food.bagKg ? '' : ' Add the bag size and I\'ll tell you when it runs out.'}`, c.food.bagKg ? null : () => { showTab('care'); setPane('needs'); $('cFood').click(); }, 'Add it');
 });
 function fsSave(d, x) { const c = careOf(d); c.checks = c.checks || []; c.checks.push({ t: Date.now(), ...x }); c.checks = c.checks.slice(-100); saveCare(d); }
+
+/* ---------- Walk forecast: hour by hour, rated for this dog ---------- */
+const WMO = c => c === 0 ? ['Clear', 'sun'] : c <= 2 ? ['Partly cloudy', 'part'] : c === 3 ? ['Cloudy', 'cloud'] : c <= 48 ? ['Fog', 'fog'] : c <= 57 ? ['Drizzle', 'rain'] : c <= 67 ? ['Rain', 'rain'] : c <= 77 ? ['Snow', 'snow'] : c <= 82 ? ['Showers', 'rain'] : c <= 86 ? ['Snow showers', 'snow'] : ['Thunderstorm', 'storm'];
+const WXI = {
+  sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
+  part: '<path d="M8 4.5v1.5M3.5 9H5M4.8 5.8l1 1M11.2 5.8l-1 1"/><path d="M5.6 11.5A3.4 3.4 0 1 1 11.6 8"/><path d="M8.5 19h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8.5 19z"/>',
+  cloud: '<path d="M7 19h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 19z"/>',
+  fog: '<path d="M4 9h16M3 13h18M5 17h14"/>',
+  rain: '<path d="M7 15h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 15z"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/>',
+  snow: '<path d="M7 14h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 14z"/><path d="M8 18h.01M12 19h.01M16 18h.01M10 21h.01M14 21h.01" stroke-width="3"/>',
+  storm: '<path d="M7 14h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 14z"/><path d="M12.5 14l-2 3.5h3l-2 3.5"/>',
+  moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>'
+};
+const wxIcon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WXI[k] || WXI.cloud}</svg>`;
+const COLD_SENSITIVE = ['chihuahua', 'whippet', 'greyhound', 'lurcher', 'frenchie', 'pug', 'boston', 'dachshund', 'yorkie', 'maltese', 'pom', 'basenji', 'vizsla', 'weimaraner', 'dalmatian', 'boxer', 'staffy', 'bullterrier', 'doberman', 'jrt'];
+// Thresholds are the app's caution settings, stricter for flat-faced breeds (higher heatstroke risk in UK vet records) and for small or short-coated dogs in the cold.
+function wxLimits(d) {
+  const n = needsOf(d), brachy = n.brachy, coldy = (d.breeds || []).some(b => COLD_SENSITIVE.includes(b)) || n.size === 'toy';
+  return { warm: brachy ? 19 : 23, hot: brachy ? 22 : 27, cool: coldy ? 4 : -2, cold: coldy ? -2 : -8, brachy, coldy };
+}
+function rateHour(d, h) {
+  const L = wxLimits(d), t = h.feels != null ? h.feels : h.temp, [lab, ic] = WMO(h.code); let s = 3; const why = [];
+  if (h.code >= 95) { s = 0; why.push('thunderstorm'); }
+  if (t >= L.hot) { s = 0; why.push(`${Math.round(t)}°: too hot${L.brachy ? ' for a flat-faced dog' : ''}`); } else if (t >= L.warm) { s = Math.min(s, 1); why.push(`${Math.round(t)}°: warm, keep it short and shady`); }
+  if (t <= L.cold) { s = Math.min(s, 0); why.push(`${Math.round(t)}°: very cold`); } else if (t <= L.cool) { s = Math.min(s, 1); why.push(`${Math.round(t)}°: chilly${L.coldy ? ', coat on' : ''}`); }
+  if (h.pp >= 70 || h.rain >= 1.5) { s = Math.min(s, 1); why.push('likely rain'); } else if (h.pp >= 40) { s = Math.min(s, 2); why.push('chance of showers'); }
+  if (h.wind >= 45) { s = Math.min(s, 1); why.push('very windy'); } else if (h.wind >= 30) { s = Math.min(s, 2); why.push('windy'); }
+  if (!h.day) { s = Math.min(s, 2); why.push('dark: wear something reflective'); }
+  if (h.uv >= 6 && t >= 20) why.push('pavements may be hot: test with your hand');
+  return { s, why, lab, ic: !h.day && ic === 'sun' ? 'moon' : ic, t: Math.round(h.temp) };
+}
+async function refreshWeather(force) {
+  const geo = store.get('geo', null); if (!geo) return;
+  const old = store.get('wx2', null); if (!force && old && Date.now() - old.at < 3600000 && old.lat === geo.lat) return;
+  try {
+    const r = await withTimeout(fetch(`https://api.open-meteo.com/v1/forecast?latitude=${geo.lat}&longitude=${geo.lon}&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,uv_index,is_day&daily=sunrise,sunset,temperature_2m_max&timezone=auto&forecast_days=2`), 9000, 'weather');
+    const j = await r.json(); if (!j.hourly) throw new Error('no forecast');
+    const H = j.hourly, hours = H.time.map((tm, i) => ({ t: new Date(tm).getTime(), temp: H.temperature_2m[i], feels: H.apparent_temperature[i], pp: H.precipitation_probability[i] || 0, rain: H.precipitation[i] || 0, code: H.weather_code[i], wind: H.wind_speed_10m[i] || 0, uv: H.uv_index[i] || 0, day: !!H.is_day[i] }));
+    store.set('wx2', { at: Date.now(), lat: geo.lat, hours, sunset: j.daily.sunset.map(x => new Date(x).getTime()), sunrise: j.daily.sunrise.map(x => new Date(x).getTime()) });
+    const now = hours.find(h => h.t >= Date.now() - 3600000) || hours[0];
+    store.set('wx', { at: Date.now(), now: now.temp, max: Math.max(...hours.filter(h => h.t < day0(Date.now()) + DAY).map(h => h.temp)) });
+    if (curView === 'home') renderHome();
+  } catch { if (force) toast('Couldn\'t get the forecast just now. Try again in a bit.'); }
+}
+function bestWindow(d, hours, from, to) {
+  const rs = hours.filter(h => h.t >= from && h.t < to && new Date(h.t).getHours() >= 6 && new Date(h.t).getHours() <= 21).map(h => ({ h, r: rateHour(d, h) }));
+  if (!rs.length) return null;
+  const top = Math.max(...rs.map(x => x.r.s)); let best = null, cur = null;
+  for (const x of rs) { if (x.r.s === top) { cur = cur ? { ...cur, end: x.h.t } : { start: x.h.t, end: x.h.t, s: top, temp: x.r.t, lab: x.r.lab }; if (!best || cur.end - cur.start > best.end - best.start) best = cur; } else cur = null; }
+  return best;
+}
+const hh = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
+Object.assign(LINES.sass, { wx: w => `Best walk: ${w}. I'll be by the door.`, wxBad: 'It\'s grim out there all day. Short loo trips only. I\'m not negotiating.' });
+Object.assign(LINES.posh, { wx: w => `I shall promenade ${w}. Do be ready.`, wxBad: 'Frightful weather. Brief outings only, I think.' });
+Object.assign(LINES.drama, { wx: w => `${w} is THE moment for a walk. Don't you dare miss it!`, wxBad: 'The weather is a TRAGEDY today. Quick ones only!' });
+Object.assign(LINES.sweet, { wx: w => `${w} looks lovely for a walk together.`, wxBad: 'Not a nice day out. Short walks and cuddles, maybe?' });
+Object.assign(LINES.goof, { wx: w => `${w}! Walk o'clock! Bring treats!`, wxBad: 'Bad weather. Indoor zoomies it is!' });
+Object.assign(LINES.chill, { wx: w => `${w} looks nice for a stroll. No rush.`, wxBad: 'Rough out there. Quick trips, then nap.' });
+let fcDay = 0;
+function renderForecast() {
+  const d = activeDog(), el = $('hFc'); if (!d) { el.hidden = true; return; }
+  const geo = store.get('geo', null), wx = store.get('wx2', null);
+  el.hidden = false;
+  if (!geo) {
+    el.innerHTML = `<div class="head"><h3 style="margin:0">Walk forecast</h3></div><p class="small muted" style="margin:6px 0 12px">The best times to get out today, rated for ${esc(d.name)}: heat, cold, rain, wind and daylight.</p>
+<div class="row2">${!inClaude && navigator.geolocation ? '<button class="btn dark" id="fcGeo">Use my location</button>' : ''}<button class="btn${inClaude || !navigator.geolocation ? ' dark' : ''}" id="fcTownBtn">Enter a town</button></div>
+<div class="fctown" id="fcTownRow" hidden><input id="fcTown" type="text" placeholder="e.g. Dublin" autocomplete="off"><button class="btn" id="fcTownGo">Find</button></div>
+<p class="small muted" style="margin:10px 0 0">Forecasts from Open-Meteo. Only a rounded location is sent.</p>`;
+    return;
+  }
+  if (!wx || !wx.hours) { el.innerHTML = `<div class="head"><h3 style="margin:0">Walk forecast</h3></div><div class="fsbusy"><i></i>Getting the forecast…</div>`; refreshWeather(); return; }
+  const L = lines(d), now = Date.now(), t0 = day0(now);
+  const strip = wx.hours.filter(h => h.t >= now - 3600000).slice(0, 12).map(h => ({ h, r: rateHour(d, h) }));
+  const cur = strip[0];
+  const from = fcDay ? t0 + DAY : now - 3600000, to = fcDay ? t0 + 2 * DAY : t0 + DAY;
+  const bw = bestWindow(d, wx.hours, from, to), dayHours = wx.hours.filter(h => h.t >= from && h.t < to).map(h => rateHour(d, h));
+  const allBad = dayHours.length && dayHours.every(r => r.s <= 1);
+  const win = bw ? `${fcDay ? 'tomorrow ' : ''}${bw.start === bw.end ? 'around ' + hh(bw.start) : `${hh(bw.start)}–${hh(bw.end + 3600000)}`}` : '';
+  const line = allBad ? L.wxBad : bw ? L.wx(win) : (fcDay ? 'No forecast for tomorrow yet.' : 'The day\'s nearly done. Check tomorrow.');
+  const ss = (wx.sunset || [])[fcDay];
+  const notes = [...new Set(dayHours.filter(r => r.s <= 1).flatMap(r => r.why).map(w => w.replace(/^-?\d+°: /, '')))].slice(0, 3);
+  const SC = ['Avoid', 'Not great', 'Good', 'Great'];
+  el.innerHTML = `<div class="head"><h3 style="margin:0">Walk forecast</h3><div class="seg2 mini" id="fcSeg"><button data-fd="0" aria-pressed="${!fcDay}">Today</button><button data-fd="1" aria-pressed="${!!fcDay}">Tomorrow</button></div></div>
+${cur ? `<div class="fcnow"><i>${wxIcon(cur.r.ic)}</i><div><b>${cur.r.t}°</b><span>${esc(cur.r.lab)}${cur.h.feels != null && Math.round(cur.h.feels) !== cur.r.t ? `, feels ${Math.round(cur.h.feels)}°` : ''} · ${esc(SC[cur.r.s].toLowerCase())} for a walk now</span></div></div>` : ''}
+<p class="fcline">${esc(line)}</p>
+<div class="fcstrip">${strip.map(({ h, r }) => `<div class="s${r.s}" title="${esc(SC[r.s])}${r.why.length ? ': ' + esc(r.why.join(', ')) : ''}"><span>${new Date(h.t).getHours() === new Date(now).getHours() ? 'Now' : esc(hh(h.t))}</span>${wxIcon(r.ic)}<b>${r.t}°</b><em>${h.pp >= 20 ? h.pp + '%' : ''}</em><u></u></div>`).join('')}</div>
+<div class="fckey"><span class="s3">Great</span><span class="s2">Good</span><span class="s1">Not great</span><span class="s0">Avoid</span></div>
+${notes.length ? `<ul class="fcnotes">${notes.map(n => `<li>${esc(cap(n))}</li>`).join('')}</ul>` : ''}
+<p class="small muted" style="margin:8px 0 0">${ss ? `Sunset ${hh(ss)}. ` : ''}${wxLimits(d).brachy ? `Heat limits are stricter for flat-faced dogs, who are at higher risk of heatstroke. ` : ''}Forecast: Open-Meteo. <button class="linkbtn" id="fcChange">Change location</button></p>`;
+}
+document.addEventListener('click', async e => {
+  if (e.target.closest('#fcGeo')) {
+    navigator.geolocation.getCurrentPosition(p => { store.set('geo', { lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 }); renderForecast(); refreshWeather(true); },
+      () => { toast('Location is off for this site. You can enter a town instead.'); $('fcTownRow').hidden = false; }, { timeout: 10000, maximumAge: 3600000 });
+    return;
+  }
+  if (e.target.closest('#fcTownBtn')) { $('fcTownRow').hidden = false; $('fcTown').focus(); return; }
+  if (e.target.closest('#fcTownGo')) {
+    const q = $('fcTown').value.trim(); if (!q) return;
+    try {
+      const r = await withTimeout(fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=en&format=json`), 9000, 'town');
+      const j = await r.json(), p = j.results && j.results[0]; if (!p) { toast(`Couldn't find "${q}". Try a nearby town.`); return; }
+      store.set('geo', { lat: Math.round(p.latitude * 100) / 100, lon: Math.round(p.longitude * 100) / 100, place: p.name }); renderForecast(); refreshWeather(true);
+    } catch { toast(inClaude ? 'The forecast can\'t be reached from inside Claude. Open Pawlez-vous in Safari for walk weather.' : 'Couldn\'t look that up just now.'); }
+    return;
+  }
+  if (e.target.closest('#fcChange')) { store.set('geo', null); store.set('wx2', null); store.set('wx', null); renderForecast(); return; }
+  const s = e.target.closest('[data-fd]'); if (s) { fcDay = +s.dataset.fd; renderForecast(); }
+});
 
 /* ---------- Start ---------- */
 renderVoices();

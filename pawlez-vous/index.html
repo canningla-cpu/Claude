@@ -392,11 +392,11 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
   <div class="qlog" id="qlog" aria-label="Log something"></div>
   <div class="card today" id="hToday"><div class="head"><h3 style="margin:0">Today</h3></div><div class="tdgrid"><div id="tdRings"></div><div id="tdRows"></div></div><div class="streak" id="tdStreak"></div></div>
   <div class="card alertc" id="hAlert" hidden></div>
+  <div class="card fc" id="hFc" hidden></div>
   <div class="card" id="hNext"><div class="head"><h3 style="margin:0">Coming up</h3><button class="pill" data-go="care" data-pane="plan">Care plan</button></div><ul class="clist" id="hNextList"></ul></div>
   <button class="card hlast" id="hLast" hidden></button>
   <div class="card" id="hWeek"><div class="head"><h3 style="margin:0" id="hWeekT">This week</h3><button class="pill" id="hRecapShare">Share</button></div><div class="week7" id="hWeek7"></div><div class="rstats" id="hRecapStats"></div></div>
-  <div class="card wxc" id="hWx" hidden><b>Weather-aware walks</b><p class="small muted">Get a heads-up on hot days. Your approximate location is sent to Open-Meteo for the forecast and isn't stored anywhere else.</p><div class="row2"><button class="btn dark" id="hWxOn">Turn on</button><button class="btn" id="hWxNo">Not now</button></div></div>
-  <div hidden><div class="card chal" id="chal"></div></div>
+    <div hidden><div class="card chal" id="chal"></div></div>
   <p class="small muted" style="text-align:center;margin:6px 0 0">Pawlez-vous · by LaurCan</p>
 </section>
 </div>
@@ -801,10 +801,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=202612191747"></script>
-<script src="breeds.js?v=202612191747"></script>
-<script src="config.js?v=202612191747"></script>
-<script src="app.js?v=202612191747"></script>
+<script src="dsp.js?v=202612191751"></script>
+<script src="breeds.js?v=202612191751"></script>
+<script src="config.js?v=202612191751"></script>
+<script src="app.js?v=202612191751"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1122,6 +1122,24 @@ body{background:radial-gradient(130% 55% at 50% -8%,color-mix(in srgb,var(--st1)
 .tritem p{margin:0 0 3px;font-family:var(--voice);font-weight:700;font-size:15.5px;line-height:1.3;letter-spacing:-.01em}.tritem span{font-size:12.5px;color:var(--muted)}
 .tritem.cur p{color:var(--pink)}
 .jrow.j-trans{cursor:pointer}.jrow.j-trans i{background:color-mix(in srgb,var(--pink) 14%,var(--soft));color:var(--pink)}
+</style>
+<style>
+.fc .head{align-items:center}.seg2.mini{position:static;width:auto;padding:2px;border-radius:12px;box-shadow:none!important}.seg2.mini button{min-height:30px;font-size:12.5px;padding:0 10px}
+.fcnow{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center;margin-top:12px}.fcnow i{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:var(--soft)}.fcnow i svg{width:26px;height:26px}
+.fcnow b{display:block;font-size:26px;letter-spacing:-.03em;line-height:1}.fcnow span{font-size:13px;color:var(--muted)}
+.fcline{margin:12px 0 0;font-family:var(--voice);font-weight:700;font-size:18px;line-height:1.3;letter-spacing:-.02em}
+.fcstrip{display:grid;grid-auto-flow:column;grid-auto-columns:52px;gap:6px;overflow-x:auto;margin:12px -4px 0;padding:2px 4px 4px;scrollbar-width:none}
+.fcstrip div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0 6px;border-radius:16px;background:var(--soft)}
+.fcstrip span{font-size:11.5px;color:var(--muted);font-weight:600}.fcstrip svg{width:20px;height:20px}.fcstrip b{font-size:14px}.fcstrip em{font-style:normal;font-size:11px;color:#3d7dd8;min-height:13px}
+.fcstrip u{width:26px;height:5px;border-radius:3px;text-decoration:none}
+.s3 u,.fckey .s3::before{background:#2f9e6e}.s2 u,.fckey .s2::before{background:#8fc46a}.s1 u,.fckey .s1::before{background:#e8a33d}.s0 u,.fckey .s0::before{background:#d6453d}
+.fckey{display:flex;gap:12px;margin-top:8px;font-size:11.5px;color:var(--muted)}.fckey span{display:flex;align-items:center;gap:5px}.fckey span::before{content:"";width:12px;height:5px;border-radius:3px}
+.fcnotes{margin:10px 0 0;padding-left:18px;font-size:13.5px;line-height:1.45}
+.fctown{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}.fctown input{min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 14px;font:16px var(--ui)}
+.linkbtn{color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:inherit}
+</style>
+<style>
+.top{background:color-mix(in srgb,var(--bg) 72%,transparent)!important;backdrop-filter:blur(22px) saturate(1.6)!important;-webkit-backdrop-filter:blur(22px) saturate(1.6)!important}
 </style>
 </body>
 </html>
