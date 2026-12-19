@@ -428,7 +428,7 @@ async function ask(prompt, images, { tier = 'sonnet', maxTokens = 1400, signal, 
   const u = data.usage || {};
   const usd = ((u.input_tokens || 0) * m.inP + (u.output_tokens || 0) * m.outP) / 1e6;
   addSpend(usd);
-  return { text, usd };
+  return { text, usd, stop: data.stop_reason };
 }
 
 
@@ -742,6 +742,37 @@ function parseJson(text) {
   if (s < 0 || e <= s) throw new Error('no json');
   return JSON.parse(text.slice(s, e + 1));
 }
+// Rescue a reply that is slightly malformed or was cut off: strip fences and trailing commas,
+// then close any open string, object or array, trimming back to the last complete item if needed.
+function repairJson(text) {
+  let src = String(text || '').replace(/```(?:json)?/gi, '').trim();
+  const i = src.indexOf('{'); if (i < 0) return null;
+  src = src.slice(i).replace(/[\u201c\u201d]/g, '"');
+  const close = t => {
+    let inStr = false, esc = false; const stack = [];
+    for (const ch of t) {
+      if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+      if (ch === '"') inStr = true; else if (ch === '{' || ch === '[') stack.push(ch); else if (ch === '}' || ch === ']') stack.pop();
+    }
+    let out = t + (inStr ? '"' : '');
+    out = out.replace(/,\s*$/, '').replace(/:\s*$/, ': null');
+    while (stack.length) out += stack.pop() === '{' ? '}' : ']';
+    return JSON.parse(out.replace(/,\s*([}\]])/g, '$1'));
+  };
+  let t = src;
+  for (let k = 0; k < 40 && t.length > 2; k++) {
+    try { return close(t); } catch {}
+    const cut = Math.max(t.lastIndexOf(','), t.lastIndexOf('{', t.length - 2) + 1);
+    if (cut <= 1) break; t = t.slice(0, cut);
+  }
+  return null;
+}
+// A reading is usable once it has a state and a translation.
+function readReply(text) {
+  try { return normalise(parseJson(text)); } catch {}
+  const j = repairJson(text);
+  return j && (j.translation || j.state) ? normalise(j) : null;
+}
 const clamp = (v, a, b, d) => { v = Number(v); return isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
 const str = v => String(v ?? '').trim();
 function normalise(r) {
@@ -855,12 +886,17 @@ async function fullReading(getMedia, getAudio, kind, opts = {}) {
     const meta = { name, pers: persVal(), kind, duration: media.duration, frameTimes: media.frames.map(f => f.t), hasSpec: !!specBlob, audio: DSP.summary(audio), owner: opts.owner || null, prior: opts.prior || null };
     const images = media.frames.map(f => f.blob); if (specBlob) images.push(specBlob);
     lastMedia = { media, audio, kind };
-    let text;
-    try { ({ text } = await ask(buildPrompt(meta), images, { tier: 'sonnet', maxTokens: 1800, thorough: true })); }
+    let text, stop;
+    try { ({ text, stop } = await ask(buildPrompt(meta), images, { tier: 'sonnet', maxTokens: 3500, thorough: true })); }
     finally { clearTimeout(slow); }
     procStep('Finding the words…', 92);
-    let r;
-    try { r = normalise(parseJson(text)); } catch { throw { message: 'The reading came back garbled. Please try again.', retry: true }; }
+    let r = stop === 'max_tokens' ? null : readReply(text);
+    if (!r || !r.translation || r.translation === '…') {
+      // one automatic retry before bothering the owner
+      procStep('Tidying up the reading…', 94);
+      try { ({ text } = await ask(buildPrompt(meta) + '\n\nIMPORTANT: your previous reply was cut off or was not valid JSON. Reply again with ONLY the JSON object, keeping strictly to the word limits.', images, { tier: 'sonnet', maxTokens: 4000, thorough: true })); r = readReply(text) || r; } catch (e) { if (!r) throw e; }
+    }
+    if (!r) { try { store.set('lastBadReply', String(text || '').slice(0, 3000)); } catch {} throw { message: 'The reading came back garbled. Please try again.', retry: true }; }
     const thumbs = media.frames.map(f => f.thumb);
     const hero = thumbs[Math.floor((thumbs.length - 1) / 2)];
     const extra = { name, kind, audio, thumbs, t: Date.now() };
