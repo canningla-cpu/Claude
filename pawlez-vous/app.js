@@ -124,7 +124,8 @@ const VOICE_TRAITS = [
   ['brave', 'Brave', 'bold, proud guardian of the house'],
   ['worrier', 'Worrier', 'overthinks; earnest; wants reassurance'],
   ['chatty', 'Chatty', 'talks a lot in tumbling, excited sentences'],
-  ['chic', 'Très chic', 'posh Parisian with a few easy French words']];
+  ['chic', 'Très chic', 'posh Parisian with a few easy French words'],
+  ['dark', 'Darkly funny', 'deadpan, mock-morbid, dry wit; never jokes about real harm, illness, pain or fear']];
 const VT = Object.fromEntries(VOICE_TRAITS.map(v => [v[0], v]));
 const OLD_PERS = { sweet: ['sweet'], sassy: ['sassy'], dramatic: ['dramatic'], chic: ['chic'] };
 function voiceOf(d) {
@@ -138,7 +139,7 @@ function voiceBlock(d) {
 }
 const persVal = () => voiceOf(activeDog()).traits.join(', ');
 // Short lines the app says in the dog's voice, grouped by the first trait chosen.
-const VGROUP = { sassy: 'sass', grumpy: 'sass', bossy: 'sass', regal: 'posh', chic: 'posh', dramatic: 'drama', chatty: 'drama', sweet: 'sweet', clingy: 'sweet', worrier: 'sweet', goofy: 'goof', cheeky: 'goof', foodie: 'goof', nosy: 'goof', chill: 'chill', brave: 'chill' };
+const VGROUP = { sassy: 'sass', grumpy: 'sass', bossy: 'sass', regal: 'posh', chic: 'posh', dramatic: 'drama', chatty: 'drama', sweet: 'sweet', clingy: 'sweet', worrier: 'sweet', goofy: 'goof', cheeky: 'goof', foodie: 'goof', nosy: 'goof', chill: 'chill', brave: 'chill', dark: 'dark' };
 const LINES = {
   sass: { idle: 'Film me. I\'ll tell you what I really think.', due: (w, n) => `${w} is ${n}. I'm not reminding you twice.`, over: w => `${w} is overdue. I've noticed. Everyone's noticed.`, ok: 'Nothing due. You\'re doing fine. Don\'t let it go to your head.', food: n => `About ${n} days of food left. Plan accordingly.`,
     log: { walk: 'Walk logged. Finally.', meal: 'Dinner. Acceptable.', play: 'Fine. That was fun.', potty: 'Noted. Moving on.', groom: 'I look incredible. Obviously.' }, done: w => `${w}, done. Was that so hard?`, train: 'Practised. The treats were adequate.', weight: 'We don\'t discuss my weight. But noted.' },
@@ -153,6 +154,8 @@ const LINES = {
   chill: { idle: 'Film me if you like. No pressure.', due: (w, n) => `${w} is ${n}. No rush. Well, a bit of rush.`, over: w => `${w} is overdue. Whenever suits. Soon, ideally.`, ok: 'Nothing due. Let\'s nap.', food: n => `About ${n} days of food left. Worth sorting.`,
     log: { walk: 'Nice walk.', meal: 'Good food.', play: 'That was alright, actually.', potty: 'Done.', groom: 'Looking good.' }, done: w => `${w}, sorted.`, train: 'Did it. Nap now?', weight: 'Cool.' }
 };
+LINES.dark = { idle: 'Film me. I\'ll tell you what I\'m really thinking. You may not like it.', due: (w, n) => `${w} is ${n}. I\'d remind you myself, but: no thumbs.`, over: w => `${w} is overdue. I\'m not keeping score. I\'m keeping score.`, ok: 'Nothing due. Suspicious. Enjoy it while it lasts.', food: n => `About ${n} days of food left. After that, it\'s every dog for herself.`,
+  log: { walk: 'Walk logged. Another lamppost, conquered.', meal: 'Dinner. Gone. Like my hopes of seconds.', play: 'Played. Now I stare into the void until the next ball.', potty: 'Done. You\'re welcome, grass.', groom: 'Groomed. I look expensive now.' }, done: w => `${w}, done. We live to fight another day.`, train: 'Practised. I\'m in it for the treats, not the glory.', weight: 'Weighed. The number stays between me and the scales.' };
 const lines = d => LINES[VGROUP[voiceOf(d).traits[0]]] || LINES.sweet;
 const dogName = () => (activeDog() && activeDog().name) || '';
 let openSheetId = null;
@@ -738,7 +741,7 @@ CONFIDENCE (never above 80): 15-35 if partly visible, blurry or conflicting; 35-
 TRANSLATION = her INNER MONOLOGUE, as if she could talk: what she THINKS right now. Her opinion of the trigger, what she wants to happen, what she expects next, what she wants from her human, in HER VOICE (see THIS DOG). Dog thinking is concrete and in the moment: that thing, that person, that food, that noise, my sofa, my human.
 - NEVER describe her body, gaze, posture or actions, or what the camera shows ("I'm lying here", "my ears are up", "has my whole attention", "I'm watching", "I'm not quite sure about it"). The panels cover that.
 - Name the actual trigger and give her take on it. No generic reassurance or therapy-speak ("I trust you", "tell me it's alright", "I feel safe with you") unless the evidence is fear or appeasement.
-- Same reading, different voice: the voice changes the wording, never the feeling. Real fear or pain is never played for laughs: keep it gentle.
+- Same reading, different voice: the voice changes the wording, never the feeling. Real fear or pain is never played for laughs: keep it gentle. Dry, cheeky or darkly funny humour is welcome when she's fine, but never about death, illness, injury or her actual distress.
 - 1-3 short sentences, <= 40 words, no emoji, sounds natural read aloud.
 BAD: "Something over there has my whole attention, and I'm not quite sure about it. Please look too."
 GOOD (sassy; frustrated, whining, hackles up at a dog on TV): "Excuse me? There's a dog IN my telly, barking in MY house, and nobody's doing a thing about it."
@@ -930,27 +933,29 @@ async function fullReading(getMedia, getAudio, kind, opts = {}) {
   const name = dogName();
   try {
     const maxImg = await maxImages();
-    procStep(name ? `Listening to ${name}…` : 'Listening…', 18);
+    procStep(name ? `Listening to ${name}. Every sigh is evidence…` : 'Listening. Every sigh is evidence…', 18);
     let audio = null;
     try { audio = await withTimeout(getAudio(), 25000, 'audio'); } catch { audio = null; }
     const hasSound = !!(audio && !audio.quiet);
-    procStep(name ? `Watching ${name}…` : 'Watching…', 32);
+    procStep(name ? `Watching ${name} like a hawk. A hawk who loves dogs…` : 'Watching closely…', 32);
     const media = await getMedia(Math.max(1, Math.min(6, maxImg - (hasSound ? 1 : 0))));
     drawSpec(audio);
     const specBlob = hasSound ? await canvasBlob($('spec'), 'image/png') : null;
-    procStep('Head-to-tail reading…', 55);
-    const slow = setTimeout(() => procStep('Weighing the mixed signals…', 75), 9000);
+    procStep('Reading head to tail…', 55);
+    const QUIPS = ['Decoding the side-eye…', 'Interrogating the tail…', 'Checking whether that was a sigh or a judgement…', 'Asking the big question: is this about food?', 'Reading the ears. They have a lot to say…', 'Analysing the snoot…', 'Consulting 15,000 years of dog history…', 'Weighing the mixed signals…', 'Comparing notes with the research…', 'Pretending this is easy…'];
+    let qi = Math.floor(Math.random() * QUIPS.length), qn = 0;
+    const slow = setInterval(() => procStep(QUIPS[qi++ % QUIPS.length], Math.min(90, 58 + ++qn * 3)), 2600);
     const meta = { name, pers: persVal(), kind, duration: media.duration, frameTimes: media.frames.map(f => f.t), hasSpec: !!specBlob, audio: DSP.summary(audio), owner: opts.owner || null, prior: opts.prior || null };
     const images = media.frames.map(f => f.blob); if (specBlob) images.push(specBlob);
     lastMedia = { media, audio, kind };
     let text, stop;
     try { ({ text, stop } = await ask(buildPrompt(meta), images, { tier: 'sonnet', maxTokens: 3500, thorough: true })); }
-    finally { clearTimeout(slow); }
-    procStep('Finding the words…', 92);
+    finally { clearInterval(slow); }
+    procStep('Translating from dog. Some words don\'t exist in English…', 92);
     let r = stop === 'max_tokens' ? null : readReply(text);
     if (!r || !r.translation || r.translation === '…') {
       // one automatic retry before bothering the owner
-      procStep('Tidying up the reading…', 94);
+      procStep('Dropped a thought. Picking it back up…', 94);
       try { ({ text } = await ask(buildPrompt(meta) + '\n\nIMPORTANT: your previous reply was cut off or was not valid JSON. Reply again with ONLY the JSON object, keeping strictly to the word limits.', images, { tier: 'sonnet', maxTokens: 4000, thorough: true })); r = readReply(text) || r; } catch (e) { if (!r) throw e; }
     }
     if (!r) { try { store.set('lastBadReply', String(text || '').slice(0, 3000)); } catch {} throw { message: 'The reading came back garbled. Please try again.', retry: true }; }
@@ -1224,7 +1229,7 @@ function voicePreview() {
 $('deTraits').addEventListener('click', e => {
   const b = e.target.closest('[data-t]'); if (!b) return;
   const on = b.getAttribute('aria-pressed') === 'true';
-  if (!on && $('deTraits').querySelectorAll('[aria-pressed=true]').length >= 4) { toast('Pick up to 4. Tap one to swap it out.'); return; }
+  if (!on && $('deTraits').querySelectorAll('[aria-pressed=true]').length >= 4) { toast('Four, max. Nobody\'s that complicated. Tap one to swap it.'); return; }
   b.setAttribute('aria-pressed', String(!on)); voicePreview();
 });
 $('deName').addEventListener('input', voicePreview);
@@ -1245,7 +1250,7 @@ $('deBreed1').addEventListener('change', () => {
 $('deMix').addEventListener('change', e => { $('deBreed2').hidden = !e.target.checked; edPreview(); });
 $('deSave').addEventListener('click', async () => {
   const d = edDraft();
-  if (!d.name) { $('deName').focus(); toast('Give your dog a name first.'); return; }
+  if (!d.name) { $('deName').focus(); toast('Every good dog needs a name. The bad ones too.'); return; }
   if (!$('deBreed1').value) { $('deBreed1').focus(); toast('Choose a breed, or "Mixed or not sure".'); return; }
   if (!d.traits.length) d.traits = ['sweet'];
   let dog, voiceChanged = false;
@@ -1360,7 +1365,7 @@ function feedbackForm(box, rec) {
       const fbNew = { rating, note, felt: [...felt], at: Date.now() };
       const res = await saveFeedback(rec, fbNew);
       done.hidden = false; done.textContent = res; ab.textContent = 'Saved ✓';
-      toast('Saved');
+      toast('Saved. Remembered forever. Or until you clear your browser.');
     } catch (err) {
       done.hidden = false; done.textContent = 'Something went wrong saving that' + (err && err.message ? `: ${err.message}` : '') + '. Please try again.';
       ab.textContent = label;
@@ -1474,7 +1479,7 @@ Include all six traits in that order.`;
     $('profAge').textContent = (e && e.message) ? `Couldn't update the profile: ${e.message}` : 'Couldn\'t update the profile just now.';
   } finally { profBusy = false; $('profRefresh').disabled = false; }
 }
-$('profRefresh').addEventListener('click', () => { if (S.readings.length < 1) { toast('Record a clip first.'); return; } maybeUpdateProfile(true); });
+$('profRefresh').addEventListener('click', () => { if (S.readings.length < 1) { toast('Film something first. I read dog minds, not empty ones.'); return; } maybeUpdateProfile(true); });
 
 /* ---------- Game: bond levels, streaks, collections, challenges ---------- */
 const MOODS_C = { playful: 'Playful', excited: 'Excited', 'happy-relaxed': 'Happy', affectionate: 'Affectionate', calm: 'Calm', sleepy: 'Sleepy', 'curious-alert': 'Curious', vigilant: 'On watch', 'attention-seeking': 'Look at me', begging: 'Puppy eyes' };
@@ -1529,7 +1534,7 @@ function renderMe() {
   const latestImg = S.readings.map(r => S.sessionImg[r.id] || safeImg(r.img)).find(Boolean);
   $('meAv').innerHTML = latestImg ? `<img class="av" src="${esc(latestImg)}" alt="">` : `<svg class="av" viewBox="40 10 180 220" aria-hidden="true" style="background:${pal.stage[0]}">${Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', '')}</svg>`;
   $('meName').textContent = d.name;
-  $('meArch').textContent = d.profile && d.profile.archetype ? d.profile.archetype : (S.readings.length < 3 ? 'Getting to know each other' : '');
+  $('meArch').textContent = d.profile && d.profile.archetype ? d.profile.archetype : (S.readings.length < 3 ? 'Still sizing you up' : '');
   $('meBreed').textContent = `${breedLine(d)} · ${(Breeds.colourById[d.colour] || {}).n || ''}`;
   $('lvlName').textContent = `Level ${g.level.i + 1}: ${cap(g.level.name)}`;
   $('lvlXp').textContent = g.level.next ? `${g.xp} / ${g.level.next} bond` : `${g.xp} bond`;
@@ -1594,7 +1599,7 @@ $('ovSave').addEventListener('click', async () => {
   const first = !d.ownerView;
   d.ownerView = Object.fromEntries(TRAITS.map(t => [t.k, +$('ov-' + t.k).value]));
   renderMe();
-  try { await Store.saveDog(d); toast(first ? `+20 bond · Saved. I'll compare your view with what the clips show.` : 'Your view is updated.'); } catch { toast('Couldn\'t save that just now.'); }
+  try { await Store.saveDog(d); toast(first ? `+20 bond · Saved. I'll compare your view with what the clips show.` : 'Your view is updated.'); } catch { toast('That didn\'t save. The internet had a little moment. Try again.'); }
 });
 function drawSpark(series) {
   const svg = $('spark'); const w = svg.clientWidth || 300, h = 60;
@@ -1981,7 +1986,7 @@ let careSaveT = null;
 function saveCare(d) {
   const c = careOf(d); const cut = Date.now() - 60 * DAY;
   c.log = c.log.filter(x => x.t > cut); c.done = c.done.slice(-300); c.weights = c.weights.slice(-120); c.trainLog = c.trainLog.slice(-300); c.health = c.health.slice(-200); c.spend = c.spend.slice(-500); c.docs = c.docs.slice(-60);
-  clearTimeout(careSaveT); careSaveT = setTimeout(() => Store.saveDog(d).catch(() => toast('Couldn\'t save that just now.')), 300);
+  clearTimeout(careSaveT); careSaveT = setTimeout(() => Store.saveDog(d).catch(() => toast('That didn\'t save. The internet had a little moment. Try again.')), 300);
 }
 function addEvery(t, n, u) {
   const x = new Date(t); n = Math.max(1, +n || 1);
@@ -2046,6 +2051,7 @@ Object.assign(LINES.posh, { away: h => `You were away ${h} hours. The staff shor
 Object.assign(LINES.drama, { away: h => `You left me for ${h} HOURS. I thought you'd moved away forever.`, walk: h => `${h} hours since my walk. My legs have forgotten how to work!`, low: (w, n) => `Only ${n} doses of ${w} left! Disaster looms!`, hello: (n, y) => `${y ? y + '! ' : ''}It's me, ${n}! This is the best day of my life!`, bday: 'IT\'S MY BIRTHDAY. Everyone stay calm. Actually, don\'t.', quips: ['I have never been touched before in my life.', 'Is it dinner? It feels like dinner.', 'The postman. Again. Unbelievable.', 'I simply adore you. That\'s all.', 'I heard a crisp packet three rooms away.'] });
 Object.assign(LINES.sweet, { away: h => `You were gone ${h} hours. I missed you the whole time.`, walk: h => `It's been ${h} hours since my walk. Maybe a little one soon?`, low: (w, n) => `${w}: only ${n} doses left. Can we get more?`, hello: (n, y) => `Hi${y ? ' ' + y : ''}! I'm ${n}. I'm so happy you're here.`, bday: 'It\'s my birthday! Thank you for every single day.', quips: ['Hello. I love you. That\'s it.', 'Can I sit with you?', 'You\'re my favourite person.', 'I like it when you talk to me.', 'Thank you for my bed.'] });
 Object.assign(LINES.goof, { away: h => `You were gone ${h} hours! I found a sock. Don't ask where.`, walk: h => `${h} hours since a walk. I've started chasing my own tail.`, low: (w, n) => `${w}: ${n} doses left. Are they treats? No? OK.`, hello: (n, y) => `${y ? y + '! ' : ''}It's me, ${n}! Do you have snacks? Hi!`, bday: 'MY BIRTHDAY! Is there cake? Can I have the cake?', quips: ['Boop me again.', 'I forgot what I came in here for.', 'Is that a squirrel? It\'s a leaf. Still.', 'I would do anything for a biscuit.', 'Wheeee.'] });
+Object.assign(LINES.dark, { away: h => `You were gone ${h} hours. I\'d started drafting my will. Everything goes to the sofa.`, walk: h => `${h} hours since my last walk. I\'ve started writing my memoirs.`, low: (w, n) => `${w}: ${n} doses left. Plan ahead. I can\'t drive to the pharmacy.`, hello: (n, y) => `${y ? y + '. ' : ''}I\'m ${n}. I\'ll be judging you quietly from now on.`, bday: 'It\'s my birthday. Another year closer to being a grumpy old dog. Cake, please.', quips: ['I\'m not ignoring you. I\'m choosing not to respond.', 'Every nap could be my last nap. So, another nap.', 'I\'ve seen things. Mostly the inside of the fridge.', 'It\'s always almost dinner. That\'s the tragedy.', 'I love you. Don\'t make it weird.'] });
 Object.assign(LINES.chill, { away: h => `You were gone ${h} hours. I napped through most of it.`, walk: h => `${h} hours since a walk. Whenever you're ready.`, low: (w, n) => `${w}: ${n} doses left. Worth picking more up.`, hello: (n, y) => `Hey${y ? ' ' + y : ''}. I'm ${n}. This seems nice.`, bday: 'It\'s my birthday. A nap and a treat would be perfect.', quips: ['All good here.', 'Mm. Comfy.', 'No complaints.', 'Five more minutes.', 'Nice.'] });
 const lastSeen = +store.get('seen', 0); const awayH = lastSeen ? (Date.now() - lastSeen) / 3.6e6 : 0;
 store.set('seen', Date.now()); setInterval(() => store.set('seen', Date.now()), 60000);
@@ -2216,21 +2222,23 @@ function foodDays(c) {
 function sortedItems(c) { return c.items.map(it => ({ it, due: dueOf(it) })).sort((a, b) => a.due - b.due); }
 const lowMeds = c => c.items.find(it => it.kind === 'meds' && it.left != null && it.left <= 5);
 const sinceLastWalkH = c => { const w = c.log.filter(x => x.k === 'walk').sort((a, b) => b.t - a.t)[0]; return w ? (Date.now() - w.t) / 3.6e6 : null; };
-function homeLine(d) {
-  const L = lines(d), c = careOf(d), now = Date.now(), items = sortedItems(c), hr = new Date().getHours();
-  if (isBirthday(d)) return L.bday;
-  if (now - (d.created || 0) < 12 * 3600000 && !S.readings.length) return L.hello(d.name, voiceOf(d).callsYou);
-  const o = items.find(x => day0(x.due) < day0(now)); if (o) return L.over(o.it.label);
-  const m = lowMeds(c); if (m) return L.low(m.label, m.left);
-  const fd = foodDays(c); if (fd != null && fd <= 5) return L.food(Math.max(0, fd));
-  const soon = items.find(x => day0(x.due) - day0(now) <= 2 * DAY); if (soon) return L.due(soon.it.label, dueText(soon.due));
-  if (awayH >= 6 && awayH < 72 && !homeLine.awaySaid) { homeLine.awaySaid = true; homeLine.awayText = L.away(Math.round(awayH)); }
-  if (homeLine.awayText) return homeLine.awayText;
-  const wg = sinceLastWalkH(c); if (wg != null && wg >= 8 && wg < 48 && hr >= 9 && hr <= 21) return L.walk(Math.round(wg));
-  const r = S.readings[0]; if (r && r.translation && now - r.t < 6 * 3600000) return r.translation;
-  if (d.daily && d.daily.day === ymd(now) && d.daily.text) return d.daily.text;
-  return items.length ? L.ok : L.idle;
+// What the dog says at the top of Home, and what kind of message it is (shown as a small label).
+function homeMsg(d) {
+  const L = lines(d), c = careOf(d), now = Date.now(), items = sortedItems(c), hr = new Date().getHours(), P = pron(d);
+  if (isBirthday(d)) return { t: L.bday, k: 'Birthday' };
+  if (now - (d.created || 0) < 12 * 3600000 && !S.readings.length) return { t: L.hello(d.name, voiceOf(d).callsYou), k: 'Hello' };
+  const o = items.find(x => day0(x.due) < day0(now)); if (o) return { t: L.over(o.it.label), k: 'Overdue' };
+  const m = lowMeds(c); if (m) return { t: L.low(m.label, m.left), k: 'Medication' };
+  const fd = foodDays(c); if (fd != null && fd <= 5) return { t: L.food(Math.max(0, fd)), k: 'Food' };
+  const soon = items.find(x => day0(x.due) - day0(now) <= 2 * DAY); if (soon) return { t: L.due(soon.it.label, dueText(soon.due)), k: 'Reminder' };
+  if (awayH >= 6 && awayH < 72 && !homeMsg.awaySaid) { homeMsg.awaySaid = true; homeMsg.away = L.away(Math.round(awayH)); }
+  if (homeMsg.away) return { t: homeMsg.away, k: 'Missed you' };
+  const wg = sinceLastWalkH(c); if (wg != null && wg >= 8 && wg < 48 && hr >= 9 && hr <= 21) return { t: L.walk(Math.round(wg)), k: 'Walk check' };
+  const r = S.readings[0]; if (r && r.translation && now - r.t < 6 * 3600000) return { t: r.translation, k: `${cap(P.pos)} last thought · ${ago(r.t)}`, r };
+  if (d.daily && d.daily.day === ymd(now) && d.daily.text) return { t: d.daily.text, k: 'Today\'s thought' };
+  return { t: items.length ? L.ok : L.idle, k: items.length ? 'All good' : 'Hello' };
 }
+function homeLine(d) { return homeMsg(d).t; }
 // Facts from the owner's log, given to the reading as context only.
 function careContext(d) {
   const c = d && d.care; if (!c) return '';
@@ -2291,13 +2299,13 @@ const MILESTONES = [
   ['weigh1', 'First weigh-in', (d, c) => c.weights.length >= 1, 'I\'ve been weighed. We will never speak of it.'],
   ['skill1', 'First trick learned', (d, c) => Object.values(c.train).some(t => t.done), 'I learned a whole thing. Treat, please.'],
   ['r10', '10 thoughts shared', () => S.readings.length >= 10, 'Ten conversations. We\'re basically best friends.'],
-  ['profile', 'Personality unlocked', d => !!(d.profile && d.profile.portrait), 'You\'ve figured me out. Mostly.'],
+  ['profile', 'Personality unlocked', d => !!(d.profile && d.profile.portrait), 'You\'ve figured me out. Mostly. Don\'t get cocky.'],
   ['mood5', 'Five moods spotted', () => new Set(S.readings.map(r => r.state).filter(s => MOODS_C[s])).size >= 5, 'Five moods. I contain multitudes.'],
   ['walk25', '25 walks', (d, c) => (c.totals.walk || 0) >= 25, '25 walks. My paws have stories.'],
-  ['week7', 'A full week together', (d, c) => { const t0 = day0(Date.now()); return [...Array(7)].every((_, i) => { const s = t0 - i * DAY; return S.readings.some(r => r.t >= s && r.t < s + DAY) || c.log.some(x => x.t >= s && x.t < s + DAY); }); }, 'Seven days in a row. You really like me.'],
+  ['week7', 'A full week together', (d, c) => { const t0 = day0(Date.now()); return [...Array(7)].every((_, i) => { const s = t0 - i * DAY; return S.readings.some(r => r.t >= s && r.t < s + DAY) || c.log.some(x => x.t >= s && x.t < s + DAY); }); }, 'Seven days straight. This is basically a relationship now.'],
   ['skill3', 'Three tricks learned', (d, c) => Object.values(c.train).filter(t => t.done).length >= 3, 'Three tricks. I\'m basically a genius.'],
-  ['r50', '50 thoughts shared', () => S.readings.length >= 50, 'Fifty readings. You know me better than the postman does.'],
-  ['walk100', '100 walks', (d, c) => (c.totals.walk || 0) >= 100, '100 walks. I\'d like a medal. Or a sausage.'],
+  ['r50', '50 thoughts shared', () => S.readings.length >= 50, 'Fifty readings. You know me better than the postman, and he knows where I live.'],
+  ['walk100', '100 walks', (d, c) => (c.totals.walk || 0) >= 100, '100 walks. Legs tired, spirit unbroken. Sausage, please.'],
   ['bday', 'Birthday celebrated', d => isBirthday(d), 'Another year of being excellent.']
 ];
 function checkMilestones(d, delay, quiet) {
@@ -2313,7 +2321,7 @@ function renderMilestones() {
   $('stWeek').textContent = got.length;
   $('msCount').textContent = `${got.length} of ${MILESTONES.length}`;
   $('msGrid').innerHTML = got.map(m => `<li class="got"><i>${icon('star')}</i><div><b>${esc(m[1])}</b><p>“${esc(m[3])}”</p><span>${fmtDate(d.ms[m[0]], true)}</span></div></li>`).join('') +
-    next.map(m => `<li><i>${icon('star')}</i><div><b>${esc(m[1])}</b><p class="muted">Still to come</p></div></li>`).join('');
+    next.map(m => `<li><i>${icon('star')}</i><div><b>${esc(m[1])}</b><p class="muted">Not yet. No pressure. Some pressure.</p></div></li>`).join('');
 }
 
 /* ---------- Home ---------- */
@@ -2324,18 +2332,18 @@ function renderHome() {
   for (const id of ['qlog', 'hNext', 'hLast', 'hWeek', 'chal', 'hAlert', 'hFc']) $(id).hidden = !d;
   if (!d) {
     $('hName').textContent = 'Welcome to Pawlez-vous'; $('hAv').innerHTML = ''; $('hAv').hidden = true; $('hHero').classList.remove('photo'); $('hHero').style.backgroundImage = '';
-    $('hSay').textContent = 'Add your dog to start. I\'ll learn their voice, their routine and what they\'re really thinking.';
+    $('hSay').textContent = 'Add your dog to start. I\'ll learn their voice, their routine and what they\'re really thinking. Brace yourself.';
     $('hStart').hidden = false; return;
   }
-  $('hStart').hidden = true; $('hAv').hidden = false;
+  $('hStart').hidden = true;
   const c = careOf(d), pal = palOf(d), L = lines(d);
   $('hHero').style.setProperty('--st1', pal.stage[0]); $('hHero').style.setProperty('--st2', pal.stage[1]);
   $('hHero').classList.toggle('bday', isBirthday(d));
   $('hAv').innerHTML = avatarHTML(d);
-  const hp = dogPhoto(d); $('hHero').classList.toggle('photo', !!hp);
+  const hp = dogPhoto(d); $('hHero').classList.toggle('photo', !!hp); $('hAv').hidden = !!hp;
   $('hHero').style.backgroundImage = hp ? `linear-gradient(180deg,rgba(15,10,6,.38) 0%,rgba(15,10,6,0) 34%,rgba(15,10,6,.08) 52%,rgba(15,10,6,.72) 100%),url("${hp.replace(/"/g, '%22')}")` : '';
   $('hName').textContent = d.name;
-  $('hSay').textContent = homeLine(d);
+  const hm = homeMsg(d); $('hSay').textContent = hm.t; $('hKind').textContent = hm.k; $('hKind').dataset.r = hm.r ? hm.r.id : '';
   const today = c.log.filter(x => x.t >= day0(Date.now()));
   $('qlog').innerHTML = QLOG.map(([k, l]) => { const n = today.filter(x => x.k === k).length; return `<button type="button" data-log="${k}" class="${n ? 'on' : ''}"><i>${icon(k)}${n ? `<em>${n}</em>` : ''}</i><span>${l}</span></button>`; }).join('');
   // one alert at a time, most useful first
@@ -2347,7 +2355,7 @@ function renderHome() {
   $('hAlert').hidden = !ah; $('hAlert').className = 'card alertc ' + (al && !m && !(fd != null && fd <= 5) ? al.k : 'stock'); $('hAlert').innerHTML = ah;
   // next up
   const items = sortedItems(c);
-  $('hNextList').innerHTML = items.slice(0, 3).map(itemRow).join('') || `<li class="none"><div><b>No reminders yet</b><span class="due">Flea, worming, vaccines and grooming in one place.</span></div><button type="button" class="done" data-go="care">Set up</button></li>`;
+  $('hNextList').innerHTML = items.slice(0, 3).map(itemRow).join('') || `<li class="none"><div><b>No reminders yet</b><span class="due">Flea, worming, vaccines, grooming. Set them once, never remember anything again.</span></div><button type="button" class="done" data-go="care">Set up</button></li>`;
   // last thought
   const r = S.readings[0];
   $('hLast').hidden = !r || !r.translation;
@@ -2399,18 +2407,19 @@ $('hRecapShare').addEventListener('click', () => { const d = activeDog(); openSh
 $('qlog').addEventListener('click', e => {
   const b = e.target.closest('[data-log]'); const d = activeDog(); if (!b || !d) return;
   const c = careOf(d), entry = { t: Date.now(), k: b.dataset.log };
-  c.log.push(entry); c.totals[entry.k] = (c.totals[entry.k] || 0) + 1; saveCare(d); homeLine.awayText = ''; renderHome();
+  c.log.push(entry); c.totals[entry.k] = (c.totals[entry.k] || 0) + 1; saveCare(d); homeMsg.away = ''; renderHome();
   b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
   toast(lines(d).log[entry.k], () => { const i = c.log.indexOf(entry); if (i >= 0) { c.log.splice(i, 1); c.totals[entry.k]--; } saveCare(d); renderHome(); }, 'Undo');
   checkMilestones(d, 1500);
 });
 $('hHear').addEventListener('click', () => { unlockSpeech(); speak($('hSay').textContent); });
+$('hKind').addEventListener('click', () => { const r = S.readings.find(x => x.id === $('hKind').dataset.r); if (r) openReading(r); });
 $('hLast').addEventListener('click', () => { if (S.readings[0]) openReading(S.readings[0]); });
 $('hStart').addEventListener('click', () => openEditor(null));
 // long-press her photo for a random thought
 let pokeT = null;
-$('hAv').addEventListener('pointerdown', () => { pokeT = setTimeout(() => { pokeT = null; const d = activeDog(); if (!d) return; const q = lines(d).quips; const line = q[Math.floor(Math.random() * q.length)]; $('hSay').textContent = line; $('hAv').classList.remove('wig'); void $('hAv').offsetWidth; $('hAv').classList.add('wig'); }, 450); });
-for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('hAv').addEventListener(ev, () => { clearTimeout(pokeT); });
+$('hHero').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; pokeT = setTimeout(() => { pokeT = null; const d = activeDog(); if (!d) return; const q = lines(d).quips; const line = q[Math.floor(Math.random() * q.length)]; $('hSay').textContent = line; $('hKind').textContent = 'Random thought'; $('hHero').classList.remove('wig'); void $('hHero').offsetWidth; $('hHero').classList.add('wig'); }, 450); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('hHero').addEventListener(ev, () => { clearTimeout(pokeT); });
 
 /* ---------- Journal: everything that happened ---------- */
 let jFilter = 'all', jShown = 40;
@@ -2448,7 +2457,7 @@ function renderJournal() {
       html += `<button class="jthought" data-r="${esc(r.id)}">${im ? `<img src="${esc(im)}" alt="">` : ''}<div><p class="vq">“${esc(r.translation || '')}”</p><span>${esc(r.state_label || '')} · ${time}${r.feedback && r.feedback.rating ? ` · you said ${esc(RATE_TXT[r.feedback.rating])}` : ''}</span></div></button>`;
     } else html += `<div class="jrow j-${e.k}"${e.doc ? ` data-doc="${esc(e.doc)}"` : ''}${e.go ? ` data-go="${e.go}"` : ''}><i>${icon(e.ic)}</i><div><b>${esc(e.text)}</b><span>${esc(e.sub)}${time ? ` · ${time}` : ''}</span></div>${e.img ? `<img src="${esc(safeImg(e.img))}" alt="">` : ''}</div>`;
   }
-  $('jList').innerHTML = html || `<div class="jempty"><b>Nothing here yet</b><p class="muted">Log a walk, tick off some care or film ${esc(d.name)}, and it all lands here.</p></div>`;
+  $('jList').innerHTML = html || `<div class="jempty"><b>A blank page</b><p class="muted">Either nothing's happened, or nobody wrote it down. Log a walk, tick off some care or film ${esc(d.name)}.</p></div>`;
   $('jMore').hidden = list.length <= jShown;
 }
 $('jFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; jFilter = b.dataset.f; jShown = 40; renderJournal(); });
@@ -2498,10 +2507,10 @@ function renderCare() {
   $('cSuggest').innerHTML = ['flea', 'worm', 'vacc', 'check', 'meds', 'nails', 'teeth', 'groom'].filter(k => !have.has(k) || k === 'meds').map(k => `<button type="button" data-preset="${k}">${icon(k)}${esc(KIND_NAMES[k])}</button>`).join('');
   const CT = [['vet', 'Vet'], ['emerg', 'Out-of-hours vet'], ['groomer', 'Groomer'], ['sitter', 'Walker or sitter'], ['boarding', 'Kennels or boarding']];
   const ct = CT.filter(([k]) => c.contacts[k] && (c.contacts[k].n || c.contacts[k].p));
-  $('cContacts').innerHTML = ct.map(([k, l]) => { const x = c.contacts[k]; const tel = (x.p || '').replace(/[^\d+]/g, ''); return `<li><i class="ic">${icon(k === 'vet' || k === 'emerg' ? 'check' : 'phone')}</i><div><b>${esc(x.n || l)}</b><span class="due">${esc(l)}${x.p ? ` · ${esc(x.p)}` : ''}</span></div>${tel ? `<a class="done" href="tel:${esc(tel)}">Call</a>` : ''}</li>`; }).join('') || `<li class="none"><div><b>No contacts yet</b><span class="due">Your vet, out-of-hours vet, groomer and sitter, one tap away.</span></div></li>`;
+  $('cContacts').innerHTML = ct.map(([k, l]) => { const x = c.contacts[k]; const tel = (x.p || '').replace(/[^\d+]/g, ''); return `<li><i class="ic">${icon(k === 'vet' || k === 'emerg' ? 'check' : 'phone')}</i><div><b>${esc(x.n || l)}</b><span class="due">${esc(l)}${x.p ? ` · ${esc(x.p)}` : ''}</span></div>${tel ? `<a class="done" href="tel:${esc(tel)}">Call</a>` : ''}</li>`; }).join('') || `<li class="none"><div><b>No contacts yet</b><span class="due">Vet, out-of-hours vet, groomer, sitter. Future you, panicking at 2am, says thanks.</span></div></li>`;
   // health
   const hl = c.health.slice().sort((a, b) => b.t - a.t);
-  $('cHealth').innerHTML = hl.slice(0, 5).map(x => `<li><i class="ic">${icon('health')}</i><div><b>${esc(x.type)}</b><span class="due">${esc(fmtDate(x.t))}${x.note ? ` · ${esc(x.note)}` : ''}</span></div></li>`).join('') || `<li class="none"><div><b>Nothing logged</b><span class="due">Note sickness, limping, itching or appetite changes. It all goes in the vet summary.</span></div></li>`;
+  $('cHealth').innerHTML = hl.slice(0, 5).map(x => `<li><i class="ic">${icon('health')}</i><div><b>${esc(x.type)}</b><span class="due">${esc(fmtDate(x.t))}${x.note ? ` · ${esc(x.note)}` : ''}</span></div></li>`).join('') || `<li class="none"><div><b>Nothing logged</b><span class="due">Sick, limping, itchy or off food? Unglamorous, but it all goes in the vet summary and your vet will love you for it.</span></div></li>`;
   $('cTrend').textContent = trendNote(d);
   const ws = c.weights.slice().sort((a, b) => a.t - b.t), lw = ws[ws.length - 1];
   $('cWeightV').textContent = lw ? `${lw.kg} kg` : 'Add';
@@ -2571,7 +2580,7 @@ $('csKinds').addEventListener('click', e => {
 });
 $('csSave').addEventListener('click', () => {
   const d = activeDog(); const c = careOf(d);
-  const label = $('csLabel').value.trim(); if (!label) { $('csLabel').focus(); toast('Give it a name.'); return; }
+  const label = $('csLabel').value.trim(); if (!label) { $('csLabel').focus(); toast('Give it a name. "Thing" won\'t help anyone.'); return; }
   const n = Math.max(1, Math.min(99, parseInt($('csN').value, 10) || 1)), u = $('csU').value, last = fromYmd($('csLast').value);
   const dose = $('csDose').value.trim(), leftV = $('csLeft').value === '' ? null : Math.max(0, parseInt($('csLeft').value, 10) || 0);
   let it = csEditing ? c.items.find(x => x.id === csEditing) : null;
@@ -2632,7 +2641,7 @@ function renderSpending(d) {
   const byCat = {}; for (const x of yr) byCat[x.cat] = (byCat[x.cat] || 0) + (+x.amt || 0);
   const top = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 4), mx = top.length ? top[0][1] : 1;
   $('spCats').innerHTML = top.map(([k, v]) => `<div><span>${esc(k)}</span><i><b style="width:${Math.round(v / mx * 100)}%"></b></i><span>${money(v)}</span></div>`).join('');
-  $('spList').innerHTML = c.spend.slice().sort((a, b) => b.t - a.t).slice(0, 5).map(x => `<li><div><b>${esc(x.note || x.cat)}</b><span class="due">${esc(x.cat)} · ${esc(fmtDate(x.t))}${x.claim ? ` · ${x.claimed ? 'claimed' : 'to claim'}` : ''}</span></div><b class="amt">${money(x.amt, 2)}</b><button class="x" data-spdel="${esc(x.id)}" aria-label="Remove">×</button></li>`).join('') || `<li class="none"><div><b>Nothing added yet</b><span class="due">Vet bills, insurance, food and the rest. Mark vet bills to claim back.</span></div></li>`;
+  $('spList').innerHTML = c.spend.slice().sort((a, b) => b.t - a.t).slice(0, 5).map(x => `<li><div><b>${esc(x.note || x.cat)}</b><span class="due">${esc(x.cat)} · ${esc(fmtDate(x.t))}${x.claim ? ` · ${x.claimed ? 'claimed' : 'to claim'}` : ''}</span></div><b class="amt">${money(x.amt, 2)}</b><button class="x" data-spdel="${esc(x.id)}" aria-label="Remove">×</button></li>`).join('') || `<li class="none"><div><b>Nothing added yet</b><span class="due">Vet bills, insurance, food and the rest. Prepare to be gently horrified. Mark vet bills to claim back.</span></div></li>`;
 }
 $('spAdd').addEventListener('click', () => {
   $('spAmt').value = ''; $('spNote').value = ''; $('spDate').value = ymd(Date.now()); $('spDate').max = ymd(Date.now()); $('spClaimIn').checked = false;
@@ -2643,7 +2652,7 @@ $('spAdd').addEventListener('click', () => {
 $('spCat').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (!b) return; for (const x of $('spCat').children) x.setAttribute('aria-pressed', String(x === b)); });
 $('spSave').addEventListener('click', () => {
   const d = activeDog(), amt = Math.round(parseFloat($('spAmt').value) * 100) / 100;
-  if (!(amt > 0)) { $('spAmt').focus(); toast('Enter an amount.'); return; }
+  if (!(amt > 0)) { $('spAmt').focus(); toast('How much? Be brave.'); return; }
   const cat = ($('spCat').querySelector('[aria-pressed=true]') || {}).dataset?.cat || 'Other';
   careOf(d).spend.push({ id: uidGen(), t: fromYmd($('spDate').value) || Date.now(), amt, cat, note: $('spNote').value.trim(), claim: $('spClaimIn').checked });
   saveCare(d); closeSheets(); renderCare();
@@ -2652,7 +2661,7 @@ $('spList').addEventListener('click', e => {
   const b = e.target.closest('[data-spdel]'); if (!b) return; const d = activeDog(), c = careOf(d), i = c.spend.findIndex(x => x.id === b.dataset.spdel); if (i < 0) return;
   const [x] = c.spend.splice(i, 1); saveCare(d); renderCare(); toast('Removed.', () => { c.spend.push(x); saveCare(d); renderCare(); }, 'Undo');
 });
-$('spClaim').addEventListener('click', () => { const d = activeDog(), c = careOf(d); for (const x of c.spend) if (x.claim) x.claimed = true; saveCare(d); renderCare(); toast('Marked as claimed.'); });
+$('spClaim').addEventListener('click', () => { const d = activeDog(), c = careOf(d); for (const x of c.spend) if (x.claim) x.claimed = true; saveCare(d); renderCare(); toast('Marked as claimed. May the insurer be merciful.'); });
 
 /* weight */
 $('cWeight').addEventListener('click', () => {
@@ -2663,7 +2672,7 @@ $('cWeight').addEventListener('click', () => {
 });
 $('wSave').addEventListener('click', () => {
   const d = activeDog(); const kg = Math.round(parseFloat($('wKg').value) * 10) / 10;
-  if (!(kg > 0 && kg < 150)) { $('wKg').focus(); toast('Enter a weight in kilograms.'); return; }
+  if (!(kg > 0 && kg < 150)) { $('wKg').focus(); toast('Weight in kilos, please. Nobody\'s judging. Except the scales.'); return; }
   careOf(d).weights.push({ t: fromYmd($('wDate').value) || Date.now(), kg }); saveCare(d); closeSheets(); renderCare(); toast(lines(d).weight); checkMilestones(d, 1200);
 });
 
@@ -2698,7 +2707,7 @@ $('hlSave').addEventListener('click', async () => {
 /* scan a vaccination card, invoice, prescription or report */
 $('scanIn').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; const d = activeDog(); if (!d) return;
-  toast('Reading the document…');
+  toast('Reading the small print so you don\'t have to…');
   try {
     const cv = await fileToCanvas(f, 1600); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
     const prompt = `You are reading a photo of a document about ${d.name}, a dog: a vaccination card, vet invoice, prescription, lab report, insurance letter or similar. Extract ONLY what is clearly printed or written; never guess. If something is unreadable, leave it out. Today is ${ymd(Date.now())}.
@@ -2742,7 +2751,7 @@ $('scSave').addEventListener('click', () => {
     if (p.t === 'spend') c.spend.push({ id: uidGen(), t: p.at, amt: p.amt, cat: 'Vet', note: j.title || 'Vet bill', claim: true });
   }
   c.docs.push({ id: uidGen(), t: fromYmd(j.date) || Date.now(), title: j.title || 'Document', type: j.doc_type || 'other', summary: j.summary || '', img: scanResult.img || '' });
-  saveCare(d); closeSheets(); renderCare(); renderHome(); checkMilestones(d, 1200); toast('Saved. Your reminders are updated.');
+  saveCare(d); closeSheets(); renderCare(); renderHome(); checkMilestones(d, 1200); toast('Saved. Reminders updated. Paperwork defeated.');
 });
 function openDoc(id) {
   const x = careOf(activeDog()).docs.find(k => k.id === id); if (!x) return;
@@ -2988,10 +2997,10 @@ function renderToday() {
   $('tdRings').innerHTML = `<div class="rings">${ringSVG(R.walk, 'r1')}${ringSVG(R.bond, 'r2')}${ringSVG(R.care, 'r3')}</div>`;
   $('tdRows').innerHTML = [
     ['r1', 'Walks', `${R.walks} of ${R.goal}`, R.walk >= 1 ? 'Done' : 'Tap Walk above after each one', R.walk >= 1],
-    ['r2', 'Bond', R.bond ? 'Done' : 'Not yet', R.bond ? 'Thanks for checking in' : bondHint, R.bond >= 1, R.bond ? '' : (tr ? `data-skill="${tr[0]}"` : 'data-film="1"')],
+    ['r2', 'Bond', R.bond ? 'Done' : 'Not yet', R.bond ? 'Bonded. Officially.' : bondHint, R.bond >= 1, R.bond ? '' : (tr ? `data-skill="${tr[0]}"` : 'data-film="1"')],
     ['r3', 'Care', R.care >= 1 ? 'Done' : R.overdue ? 'Overdue' : 'Not yet', R.care >= 1 ? 'Fed and up to date' : R.overdue ? 'Something on the plan is overdue' : 'Log a meal', R.care >= 1, R.overdue ? 'data-go="care" data-pane="plan"' : '']
   ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="trow ${cls}${ok ? ' ok' : ''}" ${act || ''}><i></i><div><b>${t}</b><span>${esc(sub)}</span></div><em>${esc(v)}</em></${act ? 'button' : 'div'}>`).join('');
-  $('tdStreak').innerHTML = st.n ? `<b>${st.n}-day streak</b><span>${st.restLeft} rest day${st.restLeft === 1 ? '' : 's'} left this month. Missed days use them up automatically.</span>` : `<b>Close all three rings to start a streak</b><span>Two rest days a month are built in, so life doesn't break it.</span>`;
+  $('tdStreak').innerHTML = st.n ? `<b>${st.n}-day streak</b><span>${st.restLeft} rest day${st.restLeft === 1 ? '' : 's'} left this month. Missed days use them up automatically.</span>` : `<b>Close all three rings to start a streak</b><span>Two rest days a month are built in. Life happens, and guilt isn't a feature.</span>`;
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-film]')) $('inVideo').click(); });
 
@@ -3061,7 +3070,7 @@ $('fsMode').addEventListener('click', e => { const b = e.target.closest('[data-m
 document.addEventListener('click', e => { const b = e.target.closest('[data-foodcheck]'); if (b) openFoodCheck(b.dataset.foodcheck); });
 function fsBusy(t) { $('fsOut').innerHTML = `<div class="fsbusy"><i></i>${esc(t)}</div>`; }
 let zxP = null;
-function loadZx() { return zxP || (zxP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'zxing.min.js?v=202612191751'; s.onload = () => res(window.ZXDecode); s.onerror = () => { zxP = null; rej(new Error('Barcode reader didn\'t load.')); }; document.head.appendChild(s); })); }
+function loadZx() { return zxP || (zxP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'zxing.min.js?v=202612191802'; s.onload = () => res(window.ZXDecode); s.onerror = () => { zxP = null; rej(new Error('Barcode reader didn\'t load.')); }; document.head.appendChild(s); })); }
 async function readBarcode(file) {
   if ('BarcodeDetector' in window) {
     try { const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] }); const bmp = await createImageBitmap(file); const r = await det.detect(bmp); if (r[0]) return r[0].rawValue; } catch {}
@@ -3097,7 +3106,7 @@ $('fsBar').addEventListener('change', async e => {
     await fromBarcode(code);
   } catch (er) { $('fsOut').innerHTML = `<div class="fsmsg"><b>${esc((er && er.message) || 'Something went wrong.')}</b></div>`; }
 });
-$('fsGo').addEventListener('click', () => { const c = $('fsCode').value.replace(/\D/g, ''); if (c.length >= 8) fromBarcode(c); else toast('Type the numbers under the barcode.'); });
+$('fsGo').addEventListener('click', () => { const c = $('fsCode').value.replace(/\D/g, ''); if (c.length >= 8) fromBarcode(c); else toast('Type the numbers under the barcode. All of them. Sorry.'); });
 async function fromBarcode(code) {
   fsBusy(`Looking up ${code}…`);
   const p = await lookupProduct(code);
@@ -3265,6 +3274,7 @@ Object.assign(LINES.posh, { wx: w => `I shall promenade ${w}. Do be ready.`, wxB
 Object.assign(LINES.drama, { wx: w => `${w} is THE moment for a walk. Don't you dare miss it!`, wxBad: 'The weather is a TRAGEDY today. Quick ones only!' });
 Object.assign(LINES.sweet, { wx: w => `${w} looks lovely for a walk together.`, wxBad: 'Not a nice day out. Short walks and cuddles, maybe?' });
 Object.assign(LINES.goof, { wx: w => `${w}! Walk o'clock! Bring treats!`, wxBad: 'Bad weather. Indoor zoomies it is!' });
+Object.assign(LINES.dark, { wx: w => `Best walk: ${w}. The rest of the day is cursed.`, wxBad: 'The weather has chosen violence today. Quick trips only.' });
 Object.assign(LINES.chill, { wx: w => `${w} looks nice for a stroll. No rush.`, wxBad: 'Rough out there. Quick trips, then nap.' });
 let fcDay = 0;
 function renderForecast() {

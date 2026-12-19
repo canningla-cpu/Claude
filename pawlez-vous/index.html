@@ -386,7 +386,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
   <div class="hhero" id="hHero">
     <div class="htop"><button class="hav" id="hAv" aria-label="Press and hold for a thought"></button><div><span id="hHello">Hello</span><b id="hName"></b></div>
       <button class="hhear" id="hHear" aria-label="Hear it"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button></div>
-    <p class="hsay vq" id="hSay"></p>
+    <div class="hmsg"><button class="hkind" id="hKind"></button><p class="hsay vq" id="hSay"></p></div>
     <button class="btn dark" id="hStart" hidden>Add your dog</button>
   </div>
   <div class="qlog" id="qlog" aria-label="Log something"></div>
@@ -801,10 +801,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=202612191751"></script>
-<script src="breeds.js?v=202612191751"></script>
-<script src="config.js?v=202612191751"></script>
-<script src="app.js?v=202612191751"></script>
+<script src="dsp.js?v=202612191802"></script>
+<script src="breeds.js?v=202612191802"></script>
+<script src="config.js?v=202612191802"></script>
+<script src="app.js?v=202612191802"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1140,6 +1140,21 @@ body{background:radial-gradient(130% 55% at 50% -8%,color-mix(in srgb,var(--st1)
 </style>
 <style>
 .top{background:color-mix(in srgb,var(--bg) 72%,transparent)!important;backdrop-filter:blur(22px) saturate(1.6)!important;-webkit-backdrop-filter:blur(22px) saturate(1.6)!important}
+</style>
+<style>
+/* calmer hero: a third of the screen, one picture, a labelled message */
+.hhero.photo{min-height:0;aspect-ratio:auto;height:clamp(250px,36vh,320px)}
+.hhero.photo .htop{grid-template-columns:1fr 46px}
+.hhero.photo .hsay{padding-top:0;margin-top:0}
+.hmsg{position:relative;z-index:1;margin-top:auto;padding-top:16px}
+.hhero:not(.photo) .hmsg{margin-top:14px;padding-top:0}
+.hkind{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.55);color:#2a1d14;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.hhero.photo .hkind{background:rgba(255,255,255,.22);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.hkind[data-r]:not([data-r=""])::after{content:"›";font-size:15px;line-height:1;opacity:.8}
+.hkind:empty{display:none}
+.hsay{font-size:clamp(20px,5.4vw,25px)!important;margin-top:8px!important;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.hhero.wig{animation:wig2 .45s ease}@keyframes wig2{30%{transform:rotate(-1deg)}70%{transform:rotate(1deg)}}
+@media (prefers-reduced-motion:reduce){.hhero.wig{animation:none}}
 </style>
 </body>
 </html>
