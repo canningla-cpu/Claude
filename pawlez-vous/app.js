@@ -2406,10 +2406,12 @@ async function recapCard(d) {
 $('hRecapShare').addEventListener('click', () => { const d = activeDog(); openShareChooser({ make: () => recapCard(d), name: `${slug(d.name)}-week`, title: `${d.name}'s week` }); });
 $('qlog').addEventListener('click', e => {
   const b = e.target.closest('[data-log]'); const d = activeDog(); if (!b || !d) return;
-  const c = careOf(d), entry = { t: Date.now(), k: b.dataset.log };
+  if (qlLong) { qlLong = false; return; }
+  if (e.target.closest('em')) return openDayLog(b.dataset.log);
+  const c = careOf(d), entry = { id: uidGen(), t: Date.now(), k: b.dataset.log };
   c.log.push(entry); c.totals[entry.k] = (c.totals[entry.k] || 0) + 1; saveCare(d); homeMsg.away = ''; renderHome();
   b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
-  toast(lines(d).log[entry.k], () => { const i = c.log.indexOf(entry); if (i >= 0) { c.log.splice(i, 1); c.totals[entry.k]--; } saveCare(d); renderHome(); }, 'Undo');
+  toast(lines(d).log[entry.k], () => openLog(entry.id), entry.k === 'walk' || entry.k === 'potty' || entry.k === 'meal' ? 'Add details' : 'Edit');
   checkMilestones(d, 1500);
 });
 $('hHear').addEventListener('click', () => { unlockSpeech(); speak($('hSay').textContent); });
@@ -2430,7 +2432,7 @@ function journalEntries(d) {
   const byDay = {};
   for (const x of c.log) { const k = day0(x.t); (byDay[k] = byDay[k] || { t: 0, n: {} }); byDay[k].t = Math.max(byDay[k].t, x.t); byDay[k].n[x.k] = (byDay[k].n[x.k] || 0) + 1; }
   const LBL = { walk: ['walk', 'walks'], meal: ['meal', 'meals'], play: ['play', 'plays'], potty: ['potty', 'potties'], groom: ['brush', 'brushes'] };
-  for (const v of Object.values(byDay)) out.push({ t: v.t, k: 'care', ic: 'walk', text: Object.entries(v.n).map(([k, n]) => `${n} ${LBL[k][n === 1 ? 0 : 1]}`).join(' · '), sub: 'Routine' });
+  for (const x of c.log) { const flag = x.k === 'potty' && (x.blood || ['runny', 'watery'].includes(x.stool)); out.push({ t: x.t, k: x.k === 'walk' ? 'walk' : flag ? 'health' : 'care', ic: x.k, text: LOGNAME[x.k] + (x.k === 'potty' && x.poo ? ': poo' : ''), sub: logSummary(x) || 'Routine', logid: uidOf(x), route: x.route }); }
   for (const x of c.done) { const it = c.items.find(i => i.id === x.id); out.push({ t: x.t, k: 'care', ic: it ? it.kind : 'custom', text: `${it ? it.label : 'Care'} done`, sub: 'Care' }); }
   for (const x of c.trainLog) { const s = SKILLS.find(k => k[0] === x.id); out.push({ t: x.t, k: 'care', ic: 'train', text: x.learned ? `${s ? s[1] : 'Trick'}: learned` : `Practised ${s ? s[1].toLowerCase() : 'training'}${x.reps ? ` · ${Math.round(x.ok / x.reps * 100)}% right` : ''}`, sub: 'Training' }); }
   for (const x of c.weights) out.push({ t: x.t, k: 'health', ic: 'scale', text: `Weighed ${x.kg} kg`, sub: 'Weight' });
@@ -2443,7 +2445,7 @@ function journalEntries(d) {
 }
 function renderJournal() {
   const d = activeDog(); if (!d) return;
-  const all = journalEntries(d), want = { all: null, care: ['care'], health: ['health'], milestone: ['milestone'] }[jFilter];
+  const all = journalEntries(d), want = { all: null, walk: ['walk'], care: ['care'], health: ['health'], milestone: ['milestone'] }[jFilter];
   const list = want ? all.filter(e => want.includes(e.k)) : all;
   $('jSub').textContent = `${d.name}'s days: walks, meals, care, health and milestones.`;
   for (const b of $('jFilter').children) b.setAttribute('aria-pressed', String(b.dataset.f === jFilter));
@@ -2455,7 +2457,7 @@ function renderJournal() {
     if (e.k === 'thought') {
       const r = e.r, im = S.sessionImg[r.id] || safeImg(r.img);
       html += `<button class="jthought" data-r="${esc(r.id)}">${im ? `<img src="${esc(im)}" alt="">` : ''}<div><p class="vq">“${esc(r.translation || '')}”</p><span>${esc(r.state_label || '')} · ${time}${r.feedback && r.feedback.rating ? ` · you said ${esc(RATE_TXT[r.feedback.rating])}` : ''}</span></div></button>`;
-    } else html += `<div class="jrow j-${e.k}"${e.doc ? ` data-doc="${esc(e.doc)}"` : ''}${e.go ? ` data-go="${e.go}"` : ''}><i>${icon(e.ic)}</i><div><b>${esc(e.text)}</b><span>${esc(e.sub)}${time ? ` · ${time}` : ''}</span></div>${e.img ? `<img src="${esc(safeImg(e.img))}" alt="">` : ''}</div>`;
+    } else html += `<div class="jrow j-${e.k}"${e.doc ? ` data-doc="${esc(e.doc)}"` : ''}${e.go ? ` data-go="${e.go}"` : ''}${e.logid ? ` data-logid="${esc(e.logid)}"` : ''}><i>${icon(e.ic)}</i><div><b>${esc(e.text)}</b><span>${esc(e.sub)}${time ? ` · ${time}` : ''}</span></div>${e.img ? `<img src="${esc(safeImg(e.img))}" alt="">` : e.route ? routeSVG(e.route, 64, 44) : ''}</div>`;
   }
   $('jList').innerHTML = html || `<div class="jempty"><b>A blank page</b><p class="muted">Either nothing's happened, or nobody wrote it down. Log a walk, tick off some care or film ${esc(d.name)}.</p></div>`;
   $('jMore').hidden = list.length <= jShown;
@@ -2544,6 +2546,9 @@ function trendNote(d) {
   const types = {}; for (const x of c.health.filter(x => now - x.t < 7 * DAY)) types[x.type] = (types[x.type] || 0) + 1;
   const rep = Object.entries(types).find(([, n]) => n >= 2);
   if (rep) return `${rep[0]} logged ${rep[1]} times this week. Worth a call to your vet, especially with any change in appetite or energy.`;
+  const st = c.log.filter(x => x.k === 'potty' && now - x.t < 7 * DAY); const blood = st.some(x => x.blood), loose = st.filter(x => ['runny', 'watery'].includes(x.stool) && now - x.t < 3 * DAY).length;
+  if (blood) return `Blood logged in ${pron(d).pos} poo this week. Worth a call to your vet, sooner if it repeats or ${pron(d).subj} seems unwell.`;
+  if (loose >= 2) return `${loose} runny or watery poos in the last few days. If it carries on past a day or two, or ${pron(d).subj}'s off food or low on energy, call your vet.`;
   if (recent.length >= 3 && base.length >= 5 && avg(recent) < avg(base) - 0.3) return `This week's readings look more unsettled than ${d.name}'s usual. Think about what's changed; if appetite, energy or toilet habits have changed too, talk to your vet.`;
   return recent.length || c.health.length ? `Nothing unusual in ${d.name}'s readings or notes this week.` : `Readings and health notes are compared with ${d.name}'s usual, so changes stand out.`;
 }
@@ -2780,8 +2785,10 @@ function vetSummary(d) {
     for (const n of rs.map(x => x.feedback && x.feedback.note).filter(Boolean).slice(0, 3)) out.push(`- Owner note: ${n}`);
     const tn = trendNote(d); if (/unsettled|logged/.test(tn)) out.push(`- ${tn}`);
   }
-  const walks = c.log.filter(x => x.k === 'walk' && now - x.t < 14 * DAY).length;
-  if (walks) out.push('', `Walks logged in the last 14 days: ${walks}.`);
+  const wl = c.log.filter(x => x.k === 'walk' && now - x.t < 14 * DAY), mins = wl.reduce((t, x) => t + (x.dur || 0), 0), kms = wl.reduce((t, x) => t + (x.dist || 0), 0);
+  if (wl.length) out.push('', `Walks logged in the last 14 days: ${wl.length}${mins ? `, ${mins} minutes` : ''}${kms ? `, ${kms.toFixed(1)} km` : ''}.`);
+  const poos = c.log.filter(x => x.k === 'potty' && x.poo && now - x.t < 14 * DAY && (x.stool || x.blood || x.mucus));
+  if (poos.length) out.push(`Stool notes, last 14 days: ${poos.map(x => `${fmtDate(x.t)} ${[(STOOL.find(s => s[0] === x.stool) || [])[1], x.blood ? 'blood' : '', x.mucus ? 'mucus' : ''].filter(Boolean).join(', ')}`).join('; ')}.`);
   if (c.food) out.push(`Food: ${c.food.name || 'not named'}, ${c.food.gPerDay} g a day.`);
   if (r.chip) out.push(`Microchip: ${r.chip}`);
   if (r.insurer) out.push(`Insurance: ${r.insurer}${r.policy ? `, policy ${r.policy}` : ''}`);
@@ -2944,7 +2951,7 @@ function renderNeeds() {
     : { t: `Adult, ${ageText(d)}`, b: `Keeping ${P.obj} lean is the single biggest thing you control: in a lifelong study, Labradors fed to stay lean lived a median of about two years longer than their littermates. Yearly check-ups, daily teeth brushing and steady exercise do the rest.`, a: `<a class="src" href="https://doi.org/10.2460/javma.2002.220.1315">Kealy et al. 2002</a>` };
   const cards = [
     { k: 'stage', ic: 'star', ...stageCard },
-    { k: 'ex', ic: 'walk', t: 'Exercise', b: ex + senior, a: `<span class="meter2"><b style="width:${Math.min(100, wkWalks / (n.walkGoal * 7) * 100)}%"></b></span><span class="small muted">${wkWalks} walk${wkWalks === 1 ? '' : 's'} logged this week · aim for about ${n.walkGoal} a day</span>` },
+    { k: 'ex', ic: 'walk', t: 'Exercise', b: ex + senior, a: `<span class="meter2"><b style="width:${Math.min(100, wkWalks / (n.walkGoal * 7) * 100)}%"></b></span><span class="small muted">${wkWalks} walk${wkWalks === 1 ? '' : 's'} logged this week${(() => { const m = c.log.filter(x => x.k === 'walk' && Date.now() - x.t < 7 * DAY).reduce((t, x) => t + (x.dur || 0), 0); return m ? `, ${m} minutes` : ''; })()} · aim for about ${n.walkGoal} a day</span>` },
     { k: 'food', ic: 'meal', t: 'Food', b: `${kc ? `At ${kc[2]} kg, ${d.name} probably needs roughly ${kc[0]}–${kc[1]} kcal a day (an estimate from ${P.pos} weight and life stage). ` : `Log ${P.pos} weight and I'll estimate ${P.pos} daily energy needs. `}Start from the pack's feeding guide, then adjust to keep ${P.obj} at an ideal body shape. Keep treats to about a tenth of ${P.pos} daily food.`, a: '', food: true },
     { k: 'body', ic: 'scale', t: 'Body shape', b: `Weight alone can mislead. Once a month, feel ${P.pos} ribs and look from above and the side. ${bcs ? `Last check: ${BCS[bcs.s][0].toLowerCase()}, ${fmtDate(bcs.t)}.` : ''}`, a: `<button class="pill" id="bcsBtn">Check ${P.pos} shape</button>` },
     { k: 'groom', ic: 'groom', t: 'Coat, nails and teeth', b: `${coat} Trim nails about every 3–4 weeks, or when you hear them click on the floor. Daily teeth brushing is the best home dental care.${n.brachy ? ` Wipe ${P.pos} face folds a few times a week and keep them dry.` : ''}`, a: '' },
@@ -2996,7 +3003,7 @@ function renderToday() {
   const bondHint = tr ? `Five minutes of ${tr[1].toLowerCase()}, or film ${P.obj}` : `Film ${P.obj}${g.challenge && !g.challengeDoneToday ? ` during ${SITS[g.challenge].toLowerCase()}` : ''}, or start a trick`;
   $('tdRings').innerHTML = `<div class="rings">${ringSVG(R.walk, 'r1')}${ringSVG(R.bond, 'r2')}${ringSVG(R.care, 'r3')}</div>`;
   $('tdRows').innerHTML = [
-    ['r1', 'Walks', `${R.walks} of ${R.goal}`, R.walk >= 1 ? 'Done' : 'Tap Walk above after each one', R.walk >= 1],
+    ['r1', 'Walks', `${R.walks} of ${R.goal}`, R.walk >= 1 ? 'Done' : 'Tap Walk, or track one live', R.walk >= 1],
     ['r2', 'Bond', R.bond ? 'Done' : 'Not yet', R.bond ? 'Bonded. Officially.' : bondHint, R.bond >= 1, R.bond ? '' : (tr ? `data-skill="${tr[0]}"` : 'data-film="1"')],
     ['r3', 'Care', R.care >= 1 ? 'Done' : R.overdue ? 'Overdue' : 'Not yet', R.care >= 1 ? 'Fed and up to date' : R.overdue ? 'Something on the plan is overdue' : 'Log a meal', R.care >= 1, R.overdue ? 'data-go="care" data-pane="plan"' : '']
   ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="trow ${cls}${ok ? ' ok' : ''}" ${act || ''}><i></i><div><b>${t}</b><span>${esc(sub)}</span></div><em>${esc(v)}</em></${act ? 'button' : 'div'}>`).join('');
@@ -3327,6 +3334,165 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#fcChange')) { store.set('geo', null); store.set('wx2', null); store.set('wx', null); renderForecast(); return; }
   const s = e.target.closest('[data-fd]'); if (s) { fcDay = +s.dataset.fd; renderForecast(); }
 });
+
+
+/* ---------- Log entries: details, edit, delete ---------- */
+const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];
+const LOGNAME = { walk: 'Walk', meal: 'Meal', play: 'Play', potty: 'Potty', groom: 'Brush' };
+const uidOf = x => x.id || (x.id = uidGen());
+function routeKm(r) { let s = 0; for (let i = 1; i < (r || []).length; i++) s += hav(r[i - 1], r[i]); return s; }
+function hav(a, b) { const R = 6371, dLa = (b[0] - a[0]) * Math.PI / 180, dLo = (b[1] - a[1]) * Math.PI / 180, x = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+function routeSVG(r, w, h) {
+  if (!r || r.length < 2) return '';
+  const lat = r.map(p => p[0]), lon = r.map(p => p[1]), k = Math.cos(lat[0] * Math.PI / 180);
+  const x0 = Math.min(...lon) * k, x1 = Math.max(...lon) * k, y0 = Math.min(...lat), y1 = Math.max(...lat), sc = Math.min((w - 12) / ((x1 - x0) || 1e-9), (h - 12) / ((y1 - y0) || 1e-9));
+  const pts = r.map(p => `${(6 + (p[1] * k - x0) * sc + ((w - 12) - (x1 - x0) * sc) / 2).toFixed(1)},${(h - 6 - (p[0] - y0) * sc - ((h - 12) - (y1 - y0) * sc) / 2).toFixed(1)}`);
+  return `<svg class="rt" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${pts[0].split(',')[0]}" cy="${pts[0].split(',')[1]}" r="4" fill="currentColor"/></svg>`;
+}
+function logSummary(x) {
+  const bits = [];
+  if (x.dur) bits.push(`${x.dur} min`); if (x.dist) bits.push(`${x.dist} km`);
+  if (x.g) bits.push(`${x.g} g`); if (x.what) bits.push(x.what);
+  if (x.k === 'potty') { bits.push(x.pee && !x.poo ? 'Pee' : x.poo && !x.pee ? 'Poo' : x.poo && x.pee ? 'Pee and poo' : ''); if (x.stool) bits.push((STOOL.find(s => s[0] === x.stool) || [])[1]); if (x.blood) bits.push('blood'); if (x.mucus) bits.push('mucus'); }
+  if (x.note) bits.push(x.note);
+  return bits.filter(Boolean).join(' · ');
+}
+let logEd = null;
+function openLog(id, k) {
+  const d = activeDog(), c = careOf(d); let x = id ? c.log.find(e => uidOf(e) === id) : null;
+  if (!x) { x = { id: uidGen(), t: Date.now(), k: k || 'walk', isNew: true }; }
+  logEd = { ...x, route: x.route || null };
+  $('lgTitle').textContent = `${LOGNAME[logEd.k]}${logEd.isNew ? '' : ` · ${new Date(logEd.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}`;
+  const n = new Date(logEd.t); n.setMinutes(n.getMinutes() - n.getTimezoneOffset()); $('lgWhen').value = n.toISOString().slice(0, 16);
+  const f = careOf(d).food; const P = pron(d);
+  const F = {
+    walk: `<div class="row2"><label class="field"><span class="small muted fw">Minutes</span><input id="lgDur" type="number" min="1" max="600" inputmode="numeric" value="${logEd.dur || ''}"></label><label class="field"><span class="small muted fw">Distance (km)</span><input id="lgDist" type="number" min="0" step="0.1" inputmode="decimal" value="${logEd.dist || ''}"></label></div>
+      ${logEd.route ? `<div class="lgroute">${routeSVG(logEd.route, 320, 140)}</div>` : ''}<label class="photopick"><span>${logEd.route ? 'Replace route from a GPX file' : 'Import route from a GPX file (Strava, WorkOutDoors, Health export)'}</span><input id="lgGpx" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label>`,
+    meal: `<div class="row2"><label class="field"><span class="small muted fw">Amount (g)</span><input id="lgG" type="number" min="1" max="3000" inputmode="numeric" value="${logEd.g || ''}" placeholder="${f && f.gPerDay ? Math.round(f.gPerDay / 2) : ''}"></label><label class="field"><span class="small muted fw">What</span><select class="sel" id="lgWhat"><option>Main meal</option><option${logEd.what === 'Treat' ? ' selected' : ''}>Treat</option><option${logEd.what === 'Chew' ? ' selected' : ''}>Chew</option><option${logEd.what === 'Something else' ? ' selected' : ''}>Something else</option></select></label></div>`,
+    potty: `<div class="pickchips" id="lgPP"><button type="button" data-pp="pee" aria-pressed="${!!logEd.pee}">Pee</button><button type="button" data-pp="poo" aria-pressed="${!!logEd.poo}">Poo</button></div>
+      <div id="lgStoolBox" ${logEd.poo ? '' : 'hidden'}><span class="small muted fw" style="display:block;margin:12px 0 6px">Consistency</span><div class="stool" id="lgStool">${STOOL.map(([v, l, s]) => `<button type="button" data-st="${v}" aria-pressed="${logEd.stool === v}"><b>${l}</b><span>${s}</span></button>`).join('')}</div>
+      <div class="pickchips" style="margin-top:10px"><button type="button" data-fl="blood" aria-pressed="${!!logEd.blood}">Blood</button><button type="button" data-fl="mucus" aria-pressed="${!!logEd.mucus}">Mucus</button></div>
+      <p class="small muted" style="margin:8px 0 0">Blood, or several runny or watery poos in a day or two, is worth a call to your vet.</p></div>`,
+    play: `<label class="field"><span class="small muted fw">Minutes</span><input id="lgDur" type="number" min="1" max="300" inputmode="numeric" value="${logEd.dur || ''}"></label>`,
+    groom: `<label class="field"><span class="small muted fw">Minutes</span><input id="lgDur" type="number" min="1" max="300" inputmode="numeric" value="${logEd.dur || ''}"></label>`
+  };
+  $('lgFields').innerHTML = F[logEd.k] + `<label class="field"><span class="small muted fw">Note. Optional</span><input id="lgNote" type="text" maxlength="80" value="${esc(logEd.note || '')}"></label>`;
+  $('lgDel').hidden = !!logEd.isNew;
+  openSheetById('logSheet');
+}
+document.addEventListener('click', e => {
+  const pp = e.target.closest('#lgPP [data-pp]'); if (pp) { const on = pp.getAttribute('aria-pressed') !== 'true'; pp.setAttribute('aria-pressed', String(on)); logEd[pp.dataset.pp] = on; $('lgStoolBox').hidden = !logEd.poo; return; }
+  const st = e.target.closest('#lgStool [data-st]'); if (st) { for (const b of $('lgStool').children) b.setAttribute('aria-pressed', String(b === st)); logEd.stool = st.dataset.st; return; }
+  const fl = e.target.closest('[data-fl]'); if (fl) { const on = fl.getAttribute('aria-pressed') !== 'true'; fl.setAttribute('aria-pressed', String(on)); logEd[fl.dataset.fl] = on; return; }
+  const ed = e.target.closest('[data-logid]'); if (ed) openLog(ed.dataset.logid);
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'lgGpx') return; const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const xml = new DOMParser().parseFromString(await f.text(), 'application/xml');
+    const pts = [...xml.getElementsByTagName('trkpt'), ...xml.getElementsByTagName('rtept')].map(p => ({ la: +p.getAttribute('lat'), lo: +p.getAttribute('lon'), t: (p.getElementsByTagName('time')[0] || {}).textContent }));
+    if (pts.length < 2) throw new Error('No route points in that file.');
+    const step = Math.max(1, Math.floor(pts.length / 400)); logEd.route = pts.filter((_, i) => i % step === 0).map(p => [Math.round(p.la * 1e5) / 1e5, Math.round(p.lo * 1e5) / 1e5]);
+    const km = Math.round(routeKm(pts.map(p => [p.la, p.lo])) * 100) / 100; $('lgDist').value = km;
+    const t0 = Date.parse(pts[0].t), t1 = Date.parse(pts[pts.length - 1].t); if (t0 && t1 > t0) { $('lgDur').value = Math.round((t1 - t0) / 60000); logEd.t = t0; const n = new Date(t0); n.setMinutes(n.getMinutes() - n.getTimezoneOffset()); $('lgWhen').value = n.toISOString().slice(0, 16); }
+    toast(`Route imported: ${km} km.`);
+    $('lgFields').querySelector('.photopick span').textContent = 'Route added. Replace from another GPX file';
+  } catch (er) { toast((er && er.message) || 'That file couldn\'t be read.'); }
+});
+$('lgSave').addEventListener('click', () => {
+  const d = activeDog(), c = careOf(d), x = logEd; if (!x) return;
+  x.t = $('lgWhen').value ? Math.min(Date.now(), new Date($('lgWhen').value).getTime()) : x.t;
+  const num = id => { const el = $(id); const v = el && el.value !== '' ? +el.value : null; return v > 0 ? v : null; };
+  if (x.k === 'walk') { x.dur = num('lgDur'); x.dist = num('lgDist') ? Math.round(num('lgDist') * 100) / 100 : null; }
+  if (x.k === 'play' || x.k === 'groom') x.dur = num('lgDur');
+  if (x.k === 'meal') { x.g = num('lgG'); x.what = $('lgWhat').value === 'Main meal' ? '' : $('lgWhat').value; }
+  x.note = $('lgNote').value.trim();
+  const isNew = x.isNew; delete x.isNew;
+  const i = c.log.findIndex(e => uidOf(e) === x.id);
+  if (i >= 0) c.log[i] = x; else { c.log.push(x); c.totals[x.k] = (c.totals[x.k] || 0) + 1; }
+  saveCare(d); closeSheets(); renderHome(); renderToday(); if (curView === 'journal') renderJournal();
+  if (x.k === 'potty' && (x.blood || ['runny', 'watery'].includes(x.stool))) toast(x.blood ? `Blood in ${pron(d).pos} poo is worth a call to your vet today, especially if it happens again or ${pron(d).subj} seems unwell.` : trendNote(d));
+  else if (isNew) toast(lines(d).log[x.k]);
+  checkMilestones(d, 1500);
+});
+$('lgDel').addEventListener('click', () => {
+  const d = activeDog(), c = careOf(d), i = c.log.findIndex(e => uidOf(e) === logEd.id); if (i < 0) return closeSheets();
+  const [x] = c.log.splice(i, 1); c.totals[x.k] = Math.max(0, (c.totals[x.k] || 1) - 1); saveCare(d); closeSheets(); renderHome(); renderToday(); if (curView === 'journal') renderJournal();
+  toast(`${LOGNAME[x.k]} removed.`, () => { c.log.push(x); c.totals[x.k]++; saveCare(d); renderHome(); renderToday(); if (curView === 'journal') renderJournal(); }, 'Undo');
+});
+// Long-press a quick-log button to log with details; tap the count to see and edit today's entries.
+let qlT = null, qlLong = false;
+$('qlog').addEventListener('pointerdown', e => { const b = e.target.closest('[data-log]'); if (!b) return; qlLong = false; qlT = setTimeout(() => { qlLong = true; openLog(null, b.dataset.log); }, 500); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('qlog').addEventListener(ev, () => clearTimeout(qlT));
+function openDayLog(k) {
+  const d = activeDog(), c = careOf(d), t0 = day0(Date.now());
+  const xs = c.log.filter(x => x.k === k && x.t >= t0).sort((a, b) => b.t - a.t);
+  $('dlTitle').textContent = `${LOGNAME[k]}s today`;
+  $('dlList').innerHTML = xs.map(x => `<button class="dlrow" data-logid="${esc(uidOf(x))}"><b>${new Date(x.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</b><span>${esc(logSummary(x) || 'Tap to add details')}</span>${x.route ? routeSVG(x.route, 64, 40) : ''}<i>›</i></button>`).join('') || '<p class="muted">Nothing logged today.</p>';
+  $('dlAdd').dataset.k = k; $('dlAdd').textContent = `Add a ${LOGNAME[k].toLowerCase()} with details`;
+  saveCare(d); openSheetById('daySheet');
+}
+$('dlAdd').addEventListener('click', () => openLog(null, $('dlAdd').dataset.k));
+
+/* ---------- Live walk: timer, distance, route ---------- */
+const W = { on: false, paused: false, t0: 0, pausedMs: 0, pauseAt: 0, route: [], km: 0, watch: null, timer: null, lock: null, map: null, line: null, dot: null, potties: [] };
+let leafletP = null;
+function loadLeaflet() {
+  return leafletP || (leafletP = new Promise((res, rej) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = () => res(window.L); s.onerror = () => { leafletP = null; rej(new Error('map')); }; document.head.appendChild(s);
+  }));
+}
+function wPaint() {
+  const ms = W.on ? (W.paused ? W.pauseAt : Date.now()) - W.t0 - W.pausedMs : 0, s = Math.floor(ms / 1000);
+  $('wkTime').textContent = `${Math.floor(s / 3600) ? Math.floor(s / 3600) + ':' : ''}${String(Math.floor(s / 60) % 60).padStart(Math.floor(s / 3600) ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}`;
+  $('wkDist').textContent = W.km.toFixed(2); const pace = W.km > 0.05 ? ms / 60000 / W.km : 0;
+  $('wkPace').textContent = pace ? `${Math.floor(pace)}:${String(Math.round(pace % 1 * 60)).padStart(2, '0')}` : '–';
+}
+async function startWalk() {
+  const d = activeDog(); if (!d) return openEditor(null);
+  if (inClaude || !navigator.geolocation) { toast('Live walks need Safari: the Claude app doesn\'t allow location. You can still log a walk with minutes and distance.', () => openLog(null, 'walk'), 'Log one'); return; }
+  Object.assign(W, { on: true, paused: false, t0: Date.now(), pausedMs: 0, route: [], km: 0, potties: [] });
+  $('walkView').hidden = false; document.body.style.overflow = 'hidden'; $('wkPause').textContent = 'Pause'; $('wkSay').textContent = lines(d).log.walk.replace(/logged\.?/i, 'started.');
+  $('wkGps').textContent = 'Finding you…';
+  try { W.lock = await navigator.wakeLock.request('screen'); } catch {}
+  W.timer = setInterval(wPaint, 1000); wPaint();
+  loadLeaflet().then(L => {
+    if (!W.on) return; if (W.map) { W.map.remove(); W.map = null; }
+    W.map = L.map('wkMap', { zoomControl: false, attributionControl: true }).setView([53.35, -6.26], 16);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors © CARTO' }).addTo(W.map);
+    W.line = L.polyline([], { color: '#e2457a', weight: 6, opacity: .9, lineCap: 'round' }).addTo(W.map);
+    W.dot = L.circleMarker([0, 0], { radius: 8, color: '#fff', weight: 3, fillColor: '#e2457a', fillOpacity: 1 });
+    if (W.route.length) { W.line.setLatLngs(W.route); W.map.setView(W.route[W.route.length - 1], 17); }
+  }).catch(() => { $('wkMap').innerHTML = '<div class="wkfallback" id="wkTrace"></div>'; });
+  W.watch = navigator.geolocation.watchPosition(p => {
+    if (!W.on) return; const acc = p.coords.accuracy; $('wkGps').textContent = acc <= 20 ? 'GPS good' : acc <= 50 ? 'GPS okay' : 'Weak GPS';
+    if (W.paused || acc > 50) return;
+    const pt = [p.coords.latitude, p.coords.longitude], last = W.route[W.route.length - 1];
+    if (last) { const dk = hav(last, pt); if (dk < 0.004) return; if (dk > 0.5) return; W.km += dk; }
+    W.route.push(pt);
+    if (W.map && W.line) { W.line.addLatLng(pt); W.dot.setLatLng(pt).addTo(W.map); W.map.panTo(pt); } else if ($('wkTrace')) $('wkTrace').innerHTML = routeSVG(W.route, 340, 260);
+    wPaint();
+  }, er => { $('wkGps').textContent = er.code === 1 ? 'Location blocked' : 'No GPS yet'; if (er.code === 1) toast('Location is blocked for this site. Allow it in Settings > Safari > Location, or log the walk by hand.'); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+}
+function stopWalk(save) {
+  const d = activeDog(); clearInterval(W.timer); if (W.watch != null) navigator.geolocation.clearWatch(W.watch); W.watch = null;
+  try { W.lock && W.lock.release(); } catch {} W.lock = null;
+  const ms = (W.paused ? W.pauseAt : Date.now()) - W.t0 - W.pausedMs; W.on = false;
+  $('walkView').hidden = true; document.body.style.overflow = '';
+  if (!save) return;
+  const c = careOf(d), step = Math.max(1, Math.floor(W.route.length / 400));
+  const x = { id: uidGen(), t: W.t0, k: 'walk', dur: Math.max(1, Math.round(ms / 60000)), dist: W.km ? Math.round(W.km * 100) / 100 : null, route: W.route.length > 1 ? W.route.filter((_, i) => i % step === 0).map(p => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5]) : null };
+  c.log.push(x); c.totals.walk = (c.totals.walk || 0) + 1;
+  for (const pt of W.potties) { c.log.push({ id: uidGen(), t: pt, k: 'potty', poo: true }); c.totals.potty = (c.totals.potty || 0) + 1; }
+  saveCare(d); renderHome(); renderToday(); checkMilestones(d, 1500);
+  toast(`${x.dur} min${x.dist ? `, ${x.dist} km` : ''}. ${lines(d).log.walk}`, () => openLog(x.id), 'Details');
+}
+$('hWalk').addEventListener('click', startWalk);
+$('wkPause').addEventListener('click', () => { if (!W.on) return; if (W.paused) { W.pausedMs += Date.now() - W.pauseAt; W.paused = false; $('wkPause').textContent = 'Pause'; } else { W.paused = true; W.pauseAt = Date.now(); $('wkPause').textContent = 'Resume'; } wPaint(); });
+$('wkEnd').addEventListener('click', () => stopWalk(true));
+$('wkCancel').addEventListener('click', () => { if (W.km > 0.05 || Date.now() - W.t0 > 120000) { if (!confirm('Discard this walk?')) return; } stopWalk(false); });
+$('wkPoo').addEventListener('click', () => { W.potties.push(Date.now()); toast(lines(activeDog()).log.potty); });
 
 /* ---------- Start ---------- */
 renderVoices();

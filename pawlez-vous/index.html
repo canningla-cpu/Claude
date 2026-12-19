@@ -390,6 +390,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
     <button class="btn dark" id="hStart" hidden>Add your dog</button>
   </div>
   <div class="qlog" id="qlog" aria-label="Log something"></div>
+  <button class="card walkcta" id="hWalk"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></i><span><b>Start a walk</b><small>Timer, distance and route map</small></span><em>›</em></button>
   <div class="card today" id="hToday"><div class="head"><h3 style="margin:0">Today</h3></div><div class="tdgrid"><div id="tdRings"></div><div id="tdRows"></div></div><div class="streak" id="tdStreak"></div></div>
   <div class="card alertc" id="hAlert" hidden></div>
   <div class="card fc" id="hFc" hidden></div>
@@ -403,7 +404,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
 <div id="viewJournal" hidden>
 <section class="wrap vwrap journal">
   <div class="vhead"><h1>Journal</h1><p id="jSub"></p></div>
-  <div class="seg2" id="jFilter"><button data-f="all" aria-pressed="true">All</button><button data-f="care" aria-pressed="false">Care</button><button data-f="health" aria-pressed="false">Health</button><button data-f="milestone" aria-pressed="false">Milestones</button></div>
+  <div class="seg2" id="jFilter"><button data-f="all" aria-pressed="true">All</button><button data-f="walk" aria-pressed="false">Walks</button><button data-f="care" aria-pressed="false">Care</button><button data-f="health" aria-pressed="false">Health</button><button data-f="milestone" aria-pressed="false">Milestones</button></div>
   <div id="jList"></div>
   <button class="btn wide" id="jMore" hidden>Show more</button>
 </section>
@@ -735,6 +736,30 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <div class="fscode"><input id="fsCode" type="text" inputmode="numeric" autocomplete="off" placeholder="Or type the barcode number"><button class="btn" id="fsGo">Check</button></div>
   <div id="fsOut"></div>
 </div>
+<div class="sheet" id="logSheet" role="dialog" aria-label="Log entry">
+  <div class="grab"></div>
+  <div class="shead"><h2 id="lgTitle">Walk</h2><button class="btn" data-close>Cancel</button></div>
+  <label class="field"><span class="small muted fw">When</span><input id="lgWhen" type="datetime-local"></label>
+  <div id="lgFields"></div>
+  <button class="btn dark wide" id="lgSave" style="margin-top:16px">Save</button>
+  <button class="btn wide" id="lgDel" style="margin-top:10px">Delete</button>
+</div>
+<div class="sheet" id="daySheet" role="dialog" aria-label="Today">
+  <div class="grab"></div>
+  <div class="shead"><h2 id="dlTitle">Today</h2><button class="btn" data-close>Done</button></div>
+  <div id="dlList" class="dllist"></div>
+  <button class="btn wide" id="dlAdd" style="margin-top:12px">Add with details</button>
+</div>
+<div class="walkview" id="walkView" hidden role="dialog" aria-label="Walk">
+  <div class="wkmap" id="wkMap"></div>
+  <div class="wktop"><button class="pill" id="wkCancel">Cancel</button><span class="pill" id="wkGps">Finding you…</span></div>
+  <div class="wkpanel">
+    <p class="wksay" id="wkSay"></p>
+    <div class="wkstats"><div><b id="wkTime">0:00</b><span>time</span></div><div><b id="wkDist">0.00</b><span>km</span></div><div><b id="wkPace">–</b><span>min/km</span></div></div>
+    <div class="wkbtns"><button class="btn" id="wkPoo">Poo stop</button><button class="btn" id="wkPause">Pause</button><button class="btn dark" id="wkEnd">Finish</button></div>
+    <p class="small muted" style="margin:10px 0 0;text-align:center">Keep this screen open: iPhone pauses location when the screen locks.</p>
+  </div>
+</div>
 <div class="sheet" id="a2hsSheet" role="dialog" aria-label="Add to Home Screen">
   <div class="grab"></div>
   <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:22px">Add to Home Screen</h2><button class="btn" id="a2hsDone">Done</button></div>
@@ -801,10 +826,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=202612191802"></script>
-<script src="breeds.js?v=202612191802"></script>
-<script src="config.js?v=202612191802"></script>
-<script src="app.js?v=202612191802"></script>
+<script src="dsp.js?v=1797703641"></script>
+<script src="breeds.js?v=1797703641"></script>
+<script src="config.js?v=1797703641"></script>
+<script src="app.js?v=1797703641"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1155,6 +1180,28 @@ body{background:radial-gradient(130% 55% at 50% -8%,color-mix(in srgb,var(--st1)
 .hsay{font-size:clamp(20px,5.4vw,25px)!important;margin-top:8px!important;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .hhero.wig{animation:wig2 .45s ease}@keyframes wig2{30%{transform:rotate(-1deg)}70%{transform:rotate(1deg)}}
 @media (prefers-reduced-motion:reduce){.hhero.wig{animation:none}}
+</style>
+<style>
+.fw{font-weight:600}
+.walkcta{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;text-align:left;width:100%}
+.walkcta i{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--ink);color:var(--bg)}.walkcta i svg{width:22px;height:22px}
+.walkcta b{display:block;font-size:16px;font-weight:600}.walkcta small{color:var(--muted);font-size:13px}.walkcta em{font-style:normal;font-size:22px;color:var(--muted)}
+.qlog em{cursor:pointer;min-width:24px;height:24px;top:-7px;right:-7px}
+.stool{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.stool button{padding:10px 4px;border-radius:14px;background:var(--soft);display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center}
+.stool b{font-size:13px;font-weight:600}.stool span{font-size:10.5px;color:var(--muted);line-height:1.2}.stool button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.stool button[aria-pressed=true] span{color:inherit;opacity:.75}
+.lgroute{margin-top:12px;border-radius:16px;background:var(--soft);color:var(--pink);padding:6px}.lgroute .rt{width:100%;height:140px;display:block}
+.rt{color:var(--pink)}.jrow .rt{width:64px;height:44px;border-radius:10px;background:var(--soft)}
+.dllist{display:grid;gap:6px;margin-top:10px}.dlrow{display:grid;grid-template-columns:58px 1fr auto auto;gap:10px;align-items:center;padding:12px;border-radius:16px;background:var(--soft);text-align:left;width:100%}
+.dlrow b{font-size:14px}.dlrow span{font-size:13.5px;color:var(--muted)}.dlrow i{font-style:normal;color:var(--muted);font-size:18px}.dlrow .rt{width:64px;height:40px}
+.jrow[data-logid]{cursor:pointer}
+.walkview{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column}
+.wkmap{flex:1;min-height:0;background:linear-gradient(160deg,var(--st1),var(--soft))}.wkfallback{width:100%;height:100%;display:grid;place-items:center;color:var(--pink)}
+.wktop{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:12px;right:12px;display:flex;justify-content:space-between;z-index:500}
+.wktop .pill{background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.wkpanel{padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));background:var(--card);border-radius:28px 28px 0 0;margin-top:-28px;z-index:500;box-shadow:0 -10px 30px -12px #0003}
+.wksay{margin:0 0 12px;font-family:var(--voice);font-weight:700;font-size:18px;text-align:center}
+.wkstats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}.wkstats b{display:block;font-size:34px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.wkstats span{font-size:12.5px;color:var(--muted)}
+.wkbtns{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;margin-top:16px}.wkbtns .btn{min-height:52px}
 </style>
 </body>
 </html>
