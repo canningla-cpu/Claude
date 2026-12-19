@@ -1249,10 +1249,32 @@ async function applyTesterLink() {
   const p = new URLSearchParams(location.hash.slice(1)), k = (p.get('k') || '').trim(), c = (p.get('c') || '').trim().toLowerCase();
   history.replaceState(null, '', location.pathname + location.search);
   if (!/^sk-ant-[\w-]{20,}$/.test(k)) { toast('That setup link looks incomplete. Ask for a new one.'); return; }
+  const fresh = store.get('apikey', '') !== k;
   store.set('apikey', k); renderKey();
   if (c && window.crypto && crypto.subtle) { const h = await sha256(c); if (ACCESS_HASHES.includes(h)) { store.set('access', h); store.set('accessCode', c); } }
-  setTimeout(() => toast('You\'re all set. Film your dog to start.'), 400);
+  if (fresh) setTimeout(() => toast('You\'re all set. Film your dog to start.'), 400);
 }
+
+/* ---------- Add to Home Screen (iPhone) ---------- */
+// iPhone has no button-to-install API, so this shows the steps. While the steps are open the page
+// address carries the setup (#k=…&c=…), so the Home Screen app starts already set up: iPhone keeps
+// Home Screen apps' storage separate from Safari's.
+const isStandalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+const a2hsOK = !inClaude && !isStandalone;
+function setupHash() { const k = store.get('apikey', ''), c = store.get('accessCode', ''); return k ? '#k=' + encodeURIComponent(k) + (c ? '&c=' + encodeURIComponent(c) : '') : ''; }
+function openA2hs() {
+  const hsh = setupHash();
+  if (hsh) history.replaceState(null, '', location.pathname + location.search + hsh);
+  $('a2hsNote').textContent = hsh ? 'Your Home Screen app starts with your setup, so there\'s nothing to type. Your dogs and diary from Safari don\'t carry over: iPhone keeps them separate.' : 'Your dogs and diary in Safari don\'t carry over to the Home Screen app: iPhone keeps them separate.';
+  openSheetById('a2hsSheet');
+}
+function closeA2hs() { if (location.hash) history.replaceState(null, '', location.pathname + location.search); closeSheets(); }
+$('a2hsBar').hidden = !a2hsOK || store.get('a2hsDismissed', false);
+$('a2hsSet').hidden = !a2hsOK;
+$('a2hsBtn').addEventListener('click', openA2hs);
+$('a2hsSet').addEventListener('click', openA2hs);
+$('a2hsX').addEventListener('click', () => { store.set('a2hsDismissed', true); $('a2hsBar').hidden = true; toast('You can add it later from Settings.'); });
+$('a2hsDone').addEventListener('click', closeA2hs);
 $('testerLink').addEventListener('click', async () => {
   const k = store.get('apikey', ''), c = store.get('accessCode', '');
   if (!k) return;
