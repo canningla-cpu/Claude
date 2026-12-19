@@ -498,7 +498,11 @@ THIS CLIP
 - Personality for the translation: ${meta.pers}
 - Media: ${meta.kind === 'live' ? `live camera, about ${meta.duration} s; ${meta.frameTimes.length} frames at ${meta.frameTimes.join(', ')} s from the oldest` : meta.kind === 'video' ? `video, ${meta.duration.toFixed(1)} s; ${meta.frameTimes.length} frames at ${meta.frameTimes.join(', ')} s` : 'single photo'}
 - Spectrogram image included: ${meta.hasSpec ? 'yes, it is the last image' : 'no'}
-- Measured audio: ${meta.audio ? JSON.stringify(meta.audio) : (meta.kind === 'image' ? 'none (photo)' : 'the audio could not be read on this device')}${meta.owner ? `
+- Measured audio: ${meta.audio ? JSON.stringify(meta.audio) : (meta.kind === 'image' ? 'none (photo)' : 'the audio could not be read on this device')}${meta.prior ? `
+
+EARLIER READING OF THIS SAME CLIP (made from the full ${meta.prior.kind === 'image' ? 'photo' : 'video and sound'}; only one still frame is attached now, so rely on this for what the video and sound showed):
+${JSON.stringify({ context: meta.prior.context, read_as: meta.prior.state_label, emotions: meta.prior.emotions, key_clues: meta.prior.clues, body_map: meta.prior.body, sound: meta.prior.sound, situation: meta.prior.situation })}
+Keep the same "situation" unless the owner's factual context changes it.` : ''}${meta.owner ? `
 
 OWNER'S VIEW OF THIS CLIP: they rated your earlier reading "${RATE_TXT[meta.owner.rating] || meta.owner.rating}".${meta.owner.note ? ` They said: "${meta.owner.note}".` : ''}${meta.owner.felt && meta.owner.felt.length ? ` They think ${P.subj} felt: ${meta.owner.felt.join(', ')}.` : ''}
 Treat this as a HYPOTHESIS to test, not a fact. Separate factual context (what happened before or off camera, routines, history), which you should normally accept unless the clip contradicts it, from interpretations of feelings, which you must test against the frames, the sound, the breed guidance and the research. For each interpretive claim: if the evidence supports it, adopt it and add it to key_clues or body_map with a strength that reflects how well it fits; if the evidence argues against it, keep the evidence-based reading and explain respectfully what in the clip doesn't fit and what would support their view. Never change the reading just because the owner suggested it. Use "mixed_signals" to explain how their view changed or didn't change the reading, and add this field to the JSON:
@@ -614,7 +618,7 @@ async function fullReading(getMedia, getAudio, kind, opts = {}) {
     const specBlob = hasSound ? await canvasBlob($('spec'), 'image/png') : null;
     procStep('Head-to-tail reading…', 55);
     const slow = setTimeout(() => procStep('Weighing the mixed signals…', 75), 9000);
-    const meta = { name, pers: persVal(), kind, duration: media.duration, frameTimes: media.frames.map(f => f.t), hasSpec: !!specBlob, audio: DSP.summary(audio), owner: opts.owner || null };
+    const meta = { name, pers: persVal(), kind, duration: media.duration, frameTimes: media.frames.map(f => f.t), hasSpec: !!specBlob, audio: DSP.summary(audio), owner: opts.owner || null, prior: opts.prior || null };
     const images = media.frames.map(f => f.blob); if (specBlob) images.push(specBlob);
     lastMedia = { media, audio, kind };
     let text;
@@ -862,17 +866,20 @@ async function recordReading(r, extra, hero, opts) {
   const before = game(S.readings, d);
   const prev = opts.recId ? S.readings.find(x => x.id === opts.recId) : null;
   const t = prev ? prev.t : extra.t;
+  if (prev && !r.sound && prev.sound) r.sound = prev.sound;
   const rec = {
-    id: prev ? prev.id : 'r' + t, t, kind: extra.kind,
+    id: prev ? prev.id : 'r' + t, t, kind: prev ? prev.kind : extra.kind,
     translation: r.translation, state: r.state, state_label: r.state_label, secondary: r.secondary, emotions: r.emotions, intensity: r.intensity,
     valence: r.valence, arousal: r.arousal, confidence: r.confidence, feeling: r.headline, wants: r.wants, needs: r.needs, next: r.next, focus: r.focus,
     context: r.context, situation: r.situation, mixed: r.mixed, clues: r.clues, body: r.body.map(b => ({ region: b.region, seen: b.seen, means: b.means, strength: b.strength })),
-    care_note: r.care_note, sound: r.sound, basis: r.basis, alternatives: r.alternatives, counts: extra.audio ? extra.audio.counts : null,
+    care_note: r.care_note, sound: r.sound, basis: r.basis, alternatives: r.alternatives, counts: extra.audio ? extra.audio.counts : (prev ? prev.counts || null : null),
     challenge: prev ? prev.challenge : (r.situation && r.situation === challengeFor(new Date(t), S.readings) ? r.situation : ''),
     feedback: prev ? prev.feedback : null, reread: prev ? { from: prev.state_label, at: Date.now() } : null, ownerCheck: opts.owner && r.ownerCheck ? r.ownerCheck : (prev ? prev.ownerCheck || null : null),
     img: prev ? prev.img : '', asset: prev ? (prev.asset || '') : ''
   };
   S.sessionImg[rec.id] = hero;
+  if (lastMedia && !opts.prior) lastMedia.recId = rec.id;
+  if (opts.owner && rec.ownerCheck && rec.ownerCheck.verdict) setTimeout(() => toast(`Your view: ${rec.ownerCheck.verdict}. ${rec.ownerCheck.why || ''}`), 600);
   S.readings = [rec, ...S.readings.filter(x => x.id !== rec.id)].sort((a, b) => b.t - a.t);
   currentRec = rec;
   renderFeedbackCard();
@@ -895,31 +902,59 @@ function celebrate(a, b, r) {
 
 /* ---------- Feedback: "Was I right?" ---------- */
 let currentRec = null;
-function feedbackForm(box, rec, { reread } = {}) {
+function canReread(rec) { return !!((lastMedia && lastMedia.recId === rec.id) || S.sessionImg[rec.id] || safeImg(rec.img)); }
+function feedbackForm(box, rec) {
   const d = activeDog() || {}; const P = pron(d); const fb = rec.feedback || {};
   const felt = new Set(fb.felt || []);
+  const rr = canReread(rec);
   box.innerHTML = `<h3>Did I get ${esc(d.name || P.obj)} right?</h3>
 <div class="rate">${RATES.map(([k, l]) => `<button type="button" data-r="${k}" class="${fb.rating === k ? 'on' : ''}" aria-pressed="${fb.rating === k}">${l}</button>`).join('')}</div>
-<div class="fbmore" ${fb.rating ? '' : 'hidden'}>
+<div class="fbmore">
 <label class="field"><span class="small muted" style="font-weight:700">What was really going on? Optional</span><textarea maxlength="500" placeholder="e.g. The postman had just been. ${esc(P.Subj)} always squints in the sun."></textarea></label>
-<div class="small muted" style="font-weight:700;margin-top:10px">How was ${P.subj} actually feeling? Optional</div>
+<div class="small muted" style="font-weight:700;margin-top:10px">How do you think ${P.subj} was feeling? Optional</div>
 <div class="fbemos">${EMO_WORDS.map(e => `<button type="button" data-e="${e}" aria-pressed="${felt.has(e)}">${cap(e)}</button>`).join('')}</div>
-<div class="fbrow"><button type="button" class="btn dark" data-act="save">Save</button>${reread ? '<button type="button" class="btn" data-act="reread">Re-read with my view</button>' : ''}</div>
-<p class="small muted" style="margin:8px 0 0">Your view is weighed against the clip and the research, not taken as fact.</p>
-</div>${rec.ownerCheck && rec.ownerCheck.verdict ? `<div class="care" style="margin-top:12px;color:var(--ink);background:var(--soft)"><b>Your view: ${esc(rec.ownerCheck.verdict)}.</b> ${esc(rec.ownerCheck.why || '')}</div>` : ''}<p class="small muted fbdone" style="margin:10px 0 0" ${fb.rating ? '' : 'hidden'}>${fb.rating ? `You said: ${RATE_TXT[fb.rating]}. You can change it.` : ''}</p>`;
+<div class="fbrow"><button type="button" class="btn dark" data-act="save">Save</button>${rr ? '<button type="button" class="btn" data-act="reread">Save and re-read</button>' : ''}</div>
+<p class="small muted" style="margin:8px 0 0">${rr ? 'Re-read checks your view against the clip and the research, and tells you whether the evidence supports it.' : 'No photo was saved with this reading, so it can\'t be re-read, but your view still shapes future readings.'}</p>
+</div>${rec.ownerCheck && rec.ownerCheck.verdict ? `<div class="care" style="margin-top:12px;color:var(--ink);background:var(--soft)"><b>Your view: ${esc(rec.ownerCheck.verdict)}.</b> ${esc(rec.ownerCheck.why || '')}</div>` : ''}<p class="small fbdone" style="margin:10px 0 0;font-weight:700" ${fb.at ? '' : 'hidden'}>${fb.at ? `Saved${fb.rating ? `: you said ${RATE_TXT[fb.rating]}` : ''}. You can change it.` : ''}</p>`;
   box.querySelector('textarea').value = fb.note || '';
   let rating = fb.rating || '';
+  const done = box.querySelector('.fbdone');
   box.onclick = async e => {
     const rb = e.target.closest('[data-r]'), eb = e.target.closest('[data-e]'), ab = e.target.closest('[data-act]');
-    if (rb) { rating = rb.dataset.r; for (const b of box.querySelectorAll('[data-r]')) { b.classList.toggle('on', b === rb); b.setAttribute('aria-pressed', String(b === rb)); } box.querySelector('.fbmore').hidden = false; }
+    if (rb) { rating = rb.dataset.r; for (const b of box.querySelectorAll('[data-r]')) { b.classList.toggle('on', b === rb); b.setAttribute('aria-pressed', String(b === rb)); } }
     if (eb) { const on = eb.getAttribute('aria-pressed') !== 'true'; eb.setAttribute('aria-pressed', String(on)); on ? felt.add(eb.dataset.e) : felt.delete(eb.dataset.e); }
-    if (ab && rating) {
-      const fbNew = { rating, note: box.querySelector('textarea').value.trim().slice(0, 500), felt: [...felt], at: Date.now() };
+    if (!ab || ab.disabled) return;
+    const note = box.querySelector('textarea').value.trim().slice(0, 500);
+    if (!rating && !note && !felt.size) { done.hidden = false; done.textContent = 'Pick a rating, add a note or choose a feeling first.'; return; }
+    const btns = box.querySelectorAll('[data-act]'); btns.forEach(b => { b.disabled = true; });
+    const label = ab.textContent; ab.textContent = 'Saving…';
+    try {
+      const fbNew = { rating, note, felt: [...felt], at: Date.now() };
       const res = await saveFeedback(rec, fbNew);
-      const done = box.querySelector('.fbdone'); done.hidden = false; done.textContent = res;
-      if (ab.dataset.act === 'reread' && reread) reread(fbNew);
-    }
+      done.hidden = false; done.textContent = res; ab.textContent = 'Saved ✓';
+      if (ab.dataset.act === 'reread') { closeSheets(); rereadRecord(rec, fbNew); }
+      else toast('Saved');
+    } catch (err) {
+      done.hidden = false; done.textContent = 'Something went wrong saving that' + (err && err.message ? `: ${err.message}` : '') + '. Please try again.';
+      ab.textContent = label;
+    } finally { setTimeout(() => { btns.forEach(b => { b.disabled = false; }); if (ab.textContent === 'Saved ✓') ab.textContent = label; }, 1500); }
   };
+}
+async function rereadRecord(rec, fb) {
+  if (busy) { toast('Hang on, I\'m still working on the last one.'); return; }
+  showTab(false); window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (lastMedia && lastMedia.recId === rec.id) {
+    const lm = lastMedia;
+    return fullReading(async () => lm.media, async () => lm.audio, lm.kind, { owner: fb, recId: rec.id });
+  }
+  const src = S.sessionImg[rec.id] || safeImg(rec.img);
+  if (!src) { toast('No photo was saved with this reading, so it can\'t be re-read.'); return; }
+  let blob;
+  try {
+    if (src.startsWith('data:')) { const bin = atob(src.split(',')[1]); const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); blob = new Blob([arr], { type: 'image/jpeg' }); }
+    else blob = await withTimeout(fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }), 15000, 'x');
+  } catch { toast('Couldn\'t load the saved photo for this reading. Try again in a moment.'); return; }
+  return fullReading(async () => ({ frames: [{ t: 0, blob, thumb: src }], duration: 0 }), async () => null, 'image', { owner: fb, recId: rec.id, prior: rec });
 }
 async function saveFeedback(rec, fb) {
   const d = activeDog(); if (!d) return '';
@@ -927,7 +962,7 @@ async function saveFeedback(rec, fb) {
   rec.feedback = fb;
   const b = game(S.readings, d);
   renderMe();
-  try { await Store.putReading(d.id, rec); } catch { return 'Couldn\'t save that just now. Try again in a moment.'; }
+  try { await withTimeout(Store.putReading(d.id, rec), 15000, 'the save timed out'); } catch (e) { throw { message: (e && (e.message || e.code)) || 'the save failed' }; }
   maybeUpdateProfile();
   const gain = b.xp - a.xp;
   return `Thanks${gain > 0 ? ` (+${gain} bond)` : ''}. I'll test your view against what I see in ${pron(d).pos} clips and the research, and it will shape future readings and ${pron(d).pos} profile.`;
@@ -936,13 +971,9 @@ function renderFeedbackCard() {
   const box = $('fbCard');
   if (!currentRec || !activeDog()) { box.hidden = true; return; }
   box.hidden = false;
-  const canReread = !!(lastMedia && S.sessionImg[currentRec.id]);
-  feedbackForm(box, currentRec, { reread: canReread ? fb => {
-    const lm = lastMedia;
-    fullReading(async () => lm.media, async () => lm.audio, lm.kind, { owner: fb, recId: currentRec.id });
-  } : null });
+  feedbackForm(box, currentRec);
 }
-function openFeedbackSheet(rec) { feedbackForm($('fbSheetBody'), rec, {}); openSheetById('fbSheet'); }
+function openFeedbackSheet(rec) { feedbackForm($('fbSheetBody'), rec); openSheetById('fbSheet'); }
 
 /* ---------- What the app already knows, for the prompt ---------- */
 function knownBlock(d) {
