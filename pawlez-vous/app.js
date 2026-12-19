@@ -141,7 +141,7 @@ function renderVoices() {
     $('voices').innerHTML = group('f', 'For girls') + group('m', 'For boys') + '<p class="small muted" id="natStatus" style="margin:8px 0 0"></p>';
     $('voiceNote').textContent = `Free, natural voices that run on this phone. ${d.name ? esc(d.name) + ' uses' : 'Your dog uses'} the ${g === 'm' ? 'boys\'' : 'girls\''} voice because ${P.subj}'s a ${g === 'm' ? 'boy' : 'girl'}. Each voice downloads once (about 60 MB, plus 30 MB the very first time), then works offline.`;
     natCached(natVoiceFor(g)).then(ok => { if (ok && !natPrep[natVoiceFor(g)]) setNatStatus(`${natName(natVoiceFor(g))} is ready on this phone.`); });
-    $('replay').hidden = !lastResult;
+    $('acts').hidden = !lastResult;
     return;
   }
   if (tts) voiceOpts = CLAUDE_VOICES.map(([id, l]) => ({ engine: 'claude', id, label: l, note: 'Claude voice' }));
@@ -155,7 +155,7 @@ function renderVoices() {
   else if (tts) n.textContent = 'Claude\'s natural voices aren\'t labelled male or female. Tap Play and pick the one you like; it\'s remembered.';
   else if (!voiceOpts.some(o => o.note !== 'Standard')) n.textContent = 'These are your phone\'s basic voices. For a far more natural one, download a Premium voice (Serena or Kate are good) in iPhone Settings → Accessibility → Spoken Content → Voices → English, then reopen this page.';
   else n.textContent = 'Premium voices sound most natural. Your choice is remembered.';
-  $('replay').hidden = !lastResult;
+  $('acts').hidden = !lastResult;
 }
 $('voices').addEventListener('change', e => {
   if (e.target.name === 'natf' || e.target.name === 'natm') { const gg = e.target.name.slice(3); store.set('nat_' + gg, e.target.value); if (gg === dogGender()) natPrepare(e.target.value, true).catch(() => {}); return; }
@@ -327,6 +327,11 @@ function unlockSpeech() {
 for (const el of document.querySelectorAll('.dock .cta')) el.addEventListener('pointerdown', unlockSpeech);
 diag(inClaude ? 'waiting to see whether Claude\'s voices are available here…' : natOK ? 'using free natural voices that run on this phone.' : 'using this phone\'s voices.');
 if (!natOK) ttsP.then(t => diag(t ? 'Claude\'s voices are available. Tap Play to test.' : (synth ? 'Claude\'s voices aren\'t offered in this view, so the iPhone\'s own voices are used.' : 'no voices are available in this view.')));
+$('rateBtn').addEventListener('click', () => {
+  const c = $('fbCard'); if (!c || $('whyBody').hidden) return;
+  c.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+});
 $('replay').addEventListener('click', () => { if ($('stage').classList.contains('speaking')) stopSpeaking(); else speak($('say').textContent); });
 
 /* ---------- Connection ---------- */
@@ -816,7 +821,8 @@ function renderStage(r, img) {
   $('mLabel').textContent = r.state_label;
   $('mConf').textContent = `· ${r.confidence}% sure`;
   $('care').hidden = !r.care_note; $('care').textContent = r.care_note;
-  $('replay').hidden = false;
+  $('acts').hidden = false;
+  if (typeof placeA2hs === 'function') placeA2hs();
 }
 function renderWhy(r, extra) {
   const n = extra.name;
@@ -1082,7 +1088,7 @@ function applyTheme() {
   const n = d ? d.name : '';
   $('dogChipName').textContent = n || 'Add your dog';
   $('filmTxt').textContent = n ? `Film ${n}` : 'Film your dog';
-  $('tabMe').textContent = n || 'Profile';
+  $('tabMe').textContent = 'Profile';
   const P = pron(d);
   $('whoTitle').textContent = n ? `Who ${n} is` : 'Who your dog is';
   $('tellsTitle').textContent = `${cap(P.pos)} tells`;
@@ -1161,7 +1167,7 @@ $('deSave').addEventListener('click', async () => {
 async function switchDog(id) {
   S.settings.activeDog = id; saveSettings(); closeSheets();
   lastResult = null; $('stage').classList.remove('photo'); $('whyBody').hidden = true; $('whyEmpty').hidden = false; $('care').hidden = true;
-  $('mLabel').textContent = 'Ready when you are'; $('mConf').textContent = ''; $('replay').hidden = true;
+  $('mLabel').textContent = 'Ready when you are'; $('mConf').textContent = ''; $('acts').hidden = true;
   applyTheme();
   S.readings = [];
   try { S.readings = await Store.listReadings(id); } catch (e) { toast((e && e.message) || 'Couldn\'t load the diary.'); }
@@ -1211,13 +1217,13 @@ async function recordReading(r, extra, hero, opts) {
   } catch (e) { toast((e && e.code === 'quota_exceeded') ? 'Your saved space is full, so this reading wasn\'t kept.' : 'This reading couldn\'t be saved. It\'s still on screen.'); }
   maybeUpdateProfile();
 }
+function reward(text, delay) {
+  setTimeout(() => { const el = $('reward'); el.textContent = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); $('tabMe').classList.add('new'); }, delay || 0);
+}
 function celebrate(a, b, r) {
-  const bits = [`+${b.xp - a.xp} bond`];
-  for (const m of b.moods) if (!a.moods.has(m)) bits.push(`new mood: ${MOODS_C[m]}`);
-  for (const x of b.sits) if (!a.sits.has(x)) bits.push(`new situation: ${SITS[x]}`);
-  if (b.challengeDoneToday && !a.challengeDoneToday) bits.push('today\'s challenge done');
-  if (b.level.i > a.level.i) { setTimeout(() => toast(`Level up! You and ${dogName() || 'your dog'} are now ${b.level.name}.`), 4200); }
-  setTimeout(() => toast(cap(bits.join(' · '))), 1200);
+  const fresh = [...b.moods].some(m => !a.moods.has(m)) || [...b.sits].some(x => !a.sits.has(x));
+  reward(`+${b.xp - a.xp} bond${fresh ? ', something new' : ''}`, 900);
+  if (b.level.i > a.level.i) reward(`Level up: ${cap(b.level.name)}`, 4000);
 }
 
 /* ---------- Feedback: "Was I right?" ---------- */
@@ -1227,17 +1233,22 @@ function feedbackForm(box, rec) {
   const felt = new Set(fb.felt || []);
   box.innerHTML = `<h3>Did I get ${esc(d.name || P.obj)} right?</h3>
 <div class="rate">${RATES.map(([k, l]) => `<button type="button" data-r="${k}" class="${fb.rating === k ? 'on' : ''}" aria-pressed="${fb.rating === k}">${l}</button>`).join('')}</div>
-<div class="fbmore">
+<button type="button" class="fbadd" ${fb.at ? 'hidden' : ''}>Add a note or how ${P.subj} felt</button>
+<div class="fbmore" ${fb.at ? '' : 'hidden'}>
 <label class="field"><span class="small muted" style="font-weight:700">What was really going on? Optional</span><textarea maxlength="500" placeholder="e.g. The postman had just been. ${esc(P.Subj)} always squints in the sun."></textarea></label>
 <div class="small muted" style="font-weight:700;margin-top:10px">How do you think ${P.subj} was feeling? Optional</div>
-<div class="fbemos">${EMO_WORDS.map(e => `<button type="button" data-e="${e}" aria-pressed="${felt.has(e)}">${cap(e)}</button>`).join('')}</div>
+<div class="fbemos">${EMO_WORDS.map((e, i) => `<button type="button" data-e="${e}" aria-pressed="${felt.has(e)}" ${i >= 8 && !felt.has(e) ? 'hidden' : ''}>${cap(e)}</button>`).join('')}<button type="button" class="more" data-more="1">More feelings</button></div>
 <div class="fbrow"><button type="button" class="btn dark" data-act="save">Save</button></div>
 <p class="small muted" style="margin:8px 0 0">Your view is saved with this reading. Future readings weigh it against what they see and the research, so it sharpens ${esc(d.name || P.pos)}${d.name ? '\'s' : ''} profile over time without being taken as fact.</p>
 </div>${rec.ownerCheck && rec.ownerCheck.verdict ? `<div class="care" style="margin-top:12px;color:var(--ink);background:var(--soft)"><b>Your view: ${esc(rec.ownerCheck.verdict)}.</b> ${esc(rec.ownerCheck.why || '')}</div>` : ''}<p class="small fbdone" style="margin:10px 0 0;font-weight:700" ${fb.at ? '' : 'hidden'}>${fb.at ? `Saved${fb.rating ? `: you said ${RATE_TXT[fb.rating]}` : ''}. You can change it.` : ''}</p>`;
   box.querySelector('textarea').value = fb.note || '';
   let rating = fb.rating || '';
   const done = box.querySelector('.fbdone');
+  const openMore = () => { const m = box.querySelector('.fbmore'); if (m.hidden) { m.hidden = false; box.querySelector('.fbadd').hidden = true; } };
   box.onclick = async e => {
+    if (e.target.closest('.fbadd')) { openMore(); box.querySelector('textarea').focus(); return; }
+    if (e.target.closest('[data-more]')) { box.querySelectorAll('.fbemos [data-e][hidden]').forEach(b => { b.hidden = false; }); e.target.closest('[data-more]').remove(); return; }
+    if (e.target.closest('[data-r]')) openMore();
     const rb = e.target.closest('[data-r]'), eb = e.target.closest('[data-e]'), ab = e.target.closest('[data-act]');
     if (rb) { rating = rb.dataset.r; for (const b of box.querySelectorAll('[data-r]')) { b.classList.toggle('on', b === rb); b.setAttribute('aria-pressed', String(b === rb)); } }
     if (eb) { const on = eb.getAttribute('aria-pressed') !== 'true'; eb.setAttribute('aria-pressed', String(on)); on ? felt.add(eb.dataset.e) : felt.delete(eb.dataset.e); }
@@ -1423,8 +1434,18 @@ function renderMe() {
   $('lvlName').textContent = `Level ${g.level.i + 1}: ${cap(g.level.name)}`;
   $('lvlXp').textContent = g.level.next ? `${g.xp} / ${g.level.next} bond` : `${g.xp} bond`;
   $('xpBar').style.width = (g.level.next ? Math.round((g.xp - g.level.base) / (g.level.next - g.level.base) * 100) : 100) + '%';
-  $('stClips').textContent = S.readings.length;
-  $('stStreak').textContent = g.streak;
+  $('stClips').textContent = S.readings.length; $('stClipsL').textContent = S.readings.length === 1 ? 'clip' : 'clips';
+  // forgiving weekly rhythm: days with a reading in the last 7, coloured by that day's mood
+  const today0 = new Date(); today0.setHours(0, 0, 0, 0); let wk = 0;
+  $('week').innerHTML = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(today0); day.setDate(day.getDate() - 6 + i);
+    const rs = S.readings.filter(r => dayKey(r.t) === dayKey(day));
+    if (rs.length) wk++;
+    const v = rs.length ? rs.reduce((t, r) => t + (+r.valence || 0), 0) / rs.length : null;
+    const cls = rs.length ? ('on' + (v < -0.15 ? ' low' : v < 0.25 ? ' calm' : '')) : '';
+    return `<div class="${cls}${i === 6 ? ' today' : ''}" title="${day.toLocaleDateString([], { weekday: 'long' })}${rs.length ? `: ${rs.length} reading${rs.length === 1 ? '' : 's'}` : ''}"><i></i>${day.toLocaleDateString([], { weekday: 'narrow' })}</div>`;
+  }).join('');
+  $('stWeek').textContent = `${wk}/7`;
   $('stAgree').textContent = g.agree == null ? '–' : Math.round(g.agree * 100) + '%';
   // challenge
   const ch = $('chal'); ch.classList.toggle('done', g.challengeDoneToday);
@@ -1443,15 +1464,19 @@ function renderMe() {
   const tr = p && Array.isArray(p.traits) ? Object.fromEntries(p.traits.map(t => [t.key, t])) : {};
   $('traits').innerHTML = TRAITS.map(t => { const x = tr[t.k]; const sc = x ? Math.max(0, Math.min(100, +x.score || 0)) : null; const ov = d.ownerView ? d.ownerView[t.k] : null;
     return `<div class="trait"><span>${t.n}</span><div class="tbar">${sc != null ? `<b style="width:${sc}%"></b>` : ''}${ov != null ? `<i style="left:${ov}%" title="Your view"></i>` : ''}</div><em>${x ? esc(x.confidence || '') : 'locked'}</em>${x && x.evidence ? `<div class="tev">${esc(x.evidence)}</div>` : ''}</div>`; }).join('');
+  $('traits').closest('.card').hidden = !p; $('tells').closest('.card').hidden = !p;
+  $('accPct').closest('.card').hidden = g.ratedN < 1;
   // tells, loves, unsettled
   $('tells').innerHTML = (p && p.tells && p.tells.length) ? p.tells.map(t => `<li><b>${esc(t.signal)}</b>${t.source === 'owner' ? ' <span class="tag2 spot">you told me</span>' : ''}<p>${esc(t.meaning)}</p></li>`).join('') : `<li class="muted">${cap(P.pos)} individual tells appear as you rate readings and add notes.</li>`;
   $('loves').innerHTML = (p && p.loves && p.loves.length) ? p.loves.map(x => `<span class="pill">${esc(x)}</span>`).join('') : '<span class="small muted">Not known yet</span>';
   $('unsettled').innerHTML = (p && p.unsettled_by && p.unsettled_by.length) ? p.unsettled_by.map(x => `<span class="pill">${esc(x)}</span>`).join('') : '<span class="small muted">Nothing noted yet</span>';
   // collections
   const counts = {}; for (const r of S.readings) { counts['m:' + r.state] = (counts['m:' + r.state] || 0) + 1; counts['s:' + r.situation] = (counts['s:' + r.situation] || 0) + 1; }
-  $('moodGrid').innerHTML = Object.entries(MOODS_C).map(([k, l]) => g.moods.has(k) ? `<div class="tile got">${l}<small>× ${counts['m:' + k]}</small></div>` : `<div class="tile lock">?<small>Not seen yet</small></div>`).join('');
+  const moodLeft = Object.keys(MOODS_C).length - g.moods.size;
+  $('moodGrid').innerHTML = Object.entries(MOODS_C).filter(([k]) => g.moods.has(k)).map(([k, l]) => `<div class="tile got">${l}<small>× ${counts['m:' + k]}</small></div>`).join('') + (moodLeft ? `<div class="tile lock">+${moodLeft}<small>to discover</small></div>` : '');
   $('moodCount').textContent = `${g.moods.size} / ${Object.keys(MOODS_C).length}`;
-  $('sitGrid').innerHTML = Object.entries(SITS).map(([k, l]) => `<div class="tile ${g.sits.has(k) ? 'got' : 'lock'}${k === g.challenge && !g.challengeDoneToday ? ' today' : ''}">${l}<small>${g.sits.has(k) ? `× ${counts['s:' + k]}` : k === g.challenge ? 'Today\'s challenge' : 'Not yet'}</small></div>`).join('');
+  const sitLeft = Object.keys(SITS).filter(k => !g.sits.has(k) && !(k === g.challenge && !g.challengeDoneToday)).length;
+  $('sitGrid').innerHTML = Object.entries(SITS).filter(([k]) => g.sits.has(k) || (k === g.challenge && !g.challengeDoneToday)).map(([k, l]) => `<div class="tile ${g.sits.has(k) ? 'got' : 'lock'}${k === g.challenge && !g.challengeDoneToday ? ' today' : ''}">${l}<small>${g.sits.has(k) ? `× ${counts['s:' + k]}` : k === g.challenge ? 'Today\'s challenge' : 'Not yet'}</small></div>`).join('') + (sitLeft ? `<div class="tile lock">+${sitLeft}<small>to discover</small></div>` : '');
   $('sitCount').textContent = `${g.sits.size} / ${Object.keys(SITS).length}`;
   // accuracy
   $('accPct').textContent = g.agree == null ? '–' : `${Math.round(g.agree * 100)}% agreement`;
@@ -1489,11 +1514,103 @@ function renderMoments() {
 $('moments').addEventListener('click', e => { const b = e.target.closest('[data-fb]'); if (!b) return; const r = S.readings.find(x => x.id === b.dataset.fb); if (r) openFeedbackSheet(r); });
 $('momMore').addEventListener('click', () => { momShown += 12; renderMoments(); });
 
+
+/* ---------- Share card: made on the phone, sized for Stories and chats ---------- */
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function wrapLines(g, text, maxW, maxLines) {
+  const words = String(text).split(/\s+/); const lines = []; let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) { const keep = lines.slice(0, maxLines); let last = keep[maxLines - 1]; while (g.measureText(last + '…').width > maxW && last.includes(' ')) last = last.slice(0, last.lastIndexOf(' ')); keep[maxLines - 1] = last + '…'; return keep; }
+  return lines;
+}
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
+async function makeShareCard() {
+  const r = lastResult; if (!r) throw new Error('no reading');
+  const d = activeDog() || {}; const pal = palOf(d);
+  try { await Promise.all([document.fonts.load('800 56px "Plus Jakarta Sans"'), document.fonts.load('700 34px "Plus Jakarta Sans"')]); } catch {}
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, pal.stage[0]); bg.addColorStop(1, pal.stage[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  // picture
+  g.font = '800 56px "Plus Jakarta Sans", system-ui, sans-serif';
+  const lines0 = wrapLines(g, r.translation, 840, 5);
+  const qh0 = 70 + lines0.length * 68 + 70;
+  const px = 60, py = 60, pw = 960, ph = H - 140 - qh0 - py + 70;
+  g.save(); roundRect(g, px, py, pw, ph, 56); g.clip();
+  const photo = $('stage').classList.contains('photo') ? $('stageImg').src : '';
+  if (photo) {
+    try { const im = await loadImg(photo); const sc = Math.max(pw / im.width, ph / im.height); const iw = im.width * sc, ih = im.height * sc; g.drawImage(im, px + (pw - iw) / 2, py + (ph - ih) / 2, iw, ih); } catch {}
+  } else {
+    const art = Breeds.dogSVG(Breeds.artFor(d.breeds || []), pal).replace(/<text class="zz"[^>]*>z<\/text>/g, '').replace(/<path class="flat"[^>]*\/>/, '');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 250" width="780" height="750">${art}</svg>`;
+    try { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)); g.drawImage(im, px + (pw - 700) / 2, py + 40, 700, 673); } catch {}
+  }
+  g.restore();
+  // quote card
+  g.font = '800 56px "Plus Jakarta Sans", system-ui, sans-serif';
+  const lines = wrapLines(g, r.translation, 840, 5);
+  const qh = 70 + lines.length * 68 + 70;
+  const qy = H - 140 - qh;
+  g.save(); g.shadowColor = 'rgba(59,29,14,.25)'; g.shadowBlur = 40; g.shadowOffsetY = 16; g.fillStyle = '#fff'; roundRect(g, 60, qy, 960, qh, 48); g.fill(); g.restore();
+  g.fillStyle = '#1b1714'; g.textBaseline = 'alphabetic';
+  lines.forEach((l, i) => g.fillText(l, 120, qy + 100 + i * 68));
+  g.font = '700 34px "Plus Jakarta Sans", system-ui, sans-serif'; g.fillStyle = pal.accent;
+  g.beginPath(); g.arc(132, qy + qh - 52, 10, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#6a5d54'; g.fillText(`${d.name ? d.name + ' feels ' : ''}${(r.state_label || '').replace(/^./, m => d.name ? m.toLowerCase() : m)}`, 158, qy + qh - 40);
+  // credit
+  g.font = '800 32px "Plus Jakarta Sans", system-ui, sans-serif'; g.fillStyle = '#1b1714'; g.globalAlpha = .82;
+  g.fillText('Pawlez-vous', 72, H - 60); const bw = g.measureText('Pawlez-vous ').width;
+  g.font = '600 32px "Plus Jakarta Sans", system-ui, sans-serif'; g.fillText('by LaurCan', 72 + bw, H - 60); g.globalAlpha = 1;
+  return await new Promise(res => c.toBlob(res, 'image/png'));
+}
+async function shareReading() {
+  const b = $('shareBtn'); b.disabled = true;
+  try {
+    const blob = await makeShareCard(); const name = `${(dogName() || 'my-dog').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-pawlez-vous.png`;
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Pawlez-vous' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob); $('shareImg').src = url; $('shareDl').href = url; $('shareDl').download = name; $('shareView').hidden = false;
+  } catch { toast('Couldn\'t make the card just now. Try again.'); }
+  finally { b.disabled = false; }
+}
+$('shareBtn').addEventListener('click', shareReading);
+$('shareClose').addEventListener('click', () => { $('shareView').hidden = true; });
+$('shareView').addEventListener('click', e => { if (e.target === $('shareView')) $('shareView').hidden = true; });
+
+/* ---------- Boop the nose, eyes that follow your finger ---------- */
+const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('dog').addEventListener('click', e => {
+  if ($('stage').classList.contains('photo') || $('stage').classList.contains('busy')) return;
+  const dog = $('dog'); dog.classList.remove('boop'); void dog.getBoundingClientRect(); dog.classList.add('boop');
+  setTimeout(() => dog.classList.remove('boop'), 600);
+  if (calmMotion()) return;
+  const st = $('stage').getBoundingClientRect(); const hEl = document.createElement('span'); hEl.className = 'heart';
+  hEl.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21l-8.8-8.6a5.5 5.5 0 0 1 7.8-7.8L12 5.7l1-1.1a5.5 5.5 0 0 1 7.8 7.8z"/></svg>';
+  hEl.style.left = (e.clientX - st.left) + 'px'; hEl.style.top = (e.clientY - st.top) + 'px';
+  $('stage').appendChild(hEl); setTimeout(() => hEl.remove(), 1200);
+});
+let eyeRaf = 0;
+function lookAt(x, y) {
+  if (calmMotion() || $('stage').classList.contains('photo')) return;
+  cancelAnimationFrame(eyeRaf);
+  eyeRaf = requestAnimationFrame(() => {
+    const eyes = $('dog').querySelector('.eyes'); if (!eyes) return;
+    const b = $('dog').getBoundingClientRect(); const cx = b.left + b.width / 2, cy = b.top + b.height * 0.5;
+    const dx = Math.max(-1, Math.min(1, (x - cx) / (b.width / 2))), dy = Math.max(-1, Math.min(1, (y - cy) / (b.height / 2)));
+    eyes.style.translate = `${(dx * 4).toFixed(1)}px ${(dy * 3).toFixed(1)}px`;
+  });
+}
+$('stage').addEventListener('pointermove', e => lookAt(e.clientX, e.clientY));
+$('stage').addEventListener('pointerdown', e => lookAt(e.clientX, e.clientY));
+$('stage').addEventListener('pointerleave', () => { const eyes = $('dog').querySelector('.eyes'); if (eyes) eyes.style.translate = ''; });
+
 /* ---------- Tabs ---------- */
 function showTab(me) {
   $('viewNow').hidden = me; $('viewMe').hidden = !me;
   $('tabNow').setAttribute('aria-selected', String(!me)); $('tabMe').setAttribute('aria-selected', String(me));
-  if (me) { renderMe(); if (location.hash !== '#profile') history.replaceState(null, '', '#profile'); }
+  if (me) { $('tabMe').classList.remove('new'); renderMe(); if (location.hash !== '#profile') history.replaceState(null, '', '#profile'); }
   else if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   window.scrollTo({ top: 0 });
 }
@@ -1586,11 +1703,12 @@ function openA2hs() {
   openSheetById('a2hsSheet');
 }
 function closeA2hs() { if (location.hash) history.replaceState(null, '', location.pathname + location.search); closeSheets(); }
-$('a2hsBar').hidden = !a2hsOK || store.get('a2hsDismissed', false);
+function placeA2hs() { const bar = $('a2hsBar'); if ($('a2hsSlot') && bar.parentNode !== $('a2hsSlot')) $('a2hsSlot').appendChild(bar); bar.hidden = !a2hsOK || store.get('a2hsDismissed', false) || !lastResult; }
+placeA2hs();
 $('a2hsSet').hidden = !a2hsOK;
 $('a2hsBtn').addEventListener('click', openA2hs);
 $('a2hsSet').addEventListener('click', openA2hs);
-$('a2hsX').addEventListener('click', () => { store.set('a2hsDismissed', true); $('a2hsBar').hidden = true; toast('You can add it later from Settings.'); });
+$('a2hsX').addEventListener('click', () => { store.set('a2hsDismissed', true); $('a2hsBar').hidden = true; });
 $('a2hsDone').addEventListener('click', closeA2hs);
 $('testerLink').addEventListener('click', async () => {
   const k = store.get('apikey', ''), c = store.get('accessCode', '');
