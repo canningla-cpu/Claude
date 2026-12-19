@@ -385,7 +385,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
     <h3>Connection</h3>
     <p class="small muted" style="margin:6px 0 0" id="connIntro">Outside the Claude app, translations use your own Anthropic API key, billed per use. Create one at <a href="https://platform.claude.com/">platform.claude.com</a> and set a monthly spend limit there.</p>
     <label class="field"><span class="small muted" style="font-weight:700">API key</span><input type="password" id="apiKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></label>
-    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn dark" id="keySave">Save key</button><button class="btn" id="keyForget" hidden>Forget key</button></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn dark" id="keySave">Save key</button><button class="btn" id="keyForget" hidden>Forget key</button><button class="btn" id="testerLink" hidden>Copy tester link</button></div>
     <p class="small muted" id="keyNote" style="margin:8px 0 0"></p>
     <h3>Live mode model</h3>
     <div class="mrow" id="modelChips"></div>

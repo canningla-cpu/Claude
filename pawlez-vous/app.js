@@ -252,6 +252,7 @@ renderSpend();
 function renderKey() {
   const has = !!store.get('apikey', '');
   $('keyForget').hidden = !has;
+  $('testerLink').hidden = !has;
   $('apiKey').value = '';
   $('apiKey').placeholder = has ? 'Key saved on this phone' : 'sk-ant-…';
   $('keyNote').textContent = has ? 'Saved in this browser on this phone only. Anyone using this phone\'s browser could use it.' : 'Kept only in this browser on this phone, never in the app\'s code.';
@@ -1260,9 +1261,30 @@ async function gate() {
   });
 }
 
+/* ---------- Tester links: #k=<key>&c=<code> set everything up in one tap ---------- */
+async function applyTesterLink() {
+  if (inClaude || !location.hash || location.hash.indexOf('k=') < 0) return;
+  const p = new URLSearchParams(location.hash.slice(1)), k = (p.get('k') || '').trim(), c = (p.get('c') || '').trim().toLowerCase();
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!/^sk-ant-[\w-]{20,}$/.test(k)) { toast('That setup link looks incomplete. Ask for a new one.'); return; }
+  store.set('apikey', k); renderKey();
+  if (c && window.crypto && crypto.subtle) { const h = await sha256(c); if (ACCESS_HASHES.includes(h)) { store.set('access', h); store.set('accessCode', c); } }
+  setTimeout(() => toast('You\'re all set. Film your dog to start.'), 400);
+}
+$('testerLink').addEventListener('click', async () => {
+  const k = store.get('apikey', ''), c = store.get('accessCode', '');
+  if (!k) return;
+  const url = location.origin + location.pathname + '#k=' + encodeURIComponent(k) + (c ? '&c=' + encodeURIComponent(c) : '');
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Pawlez-vous', text: 'Tap to try Pawlez-vous (set up for you, nothing to type):', url }); return; }
+    await navigator.clipboard.writeText(url); $('keyNote').textContent = 'Tester link copied. Send it privately: it contains your key.';
+  } catch (e) { if (!(e && e.name === 'AbortError')) { window.prompt('Copy this tester link (it contains your key):', url); } }
+});
+
 /* ---------- Start ---------- */
 async function startApp() {
   applyTheme();
+  await applyTesterLink();
   await gate();
   try {
     const { settings, dogs } = await Store.loadAll();
