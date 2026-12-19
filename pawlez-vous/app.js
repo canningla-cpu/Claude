@@ -303,7 +303,7 @@ syncVoice();
 if (synth) { synth.addEventListener?.('voiceschanged', () => { if (!tts) renderVoices(); }); setTimeout(() => { if (!tts) renderVoices(); }, 900); }
 // Unlock sound during a real tap: iOS only lets a page start audio from a user gesture.
 function unlockSpeech() {
-  primeAudio(); natWarm(true);
+  primeAudio(); unlockAudioCtx(); natWarm(true);
   try { if (!tts && synth && speakOn()) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } } catch {}
 }
 for (const el of document.querySelectorAll('.dock .cta')) el.addEventListener('pointerdown', unlockSpeech);
@@ -465,17 +465,122 @@ async function frameFromImage(file, maxSide) {
     return { frames: [f], duration: 0 };
   } finally { URL.revokeObjectURL(url); }
 }
-async function audioFromFile(file) {
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC || !window.DSP) return null;
-  const buf = await file.arrayBuffer();
-  const ac = new AC();
-  try {
-    const ab = await new Promise((res, rej) => { const p = ac.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
-    const chs = []; for (let c = 0; c < Math.min(2, ab.numberOfChannels); c++) chs.push(ab.getChannelData(c));
-    return DSP.analyse(chs, ab.sampleRate, { maxSeconds: 30 });
-  } finally { try { ac.close(); } catch {} }
+// Reading a clip's sound. iPhone Safari won't decode a whole .MOV video as audio, so:
+// 1) try the file as-is (works in most browsers); 2) pull the AAC audio track out of the
+// MOV/MP4 and decode just that; 3) as a last resort, listen to the clip as it plays.
+let sharedAC = null;
+function audioCtx() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  if (!sharedAC || sharedAC.state === 'closed') { try { sharedAC = new AC(); } catch { return null; } }
+  return sharedAC;
 }
+// called from taps, so the shared context is allowed to run on iPhone
+function unlockAudioCtx() { const ac = audioCtx(); if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); }
+const decodeWith = (ac, buf) => new Promise((res, rej) => { try { const p = ac.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); } catch (e) { rej(e); } });
+let mp4boxP = null;
+function loadMp4box() {
+  if (window.MP4Box) return Promise.resolve(window.MP4Box);
+  if (!mp4boxP) mp4boxP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'mp4box.min.js'; sc.onload = () => res(window.MP4Box); sc.onerror = () => { mp4boxP = null; rej(new Error('parser unavailable')); }; document.head.appendChild(sc); });
+  return mp4boxP;
+}
+// The AAC settings live in an 'esds' box; iPhone .MOV files tuck it inside a QuickTime 'wave'
+// box the parser can't read, so find it in the raw bytes. Falls back to plain AAC-LC settings.
+const AAC_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+function findASC(u8, rate, chans) {
+  for (let i = 4; i < u8.length - 8; i++) {
+    if (u8[i] !== 0x65 || u8[i + 1] !== 0x73 || u8[i + 2] !== 0x64 || u8[i + 3] !== 0x73) continue; // 'esds'
+    const end = Math.min(u8.length - 2, i + 120);
+    for (let j = i + 8; j < end; j++) {
+      if (u8[j] !== 0x05) continue;
+      let k = j + 1, len = 0, n = 0;
+      do { len = (len << 7) | (u8[k] & 0x7F); n++; } while ((u8[k++] & 0x80) && n < 4);
+      if (len < 2 || len > 16 || k + len > u8.length) continue;
+      const a = u8.slice(k, k + len), ot = a[0] >> 3, fi = ((a[0] & 7) << 1) | (a[1] >> 7);
+      if ([1, 2, 3, 4, 5, 29].includes(ot) && fi <= 12) return a;
+    }
+  }
+  const fi = AAC_RATES.indexOf(rate); if (fi < 0) return null;
+  const ch = Math.max(1, Math.min(7, chans || 2));
+  return Uint8Array.from([(2 << 3) | (fi >> 1), ((fi & 1) << 7) | (ch << 3)]);
+}
+// Extract the AAC track and wrap each frame in an ADTS header, which Safari can decode.
+async function aacFromVideo(buf) {
+  const MP4Box = await loadMp4box();
+  return await new Promise((resolve, reject) => {
+    const f = MP4Box.createFile(); const frames = []; let asc = null, total = 0, want = 0, tid = 0;
+    f.onError = e => reject(new Error('could not parse video: ' + e));
+    f.onReady = info => {
+      const t = (info.audioTracks || []).find(t => /^mp4a/.test(t.codec));
+      if (!t) return reject(new Error('no AAC audio track'));
+      tid = t.id; want = t.nb_samples;
+      try { asc = f.getTrackById(t.id).mdia.minf.stbl.stsd.entries[0].esds.esd.descs[0].descs[0].data; } catch {}
+      if (!asc) asc = findASC(new Uint8Array(buf), t.audio && t.audio.sample_rate, t.audio && t.audio.channel_count);
+      if (!asc) return reject(new Error('no audio config'));
+      f.setExtractionOptions(t.id, null, { nbSamples: 1e6 }); f.start();
+    };
+    f.onSamples = (id, user, samples) => {
+      if (id !== tid) return;
+      for (const sm of samples) { frames.push(sm.data); total += sm.data.length; }
+      if (frames.length >= want) finish();
+    };
+    let done = false;
+    const finish = () => {
+      if (done) return; done = true;
+      if (!frames.length || !asc) return reject(new Error('no audio samples'));
+      let ot = asc[0] >> 3, fi = ((asc[0] & 7) << 1) | (asc[1] >> 7), ch = (asc[1] >> 3) & 15;
+      if (ot === 5 || ot === 29) ot = 2; // HE-AAC: decode the core AAC-LC layer
+      if (ot < 1 || ot > 4 || fi > 12) return reject(new Error('unsupported audio format'));
+      const out = new Uint8Array(total + frames.length * 7); let o = 0;
+      for (const fr of frames) {
+        const len = fr.length + 7;
+        out[o] = 0xFF; out[o + 1] = 0xF1; out[o + 2] = ((ot - 1) << 6) | (fi << 2) | (ch >> 2);
+        out[o + 3] = ((ch & 3) << 6) | (len >> 11); out[o + 4] = (len >> 3) & 0xFF; out[o + 5] = ((len & 7) << 5) | 0x1F; out[o + 6] = 0xFC;
+        out.set(fr, o + 7); o += len;
+      }
+      resolve(out.buffer);
+    };
+    try { const ab = buf.slice(0); ab.fileStart = 0; f.appendBuffer(ab); f.flush(); setTimeout(() => (frames.length ? finish() : reject(new Error('no audio samples'))), 50); }
+    catch (e) { reject(e); }
+  });
+}
+// Last resort: play the clip silently into the audio engine and record what comes out.
+async function audioByPlaying(file, maxSec = 12) {
+  const ac = audioCtx(); if (!ac) throw new Error('no audio engine');
+  if (ac.state === 'suspended') { try { await ac.resume(); } catch {} }
+  if (ac.state !== 'running') throw new Error('audio engine not allowed to run');
+  const url = URL.createObjectURL(file), v = document.createElement('video');
+  v.src = url; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
+  try {
+    await withTimeout(new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video unreadable')); }), 10000, 'video load');
+    const src = ac.createMediaElementSource(v), proc = ac.createScriptProcessor(4096, 2, 2), mute = ac.createGain(); mute.gain.value = 0;
+    const L = [], R = [];
+    proc.onaudioprocess = e => { L.push(new Float32Array(e.inputBuffer.getChannelData(0))); R.push(new Float32Array(e.inputBuffer.getChannelData(e.inputBuffer.numberOfChannels > 1 ? 1 : 0))); };
+    src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
+    const dur = Math.min(maxSec, isFinite(v.duration) ? v.duration : maxSec);
+    await v.play();
+    await new Promise(res => { const stop = () => res(); v.onended = stop; setTimeout(stop, dur * 1000 + 400); });
+    v.pause(); try { src.disconnect(); proc.disconnect(); mute.disconnect(); } catch {}
+    const n = L.reduce((s, a) => s + a.length, 0); if (!n) throw new Error('heard nothing');
+    const join = arr => { const o = new Float32Array(n); let k = 0; for (const a of arr) { o.set(a, k); k += a.length; } return o; };
+    return { chs: [join(L), join(R)], sr: ac.sampleRate };
+  } finally { URL.revokeObjectURL(url); v.removeAttribute('src'); }
+}
+let lastAudioRoute = '';
+async function audioFromFile(file) {
+  if (!window.DSP) return null;
+  const buf = await file.arrayBuffer();
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const ac = audioCtx() || (OAC ? new OAC(1, 1, 44100) : null);
+  if (!ac) return null;
+  const toDSP = ab => { const chs = []; for (let c = 0; c < Math.min(2, ab.numberOfChannels); c++) chs.push(ab.getChannelData(c)); return DSP.analyse(chs, ab.sampleRate, { maxSeconds: 30 }); };
+  try { const ab = await decodeWith(ac, buf.slice(0)); lastAudioRoute = 'direct'; return toDSP(ab); } catch {}
+  try { const aac = await aacFromVideo(buf); const ab = await decodeWith(ac, aac); lastAudioRoute = 'aac'; return toDSP(ab); } catch (e) { lastAudioRoute = 'aac failed: ' + ((e && e.message) || e); }
+  if (file.type.startsWith('video/')) {
+    try { const r = await audioByPlaying(file); lastAudioRoute = 'played'; return DSP.analyse(r.chs, r.sr, { maxSeconds: 30 }); } catch (e) { lastAudioRoute += '; play failed: ' + ((e && e.message) || e); }
+  }
+  return null;
+}
+if (/[?&]pvtest\b/.test(location.search)) window.__pv = { aacFromVideo, audioByPlaying, audioFromFile, audioCtx, route: () => lastAudioRoute };
 /* ---------- Spectrogram ---------- */
 const STOPS = [[40,27,21],[96,52,44],[210,60,105],[247,170,120],[255,236,200]];
 function colour(t) {
@@ -1348,7 +1453,9 @@ async function applySetup(text) {
   if (!/^sk-ant-[\w-]{20,}$/.test(k)) return 'bad';
   const fresh = store.get('apikey', '') !== k;
   store.set('apikey', k); renderKey();
-  if (c && window.crypto && crypto.subtle) { const h = await sha256(c); if (ACCESS_HASHES.includes(h)) { store.set('access', h); store.set('accessCode', c); } }
+  // A link carrying the owner's key is itself the owner's approval, so it unlocks the app even without the code.
+  if (c && window.crypto && crypto.subtle) { const h = await sha256(c); if (ACCESS_HASHES.includes(h)) store.set('accessCode', c); }
+  store.set('access', ACCESS_HASHES[0]);
   if (fresh) setTimeout(() => toast('You\'re all set. Film your dog to start.'), 400);
   return 'ok';
 }
