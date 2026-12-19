@@ -233,6 +233,11 @@ const MODELS = {
   haiku: { id: 'claude-haiku-5-5', name: 'Haiku 5.5', note: 'Fast; well under 1¢ per update', inP: 0.10, outP: 0.50 },
   sonnet: { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5', note: 'Sharper; about 1¢ per update', inP: 2, outP: 10 }
 };
+// Shared-tester mode: if a Pawlez-vous server is set in config.js, translations go through it
+// (it holds LaurCan's API key and checks the access code), so testers need no key or Claude account.
+const SERVER = (!inClaude && typeof window.PAWLEZ_SERVER === 'string' && window.PAWLEZ_SERVER.trim()) || '';
+const useServer = () => !!SERVER && !store.get('apikey', '');
+const canTranslate = () => useServer() || !!store.get('apikey', '');
 const liveModel = () => MODELS[store.get('liveModel', 'haiku')] ? store.get('liveModel', 'haiku') : 'haiku';
 $('modelChips').innerHTML = Object.entries(MODELS).map(([k, m]) => chip('radio', 'model', [k, `${m.name} · ${m.note}`], k === liveModel())).join('');
 $('modelChips').addEventListener('change', e => store.set('liveModel', e.target.value));
@@ -250,6 +255,10 @@ function renderKey() {
   $('apiKey').value = '';
   $('apiKey').placeholder = has ? 'Key saved on this phone' : 'sk-ant-…';
   $('keyNote').textContent = has ? 'Saved in this browser on this phone only. Anyone using this phone\'s browser could use it.' : 'Kept only in this browser on this phone, never in the app\'s code.';
+  if (SERVER) {
+    $('connIntro').textContent = has ? 'Using your own API key on this phone. Forget it to go back to LaurCan\'s shared account.' : 'You\'re using LaurCan\'s shared account, so you don\'t need a key. You can add your own Anthropic API key below if you\'d rather use yours.';
+    $('spendTitle').textContent = has ? 'Spent on this phone' : 'Used on this phone (LaurCan\'s account)';
+  }
 }
 $('keySave').addEventListener('click', () => { const v = $('apiKey').value.trim(); if (!v) return; store.set('apikey', v); renderKey(); $('keyNote').textContent = 'Saved. You\'re ready to translate.'; });
 $('keyForget').addEventListener('click', () => { store.set('apikey', ''); renderKey(); });
@@ -284,17 +293,19 @@ async function ask(prompt, images, { tier = 'sonnet', maxTokens = 1400, signal, 
       throw { message: 'The translation didn\'t come back' + (e && e.message ? ' (' + e.message + ')' : '') + '. Please try again.' };
     }
   }
-  const key = store.get('apikey', '');
-  if (!key) throw { message: 'Add your Anthropic API key under Connection to translate outside the Claude app.', code: 'nokey' };
+  const key = store.get('apikey', ''), viaServer = useServer();
+  if (!key && !viaServer) throw { message: 'Add your Anthropic API key under Connection to translate outside the Claude app.', code: 'nokey' };
   const m = MODELS[tier];
   const content = [];
   for (const b of images) content.push({ type: 'image', source: { type: 'base64', media_type: b.type || 'image/jpeg', data: await blobB64(b) } });
   content.push({ type: 'text', text: prompt });
   let r;
   try {
-    r = await fetch('https://api.anthropic.com/v1/messages', {
+    r = await fetch(viaServer ? SERVER : 'https://api.anthropic.com/v1/messages', {
       method: 'POST', signal,
-      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      headers: viaServer
+        ? { 'content-type': 'application/json', 'x-access-code': store.get('accessCode', '') }
+        : { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
       body: JSON.stringify({ model: m.id, max_tokens: maxTokens, messages: [{ role: 'user', content }] })
     });
   } catch (e) {
@@ -304,6 +315,7 @@ async function ask(prompt, images, { tier = 'sonnet', maxTokens = 1400, signal, 
   let data = null; try { data = await r.json(); } catch {}
   if (!r.ok) {
     const msg = (data && data.error && data.error.message) || '';
+    if (r.status === 401 && viaServer) { store.set('access', ''); throw { message: 'Your access code is no longer accepted. Reload the page and ask LaurCan for a new one.', code: 'nokey' }; }
     if (r.status === 401) throw { message: 'Anthropic didn\'t accept that API key. Check it under Connection.', code: 'nokey' };
     if (r.status === 429) throw { message: 'Rate limited by Anthropic. Pausing for a moment.', code: 'rate' };
     if (r.status === 529 || r.status >= 500) throw { message: 'Anthropic is busy right now. Trying again shortly.', code: 'busy' };
@@ -672,18 +684,28 @@ const Store = (() => {
   let mode = 'local', db = null, assets = null, base = '';
   const queues = {};
   const ready = (async () => {
-    if (!inClaude) return 'local';
+    if (!inClaude || store.get('localMode', false)) return 'local';
     try {
       const [d, u] = await withTimeout(Promise.all([claudeUse('db'), claudeUse('user')]), 15000, 'x');
       if (d && u) {
         const id = await withTimeout(u.id(), 8000, 'x');
-        if (id) { db = d; base = 'data/users/' + id; mode = 'db'; assets = await withTimeout(claudeUse('assets'), 8000, 'x').catch(() => null); }
+        let canWrite = null; try { canWrite = await withTimeout(u.can('data.write'), 5000, 'x'); } catch {}
+        if (id && canWrite !== false) { db = d; base = 'data/users/' + id; mode = 'db'; assets = await withTimeout(claudeUse('assets'), 8000, 'x').catch(() => null); }
       }
     } catch {}
     return mode;
   })();
-  // one write at a time per document
-  const queued = (key, fn) => (queues[key] = (queues[key] || Promise.resolve()).catch(() => {}).then(fn));
+  // one write at a time per document; a refused write means this viewer can't save to the
+  // shared database (e.g. someone the app was shared with), so fall back to this browser.
+  let onFallback = null;
+  const queued = (key, fn, local) => (queues[key] = (queues[key] || Promise.resolve()).catch(() => {}).then(async () => {
+    if (mode !== 'db') return local();
+    try { return await fn(); }
+    catch (e) {
+      if (e && (e.code === 'invalid_argument' || e.code === 'not_granted' || e.code === 'revoked')) { mode = 'local'; store.set('localMode', true); if (onFallback) onFallback(); return local(); }
+      throw e;
+    }
+  }));
   const strip = o => JSON.parse(JSON.stringify(o));
   return {
     ready, get mode() { return mode; },
@@ -697,14 +719,15 @@ const Store = (() => {
       }
       return { settings: store.get('settings2', null), dogs: store.get('dogs', []), fromCache: false };
     },
+    set onFallback(fn) { onFallback = fn; },
     saveSettings(o) {
-      if (mode === 'db') return queued('settings', () => db.doc(`${base}/settings`).set(strip(o)));
-      store.set('settings2', o); return Promise.resolve();
+      const local = () => { store.set('settings2', o); };
+      return mode === 'db' ? queued('settings', () => db.doc(`${base}/settings`).set(strip(o)), local) : Promise.resolve(local());
     },
     saveDog(dog) {
       const { id, ...body } = dog;
-      if (mode === 'db') return queued('dog_' + id, () => db.doc(`${base}/dog_${id}`).set(strip(body)));
-      const list = store.get('dogs', []).filter(x => x.id !== id); list.push(dog); list.sort((a, b) => (a.created || 0) - (b.created || 0)); store.set('dogs', list); return Promise.resolve();
+      const local = () => { const list = store.get('dogs', []).filter(x => x.id !== id); list.push(dog); list.sort((a, b) => (a.created || 0) - (b.created || 0)); store.set('dogs', list); };
+      return mode === 'db' ? queued('dog_' + id, () => db.doc(`${base}/dog_${id}`).set(strip(body)), local) : Promise.resolve(local());
     },
     async listReadings(dogId) {
       await ready;
@@ -716,17 +739,17 @@ const Store = (() => {
     },
     putReading(dogId, rec) {
       const { id, ...body } = rec;
-      if (mode === 'db') return queued('r_' + id, () => db.doc(`${base}/dog_${dogId}`).collection('readings').doc(id).set(strip(body)));
-      const list = store.get('readings:' + dogId, []).filter(x => x.id !== id); list.push(rec); list.sort((a, b) => b.t - a.t);
-      let keep = list.slice(0, 150);
-      while (!store.set('readings:' + dogId, keep) && keep.length > 5) keep = keep.slice(0, keep.length - 10);
-      return Promise.resolve();
+      const local = () => { const list = store.get('readings:' + dogId, []).filter(x => x.id !== id); list.push(rec); list.sort((a, b) => b.t - a.t);
+        let keep = list.slice(0, 150);
+        while (!store.set('readings:' + dogId, keep) && keep.length > 5) keep = keep.slice(0, keep.length - 10); };
+      return mode === 'db' ? queued('r_' + id, () => db.doc(`${base}/dog_${dogId}`).collection('readings').doc(id).set(strip(body)), local) : Promise.resolve(local());
     },
     // Photos go to the platform's file store, never into database documents.
     async saveImage(dataUrl) {
       if (!dataUrl) return { img: '' };
       if (mode === 'db') {
         if (!assets) return { img: '' };
+        // (falls through to the data URL below only if the database is unavailable)
         try {
           const bin = atob(dataUrl.split(',')[1]); const arr = new Uint8Array(bin.length);
           for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
@@ -750,6 +773,7 @@ function shrink(dataUrl, max) {
 const safeImg = u => (typeof u === 'string' && (u.startsWith('data:image/') || u.startsWith('/_blob/') || u.startsWith('https://'))) ? u : '';
 
 /* ---------- App state ---------- */
+Store.onFallback = () => { try { store.set('dogs', S.dogs.slice()); store.set('settings2', S.settings); toast('Your diary is being kept in this browser on this device.'); } catch {} };
 const S = { settings: { activeDog: '', speakOn: true, voice: null }, settingsLoaded: false, dogs: [], readings: [], sessionImg: {}, loadFailed: false };
 function activeDog() { return S.dogs.find(d => d.id === S.settings.activeDog) || S.dogs[0] || null; }
 let settingsTimer = null;
@@ -1218,7 +1242,7 @@ async function sha256(t) { const b = await crypto.subtle.digest('SHA-256', new T
 async function gate() {
   if (inClaude || !window.crypto || !crypto.subtle) return true;
   const saved = store.get('access', '');
-  if (saved && ACCESS_HASHES.includes(saved)) return true;
+  if (saved && ACCESS_HASHES.includes(saved) && (!SERVER || store.get('accessCode', ''))) return true;
   $('gate').hidden = false; document.body.style.overflow = 'hidden';
   $('gateAddr').textContent = OWNER_MAIL;
   const mail = () => { $('gateMail').href = `mailto:${OWNER_MAIL}?subject=${encodeURIComponent('Pawlez-vous access request')}&body=${encodeURIComponent(`Hi, I'd like access to Pawlez-vous.\n\nName: ${$('gateName').value.trim()}\n${$('gateWhy').value.trim()}`)}`; };
@@ -1227,8 +1251,8 @@ async function gate() {
   return new Promise(res => {
     const go = async () => {
       if (Date.now() < lockUntil) { $('gateMsg').textContent = 'Too many tries. Wait a moment.'; return; }
-      const h = await sha256($('gateCode').value.trim().toLowerCase());
-      if (ACCESS_HASHES.includes(h)) { store.set('access', h); $('gate').hidden = true; document.body.style.overflow = ''; res(true); }
+      const code = $('gateCode').value.trim().toLowerCase(), h = await sha256(code);
+      if (ACCESS_HASHES.includes(h)) { store.set('access', h); store.set('accessCode', code); $('gate').hidden = true; document.body.style.overflow = ''; res(true); }
       else { fails++; $('gateMsg').textContent = 'That code isn\'t right.'; if (fails >= 5) { lockUntil = Date.now() + 30000; fails = 0; } }
     };
     $('gateGo').addEventListener('click', go);
@@ -1336,7 +1360,7 @@ async function sendLive(a) {
 }
 $('liveBtn').addEventListener('click', async () => {
   if (L.on) return;
-  if (!store.get('apikey', '')) { toast('Add your Anthropic API key in Settings first.'); openSheet(); return; }
+  if (!canTranslate()) { toast('Add your Anthropic API key in Settings first.'); openSheet(); return; }
   unlockSpeech();
   const AC = window.AudioContext || window.webkitAudioContext;
   let ac = null; try { ac = AC ? new AC() : null; } catch {}

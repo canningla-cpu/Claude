@@ -2,15 +2,512 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pawlez-vous</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="Pawlez-vous is a dog translator for French bulldogs. You film your dog and it reads ears, eyes, mouth, head, posture, legs, movement, breathing and barks or growls, then shows the dog's photo with a first-person line saying what she is most likely feeling, spoken aloud in a natural voice. A panel explains the head-to-tail reading, mixed signals, what she's focused on, a sound print and the animal-behaviour research behind it, in a clean modern camera-app style.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pawlez-vous">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#fbfaf8">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
-<meta http-equiv="refresh" content="0; url=https://claude.ai/artifact/XND8vngg2PgkMokMoDvYYq">
-<script>location.replace('https://claude.ai/artifact/XND8vngg2PgkMokMoDvYYq');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf8,#0f0d0c);--card:light-dark(#fff,#1a1715);--soft:light-dark(#f3efeb,#231f1c);--ink:light-dark(#1b1714,#f5efe9);--muted:light-dark(#71675f,#a3978d);--line:light-dark(#ebe4de,#2e2825);--pink:light-dark(#e2457a,#ff7da8);--on-pink:light-dark(#fff,#2a0f18);--good:light-dark(#2f8a5f,#7fd8a8);--warn:light-dark(#9a4b12,#ffb27a)}
+:root{--st1:#fbe6cf;--st2:#efc59c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.1;letter-spacing:-.02em;font-weight:800}h2{font-size:clamp(24px,5vw,32px)}h3{font-size:17px;font-weight:700}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+button{font:inherit;font-weight:700;line-height:1;border:0;cursor:pointer;color:inherit;background:none}
+:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+a{color:var(--pink);font-weight:700}
+.muted{color:var(--muted)}.small{font-size:13.5px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
 </head>
-<body style="font:16px system-ui,sans-serif;padding:24px;background:#fbe6cf;color:#1b1714">
-<p><b>Pawlez-vous</b> · by LaurCan</p>
-<p>Opening in Claude… If nothing happens, <a href="https://claude.ai/artifact/XND8vngg2PgkMokMoDvYYq">tap here</a>.</p>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding-top:env(safe-area-inset-top,0px)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;height:56px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;letter-spacing:-.02em}
+.brand svg{width:30px;height:30px;border-radius:50%;background:#f2d2ad}
+.icons{display:flex;gap:6px}
+.ib{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--soft)}
+.ib svg{width:21px;height:21px}
+.ib[aria-pressed=false]{color:var(--muted)}
+.brand span{display:flex;flex-direction:column;line-height:1.1}.by{font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:0}
+.subbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px}
+.dogchip{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 12px 4px 4px;border-radius:999px;background:var(--soft);font-size:15px}
+.dogchip>svg:first-child{width:32px;height:32px;border-radius:50%;background:var(--st1)}.dogchip .car{width:16px;height:16px;color:var(--muted)}
+.tabs{display:flex;background:var(--soft);border-radius:999px;padding:3px}
+.tabs button{min-height:36px;padding:0 14px;border-radius:999px;font-size:14px;color:var(--muted)}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><svg viewBox="40 10 180 220" aria-hidden="true"><use href="#dogArt"/></svg><span>Pawlez-vous<small class="by">by LaurCan</small></span></div>
+    <div class="icons">
+      <span id="ttsSlot" hidden style="width:44px;height:44px;display:inline-block"></span>
+      <button class="ib" id="voiceBtn" aria-pressed="true" aria-label="Speak translations"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5" style="display:none"/></svg></button>
+      <button class="ib" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
+    </div>
+  </div>
+  <div class="wrap subbar">
+    <button class="dogchip" id="dogChip" aria-label="Choose dog"><svg viewBox="40 10 180 220" aria-hidden="true"><use href="#dogArt"/></svg><span id="dogChipName">Add your dog</span><svg class="car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 10l5 5 5-5"/></svg></button>
+    <div class="tabs" role="tablist"><button role="tab" id="tabNow" aria-selected="true">Translate</button><button role="tab" id="tabMe" aria-selected="false">Profile</button></div>
+  </div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;padding-top:6px;padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,460px) minmax(0,1fr);align-items:start}.stagecol{position:sticky;top:70px}}
+.stage{position:relative;border-radius:30px;overflow:hidden;aspect-ratio:4/5;max-height:70vh;width:100%;background:radial-gradient(110% 80% at 50% 25%,var(--st1),var(--st2));box-shadow:0 1px 0 #0000000a,0 18px 40px -24px #6b3d1a66}
+.stage>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s}
+.stage.photo>img{opacity:1}.stage.photo .art{opacity:0}
+.art{position:absolute;left:50%;top:38%;width:74%;transform:translate(-50%,-50%);transition:opacity .4s}
+.bubble{position:absolute;left:12px;right:12px;bottom:12px;padding:16px 18px 14px;border-radius:24px;background:rgba(255,255,255,.8);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);color:#1b1714;box-shadow:0 10px 30px -16px #0006}
+.say{margin:0;font-weight:800;font-size:clamp(21px,5.6vw,27px);line-height:1.2;letter-spacing:-.02em}
+.say.new{animation:rise .5s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:14px;font-weight:700;color:#6a5d54}
+.meta .m{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.meta i{width:9px;height:9px;border-radius:50%;background:#e2457a;display:inline-block}
+.replay{width:40px;height:40px;border-radius:50%;background:#1b1714;color:#fff;display:grid;place-items:center;flex:none}
+.replay svg{width:18px;height:18px}
+.bars{display:none;gap:3px;align-items:center;height:16px}.bars b{width:3px;background:#fff;border-radius:2px;animation:eq .8s infinite ease-in-out}
+.bars b:nth-child(2){animation-delay:.15s}.bars b:nth-child(3){animation-delay:.3s}
+@keyframes eq{0%,100%{height:4px}50%{height:15px}}
+.stage.speaking .bars{display:flex}.stage.speaking .replay svg{display:none}
+.proc{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(24,16,12,.42);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;text-align:center;padding:24px}
+.stage.busy .proc{display:flex}
+.proc b{font-size:19px;letter-spacing:-.01em}
+.pbar{width:62%;height:6px;border-radius:9px;background:#ffffff38;overflow:hidden}.pbar i{display:block;height:100%;width:0;background:#fff;border-radius:9px;transition:width .6s}
+.pthumbs{display:flex;gap:6px}.pthumbs img{width:54px;height:54px;object-fit:cover;border-radius:12px;animation:rise .4s}
+.care{margin-top:12px;padding:14px 16px;border-radius:20px;background:light-dark(#fff2e2,#3a2a17);color:var(--warn);font-weight:700;font-size:15px}
+/* dog moods */
+.ear{transform-box:fill-box;transform-origin:50% 92%;transform:rotate(var(--er,0deg));transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+.eyes{transform-box:fill-box;transform-origin:50% 50%;transform:scaleY(var(--ey,1));transition:transform .4s}
+.dog .tongue,.dog .flat,.dog .brw,.dog .brg,.dog .zz{opacity:0;transition:opacity .3s}
+.dog[data-mood=happy] .tongue{opacity:1}
+.dog[data-mood=calm]{--er:-8deg;--ey:.45}
+.dog[data-mood=sleepy]{--er:-14deg;--ey:.12}.dog[data-mood=sleepy] .zz{opacity:1}
+.dog[data-mood=alert]{--er:5deg;--ey:1.08}.dog[data-mood=alert] .smile{opacity:0}.dog[data-mood=alert] .flat{opacity:1}
+.dog[data-mood=worried]{--er:-40deg}.dog[data-mood=worried] .brw,.dog[data-mood=worried] .flat{opacity:1}.dog[data-mood=worried] .smile{opacity:0}
+.dog[data-mood=grumpy]{--er:-18deg;--ey:.8}.dog[data-mood=grumpy] .brg,.dog[data-mood=grumpy] .flat{opacity:1}.dog[data-mood=grumpy] .smile{opacity:0}
+.blink{animation:blink 5s infinite}@keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.twitch{animation:twitch 7s infinite}@keyframes twitch{0%,90%,100%{rotate:0deg}93%{rotate:-7deg}96%{rotate:3deg}}
+.zz{font:800 22px "Plus Jakarta Sans",sans-serif;fill:#3a2218}
+</style>
+<div id="viewNow">
+<main class="wrap main">
+  <div class="stagecol">
+    <div class="stage" id="stage">
+      <img id="stageImg" alt="">
+      <svg class="dog art" id="dog" data-mood="happy" viewBox="0 0 260 250" role="img" aria-label="Illustrated blonde French bulldog"><g id="dogArt">
+        <g class="twitch" style="transform-box:fill-box;transform-origin:50% 100%">
+          <g class="ear"><path d="M66 118 C40 84 30 36 52 20 C74 6 116 48 126 98 Z" fill="#ecb987"/><path d="M74 106 C54 80 46 44 60 33 C76 22 106 56 114 94 Z" fill="#f2a1b2"/></g>
+        </g>
+        <g transform="translate(260 0) scale(-1 1)">
+          <g class="ear"><path d="M66 118 C40 84 30 36 52 20 C74 6 116 48 126 98 Z" fill="#ecb987"/><path d="M74 106 C54 80 46 44 60 33 C76 22 106 56 114 94 Z" fill="#f2a1b2"/></g>
+        </g>
+        <path d="M46 140 C46 92 86 70 130 70 C174 70 214 92 214 140 C214 186 180 212 130 212 C80 212 46 186 46 140 Z" fill="#ecb987"/>
+        <path d="M112 96 q18 -9 36 0 M116 106 q14 -6 28 0" stroke="#d49a66" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <ellipse cx="84" cy="164" rx="13" ry="8" fill="#f27a9a" opacity=".32"/>
+        <ellipse cx="176" cy="164" rx="13" ry="8" fill="#f27a9a" opacity=".32"/>
+        <g class="eyes"><g class="blink" style="transform-box:fill-box;transform-origin:50% 50%">
+          <circle cx="98" cy="130" r="12.5" fill="#2a1812"/><circle cx="162" cy="130" r="12.5" fill="#2a1812"/>
+          <circle cx="102.5" cy="125.5" r="4" fill="#fff"/><circle cx="166.5" cy="125.5" r="4" fill="#fff"/>
+        </g></g>
+        <path class="brw" d="M84 112 q10 -10 24 -6 M176 112 q-10 -10 -24 -6" stroke="#8b5a3c" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <path class="brg" d="M86 106 l22 9 M174 106 l-22 9" stroke="#8b5a3c" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <path d="M84 172 C84 146 104 138 130 138 C156 138 176 146 176 172 C176 192 162 200 150 200 C141 200 134 195 130 190 C126 195 119 200 110 200 C98 200 84 192 84 172 Z" fill="#9a6a4e"/>
+        <ellipse cx="130" cy="154" rx="16" ry="10.5" fill="#2a1812"/>
+        <ellipse cx="124.5" cy="150" rx="4.5" ry="2.2" fill="#fff" opacity=".5"/>
+        <path class="tongue" d="M121 180 q9 26 18 0 z" fill="#f27a9a" stroke="#c9506e" stroke-width="1.5"/>
+        <path d="M130 164 v10" stroke="#2a1812" stroke-width="3" stroke-linecap="round"/>
+        <path class="smile" d="M113 175 q17 13 34 0" stroke="#2a1812" stroke-width="3" fill="none" stroke-linecap="round" style="transition:opacity .3s"/>
+        <path class="flat" d="M116 180 q14 -3 28 0" stroke="#2a1812" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M66 204 q64 34 128 0" stroke="#d23c69" stroke-width="11" fill="none" stroke-linecap="round"/>
+        <circle cx="130" cy="224" r="9" fill="#ffd26a" stroke="#e0a93a" stroke-width="2"/>
+        <text class="zz" x="216" y="118">z</text><text class="zz" x="230" y="98" style="font-size:16px">z</text>
+      </g></svg>
+      <div class="bubble" aria-live="polite">
+        <p class="say" id="say">Film me for a few seconds and I'll tell you exactly what's on my mind.</p>
+        <div class="meta"><span class="m"><i id="mDot"></i><span id="mLabel">Ready when you are</span><span id="mConf"></span></span>
+          <button class="replay" id="replay" aria-label="Say it again" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg><span class="bars"><b></b><b></b><b></b></span></button></div>
+      </div>
+      <div class="proc"><b id="procTxt">Watching…</b><div class="pbar"><i id="procBar"></i></div><div class="pthumbs" id="procThumbs"></div><span class="small" id="procTime" style="opacity:.8"></span></div>
+    </div>
+    <div class="care" id="care" hidden></div>
+  </div>
+
+<style>
+.why{display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px}
+.card h3{margin-bottom:12px}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lead{font-size:18px;font-weight:600;line-height:1.45;margin:10px 0 0}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+@media(max-width:560px){.facts{grid-template-columns:minmax(0,1fr)}}
+.fact{background:var(--soft);border-radius:18px;padding:12px 14px}
+.fact span{display:block;font-size:12.5px;font-weight:700;color:var(--muted)}
+.fact p{margin:4px 0 0;font-weight:600;font-size:15px;line-height:1.4}
+.mood{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:16px;align-items:center}
+@media(max-width:420px){.mood{grid-template-columns:minmax(0,1fr) 120px}}
+.big{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.meter{height:8px;border-radius:9px;background:var(--soft);overflow:hidden;margin-top:10px}.meter b{display:block;height:100%;background:var(--pink);border-radius:9px;transition:width .8s}
+.map{position:relative;aspect-ratio:1;border-radius:18px;background:var(--soft)}
+.map::before,.map::after{content:"";position:absolute;background:var(--line)}.map::before{left:50%;top:10%;bottom:10%;width:1px}.map::after{top:50%;left:10%;right:10%;height:1px}
+.map span{position:absolute;font-size:10.5px;font-weight:700;color:var(--muted)}
+.map .dot{width:16px;height:16px;border-radius:50%;background:var(--pink);border:3px solid var(--card);transform:translate(-50%,-50%);transition:left .8s,top .8s;z-index:1}
+.body{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.body li{display:grid;grid-template-columns:104px minmax(0,1fr) 30px;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.body li:first-child{border-top:0}
+.body b{font-size:14.5px}
+.body p{margin:0;font-size:15px}.body p+p{color:var(--muted);font-size:14px;margin-top:2px}
+.body li.nv{opacity:.45}
+.str{display:flex;gap:3px;padding-top:6px}.str i{width:6px;height:6px;border-radius:50%;background:var(--line)}.str i.on{background:var(--pink)}
+@media(max-width:480px){.body li{grid-template-columns:minmax(0,1fr) 30px}.body li>div{grid-column:1/-1;grid-row:2}}
+.sp{position:relative;border-radius:16px;overflow:hidden;background:#211915}
+.sp canvas{width:100%;height:130px;display:block}
+.sp span{position:absolute;font-size:11px;font-weight:700;color:#f7d9c4cc}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pill{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:999px;background:var(--soft);font-size:13px;font-weight:700}
+.alt{display:grid;gap:10px}.alt div{padding:12px 14px;border-radius:16px;background:var(--soft)}.alt p{margin:4px 0 0;font-size:14.5px}
+.refs{display:flex;flex-wrap:wrap;gap:8px}.refs a{font-size:13.5px;background:var(--soft);padding:8px 12px;border-radius:999px;text-decoration:none;color:var(--ink);font-weight:600}
+.frames{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}.frames img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+.emo{display:grid;gap:10px;margin-top:16px}
+.emo div{display:grid;grid-template-columns:110px minmax(0,1fr) 40px;gap:10px;align-items:center;font-weight:700;font-size:15px}
+.emo i{display:block;height:12px;border-radius:9px;background:var(--soft);overflow:hidden}.emo i b{display:block;height:100%;border-radius:9px;background:var(--pink);transition:width .8s}
+.emo div:not(:first-child) i b{opacity:.55}
+.emo span:last-child{text-align:right;color:var(--muted);font-size:13.5px}
+.clues{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.clues li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.clues li>span{width:28px;height:28px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:800;font-size:13px}
+.clues p{margin:0}.clues p+p{color:var(--muted);font-size:14.5px}
+details.ev{margin-top:14px;border-top:1px solid var(--line);padding-top:6px}
+details.ev summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;justify-content:space-between;list-style:none}
+details.ev summary::after{content:"+";font-size:22px;color:var(--muted)}details.ev[open] summary::after{content:"–"}
+.empty{padding:28px 18px;border:1.5px dashed var(--line);border-radius:24px;text-align:center;color:var(--muted)}
+</style>
+  <div class="why" id="why">
+    <div class="empty" id="whyEmpty"><b style="color:var(--ink)">How she's feeling appears here</b><br>Her mix of emotions, what she wants, what she needs from you, and the clues behind it.</div>
+    <div id="whyBody" hidden class="why">
+      <div class="card fb" id="fbCard"></div>
+      <div class="card">
+        <div class="head"><h2 id="whyTitle">How she's feeling</h2><span class="pill" id="whyWhen"></span></div>
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:12px"><span class="big" id="stateLabel"></span><span class="pill" id="intensity"></span></div>
+        <p class="lead" id="feeling"></p>
+        <div class="emo" id="emotions"></div>
+        <div class="facts">
+          <div class="fact"><span>What she wants</span><p id="wants"></p></div>
+          <div class="fact"><span>What she needs from you</span><p id="needs"></p></div>
+          <div class="fact"><span>Probably next</span><p id="next"></p></div>
+        </div>
+        <div class="small muted" style="margin-top:14px">How sure <b id="confPct" style="color:var(--ink)"></b> · capped at 80%, as the best published systems reach 43–70% on simpler tasks</div>
+        <div class="meter"><b id="confBar" style="width:0"></b></div>
+      </div>
+      <div class="card">
+        <h3>How I can tell</h3>
+        <ul class="clues" id="clues"></ul>
+        <p class="small" id="mixedWrap" style="margin:12px 0 0"><b>Mixed signals: </b><span id="mixed"></span></p>
+        <details class="ev"><summary>Full head-to-tail evidence</summary><p class="small muted" id="contextTxt" style="margin:8px 0 0"></p><ul class="body" id="bodyMap"></ul><div class="frames" id="frames"></div></details>
+      </div>
+      <div class="card"><h3>What I heard</h3>
+        <div class="sp"><canvas id="spec" width="720" height="256"></canvas><span style="left:10px;top:6px">4 kHz</span><span style="right:10px;bottom:6px" id="specDur"></span></div>
+        <div class="chips" id="evs"></div><p id="soundTxt" style="margin:10px 0 0"></p></div>
+      <div class="card"><h3>Could also be</h3><div class="alt" id="alts"></div></div>
+      <div class="card"><h3>Research behind this reading</h3><div class="refs" id="basis"></div></div>
+    </div>
+  </div>
+</main>
+
+<style>
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 40%)}
+.dock .row{max-width:520px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.dock.host .row{padding-right:68px}
+.cta{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;height:58px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 12px 30px -14px #0008;position:relative}
+.cta.alt{background:var(--card);color:var(--ink);border:1px solid var(--line);flex:none;width:58px;padding:0}
+.cta svg{width:22px;height:22px;flex:none}
+.cta input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.cta:focus-within{outline:3px solid var(--pink);outline-offset:3px}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:31;max-width:520px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:18px;padding:14px 16px;font-weight:600;font-size:15px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 14px 30px -12px #0008}
+.toast button{color:var(--pink);font-weight:800;flex:none}
+</style>
+<div class="toast" id="toast" role="alert" hidden><span id="toastTxt"></span><button id="toastBtn" hidden>Try again</button></div>
+<nav class="dock">
+  <div class="row">
+    <button class="cta" id="liveBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/></svg><span>Go live</span></button>
+    <label class="cta" id="filmBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/></svg><span id="filmTxt">Film your dog</span><input id="inVideo" type="file" accept="video/*" capture="environment"></label>
+    <label class="cta alt" aria-label="Choose a video or photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg><input id="inLib" type="file" accept="video/*,image/*"></label>
+  </div>
+</nav>
+
+<style>
+.diary{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;margin-top:14px}
+.entry{flex:none;width:220px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.entry img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--soft)}
+.entry div{padding:12px 14px}.entry p{margin:6px 0 0;font-weight:700;font-size:15px;line-height:1.35}
+details.how{margin-top:26px;border-top:1px solid var(--line);padding-top:18px}
+details.how summary{cursor:pointer;font-weight:800;font-size:18px;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details.how[open] summary::after{content:"–"}
+.sci{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:12px}
+@media(max-width:820px){.sci{grid-template-columns:minmax(0,1fr)}}
+.barrow{margin-top:12px}.barrow .t{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:14px}
+.track{position:relative;height:10px;border-radius:9px;background:var(--soft);margin-top:6px}.track b{display:block;height:100%;border-radius:9px;background:var(--pink)}.track i{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.fr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}@media(max-width:520px){.fr{grid-template-columns:minmax(0,1fr)}}
+.fr div{background:var(--soft);border-radius:18px;padding:14px}.fr p{margin:4px 0 0;font-size:14.5px}
+.reflist{list-style:none;padding:0;margin:8px 0 0}.reflist li{padding:12px 0;border-top:1px solid var(--line)}.reflist p{margin:2px 0 0;font-size:14.5px}
+</style>
+<section class="wrap" style="padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))">
+  <details class="how" id="how">
+    <summary>How it reads your dog</summary>
+    <p class="muted" style="max-width:68ch">No app can truly translate a dog. This one scans her head to tail, measures her barks, growls and breathing on your phone, and applies rules from published behaviour research. It also tells you how sure it is. The personality changes the wording, never the reading.</p>
+    <div class="sci">
+      <div>
+        <h3>How accurate are the best attempts?</h3>
+        <div id="accBars"></div>
+        <p class="small muted" style="margin-top:10px">The dark line marks what random guessing would score. Each study used a different task, so the bars aren't directly comparable.</p>
+        <h3 style="margin-top:24px">Why breed matters</h3>
+        <div class="fr" id="frenchie"></div>
+      </div>
+      <div><h3>Studies the rules come from</h3><ul class="reflist" id="refs"></ul></div>
+    </div>
+    <p class="small muted" style="margin-top:20px">For fun and curiosity. Not a vet or behaviourist. If your dog seems in pain or distressed, or breathes noisily while resting, speak to your vet.</p>
+  </details>
+  <p class="small muted" style="text-align:center;margin-top:28px">Pawlez-vous · by LaurCan</p>
+</section>
+</div>
+
+<style>
+.me{display:grid;gap:14px;padding-top:6px;padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))}
+@media(min-width:900px){.me{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.me .full{grid-column:1/-1}}
+.mehero{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center;background:radial-gradient(120% 120% at 0% 0%,var(--st1),var(--st2));color:#1b1714;border:0}
+.mehero .av{width:96px;height:96px;border-radius:28px;object-fit:cover;background:#fff6;display:block}
+.mehero svg.av{padding:6px}
+.arch{font-weight:700;opacity:.75;margin-top:2px}
+.lvl{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;font-weight:700;margin-top:10px}
+.xp{height:10px;border-radius:9px;background:#ffffff80;overflow:hidden;margin-top:6px}.xp b{display:block;height:100%;width:0;background:var(--pink);border-radius:9px;transition:width 1s}
+.stats{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats div{background:#ffffffa6;border-radius:16px;padding:10px 12px}.stats b{display:block;font-size:22px;letter-spacing:-.02em}.stats span{font-size:12.5px;font-weight:700;opacity:.7}
+.chal{display:flex;gap:14px;align-items:center}.chal .ring{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-weight:800;color:var(--pink)}
+.chal.done .ring{background:var(--good);color:#fff}
+.trait{display:grid;grid-template-columns:96px minmax(0,1fr) 54px;gap:10px;align-items:center;padding:8px 0}
+.trait span{font-weight:700;font-size:14.5px}.trait em{font-style:normal;font-size:12px;color:var(--muted);text-align:right}
+.tbar{position:relative;height:12px;border-radius:9px;background:var(--soft)}.tbar b{display:block;height:100%;border-radius:9px;background:var(--pink);opacity:.85}
+.tbar i{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:var(--ink)}
+.tev{grid-column:2/-1;font-size:13px;color:var(--muted);margin-top:-4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
+.tile{border-radius:16px;padding:12px 10px;background:var(--soft);text-align:center;font-weight:700;font-size:13.5px;min-height:74px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.tile.got{background:color-mix(in srgb,var(--pink) 16%,var(--card));color:var(--ink)}
+.tile.lock{color:var(--muted);opacity:.7}.tile small{font-size:11.5px;font-weight:600;color:var(--muted)}
+.tile.today{outline:2px dashed var(--pink);outline-offset:-2px}
+.tells{list-style:none;margin:0;padding:0;display:grid;gap:8px}.tells li{padding:10px 12px;border-radius:14px;background:var(--soft)}.tells p{margin:2px 0 0;font-size:14px;color:var(--muted)}
+.spark{width:100%;height:60px;display:block;margin-top:8px}
+.ov{display:grid;gap:12px;margin-top:6px}
+.ov label{display:grid;grid-template-columns:96px minmax(0,1fr) 34px;gap:10px;align-items:center;font-weight:700;font-size:14.5px}
+.ov input[type=range]{width:100%;accent-color:var(--pink)}
+.ov output{font-size:13px;color:var(--muted);text-align:right}
+.moments{display:grid;gap:10px}
+.mom{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:start;padding:10px;border-radius:18px;background:var(--soft)}
+.mom img{width:76px;height:76px;object-fit:cover;border-radius:14px;background:var(--line)}
+.mom p{margin:4px 0 0;font-weight:700;font-size:14.5px;line-height:1.35}
+.mom .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.tag2{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--card)}
+.tag2.spot{background:color-mix(in srgb,var(--good) 20%,var(--card))}.tag2.off{background:color-mix(in srgb,#d33 18%,var(--card))}
+.locked{padding:16px;border-radius:18px;border:1.5px dashed var(--line);color:var(--muted);text-align:center}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:10px}.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--pink)}
+</style>
+<div id="viewMe" hidden>
+<section class="wrap me">
+  <div class="card mehero full"><div id="meAv"></div><div><h2 id="meName">Your dog</h2><div class="arch" id="meArch"></div><div class="small" id="meBreed" style="opacity:.75"></div>
+    <div class="lvl"><span id="lvlName"></span><span id="lvlXp"></span></div><div class="xp"><b id="xpBar"></b></div></div>
+    <div class="stats"><div><b id="stClips">0</b><span>clips</span></div><div><b id="stStreak">0</b><span>day streak</span></div><div><b id="stAgree">–</b><span>you agreed</span></div></div></div>
+  <div class="card chal full" id="chal"></div>
+  <div class="card full"><div class="head"><h3 style="margin:0" id="whoTitle">Who she is</h3><button class="pill" id="profRefresh">Update</button></div><div id="portrait" style="margin-top:10px"></div><p class="small muted" id="profAge" style="margin:8px 0 0"></p></div>
+  <div class="card"><h3>Personality</h3><p class="small muted" style="margin:-6px 0 8px" id="traitNote">Bars: what the clips show (50 = a typical dog). Dark line: how you see her.</p><div id="traits"></div><p class="small muted" style="margin:10px 0 0">Traits are mapped to validated dog-personality questionnaires (<a href="https://doi.org/10.1016/j.applanim.2008.09.009">MCPQ-R</a>, <a href="https://gosling.psy.utexas.edu/scales-weve-developed/dog-personality-questionnaire-dpq/">DPQ</a>), but those rate months of behaviour; clips are a narrower window.</p></div>
+  <div class="card"><h3 id="tellsTitle">Her tells</h3><ul class="tells" id="tells"></ul><h3 style="margin-top:16px">Loves</h3><div class="chips" id="loves"></div><h3 style="margin-top:16px">Unsettled by</h3><div class="chips" id="unsettled"></div></div>
+  <div class="card"><div class="head"><h3 style="margin:0">Mood collection</h3><span class="pill" id="moodCount"></span></div><div class="grid" id="moodGrid"></div><p class="small muted" style="margin:10px 0 0">Only happy and neutral moods are collectible. Please never set up situations to worry a dog for the game.</p></div>
+  <div class="card"><div class="head"><h3 style="margin:0">Situations</h3><span class="pill" id="sitCount"></span></div><div class="grid" id="sitGrid"></div></div>
+  <div class="card"><h3 id="accTitle">How well I know her</h3><div class="big" id="accPct">–</div><svg class="spark" id="spark" aria-hidden="true"></svg><p class="small muted" id="accTxt" style="margin:6px 0 0"></p><ul class="tells" id="calib" style="margin-top:10px"></ul></div>
+  <div class="card"><h3 id="ovTitle">How you see her</h3><p class="small muted" style="margin:-6px 0 8px">Your view is compared with the clips and guides every reading.</p><div class="ov" id="ownerView"></div><button class="btn dark" id="ovSave" style="margin-top:12px">Save my view</button></div>
+  <div class="card full"><div class="head"><h3 style="margin:0">Moments</h3><span class="pill" id="momCount"></span></div><p class="small muted" style="margin:4px 0 10px">Tap "Was I right?" on any moment to teach me more.</p><div class="moments" id="moments"></div><button class="btn" id="momMore" hidden style="margin-top:10px">Show more</button></div>
+  <p class="small muted full" style="text-align:center">Pawlez-vous · by LaurCan</p>
+</section>
+</div>
+
+<style>
+.scrim{position:fixed;inset:0;background:#0006;z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-width:560px;margin:0 auto;max-height:88vh;overflow:auto;background:var(--card);border-radius:28px 28px 0 0;padding:10px 20px calc(24px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.9,.3,1)}
+.sheet{visibility:hidden}.sheet.on{transform:none;visibility:visible}
+.grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:4px auto 10px}
+.sheet h3{margin-top:22px}
+.field{display:block;margin-top:10px}
+.field input{width:100%;font:16px inherit;font-family:inherit;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 14px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--soft);border-radius:14px;padding:4px;margin-top:10px}
+.seg label{position:relative}.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:40px;border-radius:10px;font-weight:700;font-size:14px;text-align:center}
+.seg input:checked+span{background:var(--card);box-shadow:0 1px 4px #0002}
+.seg input:focus-visible+span{outline:2px solid var(--pink)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;margin-top:12px;min-height:44px}
+.switch input{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:none;margin:0;transition:background .2s}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px #0004}
+.switch input:checked{background:var(--good)}.switch input:checked::after{transform:translateX(20px)}
+.voices{display:grid;gap:6px;margin-top:8px}
+.vrow{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:14px;background:var(--soft)}
+.vrow label{flex:1;display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;min-height:40px}
+.vrow input{width:20px;height:20px;accent-color:#e2457a;flex:none}
+.vrow button{min-height:38px;padding:0 14px;border-radius:999px;background:var(--card);font-size:14px}
+.mrow{display:grid;gap:6px;margin-top:8px}
+.mrow label{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--soft);font-weight:600;font-size:14.5px;cursor:pointer}
+.mrow input{accent-color:#e2457a;width:20px;height:20px}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;background:var(--soft);font-size:15px}
+.btn.dark{background:var(--ink);color:var(--bg)}
+</style>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Settings">
+  <div class="grab"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:22px">Settings</h2><button class="btn" id="sheetClose">Done</button></div>
+  <h3>Voice</h3>
+  <div class="switch"><label for="speakOn">Speak translations automatically</label><input type="checkbox" id="speakOn" role="switch" checked></div>
+  <div class="voices" id="voices"></div>
+  <p class="small muted" id="voiceNote" style="margin:8px 0 0"></p>
+  <button class="btn dark" id="soundTest" style="margin-top:10px">Test sound</button>
+  <p class="small" id="voiceDiag" style="margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--soft)"></p>
+  <div id="conn">
+    <h3>Connection</h3>
+    <p class="small muted" style="margin:6px 0 0" id="connIntro">Outside the Claude app, translations use your own Anthropic API key, billed per use. Create one at <a href="https://platform.claude.com/">platform.claude.com</a> and set a monthly spend limit there.</p>
+    <label class="field"><span class="small muted" style="font-weight:700">API key</span><input type="password" id="apiKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></label>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn dark" id="keySave">Save key</button><button class="btn" id="keyForget" hidden>Forget key</button></div>
+    <p class="small muted" id="keyNote" style="margin:8px 0 0"></p>
+    <h3>Live mode model</h3>
+    <div class="mrow" id="modelChips"></div>
+    <p class="small muted" style="margin:8px 0 0">Full readings of a clip always use Sonnet.</p>
+    <h3 id="spendTitle">Spent on this phone</h3>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px"><b style="font-size:26px;letter-spacing:-.02em" id="spend">$0.00</b><span class="small muted" id="spendN"></span><button class="btn" id="spendReset">Reset</button></div>
+    <p class="small muted" style="margin:6px 0 0">From the tokens each call actually used, at Anthropic's list prices in December 2026.</p>
+  </div>
+  <p class="small muted" style="margin-top:24px">Pawlez-vous by LaurCan. Dog names, breeds and readings are saved privately to your account.</p>
+</div>
+
+<style>
+.dl{display:grid;gap:8px;margin-top:12px}
+.dl label{display:grid;grid-template-columns:auto 44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 10px;border-radius:16px;background:var(--soft);cursor:pointer}
+.dl input{width:20px;height:20px;accent-color:var(--pink)}
+.dl svg{width:44px;height:44px;border-radius:50%}
+.dl b{display:block}.dl span small{color:var(--muted);font-size:13px}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px;margin-top:10px}
+.sw label{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:700;text-align:center;cursor:pointer}
+.sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.sw i{width:40px;height:40px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--line)}
+.sw input:checked+i{box-shadow:0 0 0 3px var(--pink)}
+.sw input:focus-visible+i{outline:2px solid var(--pink);outline-offset:3px}
+select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 12px}
+.prev{width:120px;height:116px;margin:4px auto 0;display:block;border-radius:30px;background:radial-gradient(120% 100% at 50% 20%,var(--pst1,#fbe6cf),var(--pst2,#efc59c))}
+.fb h3{margin-bottom:10px}
+.rate{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rate button{min-height:46px;border-radius:14px;background:var(--soft);font-size:15px}
+.rate button.on{background:var(--ink);color:var(--bg)}
+.fbmore textarea{width:100%;font:16px inherit;font-family:inherit;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:12px;resize:vertical;min-height:80px}
+.fbemos{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fbemos button{min-height:34px;padding:0 12px;border-radius:999px;background:var(--soft);font-size:13.5px}
+.fbemos button[aria-pressed=true]{background:var(--pink);color:#fff}
+.fbrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.gate{position:fixed;inset:0;z-index:90;background:radial-gradient(110% 80% at 50% 20%,#fbe6cf,#efc59c);display:flex;align-items:center;justify-content:center;padding:20px;color:#1b1714}
+.gate .box{width:min(420px,100%);background:#fff;border-radius:28px;padding:24px;box-shadow:0 20px 40px -20px #0006}
+.gate input,.gate textarea{width:100%;font:16px inherit;font-family:inherit;min-height:48px;border-radius:14px;border:1px solid #e5ddd6;background:#f6f2ee;color:#1b1714;padding:0 14px;margin-top:8px}
+.gate textarea{padding:12px;min-height:70px}
+.gate .btn{background:#1b1714;color:#fff;margin-top:10px;width:100%}
+.gate .btn.ghost{background:#f3efeb;color:#1b1714}
+.gate p{margin:8px 0 0}
+</style>
+<div class="sheet" id="dogSheet" role="dialog" aria-label="Your dogs">
+  <div class="grab"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:22px">Your dogs</h2><button class="btn" data-close>Done</button></div>
+  <div class="dl" id="dogList"></div>
+  <button class="btn dark" id="addDog" style="margin-top:14px;width:100%">Add a dog</button>
+</div>
+<div class="sheet" id="dogEdit" role="dialog" aria-label="Dog details">
+  <div class="grab"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:22px" id="deTitle">Your dog</h2><button class="btn" data-close>Cancel</button></div>
+  <svg class="prev" id="dePrev" viewBox="20 0 220 250" aria-hidden="true"></svg>
+  <label class="field"><span class="small muted" style="font-weight:700">Name</span><input id="deName" type="text" maxlength="24" autocomplete="off" placeholder="e.g. Annie"></label>
+  <h3>Pronoun</h3>
+  <div class="seg" id="dePron" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+  <h3>Breed</h3>
+  <select class="sel" id="deBreed1" aria-label="Breed" style="margin-top:10px"></select>
+  <div class="switch"><label for="deMix">Mixed breed</label><input type="checkbox" id="deMix" role="switch"></div>
+  <select class="sel" id="deBreed2" aria-label="Second breed" hidden></select>
+  <p class="small muted" style="margin:8px 0 0">Breed changes the reading: ear type, tail, muzzle, coat and known quirks are all taken into account.</p>
+  <h3>Colour</h3>
+  <div class="sw" id="deColour"></div>
+  <h3>Personality of the translations</h3>
+  <div class="seg" id="persSeg"></div>
+  <button class="btn dark" id="deSave" style="margin-top:20px;width:100%;min-height:52px">Save</button>
+</div>
+<div class="sheet" id="fbSheet" role="dialog" aria-label="Was I right?">
+  <div class="grab"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:22px">Was I right?</h2><button class="btn" data-close>Done</button></div>
+  <div id="fbSheetBody" class="fb" style="margin-top:12px"></div>
+</div>
+<div class="gate" id="gate" hidden>
+  <div class="box">
+    <h2 style="font-size:26px">Pawlez-vous</h2><p class="small" style="opacity:.7">by LaurCan</p>
+    <p>This app is private. Enter your access code, or ask for one.</p>
+    <input id="gateCode" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Access code" aria-label="Access code">
+    <button class="btn" id="gateGo">Unlock</button>
+    <p class="small" id="gateMsg" style="color:#b3261e"></p>
+    <details style="margin-top:16px"><summary style="font-weight:700;cursor:pointer;min-height:40px;display:flex;align-items:center">Request access</summary>
+      <input id="gateName" type="text" placeholder="Your name" aria-label="Your name" autocomplete="name">
+      <textarea id="gateWhy" placeholder="Why you'd like access (optional)" aria-label="Why you'd like access"></textarea>
+      <a class="btn ghost" id="gateMail" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:48px;border-radius:999px;font-weight:700">Email a request</a>
+      <p class="small" style="opacity:.75">This opens your email app with the request filled in. If it doesn't, email <span id="gateAddr"></span>.</p>
+    </details>
+  </div>
+</div>
+
+<style>
+.live{position:fixed;inset:0;z-index:50;background:#000;display:none;color:#fff}
+.live.on{display:block}
+.live video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lbar{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 30px;background:linear-gradient(#000a,#0000)}
+.lp{display:inline-flex;align-items:center;gap:8px;background:#0008;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:9px 14px;font-weight:700;font-size:14px}
+.lp i{width:8px;height:8px;border-radius:50%;background:#ff7da8}.lp.think i{animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.25}}
+.round{width:46px;height:46px;border-radius:50%;background:#0008;color:#fff;display:grid;place-items:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.lbottom{position:absolute;left:0;right:0;bottom:0;padding:40px 12px calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(#0000,#000b 45%)}
+.lbottom .bubble{position:relative;left:auto;right:auto;bottom:auto;max-width:620px;margin:0 auto}
+.lmeter{height:4px;border-radius:9px;background:#ffffff30;overflow:hidden;max-width:620px;margin:12px auto 0}.lmeter b{display:block;height:100%;width:0;background:#ff7da8;transition:width .1s}
+.lctl{display:flex;gap:10px;justify-content:center;margin:12px auto 0;max-width:620px}
+.lctl .btn{background:#fff;color:#1b1714;min-height:48px}
+.lmsg{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);text-align:center;width:min(320px,86vw);font-weight:700;display:none;background:#000a;padding:18px;border-radius:20px}
+.lmsg.on{display:block}
+</style>
+<div class="live" id="live" role="dialog" aria-label="Live translation">
+  <video id="liveVid" playsinline muted autoplay></video>
+  <div class="lbar">
+    <span class="lp" id="lStatus"><i></i><span id="lStatusTxt">Starting camera…</span></span>
+    <span class="lp" id="lCost">$0.000</span>
+    <button class="round" id="lClose" aria-label="Stop live translation"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="lmsg" id="lMsg"><div id="lMsgTxt"></div><button class="btn" id="lMsgBtn" style="margin-top:12px;background:#fff;color:#1b1714" hidden>Keep watching</button></div>
+  <div class="lbottom">
+    <div class="bubble"><p class="say" id="lSay">Watching and listening…</p><div class="meta"><span class="m"><i></i><span id="lMood">Warming up</span><span id="lConf"></span></span></div><div class="small" id="lWhy" style="color:#6a5d54;margin-top:6px"></div></div>
+    <div class="lmeter"><b id="lLevel"></b></div>
+    <div class="lctl"><button class="btn" id="lDetail">Full reading</button></div>
+  </div>
+</div>
+
+<script src="dsp.js"></script>
+<script src="breeds.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
