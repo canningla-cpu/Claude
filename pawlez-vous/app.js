@@ -1759,7 +1759,7 @@ async function applySetup(text) {
   // A link carrying the owner's key is itself the owner's approval, so it unlocks the app even without the code.
   if (c && window.crypto && crypto.subtle) { const h = await sha256(c); if (ACCESS_HASHES.includes(h)) store.set('accessCode', c); }
   store.set('access', ACCESS_HASHES[0]);
-  if (fresh) setTimeout(() => toast(`You're all set. Film ${dogName() || 'your dog'} to start.`), 400);
+  if (fresh) setTimeout(() => { if (activeDog()) toast(`You're all set. Film ${dogName()} to start.`); }, 400);
   return 'ok';
 }
 async function applyTesterLink() {
@@ -1816,7 +1816,7 @@ async function startApp() {
     S.dogs = dogs || [];
   } catch (e) { S.loadFailed = true; toast((e && e.message) || 'Couldn\'t load your saved data.'); }
   applyTheme();
-  if (!S.dogs.length) { showTab('home'); if (!S.loadFailed) openEditor(null); renderMe(); return; }
+  if (!S.dogs.length) { showTab('home'); if (!S.loadFailed) { store.get('introSeen', 0) ? openEditor(null) : openTour('intro'); } renderMe(); return; }
   const d = activeDog(); S.settings.activeDog = d.id;
   try { S.readings = await Store.listReadings(d.id); } catch (e) { toast((e && e.message) || 'Couldn\'t load the diary.'); }
   showLatest(); renderMe(); renderVoices(); natWarm(false);
@@ -2069,7 +2069,15 @@ function avatarHTML(d) {
   return p ? `<img src="${esc(p)}" alt="">` : `<svg viewBox="40 10 180 220" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', '')}</svg>`;
 }
 const chipSvg = $('dogChip').firstElementChild.outerHTML;
-function paintChip() {
+function paintTab() {
+  const d = activeDog(), av = $('tabMeAv'); if (!av) return;
+  const p = d && dogPhoto(d), key = d ? `${d.id}|${p ? p.slice(-40) : ''}|${(d.breeds || []).join()}|${d.colour || ''}` : '';
+  $('tabMeL').textContent = d ? (d.name.length > 9 ? d.name.slice(0, 8) + '…' : d.name) : 'Your dog';
+  $('tabMe').setAttribute('aria-label', d ? `${d.name}'s page` : 'Your dog');
+  $('tabMe').querySelector('.tabdef').style.display = d ? 'none' : '';
+  av.hidden = !d; if (d && av.dataset.k !== key) { av.dataset.k = key; av.innerHTML = p ? `<img src="${esc(p)}" alt="">` : buddySVG(d); }
+}
+function paintChip() { setTimeout(paintTab, 0);
   const d = activeDog(), p = dogPhoto(d), el = $('dogChip').firstElementChild;
   const html = p ? `<img class="chipface" src="${esc(p)}" alt="">` : chipSvg;
   if (el.outerHTML !== html) el.outerHTML = html;
@@ -2329,8 +2337,8 @@ function renderMilestones() {
 function renderHome() {
   const d = activeDog(); paintChip();
   const h = new Date().getHours(), wx = store.get('wx', null);
-  $('hHello').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (wx && Date.now() - wx.at < 3 * 3600000 ? ` · ${Math.round(wx.now)}°` : '');
-  if (!d) { $('hLog').hidden = true; $('hIns').hidden = true; }
+  $('hHello').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (() => { const n = wxNow(); return n ? ` · ${Math.round(n.temp)}° ${WMO(n.code)[0].toLowerCase()}` : wx && Date.now() - wx.at < 3 * 3600000 ? ` · ${Math.round(wx.now)}°` : ''; })();
+  if (!d) { $('hLog').hidden = true; $('hIns').hidden = true; $('hNote').hidden = true; }
   for (const id of ['qlog', 'hNext', 'hLast', 'hWeek', 'chal', 'hAlert', 'hFc']) $(id).hidden = !d;
   if (!d) {
     $('hName').textContent = 'Welcome to Pawlez-vous'; $('hAv').innerHTML = ''; $('hAv').hidden = true; $('hHero').classList.remove('photo'); $('hPh').style.backgroundImage = '';
@@ -2349,7 +2357,7 @@ function renderHome() {
   $('hName').textContent = d.name;
   const hm = homeMsg(d); if ($('hSay').dataset.full !== hm.t) typeInto($('hSay'), hm.t); $('hKind').textContent = hm.k; $('hKind').dataset.r = hm.r ? hm.r.id : '';
   const today = c.log.filter(x => x.t >= day0(Date.now()));
-  renderTodayLog(d, today); renderInsights(d); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
+  renderTodayLog(d, today); renderInsights(d); renderNote(d); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
   $('qlog').innerHTML = QLOG.map(([k, l]) => { const n = today.filter(x => x.k === k).length; return `<button type="button" data-log="${k}" class="${n ? 'on' : ''}"><i>${icon(k)}${n ? `<em>${n}</em>` : ''}</i><span>${l}</span></button>`; }).join('');
   // one alert at a time, most useful first
   const al = seasonNote(d), m = lowMeds(c), fd = foodDays(c);
@@ -3608,39 +3616,46 @@ document.addEventListener('click', e => {
 
 
 /* ---------- First-run tour: four cards, once ---------- */
-function tourCards(d) {
-  const P = pron(d), N = d.name;
+const INTRO_DOGS = [{ breeds: ['frenchie'], colour: 'fawn' }, { breeds: ['beagle'], colour: 'tricolour' }, { breeds: ['cocker'], colour: 'golden' }];
+function tourCards(d, phase) {
+  if (phase === 'intro') return [
+    { dog: INTRO_DOGS[0], m: 'happy', t: 'Your dog has thoughts. Let\'s hear them.', s: 'Film them and Pawlez-vous reads posture, face and sounds, then tells you what they\'re probably thinking, in their own voice.' },
+    { dog: INTRO_DOGS[1], m: 'alert', t: 'Everything about them, in one place.', s: 'Walks, food, poo, health, training and vet care. It connects the dots and tells you when something looks off.' },
+    { dog: INTRO_DOGS[2], m: 'happy', t: 'First things first: who\'s the good dog?', s: 'Name, breed and a photo. About a minute. You can add more dogs later.', cta: 'Add your dog' }
+  ];
+  const P = pron(d), N = d.name, seen = store.get('introSeen', 0);
   return [
-    { m: 'happy', t: `Hi. I'm ${N}. I live here now.`, s: `Tap me whenever you like. I like it. Mostly.` },
-    { m: 'alert', t: `Film me and I'll tell you what I'm thinking.`, s: `Translate reads posture, face and sounds, using animal-behaviour research. You can tell me when I've got it wrong.` },
-    { m: 'calm', t: `Log my day. I'll do the worrying.`, s: `Tap Walk, Meal or Potty on Home. I connect it with the weather, my food and my readings, and flag anything worth knowing.` },
-    { m: 'happy', t: `Walks, food, health, training. All here.`, s: `Track a walk live, scan food to check it's safe, and keep ${P.pos} care plan in one place.` }
+    { dog: d, m: 'happy', t: `Hi. I'm ${N}. I live here now.`, s: `Tap me whenever you like. I like it. Mostly.` },
+    ...(seen ? [] : [{ dog: d, m: 'alert', t: `Film me and I'll tell you what I'm thinking.`, s: `Translate reads posture, face and sounds, using animal-behaviour research. Tell me when I've got it wrong and I get better.` }]),
+    { dog: d, m: 'calm', t: `Log my day. I'll do the worrying.`, s: `Tap Walk, Meal or Potty on Home. I'll connect it with the weather, my food and my readings, and flag anything worth knowing about ${P.obj}. I mean me.`, cta: 'Let\'s go' }
   ];
 }
-let tourI = 0;
-function openTour() {
-  const d = activeDog(); if (!d || !$('tour')) return; store.set('tourDone', 1);
-  const cards = tourCards(d), pal = palOf(d);
-  $('tour').style.setProperty('--st1', pal.stage[0]); $('tour').style.setProperty('--st2', pal.stage[1]);
-  $('tourTrack').innerHTML = cards.map((c, i) => `<section class="tcard" aria-label="${i + 1} of ${cards.length}"><div class="tbud">${buddySVG(d).replace('class="dog buddy"', `class="dog buddy" data-mood="${c.m}"`)}</div><h2>${esc(c.t)}</h2><p>${esc(c.s)}</p></section>`).join('');
-  $('tourDots').innerHTML = cards.map((_, i) => `<i data-i="${i}"></i>`).join('');
-  $('tour').hidden = false; document.body.classList.add('touring'); tourI = 0; tourPaint();
+let tourI = 0, tourPhase = 'hello', tourList = [];
+function openTour(phase) {
+  tourPhase = phase || 'hello'; const d = activeDog(); if ((tourPhase === 'hello' && !d) || !$('tour')) return;
+  if (tourPhase === 'intro') store.set('introSeen', 1); else store.set('tourDone', 1);
+  tourList = tourCards(d, tourPhase);
+  $('tourTrack').innerHTML = tourList.map((c, i) => `<section class="tcard" aria-label="${i + 1} of ${tourList.length}"><div class="tbud">${buddySVG(c.dog).replace('class="dog buddy"', `class="dog buddy" data-mood="${c.m}"`)}</div><h2>${esc(c.t)}</h2><p>${esc(c.s)}</p></section>`).join('');
+  $('tourDots').innerHTML = tourList.map((_, i) => `<i data-i="${i}"></i>`).join('');
+  $('tour').hidden = false; document.body.classList.add('touring'); tourI = 0; $('tourTrack').scrollLeft = 0; tourPaint();
   requestAnimationFrame(() => $('tour').classList.add('in'));
 }
 function tourPaint() {
   const n = $('tourTrack').children.length;
   for (const [i, el] of [...$('tourDots').children].entries()) el.classList.toggle('on', i === tourI);
   for (const [i, el] of [...$('tourTrack').children].entries()) el.classList.toggle('on', i === tourI);
-  $('tourNext').textContent = tourI === n - 1 ? 'Let\'s go' : 'Next'; $('tourSkip').style.visibility = tourI === n - 1 ? 'hidden' : '';
+  const c = tourList[tourI] || {}, pal = palOf(c.dog); $('tour').style.setProperty('--st1', pal.stage[0]); $('tour').style.setProperty('--st2', pal.stage[1]);
+  $('tourNext').textContent = tourI === n - 1 ? (c.cta || 'Let\'s go') : 'Next'; $('tourSkip').style.visibility = tourI === n - 1 ? 'hidden' : '';
+  $('tourSkip').textContent = tourPhase === 'intro' ? 'Skip to setup' : 'Skip';
 }
 function tourGo(i) { const n = $('tourTrack').children.length; tourI = Math.max(0, Math.min(n - 1, i)); $('tourTrack').scrollTo({ left: tourI * $('tourTrack').clientWidth, behavior: calmMotion() ? 'auto' : 'smooth' }); tourPaint(); }
-function closeTour() { $('tour').classList.remove('in'); document.body.classList.remove('touring'); setTimeout(() => { $('tour').hidden = true; const d = activeDog(); if (d) { buddyReact('party'); say(pick(comp(d).pet), 5000); } }, calmMotion() ? 0 : 350); }
+function closeTour() { const phase = tourPhase; $('tour').classList.remove('in'); document.body.classList.remove('touring'); setTimeout(() => { $('tour').hidden = true; if (phase === 'intro') { if (!activeDog()) openEditor(null); return; } const d = activeDog(); if (d) { buddyReact('party'); say(pick(comp(d).pet), 5000); } }, calmMotion() ? 0 : 350); }
 $('tourNext').addEventListener('click', () => tourI >= $('tourTrack').children.length - 1 ? closeTour() : tourGo(tourI + 1));
 $('tourSkip').addEventListener('click', closeTour);
 $('tourTrack').addEventListener('scroll', () => { const i = Math.round($('tourTrack').scrollLeft / $('tourTrack').clientWidth); if (i !== tourI) { tourI = i; tourPaint(); } }, { passive: true });
 $('tourDots').addEventListener('click', e => { const i = e.target.closest('[data-i]'); if (i) tourGo(+i.dataset.i); });
 document.addEventListener('keydown', e => { if ($('tour').hidden) return; if (e.key === 'ArrowRight') tourGo(tourI + 1); if (e.key === 'ArrowLeft') tourGo(tourI - 1); if (e.key === 'Escape') closeTour(); });
-function maybeTour() { if (store.get('tourDone', 0) || !activeDog() || !$('tour').hidden) return; setTimeout(() => { if (!openSheetId && !store.get('tourDone', 0) && curView === 'home') openTour(); }, 700); }
+function maybeTour() { if (store.get('tourDone', 0) || !activeDog() || !$('tour').hidden) return; setTimeout(() => { if (!openSheetId && !store.get('tourDone', 0) && curView === 'home' && $('tour').hidden) openTour('hello'); }, 700); }
 
 
 /* ---------- Long game: owner level, owner type, streak tracks ---------- */
@@ -3753,6 +3768,106 @@ function openOwner() {
   openSheetById('ownSheet');
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-own]')) openOwner(); });
+
+
+/* ---------- Living weather on the Home photo, and her note about walks ---------- */
+function wxNow() { const w = store.get('wx2', null); if (!w || !w.hours || Date.now() - w.at > 6 * 3600000) return null; const n = Date.now(); let best = null; for (const h of w.hours) if (h.t <= n && (!best || h.t > best.t)) best = h; return best; }
+function wxKindOf(h) {
+  if (!h) return null; const c = h.code;
+  return c >= 95 ? 'storm' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : (c >= 51 && c <= 57) ? 'drizzle' : (c >= 61 && c <= 67) || (c >= 80 && c <= 82) ? 'rain' : c === 45 || c === 48 ? 'fog' : c === 3 ? 'clouds' : c === 2 || c === 1 ? 'part' : 'clear';
+}
+const FXS = { raf: 0, kind: '', night: false, parts: [], drops: [], clouds: [], flash: 0, nextFlash: 0, last: 0, vis: true, w: 0, h: 0, dpr: 1, shoot: null };
+function fxSize() { const cv = $('hFx'); if (!cv) return; const r = cv.parentElement.getBoundingClientRect(); FXS.dpr = Math.min(2, devicePixelRatio || 1); FXS.w = r.width; FXS.h = r.height; cv.width = Math.round(r.width * FXS.dpr); cv.height = Math.round(r.height * FXS.dpr); }
+function fxSeed() {
+  const { w, h, kind, night } = FXS, R = Math.random, P = [];
+  const n = { rain: 140, drizzle: 70, storm: 170, snow: 80, clear: night ? 70 : 26, part: night ? 50 : 18, clouds: 0, fog: 0 }[kind] || 0;
+  for (let i = 0; i < n; i++) P.push({ x: R() * w, y: R() * h, z: .4 + R() * .6, s: R() * Math.PI * 2, r: R() });
+  FXS.parts = P; FXS.drops = [];
+  FXS.clouds = ['part', 'clouds', 'rain', 'drizzle', 'storm', 'snow', 'fog'].includes(kind) ? Array.from({ length: kind === 'part' ? 3 : 5 }, (_, i) => ({ x: R() * w * 1.4 - w * .2, y: (kind === 'fog' ? .25 + i * .15 : .02 + R() * .3) * h, s: .6 + R() * .9, v: .08 + R() * .14 })) : [];
+}
+function fxStart(kind, night) {
+  const cv = $('hFx'); if (!cv) return;
+  if (kind === FXS.kind && night === FXS.night && FXS.raf) return;
+  FXS.kind = kind; FXS.night = night; $('hHero').dataset.wx = kind || '';
+  fxSize(); fxSeed(); cancelAnimationFrame(FXS.raf); FXS.raf = 0;
+  if (!kind) { cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); return; }
+  if (calmMotion()) { fxDraw(0, true); return; }
+  const loop = t => { FXS.raf = requestAnimationFrame(loop); if (!FXS.vis || document.hidden || t - FXS.last < 30) return; const dt = Math.min(3, (t - FXS.last) / 16.7 || 1); FXS.last = t; fxDraw(dt, false, t); };
+  FXS.raf = requestAnimationFrame(loop);
+}
+function cloud(g, x, y, s, a) {
+  for (const [dx, dy, r] of [[0, 0, 60], [55, -18, 48], [105, 4, 56], [48, 22, 50]]) { const gr = g.createRadialGradient(x + dx * s, y + dy * s, 0, x + dx * s, y + dy * s, r * s); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x + dx * s, y + dy * s, r * s, 0, 7); g.fill(); }
+}
+function fxDraw(dt, still, t) {
+  const cv = $('hFx'); if (!cv) return; const g = cv.getContext('2d'), { w, h, kind, night } = FXS; t = t || 0;
+  g.setTransform(FXS.dpr, 0, 0, FXS.dpr, 0, 0); g.clearRect(0, 0, w, h);
+  // sun or moon glow
+  if ((kind === 'clear' || kind === 'part') && !night) {
+    const sx = w * .86, sy = h * .12, pulse = 1 + Math.sin(t / 2400) * .06, gr = g.createRadialGradient(sx, sy, 0, sx, sy, w * .55 * pulse);
+    gr.addColorStop(0, 'rgba(255,236,180,.55)'); gr.addColorStop(.25, 'rgba(255,214,140,.22)'); gr.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.save(); g.translate(sx, sy); g.rotate(t / 9000); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 7; i++) { g.rotate(Math.PI * 2 / 7); const rg = g.createLinearGradient(0, 0, w * .9, 0); rg.addColorStop(0, 'rgba(255,240,200,.16)'); rg.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = rg; g.beginPath(); g.moveTo(0, 0); g.lineTo(w * .9, -18 - i * 3); g.lineTo(w * .9, 18 + i * 3); g.fill(); }
+    g.restore();
+    for (const p of FXS.parts) { p.y -= .15 * p.z * dt; p.x += Math.sin(p.s + t / 2000) * .2 * dt; if (p.y < -4) { p.y = h + 4; p.x = Math.random() * w; } g.fillStyle = `rgba(255,246,220,${.25 + .35 * Math.abs(Math.sin(p.s + t / 900))})`; g.beginPath(); g.arc(p.x, p.y, 1 + p.z * 1.4, 0, 7); g.fill(); }
+  }
+  if ((kind === 'clear' || kind === 'part') && night) {
+    const mx = w * .64, my = h * .1, mg = g.createRadialGradient(mx, my, 0, mx, my, 90); mg.addColorStop(0, 'rgba(255,248,225,.5)'); mg.addColorStop(1, 'rgba(255,248,225,0)'); g.fillStyle = mg; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,250,235,.95)'; g.beginPath(); g.arc(mx, my, 13, 0, 7); g.fill(); g.fillStyle = 'rgba(40,40,70,.55)'; g.beginPath(); g.arc(mx + 6, my - 4, 11, 0, 7); g.fill();
+    for (const p of FXS.parts) { if (p.y > h * .6) continue; g.fillStyle = `rgba(255,255,255,${.15 + .75 * Math.abs(Math.sin(p.s + t / (700 + p.r * 900)))})`; g.beginPath(); g.arc(p.x, p.y, .5 + p.z, 0, 7); g.fill(); }
+    if (!still) { if (!FXS.shoot && Math.random() < .002 * dt) FXS.shoot = { x: Math.random() * w * .6, y: Math.random() * h * .25, l: 0 }; const s = FXS.shoot; if (s) { s.l += 9 * dt; const a = Math.max(0, 1 - s.l / 220); const lg = g.createLinearGradient(s.x + s.l, s.y + s.l * .4, s.x + s.l - 60, s.y + s.l * .4 - 24); lg.addColorStop(0, `rgba(255,255,255,${a})`); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.strokeStyle = lg; g.lineWidth = 1.6; g.beginPath(); g.moveTo(s.x + s.l, s.y + s.l * .4); g.lineTo(s.x + s.l - 60, s.y + s.l * .4 - 24); g.stroke(); if (a <= 0) FXS.shoot = null; } }
+  }
+  // drifting clouds and fog bands
+  for (const c of FXS.clouds) {
+    c.x += c.v * dt; if (c.x > w + 40) c.x = -200 * c.s;
+    if (kind === 'fog') { const fg = g.createLinearGradient(0, c.y - 50, 0, c.y + 50); fg.addColorStop(0, 'rgba(235,238,242,0)'); fg.addColorStop(.5, `rgba(235,238,242,${.22 + .08 * Math.sin(t / 3000 + c.s)})`); fg.addColorStop(1, 'rgba(235,238,242,0)'); g.fillStyle = fg; g.fillRect(0, c.y - 50, w, 100); }
+    else cloud(g, c.x, c.y, c.s, kind === 'part' ? .2 : kind === 'clouds' ? .26 : .18);
+  }
+  // rain on the glass
+  if (kind === 'rain' || kind === 'drizzle' || kind === 'storm') {
+    g.fillStyle = `rgba(30,40,60,${kind === 'drizzle' ? .08 : .16})`; g.fillRect(0, 0, w, h);
+    const sp = kind === 'drizzle' ? 6 : 11, len = kind === 'drizzle' ? 8 : 18; g.lineCap = 'round';
+    for (const p of FXS.parts) { p.y += sp * p.z * dt; p.x -= 1.6 * p.z * dt; if (p.y > h + 20) { p.y = -20; p.x = Math.random() * (w + 60); } g.strokeStyle = `rgba(220,232,255,${.18 + .3 * p.z})`; g.lineWidth = .7 + p.z * .8; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + 1.6 * len * .12, p.y - len * p.z); g.stroke(); }
+    if (!still && FXS.drops.length < (kind === 'drizzle' ? 10 : 18) && Math.random() < .08 * dt) FXS.drops.push({ x: Math.random() * w, y: Math.random() * h * .8, r: 2 + Math.random() * 4, v: 0, life: 0 });
+    for (const d of FXS.drops) { d.life += dt; if (d.life > 40 && Math.random() < .03 * dt) d.v = .6 + Math.random() * 1.6; d.y += d.v * dt; if (d.v) { g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = d.r * .9; g.beginPath(); g.moveTo(d.x, d.y - d.r * 6); g.lineTo(d.x, d.y); g.stroke(); }
+      const dg = g.createRadialGradient(d.x - d.r * .3, d.y - d.r * .3, 0, d.x, d.y, d.r); dg.addColorStop(0, 'rgba(255,255,255,.75)'); dg.addColorStop(.6, 'rgba(255,255,255,.18)'); dg.addColorStop(1, 'rgba(255,255,255,.35)'); g.fillStyle = dg; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 7); g.fill(); }
+    FXS.drops = FXS.drops.filter(d => d.y < h + 10);
+    if (kind === 'storm' && !still) { if (t > FXS.nextFlash) { FXS.flash = .38; FXS.nextFlash = t + 5000 + Math.random() * 7000; } if (FXS.flash > 0) { g.fillStyle = `rgba(235,240,255,${FXS.flash})`; g.fillRect(0, 0, w, h); FXS.flash -= .03 * dt; } }
+  }
+  if (kind === 'snow') for (const p of FXS.parts) { p.y += (.35 + p.z * .9) * dt; p.x += Math.sin(p.s + t / 1400) * .45 * dt; if (p.y > h + 6) { p.y = -6; p.x = Math.random() * w; } g.fillStyle = `rgba(255,255,255,${.55 + .4 * p.z})`; g.beginPath(); g.arc(p.x, p.y, .8 + p.z * 2.6, 0, 7); g.fill(); }
+}
+function fxApply() {
+  const d = activeDog(); if (!d || !$('hFx')) return;
+  const h = wxNow(), hr = new Date().getHours(), w2 = store.get('wx2', null);
+  let night = hr >= 21 || hr < 6;
+  if (w2 && w2.sunset && w2.sunrise) { const n = Date.now(), ss = w2.sunset.find(s => s > day0(n) && s < day0(n) + DAY), sr = w2.sunrise.find(s => s > day0(n) && s < day0(n) + DAY); if (ss && sr) night = n > ss || n < sr; }
+  fxStart(h ? wxKindOf(h) : (night ? 'clear' : ''), night);
+}
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { for (const e of es) FXS.vis = e.isIntersecting; }).observe($('hHero'));
+addEventListener('resize', () => { if (FXS.kind) { fxSize(); fxSeed(); } });
+
+function walkNote(d) {
+  const P = pron(d), w2 = store.get('wx2', null), hr = new Date().getHours(), R = ringsFor(d, Date.now()), done = R.walks, goal = R.goal, L = wxLimits(d), V = lines(d);
+  if (!w2 || !w2.hours || Date.now() - w2.at > 6 * 3600000) return { v: 'set', t: 'Tell me where we are and I\'ll tell you when to walk me. Bossily.', s: 'Set your location' };
+  const now = wxNow(), r = now ? rateHour(d, now) : null, lab = now ? WMO(now.code)[0].toLowerCase() : '', temp = now ? Math.round(now.feels != null ? now.feels : now.temp) : null;
+  const end = day0(Date.now()) + 21 * 3600000, later = bestWindow(d, w2.hours, Date.now() + 3600000, end), tmrw = bestWindow(d, w2.hours, day0(Date.now()) + DAY + 6 * 3600000, day0(Date.now()) + DAY + 21 * 3600000);
+  const win = x => x ? (x.end > x.start ? `${hh(x.start)}–${hh(x.end + 3600000)}` : `around ${hh(x.start)}`) : '';
+  const soon = w2.hours.filter(x => x.t > Date.now() && x.t < Date.now() + 3 * 3600000), turns = soon.find(x => rateHour(d, x).s <= 1 && (x.pp >= 60 || x.rain >= 1));
+  const tally = done === 0 ? 'No walks yet today.' : done >= goal ? `${done} walk${done > 1 ? 's' : ''} done.` : `${done} of ${goal} walks so far.`;
+  if (hr >= 21 || hr < 6) return { v: 'night', t: done >= goal ? `${tally} I'm off duty. Tomorrow's best: ${win(tmrw) || 'morning'}.` : `Too late now, I'm in my pyjamas. First thing tomorrow, ${win(tmrw) || 'morning'}. ${done < goal ? 'You owe me.' : ''}`.trim(), s: tally };
+  if (done >= goal) return { v: 'done', t: r && r.s >= 3 && hr < 19 ? `${tally} But it's ${temp}° and ${lab}. A bonus sniff would not be refused.` : `${tally} I'm retiring to the sofa. Wake me for dinner.`, s: `${temp}° · ${lab}` };
+  if (r && r.s >= 2) return { v: 'now', t: turns ? `Now. It's ${lab} and ${temp}°, but ${WMO(turns.code)[0].toLowerCase()} from ${hh(turns.t)}. Grab the lead.` : `Walk me now. ${temp}°, ${lab}. ${done ? 'One more would be lovely.' : 'I\'ve been very patient.'}${now && !now.day ? ' Bring a light.' : ''}`, s: `${tally} ${temp}° · ${lab}` };
+  const why = r && r.why[0] ? r.why[0].replace(/^\d+°: /, '') : lab;
+  if (later && later.s >= 2) return { v: 'later', t: `Not now: ${why}. ${(s => s.charAt(0).toUpperCase() + s.slice(1))(win(later))} looks better. Quick loo trip till then.`, s: `${tally} ${temp}° · ${lab}` };
+  if (L.brachy && temp >= L.warm) return { v: 'skip', t: `Too hot for my face today. Short loo trips in the shade, then I'm lying on the tiles.`, s: `${tally} ${temp}°` };
+  return { v: 'skip', t: V.wxBad || `It's grim all day. Quick loo trips only.`, s: `${tally} ${temp}° · ${lab}` };
+}
+function renderNote(d) {
+  const el = $('hNote'); if (!el) return; if (!d) { el.hidden = true; return; }
+  const n = walkNote(d), h = wxNow(), k = h ? WMO(h.code)[1] : 'sun';
+  el.hidden = false; el.dataset.v = n.v;
+  el.innerHTML = `<span class="wnh"><i>${wxIcon(n.v === 'night' ? 'moon' : k)}</i>Note from ${esc(d.name)}<em>${n.v === 'now' ? 'Walk now' : n.v === 'later' ? 'Walk later' : n.v === 'done' ? 'Walked' : n.v === 'night' ? 'Tomorrow' : n.v === 'set' ? '' : 'Short ones'}</em></span><span class="wnt">${esc(n.t)}</span>${n.s ? `<span class="wns">${esc(n.s)}</span>` : ''}`;
+}
+document.addEventListener('click', e => { if (e.target.closest('#hNote')) { const f = $('hFc'); if (f && !f.hidden) f.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth', block: 'center' }); } });
 
 /* ---------- Log entries: details, edit, delete ---------- */
 const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];

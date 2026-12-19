@@ -378,18 +378,19 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
   <button role="tab" id="tabJournal" data-v="journal" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7.5h6M9 11h4"/></svg><span>Journal</span></button>
   <button role="tab" class="camtab" id="tabNow" data-v="now" aria-selected="false"><i class="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/></svg></i><span>Translate</span></button>
   <button role="tab" id="tabCare" data-v="care" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M9.5 11.5h5M12 9v5"/></svg><span>Care</span></button>
-  <button role="tab" id="tabMe" data-v="me" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>Profile</span></button>
+  <button role="tab" id="tabMe" data-v="me" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tabdef"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><i class="tabav" id="tabMeAv" hidden aria-hidden="true"></i><span id="tabMeL">Your dog</span></button>
   <button id="liveBtn" hidden></button>
 </nav>
 <div id="viewHome">
 <section class="wrap vwrap home">
   <div class="hhero" id="hHero">
-    <div class="hph" id="hPh" aria-hidden="true"></div><div class="hsky" aria-hidden="true"></div>
+    <div class="hph" id="hPh" aria-hidden="true"></div><div class="hsky" aria-hidden="true"><canvas id="hFx"></canvas></div>
     <div class="htop"><button class="hav" id="hAv" aria-label="Press and hold for a thought"></button><div><span id="hHello">Hello</span><b id="hName"></b></div>
       <button class="hhear" id="hHear" aria-label="Hear it"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button></div>
     <div class="hmsg"><button class="hkind" id="hKind"></button><p class="hsay vq" id="hSay"></p></div>
     <button class="btn dark" id="hStart" hidden>Add your dog</button>
   </div>
+  <button type="button" class="wnote" id="hNote" hidden></button>
   <div class="qlog" id="qlog" aria-label="Log something"></div>
   <div class="card insc" id="hIns" hidden></div>
   <button class="card walkcta" id="hWalk"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></i><span><b>Start a walk</b><small>Timer, distance and route map</small></span><em>›</em></button>
@@ -843,10 +844,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797705132"></script>
-<script src="breeds.js?v=1797705132"></script>
-<script src="config.js?v=1797705132"></script>
-<script src="app.js?v=1797705132"></script>
+<script src="dsp.js?v=1797706037"></script>
+<script src="breeds.js?v=1797706037"></script>
+<script src="config.js?v=1797706037"></script>
+<script src="app.js?v=1797706037"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1266,7 +1267,26 @@ body.walking .toast{z-index:95;bottom:calc(250px + env(safe-area-inset-bottom,0p
 @keyframes conf{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--x),calc(var(--y) * -1 + 160px)) rotate(var(--r))}}
 .cele.in .cefx i{animation-name:conf2}@keyframes conf2{0%{opacity:1;transform:translate(0,0) rotate(0)}45%{opacity:1;transform:translate(calc(var(--x)*.8),var(--y)) rotate(calc(var(--r)*.5))}100%{opacity:0;transform:translate(var(--x),calc(var(--y) + 260px)) rotate(var(--r))}}
 @media (prefers-reduced-motion:reduce){.cele,.cecard{transition:none}.cefx{display:none}}
+.htop:has(.hav[hidden]){grid-template-columns:1fr 46px}
+#tourNext{white-space:nowrap}
+#hFx{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hhero .hsky{animation:none!important;opacity:1!important}
+.hhero.photo[data-wx=rain] .hph,.hhero.photo[data-wx=storm] .hph{filter:saturate(.85) brightness(.9)}.hhero.photo[data-wx=snow] .hph,.hhero.photo[data-wx=fog] .hph{filter:saturate(.8) brightness(1.04)}
+.wnote{position:relative;z-index:3;display:block;width:calc(100% - 44px);margin:-30px 0 4px auto;margin-right:14px;padding:14px 16px 13px;text-align:left;border-radius:18px 18px 18px 6px;background:light-dark(#fffaf0,#2f2a22);color:var(--ink);box-shadow:0 14px 30px -14px #0006,0 2px 6px -2px #0002;transform:rotate(-1.4deg);transition:transform .3s cubic-bezier(.3,1.5,.5,1)}
+.wnote::before{content:"";position:absolute;top:-9px;left:50%;width:64px;height:18px;margin-left:-32px;background:color-mix(in srgb,var(--pink) 30%,#fff8);border-radius:3px;transform:rotate(2deg);opacity:.85}
+.wnote:active{transform:rotate(0) scale(.98)}
+.wnh{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--muted)}.wnh i{width:20px;height:20px;display:grid;place-items:center;color:var(--ink)}.wnh i svg{width:18px;height:18px}
+.wnh em{margin-left:auto;font-style:normal;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--ink)}
+.wnote[data-v=now] .wnh em{background:#3f9a8a;color:#fff}.wnote[data-v=later] .wnh em{background:#f6c56a;color:#4a3000}.wnote[data-v=skip] .wnh em{background:#c9506e;color:#fff}
+.wnt{display:block;margin-top:6px;font-family:var(--voice);font-weight:700;font-size:17px;line-height:1.28;letter-spacing:-.015em}
+.wns{display:block;margin-top:6px;font-size:12.5px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.wnote{transition:none}}
+.tabav{width:26px;height:26px;border-radius:50%;overflow:hidden;display:block;background:var(--soft);box-shadow:0 0 0 1.5px color-mix(in srgb,currentColor 35%,transparent)}
+.tabav img{width:100%;height:100%;object-fit:cover;display:block}.tabav .buddy{width:100%;height:100%}.tabav .buddy .dart{animation:none}
+[aria-selected=true] .tabav{box-shadow:0 0 0 2px currentColor}
 /* ---- first-run tour ---- */
+@property --st1{syntax:'<color>';inherits:true;initial-value:#fbe6cf}@property --st2{syntax:'<color>';inherits:true;initial-value:#efc59c}
+.tour{transition:opacity .35s ease,--st1 .7s ease,--st2 .7s ease}
 .tour{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;background:linear-gradient(160deg,var(--st1),var(--st2));color:#2a1d14;opacity:0;transition:opacity .35s ease}
 .tour.in{opacity:1}.tour[hidden]{display:none}
 .ttrack{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}.ttrack::-webkit-scrollbar{display:none}
@@ -1338,7 +1358,7 @@ body.touring{overflow:hidden}
 .hhero[data-tod=day]:not(.photo)::after{background:radial-gradient(circle,#fff6c9 0 30%,#ffe9a066 46%,transparent 70%)}
 .hhero[data-tod=dawn]:not(.photo)::after,.hhero[data-tod=dusk]:not(.photo)::after{background:radial-gradient(circle,#ffd3a1 0 28%,#ffb38a55 46%,transparent 70%)}
 .hhero[data-tod=night]:not(.photo)::after{width:64px;height:64px;margin:-32px 0 0 -32px;background:#fff8e6;box-shadow:inset -14px -6px 0 0 #e9ddc6,0 0 40px 8px #fff3}
-.hhero[data-tod=night] .hsky,.hhero.photo[data-tod=night] .hsky{background:radial-gradient(circle at 14% 22%,#fff 0 1.2px,transparent 2px),radial-gradient(circle at 38% 12%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 62% 26%,#fff 0 1.3px,transparent 2.2px),radial-gradient(circle at 84% 9%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 26% 40%,#fff 0 .9px,transparent 1.6px);animation:twinkle 4s ease-in-out infinite alternate;opacity:.8}
+/*stars now on canvas*/.hhero[data-tod=night] .hsky.css-stars{background:radial-gradient(circle at 14% 22%,#fff 0 1.2px,transparent 2px),radial-gradient(circle at 38% 12%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 62% 26%,#fff 0 1.3px,transparent 2.2px),radial-gradient(circle at 84% 9%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 26% 40%,#fff 0 .9px,transparent 1.6px);animation:twinkle 4s ease-in-out infinite alternate;opacity:.8}
 @keyframes twinkle{0%{opacity:.35}100%{opacity:.9}}
 .hhero.photo[data-tod=night] .hsky{background-color:transparent}
 .hhero.photo[data-tod=night] .hph{filter:saturate(.8) brightness(.85) hue-rotate(-8deg)}
