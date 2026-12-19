@@ -1106,6 +1106,7 @@ $('voices').addEventListener('change', saveSettings);
 // that is set when you tap Add to Home Screen.
 let iconKey = '';
 function updateIcon() {
+  return; // the Pawlez-vous icon is fixed
   if (inClaude) return;
   const d = activeDog(); if (!d) return;
   const key = (d.breeds || []).join('+') + '|' + (d.colour || '');
@@ -1623,15 +1624,15 @@ function wrapLines(g, text, maxW, maxLines) {
   return lines;
 }
 const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
-async function makeShareCard() {
+async function makeShareCard(tall) {
   const r = lastResult; if (!r) throw new Error('no reading');
   const d = activeDog() || {};
   const photo = $('stage').classList.contains('photo') ? $('stageImg').src : dogPhoto(d);
-  return quoteCard(d, r.translation, (r.state_label || '').toLowerCase(), photo);
+  return quoteCard(d, r.translation, (r.state_label || '').toLowerCase(), photo, tall);
 }
 async function shareReading() {
   const d = activeDog() || {};
-  openShareChooser({ make: makeShareCard, name: `${slug(d.name)}-pawlez-vous`, title: 'Pawlez-vous' });
+  openShareChooser({ make: makeShareCard, story: () => makeShareCard(true), name: `${slug(d.name)}-pawlez-vous`, title: 'Pawlez-vous' });
 }
 $('shareBtn').addEventListener('click', shareReading);
 $('shareClose').addEventListener('click', () => { $('shareView').hidden = true; });
@@ -2083,7 +2084,9 @@ function fileToCanvas(file, max, square) {
 }
 
 /* ---------- share images: one premium, editorial look ---------- */
-async function voiceFont() { try { await Promise.all([document.fonts.load('700 64px "Bricolage Grotesque"'), document.fonts.load('600 30px "Bricolage Grotesque"')]); } catch {} }
+let brandIcon = null;
+async function voiceFont() {
+  if (!brandIcon) { try { brandIcon = await loadImg('icon-512.png'); } catch {} } try { await Promise.all([document.fonts.load('700 64px "Bricolage Grotesque"'), document.fonts.load('600 30px "Bricolage Grotesque"')]); } catch {} }
 const VF = (w, px) => `${w} ${px}px "Bricolage Grotesque", -apple-system, system-ui, sans-serif`;
 const UF = (w, px) => `${w} ${px}px -apple-system, "SF Pro Display", system-ui, sans-serif`;
 async function drawHero(g, d, x, y, w, h, src) {
@@ -2095,6 +2098,7 @@ async function drawHero(g, d, x, y, w, h, src) {
   return false;
 }
 function wordmark(g, x, y, light) {
+  if (brandIcon) { g.save(); roundRect(g, x, y - 36, 46, 46, 11); g.clip(); g.drawImage(brandIcon, x, y - 36, 46, 46); g.restore(); x += 60; }
   g.font = UF(700, 30); g.fillStyle = light ? 'rgba(255,255,255,.92)' : 'rgba(27,23,20,.85)'; g.fillText('Pawlez-vous', x, y);
   const w = g.measureText('Pawlez-vous').width; g.font = UF(500, 30); g.fillStyle = light ? 'rgba(255,255,255,.6)' : 'rgba(27,23,20,.5)'; g.fillText(' by LaurCan', x + w, y);
 }
@@ -2109,21 +2113,40 @@ async function shareImage(blob, name, title) {
   const url = URL.createObjectURL(blob); $('shareImg').src = url; $('shareDl').hidden = false; $('shareDl').href = url; $('shareDl').download = name; $('shareView').hidden = false;
 }
 const slug = s => String(s || 'my-dog').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-// Translation card: full-bleed photo, a soft scrim, the quote in her typeface.
-async function quoteCard(d, quote, label, src) {
+// Translation card: her photo framed like a print on her coat colour, her words in the app's speech bubble.
+function mixHex(h1, h2, t) { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(h1), B = p(h2); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; }
+async function quoteCard(d, quote, label, src, tall) {
   await voiceFont();
-  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  const photo = await drawHero(g, d, 0, 0, W, H, src);
-  const sc = g.createLinearGradient(0, H * 0.35, 0, H); sc.addColorStop(0, 'rgba(18,12,8,0)'); sc.addColorStop(0.55, 'rgba(18,12,8,.55)'); sc.addColorStop(1, 'rgba(18,12,8,.86)'); g.fillStyle = sc; g.fillRect(0, 0, W, H);
-  const tg = g.createLinearGradient(0, 0, 0, 200); tg.addColorStop(0, 'rgba(18,12,8,.35)'); tg.addColorStop(1, 'rgba(18,12,8,0)'); g.fillStyle = tg; g.fillRect(0, 0, W, 200);
-  wordmark(g, 72, 96, true);
-  let size = 70; g.font = VF(700, size); let ls = wrapLines(g, `“${quote}”`, 936, 7);
-  while (ls.length > 5 && size > 48) { size -= 4; g.font = VF(700, size); ls = wrapLines(g, `“${quote}”`, 936, 7); }
-  const lh = Math.round(size * 1.12), top = H - 190 - ls.length * lh;
-  g.fillStyle = '#fff'; ls.forEach((l, i) => g.fillText(l, 72, top + i * lh + size));
-  g.font = VF(600, 34); g.fillStyle = 'rgba(255,255,255,.95)'; g.fillText(d.name || '', 72, H - 96);
+  const W = 1080, H = tall ? 1920 : 1350, pal = palOf(d), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const base = /^#[0-9a-f]{6}$/i.test(pal.stage[0]) ? pal.stage[0] : '#f1dcc3', deep = /^#[0-9a-f]{6}$/i.test(pal.stage[1]) ? pal.stage[1] : '#e2b98d';
+  const bg = g.createLinearGradient(0, 0, W * 0.4, H); bg.addColorStop(0, mixHex(base, '#ffffff', 0.35)); bg.addColorStop(1, mixHex(deep, '#ffffff', 0.1)); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  // soft light bloom
+  const bl = g.createRadialGradient(W * 0.8, H * 0.12, 0, W * 0.8, H * 0.12, W * 0.8); bl.addColorStop(0, 'rgba(255,255,255,.55)'); bl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = bl; g.fillRect(0, 0, W, H);
+  // the quote decides how much room the photo gets
+  const tw = W - 144 - 72 - 112; let size = tall ? 64 : 54; g.font = VF(700, size); let ls = wrapLines(g, quote, tw, 8);
+  while (ls.length > (tall ? 6 : 4) && size > 38) { size -= 4; g.font = VF(700, size); ls = wrapLines(g, quote, tw, 8); }
+  const lh = Math.round(size * 1.16), bubH = 92 + ls.length * lh + 70;
+  const mx = 72, pw = W - mx * 2, top = tall ? 230 : 80, foot = tall ? 290 : 130;
+  const ph = Math.min(pw * (tall ? 1.3 : 1.05), H - top - foot - bubH + 90);
+  // photo, framed
+  g.save(); g.shadowColor = 'rgba(60,35,15,.28)'; g.shadowBlur = 50; g.shadowOffsetY = 18; roundRect(g, mx, top, pw, ph, 48); g.fillStyle = '#fff'; g.fill(); g.restore();
+  g.save(); roundRect(g, mx, top, pw, ph, 48); g.clip(); await drawHero(g, d, mx, top, pw, ph, src); g.restore();
+  // speech bubble overlapping the photo, tail pointing up at her
+  const by = top + ph - 90, bx = mx + 36, bw = pw - 72;
+  g.save(); g.shadowColor = 'rgba(60,35,15,.22)'; g.shadowBlur = 44; g.shadowOffsetY = 14; g.fillStyle = '#fff';
+  roundRect(g, bx, by, bw, bubH, 44); g.fill();
+  g.beginPath(); g.moveTo(bx + 120, by + 1); g.lineTo(bx + 150, by - 30); g.lineTo(bx + 182, by + 1); g.closePath(); g.fill(); g.restore();
+  g.fillStyle = '#1b1714'; g.font = VF(700, size); ls.forEach((l, i) => g.fillText(l, bx + 56, by + 62 + size * 0.8 + i * lh));
+  const my = by + bubH - 54;
+  g.fillStyle = pal.accent || '#e2457a'; g.beginPath(); g.arc(bx + 64, my - 11, 9, 0, Math.PI * 2); g.fill();
+  g.font = VF(600, 32); g.fillStyle = '#1b1714'; g.fillText(d.name || '', bx + 86, my);
   const nw = g.measureText(d.name || '').width;
-  if (label) { g.font = UF(500, 30); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillText(`  ·  ${label}`, 72 + nw, H - 96); }
+  g.font = UF(500, 28); g.fillStyle = '#857a71'; g.fillText(`${label ? ` · ${label}` : ''} · ${fmtDate(Date.now())}`, bx + 86 + nw, my);
+  // wordmark
+  g.textAlign = 'center'; g.font = UF(700, 28); const t1 = 'Pawlez-vous', w1 = g.measureText(t1).width; g.font = UF(500, 28); const w2 = g.measureText(' by LaurCan').width;
+  const iw = brandIcon ? 58 : 0, fx = (W - w1 - w2 - iw) / 2 + iw, fy = H - (tall ? 200 : 64); g.textAlign = 'left';
+  if (brandIcon) { g.save(); g.shadowColor = 'rgba(60,35,15,.25)'; g.shadowBlur = 14; g.shadowOffsetY = 4; roundRect(g, fx - iw, fy - 34, 44, 44, 11); g.fillStyle = '#fff'; g.fill(); g.restore(); g.save(); roundRect(g, fx - iw, fy - 34, 44, 44, 11); g.clip(); g.drawImage(brandIcon, fx - iw, fy - 34, 44, 44); g.restore(); }
+  g.font = UF(700, 28); g.fillStyle = 'rgba(27,23,20,.78)'; g.fillText(t1, fx, fy); g.font = UF(500, 28); g.fillStyle = 'rgba(27,23,20,.5)'; g.fillText(' by LaurCan', fx + w1, fy);
   return await new Promise(r => c.toBlob(r, 'image/png'));
 }
 
@@ -2131,8 +2154,10 @@ async function quoteCard(d, quote, label, src) {
 async function toStory(blob, d) {
   const im = await loadImg(URL.createObjectURL(blob)); await voiceFont();
   const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  const sc = Math.max(W / im.width, H / im.height); g.filter = 'blur(60px) saturate(1.3)'; g.drawImage(im, (W - im.width * sc) / 2, (H - im.height * sc) / 2, im.width * sc, im.height * sc); g.filter = 'none';
-  g.fillStyle = 'rgba(15,10,6,.28)'; g.fillRect(0, 0, W, H);
+  const sc = Math.max(W / im.width, H / im.height); const tiny = document.createElement('canvas'); tiny.width = 18; tiny.height = 32;
+  const tg = tiny.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(im, (18 - im.width * sc * 18 / W) / 2, (32 - im.height * sc * 32 / H) / 2, im.width * sc * 18 / W, im.height * sc * 32 / H);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(tiny, 0, 0, W, H);
+  g.fillStyle = 'rgba(15,10,6,.35)'; g.fillRect(0, 0, W, H);
   const cw = 920, ch = cw * im.height / im.width, x = (W - cw) / 2, y = 300;
   g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 60; g.shadowOffsetY = 24; roundRect(g, x, y, cw, ch, 44); g.fillStyle = '#000'; g.fill(); g.restore();
   g.save(); roundRect(g, x, y, cw, ch, 44); g.clip(); g.drawImage(im, x, y, cw, ch); g.restore();
@@ -2144,7 +2169,7 @@ function openShareChooser(o) { sharePending = o; openSheetById('shareSheet'); }
 async function runShare(story) {
   const o = sharePending; if (!o) return; const d = activeDog();
   const b1 = $('shIg'), b2 = $('shOther'); b1.disabled = b2.disabled = true;
-  try { let blob = await o.make(); if (story) blob = await toStory(blob, d); closeSheets(); await shareImage(blob, `${o.name}${story ? '-story' : ''}.png`, o.title); if (story) toast('In the share menu, choose Instagram, then Story.'); }
+  try { let blob = story && o.story ? await o.story() : await o.make(); if (story && !o.story) blob = await toStory(blob, d); closeSheets(); await shareImage(blob, `${o.name}${story ? '-story' : ''}.png`, o.title); if (story) toast('In the share menu, choose Instagram, then Story.'); }
   catch { toast('Couldn\'t make the image just now. Try again.'); }
   finally { b1.disabled = b2.disabled = false; }
 }
@@ -2990,7 +3015,7 @@ $('skCue').addEventListener('change', () => { const d = activeDog(), c = careOf(
 const TOXIC = [
   [/\b(chocolate|cocoa|cacao)\b/i, 'Chocolate or cocoa', 'Contains theobromine, which dogs can\'t process. The darker the chocolate, the more dangerous.'],
   [/\b(xylitol|birch sugar|e ?967)\b/i, 'Xylitol (birch sugar)', 'Can cause a dangerous drop in blood sugar and liver damage, even in small amounts.'],
-  [/\b(grapes?|raisins?|sultanas?|(?<!black ?|red ?|white ?)currants?)\b/i, 'Grapes, raisins, sultanas or currants', 'Linked to sudden kidney failure. There\'s no known safe amount.'],
+  [/\b(grapes?|raisins?|sultanas?|currants?)\b/i, 'Grapes, raisins, sultanas or currants', 'Linked to sudden kidney failure. There\'s no known safe amount.'],
   [/\b(onions?|garlic|leeks?|chives?|shallots?|allium)\b/i, 'Onion, garlic or relatives', 'Damage red blood cells. Powders and dried forms are concentrated.'],
   [/\bmacadamia/i, 'Macadamia nuts', 'Can cause weakness, tremors and a high temperature.'],
   [/\b(alcohol|ethanol|wine|beer|rum|brandy|vodka|whisk(e)?y|gin|liqueur|cider)\b/i, 'Alcohol', 'Toxic to dogs even in small amounts.'],
@@ -3017,7 +3042,7 @@ $('fsMode').addEventListener('click', e => { const b = e.target.closest('[data-m
 document.addEventListener('click', e => { const b = e.target.closest('[data-foodcheck]'); if (b) openFoodCheck(b.dataset.foodcheck); });
 function fsBusy(t) { $('fsOut').innerHTML = `<div class="fsbusy"><i></i>${esc(t)}</div>`; }
 let zxP = null;
-function loadZx() { return zxP || (zxP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'zxing.min.js'; s.onload = () => res(window.ZXDecode); s.onerror = () => { zxP = null; rej(new Error('Barcode reader didn\'t load.')); }; document.head.appendChild(s); })); }
+function loadZx() { return zxP || (zxP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'zxing.min.js?v=202612191747'; s.onload = () => res(window.ZXDecode); s.onerror = () => { zxP = null; rej(new Error('Barcode reader didn\'t load.')); }; document.head.appendChild(s); })); }
 async function readBarcode(file) {
   if ('BarcodeDetector' in window) {
     try { const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] }); const bmp = await createImageBitmap(file); const r = await det.detect(bmp); if (r[0]) return r[0].rawValue; } catch {}
@@ -3100,7 +3125,7 @@ function feedingPlan(d, kcal100) {
 }
 async function analyse(p) {
   const d = activeDog(), P = pron(d), L = lines(d);
-  const text = `${p.name} ${p.ingredients}`;
+  const text = `${p.name} ${p.ingredients}`.replace(/\b(black|red|white) ?currants?\b/gi, 'berries');
   if (fsMode === 'human') {
     const bad = TOXIC.filter(([re]) => re.test(text)), meh = UPSET.filter(([re]) => re.test(text));
     if (p.fat > 20) meh.push([null, 'High in fat', `${Math.round(p.fat)} g per 100 g. Rich food can upset the stomach and, in some dogs, trigger pancreatitis.`]);
