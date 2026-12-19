@@ -368,7 +368,7 @@ function unlockSpeech() {
   primeAudio(); unlockAudioCtx(); natWarm(true);
   try { if (!tts && synth && speakOn()) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } } catch {}
 }
-for (const el of document.querySelectorAll('.tabbar .cam, .upl')) el.addEventListener('pointerdown', unlockSpeech);
+for (const el of document.querySelectorAll('#filmBtn, .upl')) el.addEventListener('pointerdown', unlockSpeech);
 diag(inClaude ? 'waiting to see whether Claude\'s voices are available here…' : natOK ? 'using free natural voices that run on this phone.' : 'using this phone\'s voices.');
 if (!natOK) ttsP.then(t => diag(t ? 'Claude\'s voices are available. Tap Play to test.' : (synth ? 'Claude\'s voices aren\'t offered in this view, so the iPhone\'s own voices are used.' : 'no voices are available in this view.')));
 $('rateBtn').addEventListener('click', () => {
@@ -1138,7 +1138,7 @@ function applyTheme() {
   $('dog').dataset.mood = mood;
   const n = d ? d.name : '';
   $('dogChipName').textContent = n || 'Add your dog';
-  $('filmBtn').setAttribute('aria-label', n ? `Film ${n}` : 'Film your dog');
+  $('filmTxt').textContent = n ? `Film ${n}` : 'Film your dog';
   const P = pron(d);
   $('whoTitle').textContent = 'Who I am';
   $('tellsTitle').textContent = `${cap(P.pos)} tells`;
@@ -1307,7 +1307,7 @@ async function recordReading(r, extra, hero, opts) {
   S.readings = [rec, ...S.readings.filter(x => x.id !== rec.id)].sort((a, b) => b.t - a.t);
   currentRec = rec;
   renderFeedbackCard();
-  renderMe(); renderHome(); renderToday();
+  renderMe(); renderHome(); renderToday(); renderTrList();
   if (!prev) celebrate(before, game(S.readings, d), r);
   try {
     if (!rec.img) { const im = await Store.saveImage(await shrink(hero, 640)); rec.img = im.img; rec.asset = im.asset || ''; }
@@ -1679,6 +1679,7 @@ function showTab(v) {
   if (v === 'home') { renderHome(); renderToday(); }
   if (v === 'care') { renderCare(); renderNeeds(); }
   if (v === 'journal') renderJournal();
+  if (v === 'now') renderTrList();
   if (v === 'now') $('rdWhen').textContent = lastResult && currentRec ? new Date(currentRec.t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   if ((location.hash || '') !== HASHES[v] && !/^#k=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + HASHES[v]);
   if (changed) window.scrollTo({ top: 0 });
@@ -2010,6 +2011,7 @@ const ICONS = {
   nails: '<path d="M6 20l5-5M9 4c4 0 7 3 7 7l-3 3-7-7z"/>',
   teeth: '<path d="M7 4c-2 0-3 2-3 4 0 3 1 5 2 9 .5 2 2.5 2 3 0l1-4h4l1 4c.5 2 2.5 2 3 0 1-4 2-6 2-9 0-2-1-4-3-4-2 0-3 1-5 1S9 4 7 4z"/>',
   custom: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  chat: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>',
   scale: '<rect x="3" y="5" width="18" height="15" rx="4"/><path d="M8.5 10a4 4 0 0 1 7 0M12 10l1.5-2"/>',
   health: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
   star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',
@@ -2195,7 +2197,7 @@ function seasonNote(d) {
   const n = new Date(), m = n.getMonth() + 1, dd = n.getDate(), P = pron(d);
   if ((m === 12 && dd >= 12) || (m === 1 && dd <= 2)) return { k: 'xmas', title: `I know where the chocolate is. Please put it where I can't reach.`,
     body: `Keep these away from ${P.obj}: chocolate; Christmas pudding, cake, mince pies and anything with raisins, sultanas, currants or grapes; sugar-free sweets and some nut butters (xylitol); onions, garlic, stuffing and gravy; macadamia nuts. If ${P.subj} eats any, call your vet straight away.`,
-    src: [['RSPCA', 'https://www.rspca.org.uk/adviceandwelfare/seasonal/christmas/calm'], ['The Kennel Club', 'https://thekennelclub.org.uk/health-and-dog-care/health/health-and-care/a-z-of-health-and-care-issues/poisonous-food']] };
+    check: 1, src: [['RSPCA', 'https://www.rspca.org.uk/adviceandwelfare/seasonal/christmas/calm'], ['The Kennel Club', 'https://thekennelclub.org.uk/health-and-dog-care/health/health-and-care/a-z-of-health-and-care-issues/poisonous-food']] };
   if ((m === 10 && dd >= 24) || (m === 11 && dd <= 6) || (m === 12 && dd >= 30) || (m === 1 && dd === 1)) return { k: 'fireworks', title: `Fireworks season. If the bangs get to me, please don't leave me on my own.`,
     body: `Walk ${P.obj} before dark, close curtains, put the TV or music on and let ${P.obj} hide somewhere cosy. Trembling, panting, pacing or hiding mean ${P.subj}'s scared. If ${P.subj} panics, speak to your vet well before the big nights.`, src: [['Blackwell et al. 2013', REFS.blackwell2013 ? REFS.blackwell2013.l : 'https://doi.org/10.1016/j.jveb.2013.01.002']] };
   const wx = store.get('wx', null);
@@ -2292,7 +2294,7 @@ function renderHome() {
   let ah = '';
   if (m) ah = `<b>${esc(L.low(m.label, m.left))}</b><p>Order more before the last ${m.left} run out.</p><button class="pill" data-item="${esc(m.id)}">Update doses</button>`;
   else if (fd != null && fd <= 5) ah = `<b>${esc(L.food(Math.max(0, fd)))}</b>${c.food && httpsOnly(c.food.link) ? `<a class="pill" href="${esc(httpsOnly(c.food.link))}" target="_blank" rel="noopener">Reorder</a>` : '<button class="pill" data-go="care" data-pane="food">Food details</button>'}`;
-  else if (al) ah = `<b>${esc(al.title)}</b><p>${esc(al.body)}</p><p class="src">${al.src.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>`;
+  else if (al) ah = `<b>${esc(al.title)}</b><p>${esc(al.body)}</p>${al.check ? '<button class="pill" data-foodcheck="human">Check a food</button>' : ''}<p class="src">${al.src.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>`;
   $('hAlert').hidden = !ah; $('hAlert').className = 'card alertc ' + (al && !m && !(fd != null && fd <= 5) ? al.k : 'stock'); $('hAlert').innerHTML = ah;
   // next up
   const items = sortedItems(c);
@@ -2370,7 +2372,8 @@ $('hWxNo').addEventListener('click', () => { store.set('wxNo', true); renderHome
 let jFilter = 'all', jShown = 40;
 function journalEntries(d) {
   const c = careOf(d), out = [];
-  for (const r of S.readings) out.push({ t: r.t, k: 'thought', r });
+  const trDay = {}; for (const r of S.readings) { const k = day0(r.t); (trDay[k] = trDay[k] || { t: 0, n: 0 }); trDay[k].n++; trDay[k].t = Math.max(trDay[k].t, r.t); }
+  for (const v of Object.values(trDay)) out.push({ t: v.t, k: 'trans', ic: 'chat', text: `${v.n} translation${v.n === 1 ? '' : 's'}`, sub: 'Open in Translate', go: 'now' });
   const byDay = {};
   for (const x of c.log) { const k = day0(x.t); (byDay[k] = byDay[k] || { t: 0, n: {} }); byDay[k].t = Math.max(byDay[k].t, x.t); byDay[k].n[x.k] = (byDay[k].n[x.k] || 0) + 1; }
   const LBL = { walk: ['walk', 'walks'], meal: ['meal', 'meals'], play: ['play', 'plays'], potty: ['potty', 'potties'], groom: ['brush', 'brushes'] };
@@ -2381,14 +2384,15 @@ function journalEntries(d) {
   for (const x of c.health) out.push({ t: x.t, k: 'health', ic: 'health', text: x.type, sub: x.note || 'Health note', img: x.img });
   for (const x of c.docs) out.push({ t: x.t, k: 'health', ic: 'doc', text: x.title, sub: 'Document', doc: x.id });
   for (const x of c.spend) out.push({ t: x.t, k: 'care', ic: 'money', text: `${money(x.amt, 2)} · ${x.cat}`, sub: x.note || 'Spending' });
+  for (const x of (c.checks || [])) out.push({ t: x.t, k: x.mode === 'dog' ? 'care' : 'health', ic: 'meal', text: `Checked ${x.name}`, sub: x.mode === 'dog' ? ({ good: 'Good food', okay: 'Okay food', poor: 'Not a great food' }[x.verdict] || 'Dog food') : ({ no: 'Not safe for her', careful: 'Tiny taste at most', ok: 'Nothing toxic found' }[x.verdict] || 'Human food').replace('her', pron(d).obj) });
   for (const [id, t] of Object.entries(d.ms || {})) { const m = MILESTONES.find(x => x[0] === id); if (m) out.push({ t, k: 'milestone', ic: 'star', text: m[1], sub: `“${m[3]}”` }); }
   return out.sort((a, b) => b.t - a.t);
 }
 function renderJournal() {
   const d = activeDog(); if (!d) return;
-  const all = journalEntries(d), want = { all: null, thought: ['thought'], care: ['care', 'milestone'], health: ['health'] }[jFilter];
+  const all = journalEntries(d), want = { all: null, care: ['care'], health: ['health'], milestone: ['milestone'] }[jFilter];
   const list = want ? all.filter(e => want.includes(e.k)) : all;
-  $('jSub').textContent = S.readings.length ? `${S.readings.length} thought${S.readings.length === 1 ? '' : 's'} and counting.` : `Everything ${d.name} does and everything you do for ${pron(d).obj}, in one place.`;
+  $('jSub').textContent = `${d.name}'s days: walks, meals, care, health and milestones.`;
   for (const b of $('jFilter').children) b.setAttribute('aria-pressed', String(b.dataset.f === jFilter));
   let html = '', lastDay = null; const t0 = day0(Date.now());
   for (const e of list.slice(0, jShown)) {
@@ -2398,9 +2402,9 @@ function renderJournal() {
     if (e.k === 'thought') {
       const r = e.r, im = S.sessionImg[r.id] || safeImg(r.img);
       html += `<button class="jthought" data-r="${esc(r.id)}">${im ? `<img src="${esc(im)}" alt="">` : ''}<div><p class="vq">“${esc(r.translation || '')}”</p><span>${esc(r.state_label || '')} · ${time}${r.feedback && r.feedback.rating ? ` · you said ${esc(RATE_TXT[r.feedback.rating])}` : ''}</span></div></button>`;
-    } else html += `<div class="jrow j-${e.k}"${e.doc ? ` data-doc="${esc(e.doc)}"` : ''}><i>${icon(e.ic)}</i><div><b>${esc(e.text)}</b><span>${esc(e.sub)}${time ? ` · ${time}` : ''}</span></div>${e.img ? `<img src="${esc(safeImg(e.img))}" alt="">` : ''}</div>`;
+    } else html += `<div class="jrow j-${e.k}"${e.doc ? ` data-doc="${esc(e.doc)}"` : ''}${e.go ? ` data-go="${e.go}"` : ''}><i>${icon(e.ic)}</i><div><b>${esc(e.text)}</b><span>${esc(e.sub)}${time ? ` · ${time}` : ''}</span></div>${e.img ? `<img src="${esc(safeImg(e.img))}" alt="">` : ''}</div>`;
   }
-  $('jList').innerHTML = html || `<div class="jempty"><b>Nothing here yet</b><p class="muted">Film ${esc(d.name)}, log a walk or tick off some care, and it all lands here.</p></div>`;
+  $('jList').innerHTML = html || `<div class="jempty"><b>Nothing here yet</b><p class="muted">Log a walk, tick off some care or film ${esc(d.name)}, and it all lands here.</p></div>`;
   $('jMore').hidden = list.length <= jShown;
 }
 $('jFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; jFilter = b.dataset.f; jShown = 40; renderJournal(); });
@@ -2409,8 +2413,17 @@ $('jList').addEventListener('click', e => {
   const t = e.target.closest('[data-r]'); if (t) { const r = S.readings.find(x => x.id === t.dataset.r); if (r) openReading(r); return; }
   const dc = e.target.closest('[data-doc]'); if (dc) openDoc(dc.dataset.doc);
 });
-let backTo = 'home';
-function openReading(r) { showLatest(r); showTab('now'); }
+let backTo = 'home', trShown = 20;
+function renderTrList() {
+  const d = activeDog(); const n = S.readings.length;
+  $('trSub').textContent = !d ? 'Add your dog, then film them for a few seconds.' : n ? `Film ${d.name} for a few seconds and I'll tell you what ${pron(d).subj}'s thinking.` : `Film ${d.name} for about five seconds, with sound, and I'll tell you what ${pron(d).subj}'s thinking.`;
+  $('trCount').textContent = n; $('trList').closest('.card').hidden = !n;
+  $('trList').innerHTML = S.readings.slice(0, trShown).map(r => { const im = S.sessionImg[r.id] || safeImg(r.img); return `<button class="tritem${currentRec && currentRec.id === r.id ? ' cur' : ''}" data-tr="${esc(r.id)}">${im ? `<img src="${esc(im)}" alt="">` : `<div class="ph">${d ? avatarHTML(d) : ''}</div>`}<div><p>“${esc(r.translation || '')}”</p><span>${esc(r.state_label || '')} · ${esc(new Date(r.t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}${r.feedback && r.feedback.rating ? ` · you said ${esc(RATE_TXT[r.feedback.rating])}` : ''}</span></div></button>`; }).join('');
+  $('trMore').hidden = n <= trShown;
+}
+$('trList').addEventListener('click', e => { const b = e.target.closest('[data-tr]'); if (!b) return; const r = S.readings.find(x => x.id === b.dataset.tr); if (r) { showLatest(r); renderTrList(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+$('trMore').addEventListener('click', () => { trShown += 20; renderTrList(); });
+function openReading(r) { showLatest(r); showTab('now'); renderTrList(); }
 $('rdBack').addEventListener('click', () => showTab(backTo || 'home'));
 
 /* ---------- Care ---------- */
@@ -2885,7 +2898,7 @@ function renderNeeds() {
     { k: 'mind', ic: 'play', t: 'Mind and play', b: `Dogs need to use their noses and brains as well as their legs. Daily sniffing time on walks, chews and food puzzles keep ${P.obj} content. ${L.log.play}`, a: '' }
   ];
   if ($('cFood')) $('cFoodHome').appendChild($('cFood'));
-  $('ndList').innerHTML = cards.map(x => `<div class="card need n-${x.k}"><div class="nhead"><i>${icon(x.ic)}</i><h3>${esc(x.t)}</h3></div><p>${esc(x.b)}</p>${x.food ? '<div id="foodSlot"></div>' : ''}${x.a ? `<div class="nact">${x.a}</div>` : ''}</div>`).join('');
+  $('ndList').innerHTML = cards.map(x => `<div class="card need n-${x.k}"><div class="nhead"><i>${icon(x.ic)}</i><h3>${esc(x.t)}</h3></div><p>${esc(x.b)}</p>${x.food ? '<div id="foodSlot"></div><button class="pill fsentry" data-foodcheck="dog">Scan a dog food</button>' : ''}${x.a ? `<div class="nact">${x.a}</div>` : ''}</div>`).join('');
   $('foodSlot').appendChild($('cFood'));
   $('ndSay').textContent = n.stage ? `Basics for a ${n.stage === 'puppy' ? 'puppy' : n.stage === 'senior' ? 'senior' : 'grown-up'} ${breedLine(d)}, based on ${P.pos} breed type, size and age. Your vet knows ${P.obj} best.` : `Basics for a ${breedLine(d)}, based on ${P.pos} breed type and size. Your vet knows ${P.obj} best.`;
 }
@@ -2970,6 +2983,187 @@ $('skEnd').addEventListener('click', () => {
 });
 $('skBack').addEventListener('click', () => { const d = activeDog(), c = careOf(d), t = c.train[skOpen]; if (t && t.step > 0) { t.step--; saveCare(d); openSkillCourse(skOpen); } });
 $('skCue').addEventListener('change', () => { const d = activeDog(), c = careOf(d); const t = c.train[skOpen] || (c.train[skOpen] = { step: 0, sessions: 0 }); t.cue = $('skCue').value; saveCare(d); toast(t.cue ? `Practise ${t.cue.toLowerCase()}. Tying it to something you already do makes it stick.` : 'Cleared.'); });
+
+
+/* ---------- Food check: scan a dog food or a human food ---------- */
+// Ingredients known to be toxic to dogs (RSPCA, Kennel Club, Cornell). Checked in code so a model can never talk them down.
+const TOXIC = [
+  [/\b(chocolate|cocoa|cacao)\b/i, 'Chocolate or cocoa', 'Contains theobromine, which dogs can\'t process. The darker the chocolate, the more dangerous.'],
+  [/\b(xylitol|birch sugar|e ?967)\b/i, 'Xylitol (birch sugar)', 'Can cause a dangerous drop in blood sugar and liver damage, even in small amounts.'],
+  [/\b(grapes?|raisins?|sultanas?|(?<!black ?|red ?|white ?)currants?)\b/i, 'Grapes, raisins, sultanas or currants', 'Linked to sudden kidney failure. There\'s no known safe amount.'],
+  [/\b(onions?|garlic|leeks?|chives?|shallots?|allium)\b/i, 'Onion, garlic or relatives', 'Damage red blood cells. Powders and dried forms are concentrated.'],
+  [/\bmacadamia/i, 'Macadamia nuts', 'Can cause weakness, tremors and a high temperature.'],
+  [/\b(alcohol|ethanol|wine|beer|rum|brandy|vodka|whisk(e)?y|gin|liqueur|cider)\b/i, 'Alcohol', 'Toxic to dogs even in small amounts.'],
+  [/\b(caffeine|coffee|espresso|guarana|energy drink)\b/i, 'Caffeine', 'A stimulant dogs handle badly: restlessness, a racing heart, tremors.'],
+  [/\bhops?\b/i, 'Hops', 'Can trigger a dangerous rise in body temperature.']
+];
+const UPSET = [
+  [/\bnutmeg\b/i, 'Nutmeg', 'Harmful in larger amounts; a little in a baked good is usually a stomach-upset risk rather than poisoning.'],
+  [/\b(sorbitol|maltitol|mannitol|isomalt|erythritol|sweeteners?)\b/i, 'Sugar alcohols or sweeteners', 'Often cause diarrhoea. Check the sweetener isn\'t xylitol.'],
+  [/\b(chill?i|cayenne|jalape|habanero|hot sauce|sriracha)\b/i, 'Chilli', 'Spicy food can upset the stomach.'],
+  [/\b(milk|cream|cheese|butter|lactose|whey)\b/i, 'Dairy', 'Many adult dogs digest lactose poorly; small amounts are usually fine, more can cause diarrhoea.'],
+  [/\bavocado\b/i, 'Avocado', 'Mostly a risk to other animals, but the stone and skin can cause blockages and upset stomachs.']
+];
+const ALLERGENS = ['chicken', 'beef', 'lamb', 'pork', 'fish', 'salmon', 'egg', 'dairy', 'milk', 'wheat', 'gluten', 'soy', 'soya', 'corn', 'maize', 'rice', 'turkey', 'duck'];
+function allergyHits(d, text) {
+  const cond = String(careOf(d).record.conditions || '').toLowerCase(), t = String(text || '').toLowerCase();
+  return ALLERGENS.filter(a => cond.includes(a) && new RegExp('\\b' + a).test(t));
+}
+let fsMode = 'dog', fsLast = null;
+function fsSetMode(m) { fsMode = m; for (const b of $('fsMode').children) b.setAttribute('aria-pressed', String(b.dataset.m === m)); $('fsHint').textContent = m === 'dog' ? `Scan or photograph ${activeDog() ? activeDog().name + '\'s' : 'a'} food: I'll rate it and work out how much to give.` : `About to share a snack? Scan it and I'll check for anything toxic or likely to upset ${activeDog() ? pron(activeDog()).pos : 'their'} stomach.`; }
+function openFoodCheck(mode) { if (!activeDog()) return openEditor(null); fsSetMode(mode || fsMode); $('fsOut').innerHTML = ''; $('fsCode').value = ''; openSheetById('fsSheet'); }
+$('scanBtn').addEventListener('click', () => openFoodCheck());
+$('fsMode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { fsSetMode(b.dataset.m); $('fsOut').innerHTML = ''; } });
+document.addEventListener('click', e => { const b = e.target.closest('[data-foodcheck]'); if (b) openFoodCheck(b.dataset.foodcheck); });
+function fsBusy(t) { $('fsOut').innerHTML = `<div class="fsbusy"><i></i>${esc(t)}</div>`; }
+let zxP = null;
+function loadZx() { return zxP || (zxP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'zxing.min.js'; s.onload = () => res(window.ZXDecode); s.onerror = () => { zxP = null; rej(new Error('Barcode reader didn\'t load.')); }; document.head.appendChild(s); })); }
+async function readBarcode(file) {
+  if ('BarcodeDetector' in window) {
+    try { const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] }); const bmp = await createImageBitmap(file); const r = await det.detect(bmp); if (r[0]) return r[0].rawValue; } catch {}
+  }
+  const decode = await loadZx();
+  for (const size of [1400, 900, 2000]) {
+    const cv = await fileToCanvas(file, size); const g = cv.getContext('2d');
+    for (let rot = 0; rot < 2; rot++) {
+      let c2 = cv;
+      if (rot) { c2 = document.createElement('canvas'); c2.width = cv.height; c2.height = cv.width; const g2 = c2.getContext('2d'); g2.translate(c2.width, 0); g2.rotate(Math.PI / 2); g2.drawImage(cv, 0, 0); }
+      const px = c2.getContext('2d').getImageData(0, 0, c2.width, c2.height);
+      const code = decode(px.data, c2.width, c2.height); if (code) return code;
+    }
+  }
+  return null;
+}
+async function lookupProduct(code) {
+  const hosts = fsMode === 'dog' ? ['world.openpetfoodfacts.org', 'world.openfoodfacts.org'] : ['world.openfoodfacts.org', 'world.openpetfoodfacts.org'];
+  for (const h of hosts) {
+    try {
+      const r = await withTimeout(fetch(`https://${h}/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,brands,ingredients_text,ingredients_text_en,nutriments,image_front_small_url,categories_tags,quantity`), 9000, 'lookup');
+      const j = await r.json(); if (j && j.status === 1 && j.product) return { ...j.product, code, src: h.includes('pet') ? 'Open Pet Food Facts' : 'Open Food Facts' };
+    } catch {}
+  }
+  return null;
+}
+$('fsBar').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  fsBusy('Reading the barcode…');
+  try {
+    const code = await readBarcode(f);
+    if (!code) { $('fsOut').innerHTML = `<div class="fsmsg"><b>I couldn't read that barcode.</b><p>Try again closer, flat and in good light, or photograph the ingredients and analysis panel instead.</p></div>`; return; }
+    await fromBarcode(code);
+  } catch (er) { $('fsOut').innerHTML = `<div class="fsmsg"><b>${esc((er && er.message) || 'Something went wrong.')}</b></div>`; }
+});
+$('fsGo').addEventListener('click', () => { const c = $('fsCode').value.replace(/\D/g, ''); if (c.length >= 8) fromBarcode(c); else toast('Type the numbers under the barcode.'); });
+async function fromBarcode(code) {
+  fsBusy(`Looking up ${code}…`);
+  const p = await lookupProduct(code);
+  const ingr = p && (p.ingredients_text_en || p.ingredients_text);
+  if (!p || !ingr) { $('fsOut').innerHTML = `<div class="fsmsg"><b>${p ? `Found ${esc(p.product_name || 'it')}, but not its ingredients.` : 'That product isn\'t in the open food databases yet.'}</b><p>Photograph the ingredients${fsMode === 'dog' ? ' and the analytical constituents panel' : ''} and I'll read them instead.</p><label class="btn dark wide" for="fsLabel">Photograph the label</label></div>`; return; }
+  const n = p.nutriments || {};
+  await analyse({ name: [p.brands, p.product_name].filter(Boolean).join(' '), ingredients: ingr, kcal100: +n['energy-kcal_100g'] || null, protein: +n.proteins_100g || null, fat: +n.fat_100g || null, fibre: +n.fiber_100g || null, ash: +n.ash_100g || null, moisture: +n.water_100g || null, salt: +n.salt_100g || null, sugar: +n.sugars_100g || null, img: p.image_front_small_url || '', source: `${p.src}, barcode ${code}` });
+}
+$('fsLabel').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; const d = activeDog();
+  fsBusy('Reading the label…');
+  try {
+    const cv = await fileToCanvas(f, 1600); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
+    const { text } = await ask(`Read this food packaging photo. Copy ONLY what is printed; never guess. Reply with ONLY JSON:
+{"name":"brand and product or null","ingredients":"the full ingredients list as printed, or null","kcal_per_100g":null,"protein_pct":null,"fat_pct":null,"fibre_pct":null,"ash_pct":null,"moisture_pct":null,"salt_g_per_100g":null,"sugar_g_per_100g":null,"complementary":"true if it says complementary/treat/snack, false if complete, null if not stated","feeding_guide":"the feeding guide as printed, short, or null"}
+Convert kJ to kcal only if kcal isn't printed (divide by 4.184). Percentages are the analytical constituents.`, [blob], { tier: 'sonnet', maxTokens: 900 });
+    const j = repairJson(text) || {};
+    if (!j.ingredients) { $('fsOut').innerHTML = `<div class="fsmsg"><b>I couldn't find an ingredients list in that photo.</b><p>Get the whole ingredients panel in frame, flat and sharp.</p></div>`; return; }
+    await analyse({ name: j.name || 'This food', ingredients: j.ingredients, kcal100: +j.kcal_per_100g || null, protein: +j.protein_pct || null, fat: +j.fat_pct || null, fibre: +j.fibre_pct || null, ash: +j.ash_pct || null, moisture: +j.moisture_pct || null, salt: +j.salt_g_per_100g || null, sugar: +j.sugar_g_per_100g || null, complementary: j.complementary, guide: j.feeding_guide, source: 'Read from your photo of the label' });
+  } catch (er) { $('fsOut').innerHTML = `<div class="fsmsg"><b>${esc((er && er.message) || 'Couldn\'t read that just now.')}</b></div>`; }
+});
+// Energy per 100 g: the label if printed, otherwise modified Atwater factors from the analysis (the standard pet-food method).
+function energyOf(p) {
+  if (p.kcal100 > 0) return { kcal: p.kcal100, est: false };
+  if (p.protein == null || p.fat == null) return null;
+  const moist = p.moisture != null ? p.moisture : 10, ash = p.ash != null ? p.ash : 7, fib = p.fibre != null ? p.fibre : 3;
+  const nfe = Math.max(0, 100 - p.protein - p.fat - fib - moist - ash);
+  return { kcal: Math.round(3.5 * p.protein + 8.5 * p.fat + 3.5 * nfe), est: true };
+}
+const BCS_EXCESS = { 3: 0.15, 4: 0.35 }; // overweight ≈ BCS 6–7, obese ≈ 8–9; each point above ideal ≈ 10% (Cornell)
+function feedingPlan(d, kcal100) {
+  const c = careOf(d), w = lastWeight(c), n = needsOf(d); if (!w) return { needWeight: true };
+  const rer = kg => 70 * Math.pow(kg, 0.75);
+  const f = n.stage === 'puppy' ? null : n.stage === 'senior' ? [1.2, 1.4] : [1.4, 1.6];
+  const out = { kg: w.kg, kcal100 };
+  if (f) { const lo = rer(w.kg) * f[0], hi = rer(w.kg) * f[1]; out.keep = [Math.round(lo / kcal100 * 100), Math.round(hi / kcal100 * 100)]; out.keepK = [Math.round(lo), Math.round(hi)]; }
+  const b = (c.bcs || []).slice().sort((x, y) => y.t - x.t)[0]; out.bcs = b ? b.s : null;
+  if (b && BCS_EXCESS[b.s] && n.stage !== 'puppy') {
+    const ideal = w.kg / (1 + BCS_EXCESS[b.s]), k = rer(ideal);
+    out.lose = Math.round(k / kcal100 * 100); out.loseK = Math.round(k); out.ideal = Math.round(ideal * 10) / 10;
+    out.weekly = [Math.round(w.kg * 10) / 1000, Math.round(w.kg * 20) / 1000]; out.weeks = [Math.ceil((w.kg - ideal) / (w.kg * 0.02)), Math.ceil((w.kg - ideal) / (w.kg * 0.01))];
+  }
+  return out;
+}
+async function analyse(p) {
+  const d = activeDog(), P = pron(d), L = lines(d);
+  const text = `${p.name} ${p.ingredients}`;
+  if (fsMode === 'human') {
+    const bad = TOXIC.filter(([re]) => re.test(text)), meh = UPSET.filter(([re]) => re.test(text));
+    if (p.fat > 20) meh.push([null, 'High in fat', `${Math.round(p.fat)} g per 100 g. Rich food can upset the stomach and, in some dogs, trigger pancreatitis.`]);
+    if (p.salt > 1.5) meh.push([null, 'Very salty', `${p.salt} g salt per 100 g.`]);
+    if (p.sugar > 20) meh.push([null, 'Very sugary', `${Math.round(p.sugar)} g sugar per 100 g. No benefit to ${P.obj}.`]);
+    const al = allergyHits(d, text); for (const a of al) meh.unshift([null, `Contains ${a}`, `You've noted ${a} in ${P.pos} allergies.`]);
+    const verdict = bad.length ? 'no' : meh.length ? 'careful' : 'ok';
+    const head = verdict === 'no' ? `Don't give this to ${d.name}.` : verdict === 'careful' ? `Only a tiny taste, if at all.` : `Nothing toxic found. Fine as a small, occasional treat.`;
+    $('fsOut').innerHTML = `<div class="fsres ${verdict}"><div class="fsv"><b>${esc(head)}</b><span>${esc(p.name)}</span></div>
+${bad.map(([, t, w]) => `<div class="fsi bad"><b>${esc(t)}</b><p>${esc(w)}</p></div>`).join('')}${meh.map(([, t, w]) => `<div class="fsi"><b>${esc(t)}</b><p>${esc(w)}</p></div>`).join('')}
+${bad.length ? `<div class="redflag"><b>If ${P.subj}'s already eaten some</b>Call your vet or an animal poison line now, with the packet in hand: how much, and when. Don't wait for symptoms.</div>` : ''}
+<p class="fsai" id="fsAi"></p><p class="small muted">Checked against known dog toxins (RSPCA, The Kennel Club, Cornell). Source: ${esc(p.source)}. Ingredient lists can be incomplete; if in doubt, don't share.</p></div>`;
+    fsSave(d, { mode: 'human', name: p.name, verdict });
+    try {
+      const { text: t } = await ask(`A dog owner wants to share this human food with ${d.name}, a ${breedLine(d)}${careOf(d).record.conditions ? ` (owner notes: ${careOf(d).record.conditions})` : ''}. Product: ${p.name}. Ingredients: ${p.ingredients}.
+Already flagged by a fixed safety list: ${[...bad, ...meh].map(x => x[1]).join(', ') || 'nothing'}. Never say a flagged toxic ingredient is fine.
+In 1-2 short sentences of plain English, add anything else useful (e.g. a cooked bone risk, a choking hazard, or that the plain version would be fine). If nothing to add, reply exactly: none`, [], { tier: 'haiku', maxTokens: 120 });
+      const s = String(t || '').trim(); if (s && !/^none\.?$/i.test(s) && $('fsAi')) $('fsAi').textContent = s;
+    } catch {}
+    return;
+  }
+  // dog food
+  const en = energyOf(p);
+  let q = null;
+  try {
+    const { text: t } = await ask(`You're a veterinary-nutrition-literate assistant rating a dog food for ${d.name}: ${breedLine(d)}, ${needsOf(d).stage || 'adult'}${careOf(d).record.conditions ? `, owner notes: ${careOf(d).record.conditions}` : ''}.
+Food: ${p.name}. Ingredients: ${p.ingredients}. Analysis per 100 g: protein ${p.protein ?? '?'}%, fat ${p.fat ?? '?'}%, fibre ${p.fibre ?? '?'}%, moisture ${p.moisture ?? '?'}%. ${p.complementary != null ? `Label says complementary: ${p.complementary}.` : ''}
+Judge only on evidence-based points (WSAVA guidance): whether it's a complete food for this life stage, a named animal protein near the top, sensible fat for the dog's size and life stage, sugars or salt added, artificial colours, and anything in the owner's notes it conflicts with. Don't penalise grains or by-products without reason; avoid marketing myths.
+Reply ONLY JSON: {"complete":true|false|null,"rating":"good|okay|poor","summary":"2 plain sentences","good":["<=3 short points"],"watch":["<=3 short points"]}`, [], { tier: 'sonnet', maxTokens: 500 });
+    q = repairJson(t);
+  } catch {}
+  const plan = en && (q ? q.complete !== false : p.complementary !== true) ? feedingPlan(d, en.kcal) : null;
+  const al = allergyHits(d, text);
+  const rating = q && q.rating ? q.rating : 'unrated';
+  const head = { good: `A good food for ${d.name}.`, okay: `An okay food for ${d.name}.`, poor: `Not a great food for ${d.name}.`, unrated: p.name }[rating];
+  let feed = '';
+  if (q && q.complete === false) feed = `<div class="fsi"><b>This is a treat or topper, not a complete food</b><p>Count it in the 10% of daily calories that can come from treats.</p></div>`;
+  else if (!en) feed = `<div class="fsi"><b>I can't work out amounts yet</b><p>The energy (kcal) or analysis panel isn't available. Photograph the analytical constituents and I'll calculate it.</p></div>`;
+  else if (plan && plan.needWeight) feed = `<div class="fsi"><b>Log ${P.pos} weight for daily amounts</b><p>This food has about ${en.kcal} kcal per 100 g${en.est ? ' (estimated from the analysis)' : ''}.</p><button class="pill" data-go="care" data-pane="health">Add weight</button></div>`;
+  else if (plan) {
+    feed = `<div class="fsfeed">${plan.keep ? `<div><span>To stay at ${plan.kg} kg</span><b>${plan.keep[0]}–${plan.keep[1]} g a day</b><small>${plan.keepK[0]}–${plan.keepK[1]} kcal</small></div>` : `<div><span>Puppies</span><b>Follow the pack</b><small>Growing dogs' needs change week to week; your vet can confirm.</small></div>`}
+${plan.lose ? `<div class="lose"><span>To lose weight safely</span><b>${plan.lose} g a day</b><small>${plan.loseK} kcal, aiming for about ${plan.ideal} kg, losing ${Math.round(plan.weekly[0] * 1000)}–${Math.round(plan.weekly[1] * 1000)} g a week (1–2%), roughly ${plan.weeks[0]}–${plan.weeks[1]} weeks</small></div>` : `<div class="lose muted"><span>To lose weight</span><b>${plan.bcs === 2 ? 'Not needed' : 'Check her shape first'.replace('her', P.pos)}</b><small>${plan.bcs === 2 ? `${P.Subj} was an ideal shape at the last check.` : `Do the body-shape check so I can estimate ${P.pos} ideal weight.`}</small>${plan.bcs == null ? '<button class="pill" id="bcsBtn">Check shape</button>' : ''}</div>`}</div>
+<p class="small muted">${en.kcal} kcal per 100 g${en.est ? ', estimated from the analysis' : ', from the label'}. Split across meals; include treats in the total. Weigh food rather than using a scoop, recheck weight every 2–4 weeks, and see your vet before a weight-loss plan, especially if ${P.subj} has a health condition. Method: AAHA weight-management guidelines.</p>`;
+  }
+  $('fsOut').innerHTML = `<div class="fsres ${rating}">${p.img ? `<img class="fsimg" src="${esc(httpsOnly(p.img))}" alt="">` : ''}<div class="fsv"><b>${esc(head)}</b><span>${esc(p.name)}</span></div>
+${q && q.summary ? `<p>${esc(q.summary)}</p>` : ''}
+${al.map(a => `<div class="fsi bad"><b>Contains ${esc(a)}</b><p>You've noted ${esc(a)} in ${P.pos} allergies.</p></div>`).join('')}
+${q && (q.good || []).length ? `<div class="fslist good">${q.good.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${q && (q.watch || []).length ? `<div class="fslist watch">${q.watch.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
+${feed}
+${plan && plan.keep ? `<button class="btn dark wide" id="fsUse">Make this ${P.pos} food</button>` : ''}
+<p class="small muted">Source: ${esc(p.source)}.</p></div>`;
+  fsLast = { p, plan, en };
+  fsSave(d, { mode: 'dog', name: p.name, verdict: rating });
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#fsUse') || !fsLast) return;
+  const d = activeDog(), c = careOf(d), pl = fsLast.plan;
+  const g = pl.lose || Math.round((pl.keep[0] + pl.keep[1]) / 2);
+  c.food = { ...(c.food || {}), name: fsLast.p.name, gPerDay: g, kcal100: fsLast.en.kcal, opened: (c.food && c.food.opened) || Date.now(), bagKg: (c.food && c.food.bagKg) || 0 };
+  saveCare(d); closeSheets(); renderCare(); renderHome();
+  toast(`${g} g a day it is.${c.food.bagKg ? '' : ' Add the bag size and I\'ll tell you when it runs out.'}`, c.food.bagKg ? null : () => { showTab('care'); setPane('needs'); $('cFood').click(); }, 'Add it');
+});
+function fsSave(d, x) { const c = careOf(d); c.checks = c.checks || []; c.checks.push({ t: Date.now(), ...x }); c.checks = c.checks.slice(-100); saveCare(d); }
 
 /* ---------- Start ---------- */
 renderVoices();

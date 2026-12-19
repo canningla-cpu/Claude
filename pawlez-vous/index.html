@@ -92,6 +92,7 @@ a{color:var(--pink);font-weight:700}
     <div class="icons">
       <span id="ttsSlot" hidden style="width:44px;height:44px;display:inline-block"></span>
       <button class="ib" id="voiceBtn" aria-pressed="true" aria-label="Speak translations"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5" style="display:none"/></svg></button>
+      <button class="ib" id="scanBtn" aria-label="Food check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></button>
       <button class="ib" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
     </div>
   </div>
@@ -145,7 +146,9 @@ a{color:var(--pink);font-weight:700}
 </style>
 <div id="viewNow" hidden>
 <div class="wrap a2hswrap" id="a2hsBar" hidden><div class="a2hs"><img class="appicon" src="apple-touch-icon.png" alt=""><div class="a2t"><b>Add to your Home Screen</b><span class="small muted">Opens full screen, like an app.</span></div><button class="btn dark" id="a2hsBtn">Add</button><button class="a2x" id="a2hsX" aria-label="Not now">&times;</button></div></div>
-<div class="wrap rdbar"><button class="pill" id="rdBack"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button><span class="small muted" id="rdWhen"></span></div>
+<div class="wrap trhead"><div class="vhead"><h1>Translate</h1><p id="trSub"></p></div>
+<div class="trcta"><label class="cta" id="filmBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/></svg><span id="filmTxt">Film your dog</span><input id="inVideo" type="file" accept="video/*" capture="environment"></label><label class="cta alt" for="inLib" aria-label="Choose a video or photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg><span>Upload</span></label></div>
+<span hidden><button id="rdBack"></button><span id="rdWhen"></span></span></div>
 <main class="wrap main">
   <div class="stagecol">
     <div class="stage" id="stage">
@@ -319,6 +322,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
     </div>
     <p class="small muted" style="margin-top:20px">For fun and curiosity. Not a vet or behaviourist. If your dog seems in pain or distressed, or breathes noisily while resting, speak to your vet.</p>
   </details>
+  <div class="card trlist"><div class="head"><h3 style="margin:0">All translations</h3><span class="pill" id="trCount"></span></div><div id="trList"></div><button class="btn wide" id="trMore" hidden>Show more</button></div>
   <p class="small muted" style="text-align:center;margin-top:28px">Pawlez-vous · by LaurCan</p>
 </section>
 </div>
@@ -372,7 +376,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
 <nav class="tabbar" role="tablist" aria-label="Sections">
   <button role="tab" id="tabHome" data-v="home" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-5h-6v5H5.5A1.5 1.5 0 0 1 4 19z"/></svg><span>Home</span></button>
   <button role="tab" id="tabJournal" data-v="journal" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7.5h6M9 11h4"/></svg><span>Journal</span></button>
-  <label class="cam" id="filmBtn" aria-label="Film your dog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/></svg><input id="inVideo" type="file" accept="video/*" capture="environment"></label>
+  <button role="tab" class="camtab" id="tabNow" data-v="now" aria-selected="false"><i class="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/></svg></i><span>Translate</span></button>
   <button role="tab" id="tabCare" data-v="care" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M9.5 11.5h5M12 9v5"/></svg><span>Care</span></button>
   <button role="tab" id="tabMe" data-v="me" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>Profile</span></button>
   <button id="liveBtn" hidden></button>
@@ -399,7 +403,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
 <div id="viewJournal" hidden>
 <section class="wrap vwrap journal">
   <div class="vhead"><h1>Journal</h1><p id="jSub"></p></div>
-  <div class="seg2" id="jFilter"><button data-f="all" aria-pressed="true">All</button><button data-f="thought" aria-pressed="false">Thoughts</button><button data-f="care" aria-pressed="false">Care</button><button data-f="health" aria-pressed="false">Health</button></div>
+  <div class="seg2" id="jFilter"><button data-f="all" aria-pressed="true">All</button><button data-f="care" aria-pressed="false">Care</button><button data-f="health" aria-pressed="false">Health</button><button data-f="milestone" aria-pressed="false">Milestones</button></div>
   <div id="jList"></div>
   <button class="btn wide" id="jMore" hidden>Show more</button>
 </section>
@@ -720,6 +724,16 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <div class="shead"><h2>Share</h2><button class="btn" data-close>Cancel</button></div>
   <button class="shopt ig" id="shIg"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg></i><span><b>Instagram Story</b><small>Tall 9:16 card, sized for Stories</small></span></button>
   <button class="shopt" id="shOther"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11v8h12v-8"/></svg></i><span><b>Messages, WhatsApp and more</b><small>Portrait card for chats and feed posts</small></span></button>
+</div>
+<div class="sheet" id="fsSheet" role="dialog" aria-label="Food check">
+  <div class="grab"></div>
+  <div class="shead"><h2>Food check</h2><button class="btn" data-close>Done</button></div>
+  <div class="seg2" id="fsMode" style="position:static;margin-top:12px"><button data-m="dog" aria-pressed="true">Dog food</button><button data-m="human" aria-pressed="false">Human food</button></div>
+  <p class="small muted" id="fsHint" style="margin:10px 2px 0"></p>
+  <div class="fsacts"><label class="fsbig"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></i><b>Scan barcode</b><input id="fsBar" type="file" accept="image/*" capture="environment"></label><label class="fsbig" for="fsLabel"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i><b>Photograph label</b></label></div>
+  <input id="fsLabel" type="file" accept="image/*" capture="environment" class="vh">
+  <div class="fscode"><input id="fsCode" type="text" inputmode="numeric" autocomplete="off" placeholder="Or type the barcode number"><button class="btn" id="fsGo">Check</button></div>
+  <div id="fsOut"></div>
 </div>
 <div class="sheet" id="a2hsSheet" role="dialog" aria-label="Add to Home Screen">
   <div class="grab"></div>
@@ -1071,6 +1085,43 @@ body{background:radial-gradient(130% 55% at 50% -8%,color-mix(in srgb,var(--st1)
 .shopt.ig i{background:linear-gradient(45deg,#feda75,#fa7e1e 30%,#d62976 60%,#962fbf 85%,#4f5bd5);color:#fff}
 .shopt b{display:block;font-size:16px;font-weight:600}.shopt small{color:var(--muted);font-size:13px}
 .shopt:disabled{opacity:.6}
+</style>
+<style>
+.fsacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.fsbig{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;border-radius:20px;background:var(--soft);cursor:pointer;text-align:center}
+.fsbig i{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--ink);color:var(--bg)}.fsbig i svg{width:26px;height:26px}.fsbig b{font-size:15px;font-weight:600}
+.fsbig input{position:absolute;width:1px;height:1px;opacity:0}
+.fscode{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}.fscode input{min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 14px;font:16px var(--ui)}
+#fsOut{margin-top:14px}
+.fsbusy{display:flex;gap:10px;align-items:center;padding:14px;border-radius:16px;background:var(--soft);font-weight:600}.fsbusy i{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--ink);animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.fsmsg{padding:14px;border-radius:16px;background:var(--soft)}.fsmsg b{display:block}.fsmsg p{margin:6px 0 12px;font-size:14.5px}
+.fsres{display:grid;gap:10px}.fsres>p{margin:0;font-size:15px;line-height:1.5}
+.fsv{padding:16px;border-radius:20px;background:var(--soft)}.fsv b{display:block;font-family:var(--voice);font-size:22px;line-height:1.2;letter-spacing:-.02em}.fsv span{font-size:13px;color:var(--muted)}
+.fsres.no .fsv,.fsres.poor .fsv{background:color-mix(in srgb,#c0392b 12%,var(--soft))}.fsres.careful .fsv,.fsres.okay .fsv{background:color-mix(in srgb,var(--warn) 14%,var(--soft))}.fsres.ok .fsv,.fsres.good .fsv{background:color-mix(in srgb,var(--good) 14%,var(--soft))}
+.fsi{padding:12px 14px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--line)}.fsi.bad{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#c0392b 55%,transparent)}.fsi b{display:block;font-size:15px;font-weight:600}.fsi p{margin:4px 0 0;font-size:14px;line-height:1.45}.fsi .pill{margin-top:8px}
+.fsimg{width:72px;height:72px;object-fit:contain;border-radius:14px;background:#fff}
+.fslist{display:flex;flex-wrap:wrap;gap:6px}.fslist span{padding:6px 11px;border-radius:999px;font-size:13.5px}.fslist.good span{background:color-mix(in srgb,var(--good) 14%,var(--soft))}.fslist.watch span{background:color-mix(in srgb,var(--warn) 14%,var(--soft))}
+.fsfeed{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fsfeed div{padding:14px;border-radius:18px;background:var(--soft);display:flex;flex-direction:column;gap:2px}.fsfeed span{font-size:12.5px;color:var(--muted);font-weight:600}.fsfeed b{font-size:20px;letter-spacing:-.02em}.fsfeed small{font-size:12px;color:var(--muted);line-height:1.35}.fsfeed .lose{background:color-mix(in srgb,var(--pink) 9%,var(--soft))}.fsfeed .pill{margin-top:8px;align-self:flex-start}
+.fsai{margin:0;font-size:14.5px}.fsai:empty{display:none}
+.fsentry{margin-top:10px}
+</style>
+<style>
+.tabbar .camtab{gap:2px}
+.tabbar .camtab .cam{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);margin-top:-30px;box-shadow:0 10px 24px -8px color-mix(in srgb,var(--pink) 70%,#000),inset 0 1px 0 #ffffff40,0 0 0 5px color-mix(in srgb,var(--bg) 70%,transparent)}
+.tabbar .camtab .cam svg{width:26px;height:26px}
+.tabbar .camtab[aria-selected=true] .cam{background:var(--pink);color:var(--on-pink)}
+.tabbar .camtab[aria-selected=true]::after{display:none}
+.upl{display:none}
+.trhead{padding-top:6px}.trcta{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin:12px 0 14px}
+.trcta .cta{position:relative;min-width:0;width:auto;min-height:54px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600;font-size:16px;background:var(--ink);color:var(--bg);padding:0 18px;cursor:pointer}
+.trcta .cta.alt{background:var(--glass);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.trcta .cta svg{width:22px;height:22px}.trcta input{position:absolute;width:1px;height:1px;opacity:0}
+.trlist{margin-top:16px}
+.tritem{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 0;border-top:1px solid var(--line)}
+.tritem:first-child{border-top:0}.tritem img,.tritem .ph{width:64px;height:64px;border-radius:14px;object-fit:cover;background:var(--soft);overflow:hidden}
+.tritem p{margin:0 0 3px;font-family:var(--voice);font-weight:700;font-size:15.5px;line-height:1.3;letter-spacing:-.01em}.tritem span{font-size:12.5px;color:var(--muted)}
+.tritem.cur p{color:var(--pink)}
+.jrow.j-trans{cursor:pointer}.jrow.j-trans i{background:color-mix(in srgb,var(--pink) 14%,var(--soft));color:var(--pink)}
 </style>
 </body>
 </html>
