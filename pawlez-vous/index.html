@@ -827,10 +827,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797703986"></script>
-<script src="breeds.js?v=1797703986"></script>
-<script src="config.js?v=1797703986"></script>
-<script src="app.js?v=1797703986"></script>
+<script src="dsp.js?v=1797704170"></script>
+<script src="breeds.js?v=1797704170"></script>
+<script src="config.js?v=1797704170"></script>
+<script src="app.js?v=1797704170"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1210,6 +1210,9 @@ body{background:radial-gradient(130% 55% at 50% -8%,color-mix(in srgb,var(--st1)
 .wkpanel{padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));background:var(--card);border-radius:28px 28px 0 0;margin-top:-28px;z-index:500;box-shadow:0 -10px 30px -12px #0003}
 .wksay{margin:0 0 12px;font-family:var(--voice);font-weight:700;font-size:18px;text-align:center}
 .wkstats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}.wkstats b{display:block;font-size:34px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.wkstats span{font-size:12.5px;color:var(--muted)}
+body.walking .toast{z-index:95;bottom:calc(250px + env(safe-area-inset-bottom,0px))}
+#wkPoo em{font-style:normal;display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:11px;background:var(--pink);color:#fff;font-size:13px;margin-left:6px;padding:0 6px}
+#wkPoo.pop{animation:pop .35s}.wkpoo{font-size:20px;filter:drop-shadow(0 1px 2px #0005)}
 .wkbtns{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;margin-top:16px}.wkbtns .btn{min-height:52px}
 </style>
 </body>

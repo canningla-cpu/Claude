@@ -3470,7 +3470,7 @@ async function startWalk() {
   const d = activeDog(); if (!d) return openEditor(null);
   if (inClaude || !navigator.geolocation) { toast('Live walks need Safari: the Claude app doesn\'t allow location. You can still log a walk with minutes and distance.', () => openLog(null, 'walk'), 'Log one'); return; }
   Object.assign(W, { on: true, paused: false, t0: Date.now(), pausedMs: 0, route: [], km: 0, potties: [] });
-  $('walkView').hidden = false; document.body.style.overflow = 'hidden'; $('wkPause').textContent = 'Pause'; $('wkSay').textContent = lines(d).log.walk.replace(/logged\.?/i, 'started.');
+  $('walkView').hidden = false; document.body.style.overflow = 'hidden'; document.body.classList.add('walking'); pooBtn(); $('wkPause').textContent = 'Pause'; $('wkSay').textContent = lines(d).log.walk.replace(/logged\.?/i, 'started.');
   $('wkGps').textContent = 'Finding you…';
   try { W.lock = await navigator.wakeLock.request('screen'); } catch {}
   W.timer = setInterval(wPaint, 1000); wPaint();
@@ -3505,20 +3505,27 @@ function stopWalk(save) {
   const d = activeDog(); clearInterval(W.timer); if (W.map) { try { W.map.remove(); } catch {} W.map = null; } if (W.watch != null) navigator.geolocation.clearWatch(W.watch); W.watch = null;
   try { W.lock && W.lock.release(); } catch {} W.lock = null;
   const ms = (W.paused ? W.pauseAt : Date.now()) - W.t0 - W.pausedMs; W.on = false;
-  $('walkView').hidden = true; document.body.style.overflow = '';
+  $('walkView').hidden = true; document.body.style.overflow = ''; document.body.classList.remove('walking');
   if (!save) return;
   const c = careOf(d), step = Math.max(1, Math.floor(W.route.length / 400));
   const x = { id: uidGen(), t: W.t0, k: 'walk', dur: Math.max(1, Math.round(ms / 60000)), dist: W.km ? Math.round(W.km * 100) / 100 : null, route: W.route.length > 1 ? W.route.filter((_, i) => i % step === 0).map(p => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5]) : null };
   c.log.push(x); c.totals.walk = (c.totals.walk || 0) + 1;
   for (const pt of W.potties) { c.log.push({ id: uidGen(), t: pt, k: 'potty', poo: true }); c.totals.potty = (c.totals.potty || 0) + 1; }
   saveCare(d); renderHome(); renderToday(); checkMilestones(d, 1500);
-  toast(`${x.dur} min${x.dist ? `, ${x.dist} km` : ''}. ${lines(d).log.walk}`, () => openLog(x.id), 'Details');
+  const np = W.potties.length; toast(`${x.dur} min${x.dist ? `, ${x.dist} km` : ''}${np ? `, ${np} poo${np > 1 ? 's' : ''}` : ''}. ${np ? 'Tap a poo under Logged today to add its consistency.' : lines(d).log.walk}`, () => openLog(x.id), 'Details');
 }
 $('hWalk').addEventListener('click', startWalk);
 $('wkPause').addEventListener('click', () => { if (!W.on) return; if (W.paused) { W.pausedMs += Date.now() - W.pauseAt; W.paused = false; $('wkPause').textContent = 'Pause'; } else { W.paused = true; W.pauseAt = Date.now(); $('wkPause').textContent = 'Resume'; } wPaint(); });
 $('wkEnd').addEventListener('click', () => stopWalk(true));
 $('wkCancel').addEventListener('click', () => { if (W.km > 0.05 || Date.now() - W.t0 > 120000) { if (!confirm('Discard this walk?')) return; } stopWalk(false); });
-$('wkPoo').addEventListener('click', () => { W.potties.push(Date.now()); toast(lines(activeDog()).log.potty); });
+function pooBtn() { const n = W.potties.length; $('wkPoo').innerHTML = n ? `Poo stop <em>${n}</em>` : 'Poo stop'; }
+$('wkPoo').addEventListener('click', () => {
+  W.potties.push(Date.now()); pooBtn(); const b = $('wkPoo'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  try { navigator.vibrate && navigator.vibrate(30); } catch {}
+  const last = W.route[W.route.length - 1];
+  if (last && W.map && W.ready && window.maplibregl) { const el = document.createElement('div'); el.className = 'wkpoo'; el.textContent = '💩'; new maplibregl.Marker({ element: el }).setLngLat([last[1], last[0]]).addTo(W.map); }
+  toast(`${lines(activeDog()).log.potty} Logged at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Add consistency after the walk.`, () => { W.potties.pop(); pooBtn(); }, 'Undo');
+});
 
 /* ---------- Start ---------- */
 renderVoices();
