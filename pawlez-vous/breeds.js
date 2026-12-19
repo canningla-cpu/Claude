@@ -95,11 +95,34 @@
   const colourById = Object.fromEntries(COLOURS.map(c => [c.id, c]));
 
   /* ---------- Illustration ---------- */
+  // Per-breed look: head shape, coat style, markings and extras, so each breed reads at a glance.
+  // head: round | wide | narrow | big | apple | egg     coat: puff | teddy | topknot | fringe | beard | ruff | feather | long
+  // mark: spots | mask | urajiro | blackmask | ticked    extra: jowls | wrinkles | droopy
+  const LOOK = {
+    akita: { head: 'big', coat: 'ruff', mark: 'urajiro' }, malamute: { head: 'big', coat: 'ruff', mark: 'mask' },
+    aussie: { coat: 'ruff' }, basenji: { head: 'narrow', extra: 'wrinkles' }, basset: { extra: 'droopy', head: 'big' },
+    beagle: {}, bernese: { head: 'big', coat: 'feather' }, bichon: { head: 'round', coat: 'puff' },
+    bloodhound: { head: 'narrow', extra: 'jowls' }, bordercollie: { head: 'narrow', coat: 'ruff' }, borderterrier: { coat: 'beard' },
+    boston: { head: 'wide' }, boxer: { head: 'wide', mark: 'blackmask', extra: 'jowls' }, bullterrier: { head: 'egg' },
+    bulldog: { head: 'wide', extra: 'wrinkles' }, cavalier: { coat: 'feather' }, cavapoo: { coat: 'teddy' },
+    chihuahua: { head: 'apple' }, cockapoo: { coat: 'teddy' }, cocker: { coat: 'feather' }, corgi: { head: 'narrow' },
+    dachshund: { head: 'narrow' }, dalmatian: { mark: 'spots' }, doberman: { head: 'narrow' }, frenchie: { head: 'wide' },
+    gsd: { head: 'narrow', mark: 'blackmask' }, gsp: { mark: 'ticked' }, golden: { coat: 'feather' }, dane: { head: 'big', extra: 'jowls' },
+    greyhound: { head: 'narrow' }, jrt: {}, labradoodle: { coat: 'teddy', head: 'big' }, lab: { head: 'big' },
+    lurcher: { head: 'narrow', coat: 'beard' }, maltese: { coat: 'long' }, schnauzer: { coat: 'beard' }, newfoundland: { head: 'big', extra: 'jowls' },
+    oes: { coat: 'fringe' }, pom: { coat: 'ruff', head: 'apple' }, poodle: { head: 'narrow', coat: 'topknot' },
+    pug: { head: 'wide', mark: 'blackmask', extra: 'wrinkles' }, rottweiler: { head: 'big' }, stbernard: { head: 'big', extra: 'jowls' },
+    samoyed: { coat: 'ruff' }, sharpei: { head: 'big', extra: 'wrinkles' }, shiba: { coat: 'ruff', mark: 'urajiro' },
+    shihtzu: { coat: 'topknot', head: 'wide' }, husky: { coat: 'ruff', mark: 'mask' }, springer: { coat: 'feather' },
+    staffy: { head: 'wide' }, vizsla: { head: 'narrow' }, weimaraner: { head: 'narrow' }, westie: { coat: 'beard', head: 'round' },
+    whippet: { head: 'narrow' }, yorkie: { coat: 'long', head: 'apple' }, mixed: {}
+  };
   function artFor(breeds) {
     const b = breeds.map(id => byId[id]).filter(Boolean);
     const first = b[0] || byId.mixed;
+    const look = LOOK[first.id] || {};
     const muzzle = first.skull === 'b' ? 'short' : first.skull === 'd' ? 'long' : 'medium';
-    return { ears: first.ears, muzzle, shaggy: first.coat === 'shaggy' || (first.ears === 'hidden' && /curly|silky|shaggy/.test(first.coat)), wrinkles: first.id === 'sharpei' || first.id === 'pug' || first.id === 'bulldog' };
+    return { id: first.id, ears: first.ears, muzzle, head: look.head || 'round', coat: look.coat || '', mark: look.mark || '', extra: look.extra || '' };
   }
   const EARS = {
     bat: ['M66 118 C40 84 30 36 52 20 C74 6 116 48 126 98 Z', 'M74 106 C54 80 46 44 60 33 C76 22 106 56 114 94 Z'],
@@ -115,41 +138,90 @@
     medium: { m: 'M90 176 C88 146 106 134 130 134 C154 134 172 146 170 176 C170 200 158 212 146 212 C139 212 134 208 130 203 C126 208 121 212 114 212 C102 212 90 200 90 176 Z', ny: 160, my: 171, ty: 190 },
     long: { m: 'M98 180 C96 146 110 128 130 128 C150 128 164 146 162 180 C162 210 152 224 142 224 C137 224 133 220 130 216 C127 220 123 224 118 224 C108 224 98 210 98 180 Z', ny: 168, my: 180, ty: 202 }
   };
+  const HEADS = {
+    round: { d: 'M46 140 C46 92 86 70 130 70 C174 70 214 92 214 140 C214 186 180 214 130 214 C80 214 46 186 46 140 Z', ex: 32, ey: 130, er: 12.5 },
+    wide: { d: 'M36 146 C36 98 80 78 130 78 C180 78 224 98 224 146 C224 190 186 214 130 214 C74 214 36 190 36 146 Z', ex: 36, ey: 132, er: 13 },
+    narrow: { d: 'M62 136 C62 86 92 64 130 64 C168 64 198 86 198 136 C198 186 170 216 130 216 C90 216 62 186 62 136 Z', ex: 27, ey: 126, er: 11 },
+    big: { d: 'M40 138 C40 86 84 64 130 64 C176 64 220 86 220 138 C220 192 186 220 130 220 C74 220 40 192 40 138 Z', ex: 33, ey: 128, er: 12 },
+    apple: { d: 'M52 132 C52 76 90 58 130 58 C170 58 208 76 208 132 C208 182 176 210 130 210 C84 210 52 182 52 132 Z', ex: 33, ey: 130, er: 15 },
+    egg: { d: 'M72 118 C72 72 100 56 130 56 C160 56 188 72 188 118 C188 178 164 222 130 222 C96 222 72 178 72 118 Z', ex: 22, ey: 118, er: 7.5 }
+  };
+  // scalloped "cloud" outline for fluffy coats
+  function cloud(cx, cy, rx, ry, n, r, fill) {
+    let o = ''; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; o += `<circle cx="${(cx + Math.cos(t) * rx).toFixed(1)}" cy="${(cy + Math.sin(t) * ry).toFixed(1)}" r="${r}" fill="${fill}"/>`; }
+    return o;
+  }
+  function curls(pts, col) { return pts.map(([x, y]) => `<path d="M${x - 5} ${y} a5 5 0 1 1 10 0" stroke="${col}" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".7"/>`).join(''); }
   function dogSVG(art, pal) {
-    const [eo, ei] = EARS[art.ears] || EARS.drop;
+    const H = HEADS[art.head] || HEADS.round;
+    const fluffy = /puff|teddy|topknot/.test(art.coat);
+    const earKey = fluffy ? 'hidden' : art.ears;
+    const [eo, ei] = EARS[earKey] || EARS.drop;
     const front = !ei; // drop-style ears hang in front of the head
     const mz = MUZ[art.muzzle] || MUZ.medium;
     const ink = '#2a1812', eyeHi = '#fff';
     const line = pal.dark ? '#e9e1d8' : ink;
-    const earG = `<g class="ear"><path d="${eo}" fill="${pal.ear}"/>${ei ? `<path d="${ei}" fill="${pal.dark ? '#c98b98' : '#f2a1b2'}"/>` : ''}</g>`;
+    const dark = pal.dark ? pal.shade : '#3a2a22';
+    const earFill = art.mark === 'blackmask' && !pal.dark ? '#3d2c24' : pal.ear;
+    const muzFill = art.mark === 'blackmask' && !pal.dark ? '#4a362c' : (art.mark === 'mask' || art.mark === 'urajiro') ? '#f4f1ec' : pal.muz;
+    // ears (fluffy breeds get round pom-pom ears; feathered breeds get wavy fur)
+    const spotCol0 = pal.dark ? '#f7f4ef' : '#2b2522';
+    let earShape = `<path d="${eo}" fill="${earFill}"/>`;
+    if (fluffy) earShape = art.coat === 'puff' ? '' : cloud(60, 140, 12, 26, 7, 14, earFill);
+    if (art.mark === 'spots') earShape += `<circle cx="60" cy="120" r="7" fill="${spotCol0}"/><circle cx="72" cy="150" r="6" fill="${spotCol0}"/><circle cx="54" cy="150" r="4" fill="${spotCol0}"/>`;
+    if (art.coat === 'feather' && front) earShape += `<path d="M42 150 q6 10 0 20 q6 10 2 22 M52 168 q6 12 2 26" stroke="${pal.shade}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>`;
+    const earG = `<g class="ear">${earShape}${ei ? `<path d="${ei}" fill="${pal.dark ? '#c98b98' : '#f2a1b2'}"/>` : ''}</g>`;
     const ears = `<g class="twitch" style="transform-box:fill-box;transform-origin:50% 100%">${earG}</g><g transform="translate(260 0) scale(-1 1)">${earG}</g>`;
-    const head = 'M46 140 C46 92 86 70 130 70 C174 70 214 92 214 140 C214 186 180 214 130 214 C80 214 46 186 46 140 Z';
+    const ex1 = 130 - H.ex, ex2 = 130 + H.ex;
+    let eyesY = H.ey + (art.coat === 'fringe' ? 8 : 0);
+    // behind the head: neck ruff, fluffy cloud, topknot
+    let back = '';
+    // spitz-type ruff: spiky fur tufts on the cheeks and under the chin, inside the visible circle
+    const ruffCol = art.mark === 'mask' || art.mark === 'urajiro' ? '#f4f1ec' : pal.fur;
+    if (art.coat === 'ruff') back += `<path d="M58 132 L34 142 L52 152 L28 166 L50 172 L30 190 L56 190 L44 210 L72 202 L70 222 L96 208 L104 226 L120 212 L130 230 L140 212 L156 226 L164 208 L190 222 L188 202 L216 210 L204 190 L230 190 L210 172 L232 166 L208 152 L226 142 L202 132 Z" fill="${ruffCol}" stroke="${pal.shade}" stroke-width="1.5" stroke-linejoin="round"/>`;
+    if (art.coat === 'puff' || art.coat === 'teddy') back += cloud(130, 140, 72, 66, 16, 26, pal.fur);
+    if (art.coat === 'topknot') back += cloud(130, 66, 30, 14, 8, 18, pal.fur);
+    if (art.coat === 'long') back += `<path d="M58 120 C46 160 50 210 70 232 L190 232 C210 210 214 160 202 120 Z" fill="${pal.shade}" opacity=".55"/>`;
+    // face markings
     let pattern = '';
     if (pal.stripes) pattern += [96, 112, 148, 164].map((x, i) => `<path d="M${x} ${84 + (i % 2) * 6} q${i < 2 ? -6 : 6} 18 ${i < 2 ? -2 : 2} 34" stroke="${pal.stripes}" stroke-width="4" fill="none" opacity=".55" stroke-linecap="round"/>`).join('');
-    if (pal.spots) pattern += '<circle cx="92" cy="104" r="11" fill="' + pal.spots + '" opacity=".7"/><circle cx="170" cy="118" r="8" fill="' + pal.spots + '" opacity=".7"/><circle cx="150" cy="86" r="6" fill="' + pal.spots + '" opacity=".6"/>';
+    const spotCol = art.mark === 'spots' ? (pal.dark ? '#f7f4ef' : '#2b2522') : pal.spots;
+    if (spotCol) pattern += (art.mark === 'spots' ? [[112, 88, 7], [150, 82, 6], [132, 100, 5], [104, 112, 5], [160, 106, 7], [118, 194, 4], [146, 198, 5], [128, 74, 4]] : [[90, 100, 9], [170, 116, 7], [150, 84, 6], [74, 132, 5], [188, 146, 6], [112, 82, 5], [182, 92, 4], [100, 192, 5]]).map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${spotCol}" opacity="${art.mark === 'spots' ? '.9' : '.65'}"/>`).join('');
+    if (art.mark === 'ticked') pattern += [[96, 96], [108, 90], [160, 94], [170, 104], [82, 120], [178, 128], [150, 84]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="${pal.shade}"/>`).join('');
     if (pal.patch) pattern += `<path d="M150 74 C178 78 204 98 210 128 C196 112 176 102 156 100 Z" fill="${pal.patch}" opacity=".85"/>`;
-    if (pal.blaze) pattern += `<path d="M122 78 C126 74 134 74 138 78 L136 ${mz.ny - 14} L124 ${mz.ny - 14} Z" fill="${pal.blaze}"/>`;
-    const tan = pal.tan ? `<circle cx="104" cy="111" r="6" fill="${pal.tan}"/><circle cx="156" cy="111" r="6" fill="${pal.tan}"/>` : '';
-    const wr = art.wrinkles ? `<path d="M106 96 q24 -10 48 0 M110 104 q20 -7 40 0" stroke="${pal.shade}" stroke-width="3" fill="none" stroke-linecap="round"/>` : `<path d="M114 98 q16 -8 32 0" stroke="${pal.shade}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>`;
-    const fringe = art.shaggy ? `<path d="M52 128 C60 92 90 74 130 74 C170 74 200 92 208 128 C198 120 192 132 182 124 C174 136 166 124 158 134 C150 124 140 136 130 126 C120 136 110 124 102 134 C94 124 86 136 78 124 C68 132 62 120 52 128 Z" fill="${pal.fur}" stroke="${pal.shade}" stroke-width="2"/>` : '';
-    const eyesY = art.shaggy ? 138 : 130;
-    return `<g id="dogArt">${front ? '' : ears}
-<path d="${head}" fill="${pal.fur}"/>${pattern}${wr}
-<ellipse cx="84" cy="168" rx="13" ry="8" fill="#f27a9a" opacity="${pal.dark ? '.22' : '.32'}"/><ellipse cx="176" cy="168" rx="13" ry="8" fill="#f27a9a" opacity="${pal.dark ? '.22' : '.32'}"/>
+    if (art.mark === 'mask') pattern += `<path d="M56 152 C58 124 82 112 104 120 C112 104 120 92 130 84 C140 92 148 104 156 120 C178 112 202 124 204 152 C206 188 172 212 130 212 C88 212 54 188 56 152 Z" fill="#f4f1ec"/><ellipse cx="${ex1 - 2}" cy="${eyesY - 20}" rx="11" ry="6" fill="#f4f1ec"/><ellipse cx="${ex2 + 2}" cy="${eyesY - 20}" rx="11" ry="6" fill="#f4f1ec"/>`;
+    if (art.mark === 'urajiro') pattern += `<path d="M66 160 C74 140 98 136 112 146 L148 146 C162 136 186 140 194 160 C196 188 168 208 130 208 C92 208 64 188 66 160 Z" fill="#f6eee2"/><ellipse cx="${ex1}" cy="${eyesY - 17}" rx="7" ry="4" fill="#f6eee2"/><ellipse cx="${ex2}" cy="${eyesY - 17}" rx="7" ry="4" fill="#f6eee2"/>`;
+    if (pal.blaze) pattern += `<path d="M122 ${H.ey - 52} C126 ${H.ey - 56} 134 ${H.ey - 56} 138 ${H.ey - 52} L136 ${mz.ny - 14} L124 ${mz.ny - 14} Z" fill="${pal.blaze}"/>`;
+    const tan = pal.tan ? `<circle cx="${ex1 + 6}" cy="${eyesY - 19}" r="6" fill="${pal.tan}"/><circle cx="${ex2 - 6}" cy="${eyesY - 19}" r="6" fill="${pal.tan}"/>` : '';
+    const wrN = art.extra === 'wrinkles' ? `<path d="M104 ${H.ey - 36} q26 -10 52 0 M108 ${H.ey - 27} q22 -8 44 0 M112 ${H.ey - 44} q18 -6 36 0" stroke="${pal.shade}" stroke-width="3" fill="none" stroke-linecap="round"/>` : `<path d="M114 ${H.ey - 32} q16 -8 32 0" stroke="${pal.shade}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>`;
+    // curly texture on fluffy heads
+    const tex = fluffy ? curls([[96, 86], [130, 76], [164, 86], [80, 110], [180, 110], [112, 96], [148, 96]], pal.shade) : '';
+    const fringe = art.coat === 'fringe' ? `<path d="M52 128 C60 92 90 74 130 74 C170 74 200 92 208 128 C198 120 192 132 182 124 C174 136 166 124 158 134 C150 124 140 136 130 126 C120 136 110 124 102 134 C94 124 86 136 78 124 C68 132 62 120 52 128 Z" fill="${pal.fur}" stroke="${pal.shade}" stroke-width="2"/>` : '';
+    // terrier brows and beard
+    const light = /^(grey|greywhite|white|black|blackwhite|blacktan|tricolour|merle)$/.test(pal.id || '') ? '#ebe8e3' : pal.muz;
+    const bushy = art.coat === 'beard' ? `<path d="M${ex1 - 16} ${eyesY - 14} q16 -14 32 -4 l-4 6 q-12 -6 -26 2 Z M${ex2 + 16} ${eyesY - 14} q-16 -14 -32 -4 l4 6 q12 -6 26 2 Z" fill="${light}" stroke="${pal.shade}" stroke-width="1.5"/>` : '';
+    const beard = art.coat === 'beard' ? `<path d="M96 ${mz.my + 4} C98 ${mz.my + 34} 112 ${mz.my + 50} 130 ${mz.my + 52} C148 ${mz.my + 50} 162 ${mz.my + 34} 164 ${mz.my + 4} C156 ${mz.my + 16} 148 ${mz.my + 12} 140 ${mz.my + 20} C134 ${mz.my + 12} 126 ${mz.my + 12} 120 ${mz.my + 20} C112 ${mz.my + 12} 104 ${mz.my + 16} 96 ${mz.my + 4} Z" fill="${light}" stroke="${pal.shade}" stroke-width="1.5"/>` : '';
+    const jowls = art.extra === 'jowls' ? `<path d="M${mz.ny < 160 ? 88 : 94} ${mz.my + 6} q-4 26 14 30 q10 2 14 -14 M${mz.ny < 160 ? 172 : 166} ${mz.my + 6} q4 26 -14 30 q-10 2 -14 -14" fill="${muzFill}" stroke="${pal.shade}" stroke-width="2"/>` : '';
+    const droopy = art.extra === 'droopy' ? `<path d="M${ex1 - 12} ${eyesY + 12} q12 8 24 0 M${ex2 - 12} ${eyesY + 12} q12 8 24 0" stroke="#c9506e" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>` : '';
+    const er = H.er;
+    return `<g id="dogArt">${back}${front ? '' : ears}
+<path d="${H.d}" fill="${art.mark === 'mask' ? (pal.patch || (pal.dark ? pal.fur : pal.ear)) : pal.fur}"/>${pattern}${wrN}${tex}
+<ellipse cx="${ex1 - 14}" cy="168" rx="13" ry="8" fill="#f27a9a" opacity="${pal.dark ? '.22' : '.32'}"/><ellipse cx="${ex2 + 14}" cy="168" rx="13" ry="8" fill="#f27a9a" opacity="${pal.dark ? '.22' : '.32'}"/>
 ${tan}
 <g class="eyes"><g class="blink" style="transform-box:fill-box;transform-origin:50% 50%">
-<circle cx="98" cy="${eyesY}" r="12.5" fill="${ink}" ${pal.dark ? 'stroke="#6b5a50" stroke-width="2"' : ''}/><circle cx="162" cy="${eyesY}" r="12.5" fill="${ink}" ${pal.dark ? 'stroke="#6b5a50" stroke-width="2"' : ''}/>
-<circle cx="102.5" cy="${eyesY - 4.5}" r="4" fill="${eyeHi}"/><circle cx="166.5" cy="${eyesY - 4.5}" r="4" fill="${eyeHi}"/></g></g>
-${fringe}
-<path class="brw" d="M84 ${eyesY - 18} q10 -10 24 -6 M176 ${eyesY - 18} q-10 -10 -24 -6" stroke="${line}" stroke-width="4" fill="none" stroke-linecap="round"/>
-<path class="brg" d="M86 ${eyesY - 24} l22 9 M174 ${eyesY - 24} l-22 9" stroke="${line}" stroke-width="4" fill="none" stroke-linecap="round"/>
-<path d="${mz.m}" fill="${pal.muz}"/>
+<circle cx="${ex1}" cy="${eyesY}" r="${er}" fill="${ink}" ${pal.dark ? 'stroke="#6b5a50" stroke-width="2"' : ''}/><circle cx="${ex2}" cy="${eyesY}" r="${er}" fill="${ink}" ${pal.dark ? 'stroke="#6b5a50" stroke-width="2"' : ''}/>
+<circle cx="${ex1 + er * 0.36}" cy="${eyesY - er * 0.36}" r="${(er * 0.32).toFixed(1)}" fill="${eyeHi}"/><circle cx="${ex2 + er * 0.36}" cy="${eyesY - er * 0.36}" r="${(er * 0.32).toFixed(1)}" fill="${eyeHi}"/></g></g>
+${droopy}${fringe}${bushy}
+<path class="brw" d="M${ex1 - 14} ${eyesY - 18} q10 -10 24 -6 M${ex2 + 14} ${eyesY - 18} q-10 -10 -24 -6" stroke="${line}" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path class="brg" d="M${ex1 - 12} ${eyesY - 24} l22 9 M${ex2 + 12} ${eyesY - 24} l-22 9" stroke="${line}" stroke-width="4" fill="none" stroke-linecap="round"/>
+${jowls}<path d="${mz.m}" fill="${muzFill}"/>
 ${front ? ears : ''}
 <ellipse cx="130" cy="${mz.ny}" rx="16" ry="10.5" fill="${ink}"/><ellipse cx="124.5" cy="${mz.ny - 4}" rx="4.5" ry="2.2" fill="#fff" opacity=".5"/>
 <path class="tongue" d="M121 ${mz.ty} q9 26 18 0 z" fill="#f27a9a" stroke="#c9506e" stroke-width="1.5"/>
 <path d="M130 ${mz.ny + 10} v${mz.my - mz.ny}" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
 <path class="smile" d="M113 ${mz.my + 11} q17 13 34 0" stroke="${ink}" stroke-width="3" fill="none" stroke-linecap="round" style="transition:opacity .3s"/>
 <path class="flat" d="M116 ${mz.my + 16} q14 -3 28 0" stroke="${ink}" stroke-width="3" fill="none" stroke-linecap="round"/>
+${beard}
 <path d="M66 214 q64 30 128 0" stroke="${pal.accent}" stroke-width="11" fill="none" stroke-linecap="round"/>
 <circle cx="130" cy="232" r="9" fill="#ffd26a" stroke="#e0a93a" stroke-width="2"/>
 <text class="zz" x="216" y="118">z</text><text class="zz" x="230" y="98" style="font-size:16px">z</text></g>`;

@@ -1009,9 +1009,32 @@ $('speakOn').addEventListener('change', saveSettings);
 $('voices').addEventListener('change', saveSettings);
 
 /* ---------- Theme from breed and colour ---------- */
+// Home Screen icon and tab icon drawn from the active dog (breed and colour). iPhone uses the icon
+// that is set when you tap Add to Home Screen.
+let iconKey = '';
+function updateIcon() {
+  if (inClaude) return;
+  const d = activeDog(); if (!d) return;
+  const key = (d.breeds || []).join('+') + '|' + (d.colour || '');
+  if (key === iconKey) return; iconKey = key;
+  const pal = palOf(d);
+  const art = Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace(/<text class="zz"[^>]*>z<\/text>/g, '').replace(/<path class="flat"[^>]*\/>/, '').replace('id="dogArt"', '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 0 220 220" width="360" height="360"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal.stage[0]}"/><stop offset="1" stop-color="${pal.stage[1]}"/></linearGradient></defs><rect x="20" y="0" width="220" height="220" fill="url(#g)"/>${art}</svg>`;
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 180; c.getContext('2d').drawImage(img, 0, 0, 180, 180);
+      const url = c.toDataURL('image/png');
+      for (const im of document.querySelectorAll('img.appicon')) im.src = url;
+      for (const sel of ['link[rel="apple-touch-icon"]', 'link[rel="icon"]']) { let l = document.querySelector(sel); if (!l) { l = document.createElement('link'); l.rel = sel.includes('apple') ? 'apple-touch-icon' : 'icon'; document.head.appendChild(l); } l.href = url; }
+    } catch {}
+  };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
 function palOf(d) { return Breeds.colourById[(d && d.colour) || 'fawn'] || Breeds.colourById.fawn; }
 function applyTheme() {
   const d = activeDog();
+  setTimeout(updateIcon, 0);
   const pal = palOf(d);
   const root = document.documentElement.style;
   root.setProperty('--st1', pal.stage[0]); root.setProperty('--st2', pal.stage[1]);
@@ -1056,7 +1079,7 @@ function edDraft() {
 }
 function edPreview() { const d = edDraft(); const pal = palOf(d); $('dePrev').style.setProperty('--pst1', pal.stage[0]); $('dePrev').style.setProperty('--pst2', pal.stage[1]); $('dePrev').innerHTML = Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', ''); }
 function openEditor(dog) {
-  editing = dog ? dog.id : null;
+  editing = dog ? dog.id : null; colourTouched = !!dog;
   const legacyName = store.get('name', '');
   const d = dog || { name: S.dogs.length ? '' : legacyName, pronoun: 'she', breeds: [S.dogs.length || !legacyName ? '' : 'frenchie'], colour: S.dogs.length || !legacyName ? 'fawn' : 'cream', pers: store.get('pers', 'sweet') };
   $('deTitle').textContent = dog ? `Edit ${dog.name || 'dog'}` : 'Add a dog';
@@ -1070,6 +1093,20 @@ function openEditor(dog) {
   openSheetById('dogEdit');
 }
 for (const id of ['deBreed1', 'deBreed2', 'deColour', 'dePron']) $(id).addEventListener('change', edPreview);
+// Picking a breed suggests its most typical colour, until the owner chooses a colour themselves.
+const TYPICAL_COLOUR = { bichon: 'white', maltese: 'white', samoyed: 'white', westie: 'white', dalmatian: 'white', bullterrier: 'white', jrt: 'white',
+  husky: 'grey', malamute: 'greywhite', oes: 'greywhite', weimaraner: 'grey', schnauzer: 'grey', borderterrier: 'grey', lurcher: 'grey', dane: 'grey', greyhound: 'grey',
+  bernese: 'tricolour', beagle: 'tricolour', basset: 'tricolour', gsd: 'blacktan', rottweiler: 'blacktan', doberman: 'blacktan', yorkie: 'blacktan',
+  stbernard: 'redwhite', cavalier: 'redwhite', corgi: 'redwhite', basenji: 'redwhite', bordercollie: 'blackwhite', boston: 'blackwhite', aussie: 'merle',
+  akita: 'red', shiba: 'red', pom: 'red', vizsla: 'red', dachshund: 'red', bloodhound: 'red', newfoundland: 'black', gsp: 'chocolate', springer: 'chocolate',
+  bulldog: 'brindle', staffy: 'brindle', frenchie: 'fawn', pug: 'fawn', boxer: 'fawn', sharpei: 'fawn', whippet: 'fawn', chihuahua: 'fawn',
+  golden: 'golden', lab: 'golden', cockapoo: 'golden', cavapoo: 'golden', cocker: 'golden', shihtzu: 'golden', labradoodle: 'cream', poodle: 'cream' };
+let colourTouched = false;
+$('deColour').addEventListener('change', () => { colourTouched = true; });
+$('deBreed1').addEventListener('change', () => {
+  if (colourTouched) return;
+  const c = $('decol-' + (TYPICAL_COLOUR[$('deBreed1').value] || '')); if (c) { c.checked = true; edPreview(); }
+});
 $('deMix').addEventListener('change', e => { $('deBreed2').hidden = !e.target.checked; edPreview(); });
 $('deSave').addEventListener('click', async () => {
   const d = edDraft();
