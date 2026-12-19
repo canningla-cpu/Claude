@@ -1,0 +1,1368 @@
+/* Pawlez-vous app logic */
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('pv:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('pv:' + k, JSON.stringify(v)); return true; } catch { return false; } }
+};
+const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ message: msg, code: 'timeout' }), ms))]);
+const claudeUse = name => (window.claude && typeof window.claude.use === 'function') ? window.claude.use(name) : Promise.resolve(null);
+const inClaude = !!(window.claude && typeof window.claude.use === 'function');
+const samplerP = claudeUse('sample').catch(() => null);
+let tts = null;
+let hostBtn = false, soundOn = true, pendingSay = '';
+const ttsP = claudeUse('tts').then(async t => {
+  tts = t; renderVoices();
+  if (t && t.soundButton) {
+    try {
+      const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
+      $('ttsSlot').hidden = false;
+      hostBtn = await t.soundButton($('ttsSlot'), { tone: dark ? 'dark' : 'light' });
+      if (hostBtn) {
+        $('voiceBtn').hidden = true; soundOn = false;
+        t.onSound?.(e => {
+          if (!e.drawn) return;
+          const was = soundOn; soundOn = !!e.on;
+          if (soundOn && !was && pendingSay && speakOn()) { const s = pendingSay; pendingSay = ''; speak(s); }
+        });
+      } else $('ttsSlot').hidden = true;
+    } catch { $('ttsSlot').hidden = true; }
+  }
+  return t;
+}).catch(() => null);
+const chip = (type, name, [v, l], checked) => `<label><input type="${type}" name="${name}" id="${name}-${v}" value="${v}"${checked ? ' checked' : ''}><span>${l}</span></label>`;
+
+/* ---------- Toast ---------- */
+let toastTimer = null, retryFn = null;
+function toast(msg, retry) {
+  $('toastTxt').textContent = msg; $('toast').hidden = false;
+  retryFn = retry || null; $('toastBtn').hidden = !retry;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, retry ? 12000 : 6000);
+}
+$('toastBtn').addEventListener('click', () => { $('toast').hidden = true; if (retryFn) retryFn(); });
+
+/* ---------- Research ---------- */
+const REFS = {
+  yin2004: { t: 'Yin & McCowan 2004, Animal Behaviour', f: 'Barks at a disturbance were lower, harsher and less varied; barks when isolated or playing were higher and more tonal, with play barks coming in clusters.', u: 'Pitch, tonality and rhythm of barks', l: 'https://doi.org/10.1016/j.anbehav.2003.07.016' },
+  molnar2008: { t: 'Molnár et al. 2008, Animal Cognition', f: 'Software sorted over 6,000 barks from Mudi dogs into six situations with 43% accuracy; fight and stranger barks were easiest, play barks hardest.', u: 'Sets the ceiling on confidence for bark-only readings', l: 'https://doi.org/10.1007/s10071-007-0129-9' },
+  pongracz2005: { t: 'Pongrácz et al. 2005, Journal of Comparative Psychology', f: 'People could sort recorded barks by situation and rate their emotion above chance, and owning a dog made little difference.', u: 'Barks carry emotion people can read', l: 'https://doi.org/10.1037/0735-7036.119.2.136' },
+  farago2010: { t: 'Faragó et al. 2010, Animal Behaviour', f: 'Dogs backed off a bone when they heard a recorded food-guarding growl, but not a play growl or a growl at a stranger.', u: 'Growls differ by context', l: 'https://www.scientificamerican.com/blog/dog-spies/when-dogs-hear-a-growl-they-know-what-to-do/' },
+  farago2017: { t: 'Faragó et al. 2017, Royal Society Open Science', f: 'Listeners judged growl bouts with shorter, slower-pulsing growls as more playful and less aggressive; the rhythm of a sequence matters, not single growls.', u: 'Growl length and pacing', l: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5451822' },
+  taylor2009: { t: 'Taylor et al. 2009, University of Sussex', f: 'Play and aggressive growls share many acoustic features, but aggressive growls run longer and play growls have shorter pauses.', u: 'Separating play growls from serious ones', l: 'https://www.scientificamerican.com/article/what-barks-say/' },
+  morton1977: { t: 'Morton 1977, The American Naturalist', f: 'Across birds and mammals, low harsh sounds go with hostility and higher, purer tones with fear, appeasement or friendliness.', u: 'General sound-to-motive rule, weighted lightly', l: 'https://doi.org/10.1086/283219' },
+  beerda1998: { t: 'Beerda et al. 1998, Applied Animal Behaviour Science', f: 'A very low posture accompanied cortisol rises in acute stress; restlessness, lip licking, yawning and body shakes appeared too but less consistently.', u: 'Posture outranks single stress signals', l: 'https://wellbeingintlstudiesrepository.org/stress/2' },
+  byosiere2016: { t: 'Byosiere et al. 2016, PLoS ONE', f: 'Play bows most often followed a pause and were followed by active chasing or rearing, suggesting they restart play.', u: 'Play bow means "let\'s keep playing"', l: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5199004/' },
+  kaminski2017: { t: 'Kaminski et al. 2017, Scientific Reports', f: 'Dogs made more facial movements, especially the raised inner brow, when a person was facing them; food alone made no difference.', u: 'Puppy eyes are aimed at you', l: 'https://doi.org/10.1038/s41598-017-12781-x' },
+  albuquerque2018: { t: 'Albuquerque et al. 2018, Behavioural Processes', f: 'Dogs licked their lips more when shown angry human faces than happy ones.', u: 'Lip licking as a response to tension', l: 'https://pubmed.ncbi.nlm.nih.gov/29129727/' },
+  horowitz2009: { t: 'Horowitz 2009, Behavioural Processes', f: 'The "guilty look" tracked whether owners scolded, not whether the dog had misbehaved; it was strongest in scolded dogs that had done nothing.', u: 'Reads "guilt" as appeasement', l: 'https://pubmed.ncbi.nlm.nih.gov/19520245/' },
+  siniscalchi2013: { t: 'Siniscalchi et al. 2013, Current Biology', f: 'Dogs watching left-biased tail wags showed higher heart rates and more anxiety than when watching right-biased wags.', u: 'Tail asymmetry, rarely visible on a Frenchie', l: 'https://pubmed.ncbi.nlm.nih.gov/24184108/' },
+  leaver2008: { t: 'Leaver & Reimchen 2008, Behaviour', f: 'Using a robot dog, larger dogs responded differently to a wagging versus still long tail, but not to a short one.', u: 'Short tails say less, so the app looks elsewhere', l: 'https://faunalytics.org/wp-content/uploads/2015/05/Citation1625.pdf' },
+  hobkirk2024: { t: 'Hobkirk & Twiss 2024, Scientific Reports', f: 'Dogs with less wolf-like faces, including short muzzles, produced a narrower range of emotional facial expressions, and may lean on vocal cues instead.', u: 'Don\'t over-read a Frenchie face', l: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11076640' },
+  mcpqr: { t: 'Ley, Bennett & Coleman 2009, Applied Animal Behaviour Science', f: 'Refined the Monash Canine Personality Questionnaire to five owner-rated dimensions: Extraversion, Motivation, Training Focus, Amicability and Neuroticism.', u: 'Personality traits in the profile', l: 'https://doi.org/10.1016/j.applanim.2008.09.009' },
+  jones2005: { t: 'Jones & Gosling 2005, Applied Animal Behaviour Science', f: 'A review of dog temperament research that grouped the many traits studied into seven broad dimensions.', u: 'Personality traits in the profile', l: 'https://gosling.psy.utexas.edu/wp-content/uploads/2014/09/AABS05DogPersonalityReview.pdf' },
+  eretova2025: { t: 'Eretová et al. 2025, BMC Veterinary Research', f: 'Tracking 46 facial landmarks, flat-faced Boston terriers showed less facial movement than Jack Russells in every context tested.', u: 'Face cues weighted down for Frenchies', l: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12102829' },
+  ferres2022: { t: 'Ferres et al. 2022, Future Internet', f: 'A body-keypoint model classified anger, fear, happiness and relaxation from photos with 60–70% accuracy.', u: 'Posture-based reading is possible but imperfect', l: 'https://doi.org/10.3390/fi14040097' },
+  abzaliev2024: { t: 'Abzaliev et al. 2024, LREC-COLING', f: 'A speech model trained on human voices, adapted to barks, reached up to 70% accuracy on tasks including the context of a bark.', u: 'Machine bark reading has improved, but not solved', l: 'https://arxiv.org/abs/2404.18739' },
+  boas: { t: 'University of Cambridge BOAS research group', f: 'Healthy airways breathe quietly; snoring and snorting in flat-faced dogs are signs of airway obstruction and worth a vet check if marked.', u: 'Snorts are breathing, not talking', l: 'https://www.vet.cam.ac.uk/boas/about-boas/recognition-diagnosis' }
+};
+
+const ACC = [
+  { t: 'Bark context, 6 situations (Molnár 2008)', v: 43, ch: 16.7, lab: '43%' },
+  { t: 'Emotion from posture, 4 classes (Ferres 2022)', v: 65, ch: 25, lab: '60–70%' },
+  { t: 'Bark tasks, speech AI (Abzaliev 2024)', v: 70, ch: null, lab: 'up to 70%' }
+];
+const FRENCHIE = [
+  { t: 'Face', p: 'Short, flat faces move less, and people tend to read them as happy whatever they feel. Long muzzles show lip licks and tension clearly.' },
+  { t: 'Tail', p: 'Docked, bobbed and screw tails carry little signal, so the app reads the rear-end wiggle instead. Sighthounds carry tails low even when relaxed.' },
+  { t: 'Ears', p: 'Upright ears are neutral at rest; direction matters. Rose ears fold back at rest, and long drop ears hide position, so the app weighs them accordingly.' },
+  { t: 'Coat and build', p: 'Shaggy coats hide eyes and raised hackles. Giant and heavy-coated breeds overheat easily, and drooling is normal in breeds with heavy lips.' }
+]
+
+$('accBars').innerHTML = ACC.map(a => `<div class="bar"><div class="t"><span>${a.t}</span><span>${a.lab}</span></div><div class="track"><div class="fill" style="width:${a.v}%"></div>${a.ch ? `<span class="ch" style="left:${a.ch}%" title="Chance"></span>` : ''}</div></div>`).join('');
+$('frenchie').innerHTML = FRENCHIE.map(f => `<div><b>${f.t}</b><p>${f.p}</p></div>`).join('');
+$('refs').innerHTML = Object.values(REFS).map(r => `<li><b>${esc(r.t)}</b><p>${esc(r.f)}</p><p class="muted">Used for: ${esc(r.u)}. <a href="${r.l}">Source</a></p></li>`).join('');
+
+
+$('accBars').innerHTML = ACC.map(a => `<div class="barrow"><div class="t"><span>${a.t}</span><span>${a.lab}</span></div><div class="track"><b style="width:${a.v}%"></b>${a.ch ? `<i style="left:${a.ch}%"></i>` : ''}</div></div>`).join('');
+$('frenchie').innerHTML = FRENCHIE.map(f => `<div><b>${f.t}</b><p>${f.p}</p></div>`).join('');
+$('refs').innerHTML = Object.values(REFS).map(r => `<li><b>${esc(r.t)}</b><p>${esc(r.f)}</p><p class="muted small">Used for: ${esc(r.u)}. <a href="${r.l}">Source</a></p></li>`).join('');
+
+/* ---------- Settings sheet ---------- */
+const PERS = [['sweet','Sweet'],['sassy','Sassy'],['dramatic','Drama'],['chic','Très chic']];
+$('persSeg').innerHTML = PERS.map(p => chip('radio', 'pers', p, p[0] === 'sweet')).join('');
+const persVal = () => (activeDog() && activeDog().pers) || 'sweet';
+const dogName = () => (activeDog() && activeDog().name) || '';
+let openSheetId = null;
+function openSheetById(id) { if (openSheetId && openSheetId !== id) $(openSheetId).classList.remove('on'); openSheetId = id; $(id).classList.add('on'); $('scrim').classList.add('on'); }
+function closeSheets() { for (const el of document.querySelectorAll('.sheet.on')) el.classList.remove('on'); $('scrim').classList.remove('on'); openSheetId = null; }
+for (const b of document.querySelectorAll('.sheet [data-close]')) b.addEventListener('click', closeSheets);
+const openSheet = () => openSheetById('sheet');
+const closeSheet = closeSheets;
+$('setBtn').addEventListener('click', openSheet);
+$('sheetClose').addEventListener('click', closeSheet);
+$('scrim').addEventListener('click', closeSheet);
+
+/* ---------- Voice ---------- */
+// Natural voices first: Claude's own voices in the Claude app; elsewhere the device's Premium/Enhanced voices.
+const FEMALE = ['serena','kate','stephanie','moira','karen','samantha','tessa','fiona','martha','catherine','allison','ava','susan','zoe','nicky','victoria','google uk english female','google us english','microsoft sonia','microsoft libby','microsoft aria','microsoft jenny','microsoft emily','microsoft natasha','microsoft hazel','microsoft zira'];
+const CLAUDE_VOICES = [['airy','Airy'],['buttery','Buttery'],['glassy','Glassy'],['rounded','Rounded']];
+const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+const quality = v => /premium/i.test(v.voiceURI + v.name) ? 2 : /enhanced|neural|natural/i.test(v.voiceURI + v.name) ? 1 : 0;
+function deviceVoices() {
+  if (!synth) return [];
+  const all = (synth.getVoices() || []).filter(v => /^en/i.test(v.lang));
+  const fem = all.filter(v => FEMALE.some(k => v.name.toLowerCase().startsWith(k)));
+  return fem.sort((a, b) => quality(b) - quality(a) || FEMALE.findIndex(k => a.name.toLowerCase().startsWith(k)) - FEMALE.findIndex(k => b.name.toLowerCase().startsWith(k))).slice(0, 5);
+}
+let voiceOpts = [];
+function renderVoices() {
+  if (tts) voiceOpts = CLAUDE_VOICES.map(([id, l]) => ({ engine: 'claude', id, label: l, note: 'Claude voice' }));
+  else voiceOpts = deviceVoices().map(v => ({ engine: 'device', id: v.name, label: v.name.replace(/\s*\(.*\)/, ''), note: ['Standard', 'Enhanced', 'Premium'][quality(v)] }));
+  let pref = store.get('voice', null);
+  if (!pref || !voiceOpts.some(o => o.engine === pref.engine && o.id === pref.id)) pref = voiceOpts[0] ? { engine: voiceOpts[0].engine, id: voiceOpts[0].id } : null;
+  if (pref) store.set('voice', pref);
+  $('voices').innerHTML = voiceOpts.map((o, i) => `<div class="vrow"><label><input type="radio" name="voice" id="voice-${i}" value="${i}"${pref && o.engine === pref.engine && o.id === pref.id ? ' checked' : ''}><span>${esc(o.label)} <span class="small muted">${o.note}</span></span></label><button type="button" data-i="${i}">Play</button></div>`).join('');
+  const n = $('voiceNote');
+  if (!voiceOpts.length) n.textContent = 'No voices available in this view; translations still show as text.';
+  else if (tts) n.textContent = 'Claude\'s natural voices aren\'t labelled male or female. Tap Play and pick the one you like; it\'s remembered.';
+  else if (!voiceOpts.some(o => o.note !== 'Standard')) n.textContent = 'These are your phone\'s basic voices. For a far more natural one, download a Premium voice (Serena or Kate are good) in iPhone Settings → Accessibility → Spoken Content → Voices → English, then reopen this page.';
+  else n.textContent = 'Premium voices sound most natural. Your choice is remembered.';
+  $('replay').hidden = !lastResult;
+}
+$('voices').addEventListener('change', e => { const o = voiceOpts[+e.target.value]; if (o) store.set('voice', { engine: o.engine, id: o.id }); });
+$('voices').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; const o = voiceOpts[+b.dataset.i]; speakWith(o, `Bonjour! I'm ${dogName() || 'your Frenchie'}, and this is how I'll sound.`); });
+// iOS: a silent <audio> clip, started from a tap, moves the page's audio into "playback" mode,
+// which can stop the ring/silent switch muting speech. Harmless elsewhere.
+const SILENT = 'data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+let primeEl = null;
+function primeAudio() { try { if (!primeEl) { primeEl = new Audio(SILENT); primeEl.setAttribute('playsinline', ''); } primeEl.currentTime = 0; const p = primeEl.play(); if (p && p.catch) p.catch(() => {}); } catch {} }
+const CHIME = 'data:audio/wav;base64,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';
+function playChime() {
+  return new Promise(res => {
+    try {
+      const a = new Audio(CHIME); a.setAttribute('playsinline', '');
+      let done = false; const fin = ok => { if (!done) { done = true; res(ok); } };
+      a.onended = () => fin('ended'); a.onerror = () => fin('error');
+      const p = a.play(); if (p && p.then) p.then(() => setTimeout(() => fin('playing'), 900), e => fin('refused: ' + (e && e.name || 'blocked')));
+      setTimeout(() => fin('timeout'), 3000);
+    } catch (e) { res('refused: ' + (e && e.name || 'error')); }
+  });
+}
+$('soundTest').addEventListener('click', async () => {
+  const b = $('soundTest'); b.disabled = true; b.textContent = 'Listen…';
+  const c = await playChime();
+  diag(`chime ${c === 'ended' || c === 'playing' ? 'played' : c}. Now trying the voice…`);
+  await new Promise(r => setTimeout(r, 300));
+  const engine = tts ? 'Claude voice' : (synth ? 'iPhone voice' : 'no voice');
+  const before = $('voiceDiag').textContent;
+  await speak(`Hello! I'm ${dogName() || 'your Frenchie'}. Can you hear me?`);
+  const after = $('voiceDiag').textContent.replace(/^Voice check: /, '');
+  diag(`chime ${c === 'ended' || c === 'playing' ? 'played' : c} · engine: ${engine} · ${after === before.replace(/^Voice check: /, '') ? 'voice gave no result' : after}`);
+  b.disabled = false; b.textContent = 'Test sound';
+  toast('Heard a chime and then a voice? Tell Claude which you heard, plus the Voice check line.');
+});
+function diag(t) { $('voiceDiag').textContent = 'Voice check: ' + t; }
+function stopSpeaking() { try { synth && synth.cancel(); } catch {} try { tts && tts.stop(); } catch {} $('stage').classList.remove('speaking'); }
+function deviceSpeak(text, name) {
+  return new Promise(res => {
+    if (!synth) return res({ ok: false, why: 'no-device-voices' });
+    const voices = synth.getVoices();
+    const v = voices.find(v => v.name === name) || deviceVoices()[0] || null;
+    const u = new SpeechSynthesisUtterance(text);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB';
+    u.rate = 1; u.pitch = 1.05;
+    const t0 = Date.now(); let started = false;
+    u.onstart = () => { started = true; };
+    u.onend = () => res({ ok: true, ms: Date.now() - t0, started, voice: v ? v.name : 'default' });
+    u.onerror = e => res({ ok: false, why: e && e.error || 'error', voice: v ? v.name : 'default' });
+    try { synth.cancel(); primeAudio(); synth.speak(u); } catch (err) { res({ ok: false, why: 'blocked' }); }
+    setTimeout(() => { if (!started) res({ ok: false, why: 'never-started' }); }, 4000);
+  });
+}
+async function speakWith(o, text) {
+  stopSpeaking();
+  $('stage').classList.add('speaking');
+  try {
+    if (o.engine === 'claude' && tts) {
+      if (hostBtn && !soundOn) { pendingSay = text; diag('sound is off. Tap the speaker at the top; I\'ll play the latest translation as soon as it\'s on.'); toast('Sound is off. Tap the speaker at the top to hear her.'); return; }
+      try { await tts.speak(text, { voice: o.id, language: 'en' }); pendingSay = ''; diag(`played with Claude's ${o.label || o.id} voice.`); return; }
+      catch (e) {
+        if (e && (e.code === 'stopped' || e.code === 'viewer_stopped')) { if (hostBtn && !soundOn) { pendingSay = text; toast('Sound is off. Tap the speaker at the top to hear her.'); } return; }
+        if (e && e.code === 'no_gesture') { pendingSay = text; diag('the voice needs a tap first. Tap ▶ on the photo.'); toast('Tap ▶ on the photo to hear her.'); return; }
+        if (e && e.code === 'not_granted') { diag('reading aloud is turned off for this page in its Permissions menu (… at the top right).'); toast('Reading aloud is off for this page. Turn it on in the … menu → Permissions.'); return; }
+        diag(`Claude's voice failed (${(e && e.code) || 'unknown'}), so I tried the iPhone's own voice.`);
+        const r = await deviceSpeak(text, null);
+        if (!r.ok) { toast('The voice couldn\'t play here. Check Settings → Voice check for details.'); diag(`Claude's voice failed (${(e && e.code) || 'unknown'}) and the iPhone voice failed too (${r.why}).`); }
+        return;
+      }
+    }
+    const r = await deviceSpeak(text, o.id);
+    const expected = Math.max(800, text.length * 45);
+    if (!r.ok) { diag(`the iPhone voice didn't start (${r.why}). This usually means the page wasn't allowed to make sound; tap the play button on the photo.`); toast(`Voice didn't start (${r.why}). Tap ▶ on the photo, or Settings → Test sound.`); }
+    else if (r.ms < expected * 0.35) { diag(`speech finished in ${r.ms} ms, far too fast for "${text.slice(0, 24)}…", so it was probably muted. Turn off silent mode and check the volume.`); toast('No sound? Your phone may be on silent. Switch silent mode off and tap ▶.'); }
+    else diag(`played with ${r.voice} (${(r.ms / 1000).toFixed(1)} s). If you heard nothing, check silent mode and volume.`);
+  } finally { $('stage').classList.remove('speaking'); }
+}
+function speak(text) {
+  let pref = store.get('voice', null);
+  if (!pref && tts) pref = { engine: 'claude', id: 'airy' };
+  if (!pref) pref = { engine: 'device', id: null };
+  const o = voiceOpts.find(v => v.engine === pref.engine && v.id === pref.id) || pref;
+  return speakWith(o, text);
+}
+const speakOn = () => $('speakOn').checked;
+$('speakOn').checked = store.get('speakOn', true);
+function syncVoice() { const on = speakOn(); $('voiceBtn').setAttribute('aria-pressed', String(on)); $('voiceBtn').setAttribute('aria-label', on ? 'Speaking translations: on' : 'Speaking translations: off'); $('voiceBtn').querySelector('.on').style.display = on ? '' : 'none'; $('voiceBtn').querySelector('.off').style.display = on ? 'none' : ''; }
+$('speakOn').addEventListener('change', e => { store.set('speakOn', e.target.checked); syncVoice(); if (!e.target.checked) stopSpeaking(); });
+$('voiceBtn').addEventListener('click', () => { primeAudio(); const s = $('speakOn'); s.checked = !s.checked; s.dispatchEvent(new Event('change', { bubbles: true })); toast(s.checked ? 'Translations will be spoken' : 'Voice off'); });
+syncVoice();
+if (synth) { synth.addEventListener?.('voiceschanged', () => { if (!tts) renderVoices(); }); setTimeout(() => { if (!tts) renderVoices(); }, 900); }
+// Unlock sound during a real tap: iOS only lets a page start audio from a user gesture.
+function unlockSpeech() {
+  primeAudio();
+  try { if (!tts && synth && speakOn()) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } } catch {}
+}
+for (const el of document.querySelectorAll('.dock .cta')) el.addEventListener('pointerdown', unlockSpeech);
+diag(inClaude ? 'waiting to see whether Claude\'s voices are available here…' : 'using this phone\'s voices.');
+ttsP.then(t => diag(t ? 'Claude\'s voices are available. Tap Play to test.' : (synth ? 'Claude\'s voices aren\'t offered in this view, so the iPhone\'s own voices are used.' : 'no voices are available in this view.')));
+$('replay').addEventListener('click', () => { if ($('stage').classList.contains('speaking')) stopSpeaking(); else speak($('say').textContent); });
+
+/* ---------- Connection ---------- */
+const MODELS = {
+  haiku: { id: 'claude-haiku-5-5', name: 'Haiku 5.5', note: 'Fast; well under 1¢ per update', inP: 0.10, outP: 0.50 },
+  sonnet: { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5', note: 'Sharper; about 1¢ per update', inP: 2, outP: 10 }
+};
+const liveModel = () => MODELS[store.get('liveModel', 'haiku')] ? store.get('liveModel', 'haiku') : 'haiku';
+$('modelChips').innerHTML = Object.entries(MODELS).map(([k, m]) => chip('radio', 'model', [k, `${m.name} · ${m.note}`], k === liveModel())).join('');
+$('modelChips').addEventListener('change', e => store.set('liveModel', e.target.value));
+function renderSpend() {
+  const s = store.get('spend', { usd: 0, n: 0 });
+  $('spend').textContent = '$' + (s.usd < 1 ? s.usd.toFixed(3) : s.usd.toFixed(2));
+  $('spendN').textContent = s.n ? `${s.n} translation${s.n === 1 ? '' : 's'}` : '';
+}
+function addSpend(usd) { const s = store.get('spend', { usd: 0, n: 0 }); s.usd += usd; s.n += 1; store.set('spend', s); renderSpend(); }
+$('spendReset').addEventListener('click', () => { store.set('spend', { usd: 0, n: 0 }); renderSpend(); });
+renderSpend();
+function renderKey() {
+  const has = !!store.get('apikey', '');
+  $('keyForget').hidden = !has;
+  $('apiKey').value = '';
+  $('apiKey').placeholder = has ? 'Key saved on this phone' : 'sk-ant-…';
+  $('keyNote').textContent = has ? 'Saved in this browser on this phone only. Anyone using this phone\'s browser could use it.' : 'Kept only in this browser on this phone, never in the app\'s code.';
+}
+$('keySave').addEventListener('click', () => { const v = $('apiKey').value.trim(); if (!v) return; store.set('apikey', v); renderKey(); $('keyNote').textContent = 'Saved. You\'re ready to translate.'; });
+$('keyForget').addEventListener('click', () => { store.set('apikey', ''); renderKey(); });
+renderKey();
+
+const blobB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(b); });
+// Ask Claude. tier: 'haiku' | 'sonnet'. Returns {text, usd}.
+async function ask(prompt, images, { tier = 'sonnet', maxTokens = 1400, signal, thorough = false } = {}) {
+  const sample = inClaude ? await withTimeout(samplerP, 20000, 'Couldn\'t connect to Claude from this page. Close it and open it again.') : null;
+  if (inClaude && !sample) throw { message: 'Claude isn\'t available to this page right now. Close it and open it again.' };
+  if (sample) {
+    const ctl = new AbortController();
+    if (signal) signal.addEventListener('abort', () => ctl.abort());
+    const kill = setTimeout(() => ctl.abort(), 120000);
+    try {
+      let out;
+      try { out = await sample(prompt, { images, modelTier: thorough ? 'complex' : tier === 'haiku' ? 'quick' : 'default', signal: ctl.signal }); }
+      catch (e) {
+        const m = /at most (\d+) images?/i.exec((e && e.message) || '');
+        if (!m || images.length <= +m[1]) throw e;
+        const keep = +m[1], last = images[images.length - 1], frames = images.slice(0, -1), pick = [];
+        for (let i = 0; i < keep - 1; i++) pick.push(frames[Math.round(i * (frames.length - 1) / Math.max(1, keep - 2))]);
+        out = await sample(prompt + `\n\nNOTE: only ${keep - 1} of the frames listed above are attached (evenly spread), plus the last image.`, { images: [...pick, last], modelTier: thorough ? 'complex' : tier === 'haiku' ? 'quick' : 'default', signal: ctl.signal });
+      }
+      clearTimeout(kill);
+      return { text: out.text, usd: 0 };
+    } catch (e) {
+      if (e && e.code === 'not_granted') throw { message: 'Claude access was declined for this page. Allow it to translate.' };
+      clearTimeout(kill);
+      if (e && e.code === 'rate_limited') throw { message: 'Too many translations in a row. Give it a minute and try again.', code: 'rate' };
+      if (ctl.signal.aborted) throw { message: signal && signal.aborted ? 'Stopped.' : 'Claude took too long to answer. Please try again.', code: signal && signal.aborted ? 'abort' : 'timeout' };
+      throw { message: 'The translation didn\'t come back' + (e && e.message ? ' (' + e.message + ')' : '') + '. Please try again.' };
+    }
+  }
+  const key = store.get('apikey', '');
+  if (!key) throw { message: 'Add your Anthropic API key under Connection to translate outside the Claude app.', code: 'nokey' };
+  const m = MODELS[tier];
+  const content = [];
+  for (const b of images) content.push({ type: 'image', source: { type: 'base64', media_type: b.type || 'image/jpeg', data: await blobB64(b) } });
+  content.push({ type: 'text', text: prompt });
+  let r;
+  try {
+    r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal,
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: m.id, max_tokens: maxTokens, messages: [{ role: 'user', content }] })
+    });
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw { message: 'Stopped.', code: 'abort' };
+    throw { message: 'Couldn\'t reach Anthropic. Check your connection.', code: 'net' };
+  }
+  let data = null; try { data = await r.json(); } catch {}
+  if (!r.ok) {
+    const msg = (data && data.error && data.error.message) || '';
+    if (r.status === 401) throw { message: 'Anthropic didn\'t accept that API key. Check it under Connection.', code: 'nokey' };
+    if (r.status === 429) throw { message: 'Rate limited by Anthropic. Pausing for a moment.', code: 'rate' };
+    if (r.status === 529 || r.status >= 500) throw { message: 'Anthropic is busy right now. Trying again shortly.', code: 'busy' };
+    if (/credit/i.test(msg)) throw { message: 'Your Anthropic account is out of credit.', code: 'credit' };
+    throw { message: 'Anthropic returned an error: ' + (msg || r.status), code: 'api' };
+  }
+  const text = (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+  const u = data.usage || {};
+  const usd = ((u.input_tokens || 0) * m.inP + (u.output_tokens || 0) * m.outP) / 1e6;
+  addSpend(usd);
+  return { text, usd };
+}
+
+
+if (inClaude) { $('conn').hidden = true; document.querySelector('.dock').classList.add('host'); }
+
+/* ---------- Capture helpers ---------- */
+const canvasBlob = (c, type, q) => new Promise(res => c.toBlob(res, type, q));
+function frameCanvas(src, w0, h0, maxSide) {
+  const scale = Math.min(1, (maxSide || 640) / Math.max(w0, h0));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w0 * scale); c.height = Math.round(h0 * scale);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+async function framesFromVideo(file, n, maxSide) {
+  const url = URL.createObjectURL(file);
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+  v.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0';
+  document.body.appendChild(v);
+  v.src = url; v.load();
+  try {
+    await new Promise((res, rej) => {
+      const to = setTimeout(() => rej({ message: 'Couldn\'t open the video on this device. Try a shorter clip, or a photo.' }), 15000);
+      v.onloadedmetadata = () => { clearTimeout(to); res(); };
+      v.onerror = () => { clearTimeout(to); rej({ message: 'This video format couldn\'t be read here. Try recording again, or a photo.' }); };
+    });
+    try { await withTimeout(v.play(), 3000, ''); } catch {}
+    v.pause();
+    if (v.readyState < 2) await new Promise(res => { const to = setTimeout(res, 3000); v.onloadeddata = () => { clearTimeout(to); res(); }; });
+    const d = isFinite(v.duration) && v.duration > 0 ? v.duration : 1;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const t = Math.min(d - 0.05, d * (i + 0.5) / n);
+      await new Promise(res => { const to = setTimeout(res, 3000); v.onseeked = () => { clearTimeout(to); res(); }; v.currentTime = Math.max(0, t); });
+      if (!v.videoWidth) continue;
+      const c = frameCanvas(v, v.videoWidth, v.videoHeight, maxSide);
+      const f = { t: +t.toFixed(1), blob: await canvasBlob(c, 'image/jpeg', 0.85), thumb: c.toDataURL('image/jpeg', 0.7) };
+      out.push(f); procThumb(f.thumb);
+    }
+    if (!out.length) throw { message: 'Couldn\'t read any frames from that video here. Try recording again, or a photo.' };
+    return { frames: out, duration: d };
+  } finally { v.removeAttribute('src'); v.load(); v.remove(); URL.revokeObjectURL(url); }
+}
+async function frameFromImage(file, maxSide) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const c = frameCanvas(img, img.naturalWidth, img.naturalHeight, maxSide);
+    const f = { t: 0, blob: await canvasBlob(c, 'image/jpeg', 0.88), thumb: c.toDataURL('image/jpeg', 0.7) };
+    procThumb(f.thumb);
+    return { frames: [f], duration: 0 };
+  } finally { URL.revokeObjectURL(url); }
+}
+async function audioFromFile(file) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || !window.DSP) return null;
+  const buf = await file.arrayBuffer();
+  const ac = new AC();
+  try {
+    const ab = await new Promise((res, rej) => { const p = ac.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+    const chs = []; for (let c = 0; c < Math.min(2, ab.numberOfChannels); c++) chs.push(ab.getChannelData(c));
+    return DSP.analyse(chs, ab.sampleRate, { maxSeconds: 30 });
+  } finally { try { ac.close(); } catch {} }
+}
+/* ---------- Spectrogram ---------- */
+const STOPS = [[40,27,21],[96,52,44],[210,60,105],[247,170,120],[255,236,200]];
+function colour(t) {
+  t = Math.max(0, Math.min(1, t)) * (STOPS.length - 1);
+  const i = Math.min(STOPS.length - 2, Math.floor(t)), f = t - i, a = STOPS[i], b = STOPS[i + 1];
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+}
+function drawSpec(a, c) {
+  const main = !c; c = c || $('spec');
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgb(40,27,21)'; g.fillRect(0, 0, c.width, c.height);
+  if (!a || !a.spec.frames) { if (main) $('specDur').textContent = 'no sound read'; return; }
+  const { data, frames, bins } = a.spec;
+  let mx = -1e9; for (let i = 0; i < data.length; i++) if (data[i] > mx) mx = data[i];
+  const img = g.createImageData(c.width, c.height);
+  for (let x = 0; x < c.width; x++) {
+    const f = Math.min(frames - 1, Math.floor(x * frames / c.width));
+    for (let y = 0; y < c.height; y++) {
+      const b = Math.min(bins - 1, Math.floor((c.height - 1 - y) * bins / c.height));
+      const v = Math.max(0, Math.min(1, (data[f * bins + b] - (mx - 70)) / 70));
+      const [r, gg, bb] = colour(v * v * 1.1);
+      const o = (y * c.width + x) * 4;
+      img.data[o] = r; img.data[o + 1] = gg; img.data[o + 2] = bb; img.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  g.fillStyle = '#ff8fb1';
+  for (const e of a.events) g.fillRect(e.start / a.duration * c.width, c.height - 6, Math.max(3, e.dur / a.duration * c.width), 6);
+  if (main) $('specDur').textContent = a.duration + ' s →';
+}
+
+
+
+/* ---------- Prompt ---------- */
+const REGIONS = ['Ears', 'Eyes', 'Brow', 'Mouth', 'Head', 'Posture', 'Legs & paws', 'Rear end', 'Movement', 'Breathing', 'Voice'];
+const KB = `You are the reasoning engine of Pawlez-vous, an app that works out what a DOG is most likely feeling, wanting and paying attention to from a short clip, then voices it as a short first-person "translation". Be a meticulous, evidence-led behaviourist first and charming second. The owner will judge you on whether you noticed what they can see, so be specific and complete.
+
+INPUTS: video frames in time order (or one photo), and, when audio was available, a final image that is a spectrogram ("sound print"): x = time across the clip, y = 0 Hz at the bottom to 4 kHz at the top, brighter = louder, pink ticks along the bottom mark detected sound events. You also get acoustic measurements from on-device analysis (rule-based labels are hints; trust the numbers more). The audio may contain people talking, TV or traffic: never attribute human speech or background noise to the dog. The owner gives no context: infer it.
+
+PROCEDURE (do all of it before deciding anything)
+STEP 1 - Context. Infer the situation from the scene and sound: where she is (sofa, bed, floor, garden, car, lap), people present and what they're doing, food, bowls, treats, toys, leads, a door or window, other animals, doorbells, knocks, voices, a camera held close to her face. Say how confident the inference is.
+STEP 2 - Head-to-tail scan. For EVERY region below, describe precisely what is visible (and how it changes between frames), then what it usually indicates. Use "not visible" honestly rather than guessing.
+ - Ears: base position and where the openings face (forward, sideways, swivelled back, flattened, one each way), symmetry, movement between frames. Interpret them against this dog's natural ear type in THIS DOG below: DIRECTION, tension and changes carry the meaning, not the resting position.
+ - Eyes: open/half-closed/squinting, soft vs hard and round, blink rate, where the gaze is directed (at the camera/owner, at something off-camera, scanning), whites visible ("whale eye").
+ - Brow: forehead wrinkling, raised inner brow ("puppy eyes", aimed at people), furrowing.
+ - Mouth: closed and tight vs closed soft vs open relaxed, lip corners pulled back or forward, tongue out or flicking (lip licks), panting, yawning, lip lift, drool.
+ - Head: lifted, resting on floor/paws/cushion, tilted, turned toward a stimulus, tracking movement.
+ - Posture: standing/sitting/lying; for lying distinguish sphinx (on belly, head up, legs under her) vs on her side vs curled vs on her back; weight distribution; muscle tension vs floppiness; leaning toward or away from something.
+ - Legs & paws: tucked underneath (ready to rise) vs stretched out (settled), paw lift, front legs braced.
+ - Rear end and tail: rump wiggle, tucked rear, tail carriage and wag, read according to this dog's tail type in THIS DOG below.
+ - Movement: still, freezing, startle, scanning, fidgeting, settling, approaching/withdrawing, play movements, across the frames.
+ - Breathing: rate, panting, noisy breathing.
+ - Voice: from the audio and spectrogram.
+STEP 3 - Integrate. Weight cues by reliability: whole-body posture, ears, eyes and head carry most; mouth next; single "stress signals" (lip lick, yawn, paw lift) are weak alone (beerda1998). Real states are often BLENDED, and you must say so. Examples: lying down but ears forward, head up and eyes fixed on something = resting yet alert, monitoring (NOT simply relaxed); lying on her side, ears soft, eyes half-closed, mouth loose = deeply relaxed; sitting neatly, staring at a person with inner brow raised = soliciting/begging; lying still with ears back, eyes wide, lips tight = uneasy, not calm. Never call a dog "relaxed" just because she is lying down.
+STEP 4 - Attention and prediction. What is she attending to, and what will she probably do next (e.g. "spring up if the sound comes again", "drift off to sleep", "come to you for the treat")?
+STEP 5 - Feelings. This is what the owner actually wants. Translate the evidence into her inner experience: which emotions are present and in what proportion, how strong they are, what she WANTS right now (her motivation), and what, if anything, she needs from her human. Write feelings in warm, plain emotional language ("content but keeping one ear on the hallway; a little curious, not worried"), NOT a description of the video. Emotion words must come from: content, relaxed, sleepy, playful, excited, happy, affectionate, curious, alert, watchful, hopeful, anticipating, bored, unsure, frustrated, annoyed, anxious, fearful, uncomfortable. Keep emotional claims proportional to the evidence and mark weak inferences as such.
+
+RULES FROM RESEARCH (cite ids in "basis")
+ - Play: play bow restarts play after a pause (byosiere2016); loose bouncy exaggerated movement; play barks in clusters (yin2004).
+ - Fear/anxiety: low body, weight back, ears back, whites of eyes, freezing, turning away, trembling, shake-off, lip licks or yawns out of context (beerda1998). Lip licking rises when dogs see angry human faces (albuquerque2018).
+ - Warning: stiffening, hard stare, tight mouth, lip lift, low steady growl.
+ - Puppy eyes are produced more when a person is looking (kaminski2017): read as engaging the human.
+ - "Guilty look" reflects the owner's scolding, not knowledge of wrongdoing (horowitz2009): never claim guilt or spite.
+ - Barks (yin2004, pongracz2005, molnar2008): disturbance barks lower, harsher, faster, less modulated; isolation barks higher, more tonal, modulated; play barks like isolation barks but in clusters. Machine bark-only context recognition is about 43% across six situations.
+ - Growls (farago2010, farago2017, taylor2009): play growls shorter with shorter gaps; guarding/threat growls longer, lower, steadier.
+ - Whines: high and tonal; wanting, frustration, anxiety or excitement: context decides. Howls: social contact or a response to sounds.
+ - Low/harsh leans assertive; high/tonal leans fearful, appeasing or friendly (morton1977), but use lightly.
+ - BREED: the THIS DOG section below describes this dog's breed anatomy and known quirks. Apply it; where it conflicts with the general rules, it wins. If the dog is awake and resting or only lightly active AND breathing is noisy, add a gentle care_note (especially for short-faced breeds). Heavy panting with a wide tongue, or on a warm day, can mean overheating rather than joy, especially in short-faced, heavy-coated or giant breeds. Snorts and snoring are airway noise, never speech (boas).
+ - Confidence: published automated systems reach 43% (bark context, 6 classes), 60-70% (posture emotion, 4 classes) and up to 70% (bark tasks). 15-35 when she's partly visible, blurry or cues conflict; 35-60 typical; 60-80 only when everything agrees. Never above 80.
+ - No dog visible: dog_visible false, confidence under 10, and a playful translation about not being in shot.
+ - Pain, injury, collapse, struggling to breathe or serious distress: say so plainly in care_note and keep the translation gentle.
+
+PERSONALITY (style only; it must never change or exaggerate the reading):
+ - sweet: affectionate, soft, a bit soppy.
+ - sassy: cheeky, unbothered, a little side-eye, gently teasing the human.
+ - dramatic: theatrical, everything a tragedy or a triumph, but the feeling must match the reading.
+ - chic: a posh Parisian French bulldog with a few easy French words (bonjour, mon ami, oui, non, ooh la la, magnifique), still readable in English.
+The translation is first person, 1-3 sentences, at most 50 words, no emoji or hashtags, natural when read aloud. It voices her FEELINGS and WANTS, not a narration of what she is physically doing: say how she feels and what she'd like, with the nuance of any blend (e.g. "I'm comfy, honestly. But that noise? I'm not letting it go until I know what it was."). Mention what she's focused on where it matters to the feeling. Use her name occasionally, not every time.
+
+OUTPUT: reply with ONLY a JSON object, no markdown fences:
+{"dog_visible":true,
+ "context_inferred":"short description of the situation, with how sure",
+ "state":"one of playful|excited|happy-relaxed|affectionate|calm|sleepy|curious-alert|vigilant|attention-seeking|begging|frustrated|anxious|fearful|appeasing|warning|uncomfortable",
+ "situation":"one of home-rest|play|food|walk|car|visitors|other-dogs|alone|vet-grooming|bedtime|cuddles|training",
+ "state_label":"2-4 word friendly label for the overall blend, e.g. 'Resting but on watch'",
+ "secondary_label":"the second strongest state, or ''",
+ "valence":0.2, "arousal":0.5, "confidence":55,
+ "feeling_summary":"3-4 warm, descriptive plain-English sentences (about 60-80 words) on her inner experience: the dominant feeling and how strongly she feels it, the secondary feelings mixed in and how they pull against or support each other, what is driving those feelings (linked to the clues that show it), and how comfortable or settled she is overall. Emotional language, not a description of the video",
+ "emotions":[{"name":"content","share":50},{"name":"watchful","share":35},{"name":"curious","share":15}],
+ "intensity":"low|medium|high",
+ "wants":"what she wants right now, in a short phrase",
+ "needs_from_you":"what, if anything, the owner could usefully do (e.g. 'Nothing, she's fine: let her watch', 'A calm word', 'A walk soon')",
+ "key_clues":[{"clue":"the most decisive visible or audible cue","why":"what it tells us about her feelings"}],
+ "translation":"the in-character line",
+ "body_map":[{"region":"one of ${'Ears|Eyes|Brow|Mouth|Head|Posture|Legs & paws|Rear end|Movement|Breathing|Voice'}","seen":"precise observation","means":"what it usually indicates","strength":"strong|moderate|weak|not visible"}],
+ "mixed_signals":"how conflicting cues were reconciled, or 'None: the signals agree'",
+ "attending_to":"what she seems focused on",
+ "likely_next":"what she'll probably do next",
+ "sound":{"summary":"what the audio contains","means":"how it shifts the reading"},
+ "alternatives":[{"state_label":"...","why":"what would make this the right reading instead"}],
+ "care_note":"",
+ "basis":["2-6 ids from: yin2004, molnar2008, pongracz2005, farago2010, farago2017, taylor2009, morton1977, beerda1998, byosiere2016, kaminski2017, albuquerque2018, horowitz2009, siniscalchi2013, leaver2008, hobkirk2024, eretova2025, ferres2022, abzaliev2024, boas"]}
+valence is -1 (very unhappy) to 1 (very happy); arousal is 0 (very calm) to 1 (very fired up). emotions: 2-4 items whose shares add up to 100, strongest first. key_clues: the 3 most decisive cues. body_map must contain ALL 11 regions in that order. Give 1-2 alternatives. "sound" is null for a photo.`;
+
+function buildPrompt(meta) {
+  const d = activeDog() || {};
+  const P = pron(d);
+  return `${KB}
+
+THIS DOG
+${Breeds.guide(d)}
+Refer to the dog as "${P.subj}/${P.obj}/${P.pos}" everywhere in your output, even where these instructions say "she" or "her".
+${knownBlock(d)}
+THIS CLIP
+- Dog's name: ${meta.name || 'not given'}
+- Personality for the translation: ${meta.pers}
+- Media: ${meta.kind === 'live' ? `live camera, about ${meta.duration} s; ${meta.frameTimes.length} frames at ${meta.frameTimes.join(', ')} s from the oldest` : meta.kind === 'video' ? `video, ${meta.duration.toFixed(1)} s; ${meta.frameTimes.length} frames at ${meta.frameTimes.join(', ')} s` : 'single photo'}
+- Spectrogram image included: ${meta.hasSpec ? 'yes, it is the last image' : 'no'}
+- Measured audio: ${meta.audio ? JSON.stringify(meta.audio) : (meta.kind === 'image' ? 'none (photo)' : 'the audio could not be read on this device')}${meta.owner ? `
+
+OWNER'S VIEW OF THIS CLIP: they rated your earlier reading "${RATE_TXT[meta.owner.rating] || meta.owner.rating}".${meta.owner.note ? ` They said: "${meta.owner.note}".` : ''}${meta.owner.felt && meta.owner.felt.length ? ` They think ${P.subj} felt: ${meta.owner.felt.join(', ')}.` : ''}
+Treat this as a HYPOTHESIS to test, not a fact. Separate factual context (what happened before or off camera, routines, history), which you should normally accept unless the clip contradicts it, from interpretations of feelings, which you must test against the frames, the sound, the breed guidance and the research. For each interpretive claim: if the evidence supports it, adopt it and add it to key_clues or body_map with a strength that reflects how well it fits; if the evidence argues against it, keep the evidence-based reading and explain respectfully what in the clip doesn't fit and what would support their view. Never change the reading just because the owner suggested it. Use "mixed_signals" to explain how their view changed or didn't change the reading, and add this field to the JSON:
+ "owner_check":{"verdict":"supported|partly supported|not supported","why":"1-2 sentences naming the specific evidence for and against"}` : ''}`;
+}
+function parseJson(text) {
+  const s = text.indexOf('{'), e = text.lastIndexOf('}');
+  if (s < 0 || e <= s) throw new Error('no json');
+  return JSON.parse(text.slice(s, e + 1));
+}
+const clamp = (v, a, b, d) => { v = Number(v); return isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
+const str = v => String(v ?? '').trim();
+function normalise(r) {
+  const bm = Array.isArray(r.body_map) ? r.body_map : Array.isArray(r.signals) ? r.signals.map(s => ({ region: s.cue, seen: s.seen, means: s.means, strength: s.strength })) : [];
+  return {
+    dog_visible: r.dog_visible !== false,
+    context: str(r.context_inferred),
+    state: str(r.state) || 'calm',
+    state_label: str(r.state_label) || 'Hard to say',
+    secondary: str(r.secondary_label),
+    valence: clamp(r.valence, -1, 1, 0), arousal: clamp(r.arousal, 0, 1, 0.5),
+    confidence: Math.round(clamp(r.confidence, 0, 80, 30)),
+    headline: str(r.feeling_summary) || str(r.headline), translation: str(r.translation) || '…',
+    emotions: Array.isArray(r.emotions) ? r.emotions.slice(0, 4).map(x => ({ name: str(x.name), share: Math.round(clamp(x.share, 0, 100, 0)) })).filter(x => x.name) : [],
+    intensity: str(r.intensity), wants: str(r.wants), needs: str(r.needs_from_you),
+    clues: Array.isArray(r.key_clues) ? r.key_clues.slice(0, 3).map(c => ({ clue: str(c.clue), why: str(c.why) })) : [],
+    body: bm.slice(0, 12).map(b => ({ region: str(b.region), seen: str(b.seen), means: str(b.means), strength: str(b.strength) })),
+    mixed: str(r.mixed_signals), focus: str(r.attending_to), next: str(r.likely_next),
+    sound: r.sound && typeof r.sound === 'object' ? { summary: str(r.sound.summary), means: str(r.sound.means) } : null,
+    alternatives: Array.isArray(r.alternatives) ? r.alternatives.slice(0, 2).map(a => ({ state_label: str(a.state_label), why: str(a.why) })) : [],
+    care_note: str(r.care_note), situation: str(r.situation),
+    ownerCheck: r.owner_check && typeof r.owner_check === 'object' ? { verdict: str(r.owner_check.verdict), why: str(r.owner_check.why) } : null,
+    basis: Array.isArray(r.basis) ? r.basis.filter(b => REFS[b]).slice(0, 6) : []
+  };
+}
+
+/* ---------- Render ---------- */
+const MOOD = { affectionate: 'happy', playful: 'happy', excited: 'happy', 'happy-relaxed': 'happy', calm: 'calm', sleepy: 'sleepy', 'curious-alert': 'alert', vigilant: 'alert', 'attention-seeking': 'alert', begging: 'alert', frustrated: 'grumpy', warning: 'grumpy', anxious: 'worried', fearful: 'worried', appeasing: 'worried', uncomfortable: 'worried' };
+const STR = { strong: 3, moderate: 2, weak: 1 };
+let lastResult = null;
+function renderStage(r, img) {
+  const s = $('stage');
+  $('dog').dataset.mood = MOOD[r.state] || 'calm';
+  if (img) { $('stageImg').src = img; s.classList.add('photo'); } else s.classList.remove('photo');
+  const say = $('say'); say.textContent = r.translation; say.classList.remove('new'); void say.offsetWidth; say.classList.add('new');
+  $('mLabel').textContent = r.state_label;
+  $('mConf').textContent = `· ${r.confidence}% sure`;
+  $('care').hidden = !r.care_note; $('care').textContent = r.care_note;
+  $('replay').hidden = false;
+}
+function renderWhy(r, extra) {
+  const n = extra.name;
+  $('whyEmpty').hidden = true; $('whyBody').hidden = false;
+  $('whyTitle').textContent = n ? `How ${n}'s feeling` : 'How she\'s feeling';
+  $('whyWhen').textContent = new Date(extra.t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  $('stateLabel').textContent = r.state_label;
+  $('intensity').hidden = !r.intensity; $('intensity').textContent = r.intensity ? `${r.intensity[0].toUpperCase()}${r.intensity.slice(1)} intensity` : '';
+  $('feeling').textContent = r.headline;
+  const emos = r.emotions.length ? r.emotions : [{ name: r.state_label, share: 100 }];
+  const tot = emos.reduce((s, x) => s + x.share, 0) || 1;
+  $('emotions').innerHTML = emos.map(x => { const p = Math.round(x.share / tot * 100); return `<div><span>${esc(x.name[0].toUpperCase() + x.name.slice(1))}</span><i><b style="width:${p}%"></b></i><span>${p}%</span></div>`; }).join('');
+  $('wants').textContent = r.wants || r.focus || 'Not clear from the clip.';
+  $('needs').textContent = r.needs || 'Nothing in particular.';
+  $('next').textContent = r.next || 'Hard to say.';
+  $('confPct').textContent = r.confidence + '%';
+  $('confBar').style.width = (r.confidence / 80 * 100) + '%';
+  const clues = r.clues.length ? r.clues : r.body.filter(b => STR[b.strength] === 3).slice(0, 3).map(b => ({ clue: `${b.region}: ${b.seen}`, why: b.means }));
+  $('clues').innerHTML = clues.map((c, i) => `<li><span>${i + 1}</span><div><p>${esc(c.clue)}</p><p>${esc(c.why)}</p></div></li>`).join('') || '<li><div><p class="muted">No single clue stood out.</p></div></li>';
+  $('mixedWrap').hidden = !r.mixed || /^none/i.test(r.mixed); $('mixed').textContent = r.mixed;
+  $('contextTxt').textContent = r.context ? `Situation: ${r.context}` : '';
+  $('bodyMap').innerHTML = r.body.map(b => { const nv = /not visible/i.test(b.strength) || /^not visible/i.test(b.seen); return `<li class="${nv ? 'nv' : ''}"><b>${esc(b.region)}</b><div><p>${esc(b.seen)}</p>${b.means && !nv ? `<p>${esc(b.means)}</p>` : ''}</div><span class="str" title="${esc(b.strength)}">${[1,2,3].map(i => `<i class="${!nv && i <= (STR[b.strength] || 0) ? 'on' : ''}"></i>`).join('')}</span></li>`; }).join('') || '<li><div><p>No details came back.</p></div></li>';
+  $('frames').innerHTML = (extra.thumbs || []).map(t => `<img src="${t}" alt="">`).join('');
+  $('soundTxt').textContent = r.sound ? [r.sound.summary, r.sound.means].filter(Boolean).join(' ') : (extra.kind === 'image' ? 'Photos have no sound.' : 'No sound reading.');
+  const counts = extra.audio ? extra.audio.counts : {};
+  $('evs').innerHTML = Object.entries(counts).map(([k, v]) => `<span class="pill">${esc(k)} × ${v}</span>`).join('') + (extra.audio && Object.keys(counts).length ? '<span class="pill" style="background:none;color:var(--muted)">measured on your phone</span>' : '');
+  $('alts').innerHTML = r.alternatives.map(a => `<div><b>${esc(a.state_label)}</b><p class="muted">${esc(a.why)}</p></div>`).join('') || '<div class="muted">Nothing else stood out.</div>';
+  $('basis').innerHTML = r.basis.map(b => `<a href="${REFS[b].l}">${esc(REFS[b].t)}</a>`).join('') || '<span class="muted">General canine behaviour literature</span>';
+}
+
+/* ---------- Processing UI ---------- */
+function procStart() { $('stage').classList.add('busy'); $('procThumbs').innerHTML = ''; procStep('Watching…', 8); stopSpeaking(); }
+function procStep(txt, pct) { $('procTxt').textContent = txt; $('procBar').style.width = pct + '%'; }
+function procThumb(src) { const t = $('procThumbs'); if (!$('stage').classList.contains('busy') || t.children.length >= 4) return; const i = new Image(); i.src = src; i.alt = ''; t.appendChild(i); }
+function procEnd() { $('stage').classList.remove('busy'); $('procTime').textContent = ''; }
+
+/* ---------- Full reading ---------- */
+let busy = false, current = null;
+async function maxImages() {
+  if (!inClaude) return 5;
+  const sample = await withTimeout(samplerP, 20000, 'Couldn\'t connect to Claude from this page. Close it and open it again.');
+  let n = 4; // the Claude app currently allows up to 4 images per request
+  try {
+    const lim = await withTimeout(sample.limits(), 8000, 'x');
+    if (lim && lim.images === false) throw { message: 'Image reading isn\'t available here.', code: 'noimg' };
+    if (lim) for (const [k, v] of Object.entries(lim)) if (/image/i.test(k) && typeof v === 'number' && v > 0) n = Math.min(n, v);
+  } catch (e) { if (e && e.code === 'noimg') throw e; }
+  return n;
+}
+async function fullReading(getMedia, getAudio, kind, opts = {}) {
+  if (busy) return;
+  busy = true; $('toast').hidden = true; unlockSpeech(); procStart();
+  const t0 = Date.now(); const timer = setInterval(() => { $('procTime').textContent = Math.round((Date.now() - t0) / 1000) + 's'; }, 1000);
+  const name = dogName();
+  try {
+    const maxImg = await maxImages();
+    procStep(name ? `Listening to ${name}…` : 'Listening…', 18);
+    let audio = null;
+    try { audio = await withTimeout(getAudio(), 15000, 'audio'); } catch { audio = null; }
+    const hasSound = !!(audio && !audio.quiet);
+    procStep(name ? `Watching ${name}…` : 'Watching…', 32);
+    const media = await getMedia(Math.max(1, Math.min(6, maxImg - (hasSound ? 1 : 0))));
+    drawSpec(audio);
+    const specBlob = hasSound ? await canvasBlob($('spec'), 'image/png') : null;
+    procStep('Head-to-tail reading…', 55);
+    const slow = setTimeout(() => procStep('Weighing the mixed signals…', 75), 9000);
+    const meta = { name, pers: persVal(), kind, duration: media.duration, frameTimes: media.frames.map(f => f.t), hasSpec: !!specBlob, audio: DSP.summary(audio), owner: opts.owner || null };
+    const images = media.frames.map(f => f.blob); if (specBlob) images.push(specBlob);
+    lastMedia = { media, audio, kind };
+    let text;
+    try { ({ text } = await ask(buildPrompt(meta), images, { tier: 'sonnet', maxTokens: 2600, thorough: true })); }
+    finally { clearTimeout(slow); }
+    procStep('Finding the words…', 92);
+    let r;
+    try { r = normalise(parseJson(text)); } catch { throw { message: 'The reading came back garbled. Please try again.', retry: true }; }
+    const thumbs = media.frames.map(f => f.thumb);
+    const hero = thumbs[Math.floor((thumbs.length - 1) / 2)];
+    const extra = { name, kind, audio, thumbs, t: Date.now() };
+    lastResult = r;
+    procEnd();
+    renderStage(r, hero); renderWhy(r, extra);
+    recordReading(r, extra, hero, opts);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (speakOn()) speak(r.translation);
+  } catch (e) {
+    procEnd();
+    toast((e && e.message) || 'Something went wrong. Please try again.', current ? () => runCurrent() : null);
+    if (e && e.code === 'nokey') openSheet();
+  } finally { clearInterval(timer); busy = false; }
+}
+function runCurrent() {
+  if (!current) return;
+  const { file, kind } = current;
+  fullReading(n => kind === 'video' ? framesFromVideo(file, n, 1024) : frameFromImage(file, 1280), () => kind === 'video' ? audioFromFile(file) : Promise.resolve(null), kind);
+}
+function setFile(file) {
+  if (!file) return;
+  current = { file, kind: file.type.startsWith('image/') ? 'image' : 'video' };
+  runCurrent();
+}
+for (const id of ['inVideo', 'inLib']) $(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; setFile(f); });
+
+/* ================================================================
+   Dogs, saved data, feedback, personality profile and game
+   ================================================================ */
+let lastMedia = null;
+const PRON = { she: { subj: 'she', obj: 'her', pos: 'her', Subj: 'She' }, he: { subj: 'he', obj: 'him', pos: 'his', Subj: 'He' }, they: { subj: 'they', obj: 'them', pos: 'their', Subj: 'They' } };
+const pron = d => PRON[(d && d.pronoun) || 'she'] || PRON.she;
+const RATES = [['spot', 'Spot on'], ['partly', 'Partly'], ['off', 'Not really']];
+const RATE_TXT = { spot: 'spot on', partly: 'partly right', off: 'not really right' };
+const RATE_SCORE = { spot: 1, partly: 0.5, off: 0 };
+const EMO_WORDS = ['content', 'relaxed', 'sleepy', 'playful', 'excited', 'happy', 'affectionate', 'curious', 'alert', 'watchful', 'hopeful', 'anticipating', 'bored', 'unsure', 'frustrated', 'annoyed', 'anxious', 'fearful', 'uncomfortable'];
+const cap = t => t ? t[0].toUpperCase() + t.slice(1) : '';
+const uidGen = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ---------- Storage: the platform database in Claude; this browser elsewhere ---------- */
+const Store = (() => {
+  let mode = 'local', db = null, assets = null, base = '';
+  const queues = {};
+  const ready = (async () => {
+    if (!inClaude) return 'local';
+    try {
+      const [d, u] = await withTimeout(Promise.all([claudeUse('db'), claudeUse('user')]), 15000, 'x');
+      if (d && u) {
+        const id = await withTimeout(u.id(), 8000, 'x');
+        if (id) { db = d; base = 'data/users/' + id; mode = 'db'; assets = await withTimeout(claudeUse('assets'), 8000, 'x').catch(() => null); }
+      }
+    } catch {}
+    return mode;
+  })();
+  // one write at a time per document
+  const queued = (key, fn) => (queues[key] = (queues[key] || Promise.resolve()).catch(() => {}).then(fn));
+  const strip = o => JSON.parse(JSON.stringify(o));
+  return {
+    ready, get mode() { return mode; },
+    async loadAll() {
+      await ready;
+      if (mode === 'db') {
+        const q = await withTimeout(db.collection(base).get(), 15000, 'Couldn\'t reach your saved dogs. Check your connection and reopen the app.');
+        let settings = null; const dogs = [];
+        for (const d of q.docs) { if (d.id === 'settings') settings = { ...d.data() }; else if (d.id.startsWith('dog_')) dogs.push({ ...d.data(), id: d.id.slice(4) }); }
+        return { settings, dogs, fromCache: q.metadata && q.metadata.fromCache };
+      }
+      return { settings: store.get('settings2', null), dogs: store.get('dogs', []), fromCache: false };
+    },
+    saveSettings(o) {
+      if (mode === 'db') return queued('settings', () => db.doc(`${base}/settings`).set(strip(o)));
+      store.set('settings2', o); return Promise.resolve();
+    },
+    saveDog(dog) {
+      const { id, ...body } = dog;
+      if (mode === 'db') return queued('dog_' + id, () => db.doc(`${base}/dog_${id}`).set(strip(body)));
+      const list = store.get('dogs', []).filter(x => x.id !== id); list.push(dog); list.sort((a, b) => (a.created || 0) - (b.created || 0)); store.set('dogs', list); return Promise.resolve();
+    },
+    async listReadings(dogId) {
+      await ready;
+      if (mode === 'db') {
+        const q = await withTimeout(db.doc(`${base}/dog_${dogId}`).collection('readings').orderBy('t', 'desc').limit(500).get(), 15000, 'Couldn\'t load the diary.');
+        return q.docs.map(d => ({ ...d.data(), id: d.id }));
+      }
+      return store.get('readings:' + dogId, []);
+    },
+    putReading(dogId, rec) {
+      const { id, ...body } = rec;
+      if (mode === 'db') return queued('r_' + id, () => db.doc(`${base}/dog_${dogId}`).collection('readings').doc(id).set(strip(body)));
+      const list = store.get('readings:' + dogId, []).filter(x => x.id !== id); list.push(rec); list.sort((a, b) => b.t - a.t);
+      let keep = list.slice(0, 150);
+      while (!store.set('readings:' + dogId, keep) && keep.length > 5) keep = keep.slice(0, keep.length - 10);
+      return Promise.resolve();
+    },
+    // Photos go to the platform's file store, never into database documents.
+    async saveImage(dataUrl) {
+      if (!dataUrl) return { img: '' };
+      if (mode === 'db') {
+        if (!assets) return { img: '' };
+        try {
+          const bin = atob(dataUrl.split(',')[1]); const arr = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          const r = await withTimeout(assets.upload(new Blob([arr], { type: 'image/jpeg' })), 25000, 'x');
+          return { img: '/_blob/' + r.id, asset: r.id, url: r.url };
+        } catch { return { img: '' }; }
+      }
+      return { img: dataUrl };
+    }
+  };
+})();
+function shrink(dataUrl, max) {
+  return new Promise(res => {
+    if (!dataUrl) return res('');
+    const img = new Image();
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.72)); };
+    img.onerror = () => res('');
+    img.src = dataUrl;
+  });
+}
+const safeImg = u => (typeof u === 'string' && (u.startsWith('data:image/') || u.startsWith('/_blob/') || u.startsWith('https://'))) ? u : '';
+
+/* ---------- App state ---------- */
+const S = { settings: { activeDog: '', speakOn: true, voice: null }, settingsLoaded: false, dogs: [], readings: [], sessionImg: {}, loadFailed: false };
+function activeDog() { return S.dogs.find(d => d.id === S.settings.activeDog) || S.dogs[0] || null; }
+let settingsTimer = null;
+function saveSettings() {
+  S.settings.speakOn = speakOn(); S.settings.voice = store.get('voice', null);
+  if (!S.settingsLoaded) return; // never overwrite saved settings before they've been read
+  clearTimeout(settingsTimer);
+  settingsTimer = setTimeout(() => Store.saveSettings(S.settings).catch(() => {}), 700);
+}
+$('speakOn').addEventListener('change', saveSettings);
+$('voices').addEventListener('change', saveSettings);
+
+/* ---------- Theme from breed and colour ---------- */
+function palOf(d) { return Breeds.colourById[(d && d.colour) || 'fawn'] || Breeds.colourById.fawn; }
+function applyTheme() {
+  const d = activeDog();
+  const pal = palOf(d);
+  const root = document.documentElement.style;
+  root.setProperty('--st1', pal.stage[0]); root.setProperty('--st2', pal.stage[1]);
+  root.setProperty('--pink', `light-dark(${pal.accent}, color-mix(in srgb, ${pal.accent} 62%, white))`);
+  const art = Breeds.artFor(d ? d.breeds : ['frenchie']);
+  const mood = $('dog').dataset.mood || 'happy';
+  $('dog').innerHTML = Breeds.dogSVG(art, pal);
+  $('dog').dataset.mood = mood;
+  const n = d ? d.name : '';
+  $('dogChipName').textContent = n || 'Add your dog';
+  $('filmTxt').textContent = n ? `Film ${n}` : 'Film your dog';
+  $('tabMe').textContent = n || 'Profile';
+  const P = pron(d);
+  $('whoTitle').textContent = n ? `Who ${n} is` : 'Who your dog is';
+  $('tellsTitle').textContent = `${cap(P.pos)} tells`;
+  $('ovTitle').textContent = `How you see ${P.obj}`;
+  $('accTitle').textContent = `How well I know ${P.obj}`;
+  $('traitNote').textContent = `Bars: what the clips show (50 = a typical dog). Dark line: how you see ${P.obj}.`;
+  if (!lastResult) $('say').textContent = `Film me for a few seconds and I'll tell you exactly what's on my mind.`;
+}
+
+/* ---------- Dog picker and editor ---------- */
+function breedLine(d) { return (d.breeds || []).map(id => (Breeds.byId[id] || {}).n).filter(Boolean).join(' × ') || 'Breed not set'; }
+function miniSVG(d) { return `<svg viewBox="40 10 180 220" style="background:${palOf(d).stage[0]}" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', '')}</svg>`; }
+function renderDogList() {
+  const a = activeDog();
+  $('dogList').innerHTML = S.dogs.map(d => `<label><input type="radio" name="dogpick" value="${esc(d.id)}" id="dogpick-${esc(d.id)}"${a && a.id === d.id ? ' checked' : ''}>${miniSVG(d)}<span><b>${esc(d.name || 'Unnamed')}</b><small>${esc(breedLine(d))} · ${esc((Breeds.colourById[d.colour] || {}).n || '')}</small></span><button type="button" class="btn" data-edit="${esc(d.id)}" style="min-height:36px;font-size:14px">Edit</button></label>`).join('') || '<p class="muted">No dogs yet.</p>';
+}
+$('dogChip').addEventListener('click', () => { if (!S.dogs.length) return openEditor(null); renderDogList(); openSheetById('dogSheet'); });
+$('dogList').addEventListener('change', e => { if (e.target.name === 'dogpick') switchDog(e.target.value); });
+$('dogList').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) { e.preventDefault(); openEditor(S.dogs.find(d => d.id === b.dataset.edit)); } });
+$('addDog').addEventListener('click', () => openEditor(null));
+const sortedBreeds = Breeds.BREEDS.slice().sort((a, b) => a.id === 'mixed' ? 1 : b.id === 'mixed' ? -1 : a.n.localeCompare(b.n));
+const breedOpts = sel => `<option value="">Choose a breed…</option>` + sortedBreeds.map(b => `<option value="${b.id}"${b.id === sel ? ' selected' : ''}>${esc(b.n)}</option>`).join('');
+$('dePron').innerHTML = [['she', 'She'], ['he', 'He'], ['they', 'They']].map(p => chip('radio', 'depron', p, p[0] === 'she')).join('');
+$('deColour').innerHTML = Breeds.COLOURS.map(c => `<label><input type="radio" name="decol" id="decol-${c.id}" value="${c.id}"><i style="background:${c.blaze ? `linear-gradient(90deg,${c.fur} 50%,${c.blaze} 50%)` : c.stripes ? `repeating-linear-gradient(60deg,${c.fur} 0 6px,${c.stripes} 6px 9px)` : c.spots ? `radial-gradient(circle at 30% 35%,${c.spots} 0 5px,transparent 6px),radial-gradient(circle at 70% 65%,${c.spots} 0 4px,transparent 5px),${c.fur}` : c.patch ? `linear-gradient(90deg,${c.fur} 55%,${c.patch} 55%)` : c.fur}"></i>${esc(c.n)}</label>`).join('');
+let editing = null;
+function edDraft() {
+  return { name: $('deName').value.trim(), pronoun: document.querySelector('input[name=depron]:checked')?.value || 'she',
+    breeds: [$('deBreed1').value || 'mixed'].concat($('deMix').checked && $('deBreed2').value ? [$('deBreed2').value] : []),
+    colour: document.querySelector('input[name=decol]:checked')?.value || 'fawn', pers: document.querySelector('input[name=pers]:checked')?.value || 'sweet' };
+}
+function edPreview() { const d = edDraft(); const pal = palOf(d); $('dePrev').style.setProperty('--pst1', pal.stage[0]); $('dePrev').style.setProperty('--pst2', pal.stage[1]); $('dePrev').innerHTML = Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', ''); }
+function openEditor(dog) {
+  editing = dog ? dog.id : null;
+  const legacyName = store.get('name', '');
+  const d = dog || { name: S.dogs.length ? '' : legacyName, pronoun: 'she', breeds: [S.dogs.length || !legacyName ? '' : 'frenchie'], colour: S.dogs.length || !legacyName ? 'fawn' : 'cream', pers: store.get('pers', 'sweet') };
+  $('deTitle').textContent = dog ? `Edit ${dog.name || 'dog'}` : 'Add a dog';
+  $('deName').value = d.name || '';
+  const pr = $('depron-' + (d.pronoun || 'she')); if (pr) pr.checked = true;
+  $('deBreed1').innerHTML = breedOpts(d.breeds[0] || '');
+  $('deMix').checked = !!d.breeds[1]; $('deBreed2').hidden = !d.breeds[1]; $('deBreed2').innerHTML = breedOpts(d.breeds[1] || '');
+  const c = $('decol-' + (d.colour || 'fawn')); if (c) c.checked = true;
+  const p = $('pers-' + (d.pers || 'sweet')); if (p) p.checked = true;
+  edPreview();
+  openSheetById('dogEdit');
+}
+for (const id of ['deBreed1', 'deBreed2', 'deColour', 'dePron']) $(id).addEventListener('change', edPreview);
+$('deMix').addEventListener('change', e => { $('deBreed2').hidden = !e.target.checked; edPreview(); });
+$('deSave').addEventListener('click', async () => {
+  const d = edDraft();
+  if (!d.name) { $('deName').focus(); toast('Give your dog a name first.'); return; }
+  if (!$('deBreed1').value) { $('deBreed1').focus(); toast('Choose a breed, or "Mixed or not sure".'); return; }
+  let dog;
+  if (editing) { dog = S.dogs.find(x => x.id === editing); Object.assign(dog, d); }
+  else { dog = { id: uidGen(), created: Date.now(), ownerView: null, profile: null, ...d }; S.dogs.push(dog); }
+  const first = S.dogs.length === 1 && !editing;
+  closeSheets();
+  try { await Store.saveDog(dog); } catch { toast('Couldn\'t save the dog just now. Try again in a moment.'); }
+  if (first) await importLegacy(dog);
+  if (!editing || S.settings.activeDog !== dog.id) await switchDog(dog.id); else { applyTheme(); renderMe(); }
+});
+async function switchDog(id) {
+  S.settings.activeDog = id; saveSettings(); closeSheets();
+  lastResult = null; $('stage').classList.remove('photo'); $('whyBody').hidden = true; $('whyEmpty').hidden = false; $('care').hidden = true;
+  $('mLabel').textContent = 'Ready when you are'; $('mConf').textContent = ''; $('replay').hidden = true;
+  applyTheme();
+  S.readings = [];
+  try { S.readings = await Store.listReadings(id); } catch (e) { toast((e && e.message) || 'Couldn\'t load the diary.'); }
+  showLatest(); renderMe();
+}
+// Bring readings from the earlier version of the app into the first dog's diary.
+async function importLegacy(dog) {
+  const old = store.get('diary', []);
+  if (!old.length || S.settings.migrated) return;
+  for (const o of old.slice(0, 30)) {
+    const im = await Store.saveImage(safeImg(o.img).startsWith('data:') ? o.img : '');
+    const rec = { id: 'r' + o.t, t: o.t, kind: 'video', translation: o.say || '', state_label: o.label || '', state: '', confidence: o.conf || 0, emotions: [], img: im.img, asset: im.asset || '', legacy: true, feedback: null };
+    await Store.putReading(dog.id, rec).catch(() => {});
+  }
+  S.settings.migrated = true; saveSettings();
+}
+
+/* ---------- Saving a reading and celebrating ---------- */
+async function recordReading(r, extra, hero, opts) {
+  const d = activeDog();
+  if (!d) { toast('Add your dog to keep a diary and build a profile.'); return; }
+  const before = game(S.readings, d);
+  const prev = opts.recId ? S.readings.find(x => x.id === opts.recId) : null;
+  const t = prev ? prev.t : extra.t;
+  const rec = {
+    id: prev ? prev.id : 'r' + t, t, kind: extra.kind,
+    translation: r.translation, state: r.state, state_label: r.state_label, secondary: r.secondary, emotions: r.emotions, intensity: r.intensity,
+    valence: r.valence, arousal: r.arousal, confidence: r.confidence, feeling: r.headline, wants: r.wants, needs: r.needs, next: r.next, focus: r.focus,
+    context: r.context, situation: r.situation, mixed: r.mixed, clues: r.clues, body: r.body.map(b => ({ region: b.region, seen: b.seen, means: b.means, strength: b.strength })),
+    care_note: r.care_note, sound: r.sound, basis: r.basis, alternatives: r.alternatives, counts: extra.audio ? extra.audio.counts : null,
+    challenge: prev ? prev.challenge : (r.situation && r.situation === challengeFor(new Date(t), S.readings) ? r.situation : ''),
+    feedback: prev ? prev.feedback : null, reread: prev ? { from: prev.state_label, at: Date.now() } : null, ownerCheck: opts.owner && r.ownerCheck ? r.ownerCheck : (prev ? prev.ownerCheck || null : null),
+    img: prev ? prev.img : '', asset: prev ? (prev.asset || '') : ''
+  };
+  S.sessionImg[rec.id] = hero;
+  S.readings = [rec, ...S.readings.filter(x => x.id !== rec.id)].sort((a, b) => b.t - a.t);
+  currentRec = rec;
+  renderFeedbackCard();
+  renderMe();
+  if (!prev) celebrate(before, game(S.readings, d), r);
+  try {
+    if (!rec.img) { const im = await Store.saveImage(await shrink(hero, 640)); rec.img = im.img; rec.asset = im.asset || ''; }
+    await Store.putReading(d.id, rec);
+  } catch (e) { toast((e && e.code === 'quota_exceeded') ? 'Your saved space is full, so this reading wasn\'t kept.' : 'This reading couldn\'t be saved. It\'s still on screen.'); }
+  maybeUpdateProfile();
+}
+function celebrate(a, b, r) {
+  const bits = [`+${b.xp - a.xp} bond`];
+  for (const m of b.moods) if (!a.moods.has(m)) bits.push(`new mood: ${MOODS_C[m]}`);
+  for (const x of b.sits) if (!a.sits.has(x)) bits.push(`new situation: ${SITS[x]}`);
+  if (b.challengeDoneToday && !a.challengeDoneToday) bits.push('today\'s challenge done');
+  if (b.level.i > a.level.i) { setTimeout(() => toast(`Level up! You and ${dogName() || 'your dog'} are now ${b.level.name}.`), 4200); }
+  setTimeout(() => toast(cap(bits.join(' · '))), 1200);
+}
+
+/* ---------- Feedback: "Was I right?" ---------- */
+let currentRec = null;
+function feedbackForm(box, rec, { reread } = {}) {
+  const d = activeDog() || {}; const P = pron(d); const fb = rec.feedback || {};
+  const felt = new Set(fb.felt || []);
+  box.innerHTML = `<h3>Did I get ${esc(d.name || P.obj)} right?</h3>
+<div class="rate">${RATES.map(([k, l]) => `<button type="button" data-r="${k}" class="${fb.rating === k ? 'on' : ''}" aria-pressed="${fb.rating === k}">${l}</button>`).join('')}</div>
+<div class="fbmore" ${fb.rating ? '' : 'hidden'}>
+<label class="field"><span class="small muted" style="font-weight:700">What was really going on? Optional</span><textarea maxlength="500" placeholder="e.g. The postman had just been. ${esc(P.Subj)} always squints in the sun."></textarea></label>
+<div class="small muted" style="font-weight:700;margin-top:10px">How was ${P.subj} actually feeling? Optional</div>
+<div class="fbemos">${EMO_WORDS.map(e => `<button type="button" data-e="${e}" aria-pressed="${felt.has(e)}">${cap(e)}</button>`).join('')}</div>
+<div class="fbrow"><button type="button" class="btn dark" data-act="save">Save</button>${reread ? '<button type="button" class="btn" data-act="reread">Re-read with my view</button>' : ''}</div>
+<p class="small muted" style="margin:8px 0 0">Your view is weighed against the clip and the research, not taken as fact.</p>
+</div>${rec.ownerCheck && rec.ownerCheck.verdict ? `<div class="care" style="margin-top:12px;color:var(--ink);background:var(--soft)"><b>Your view: ${esc(rec.ownerCheck.verdict)}.</b> ${esc(rec.ownerCheck.why || '')}</div>` : ''}<p class="small muted fbdone" style="margin:10px 0 0" ${fb.rating ? '' : 'hidden'}>${fb.rating ? `You said: ${RATE_TXT[fb.rating]}. You can change it.` : ''}</p>`;
+  box.querySelector('textarea').value = fb.note || '';
+  let rating = fb.rating || '';
+  box.onclick = async e => {
+    const rb = e.target.closest('[data-r]'), eb = e.target.closest('[data-e]'), ab = e.target.closest('[data-act]');
+    if (rb) { rating = rb.dataset.r; for (const b of box.querySelectorAll('[data-r]')) { b.classList.toggle('on', b === rb); b.setAttribute('aria-pressed', String(b === rb)); } box.querySelector('.fbmore').hidden = false; }
+    if (eb) { const on = eb.getAttribute('aria-pressed') !== 'true'; eb.setAttribute('aria-pressed', String(on)); on ? felt.add(eb.dataset.e) : felt.delete(eb.dataset.e); }
+    if (ab && rating) {
+      const fbNew = { rating, note: box.querySelector('textarea').value.trim().slice(0, 500), felt: [...felt], at: Date.now() };
+      const res = await saveFeedback(rec, fbNew);
+      const done = box.querySelector('.fbdone'); done.hidden = false; done.textContent = res;
+      if (ab.dataset.act === 'reread' && reread) reread(fbNew);
+    }
+  };
+}
+async function saveFeedback(rec, fb) {
+  const d = activeDog(); if (!d) return '';
+  const a = game(S.readings, d);
+  rec.feedback = fb;
+  const b = game(S.readings, d);
+  renderMe();
+  try { await Store.putReading(d.id, rec); } catch { return 'Couldn\'t save that just now. Try again in a moment.'; }
+  maybeUpdateProfile();
+  const gain = b.xp - a.xp;
+  return `Thanks${gain > 0 ? ` (+${gain} bond)` : ''}. I'll test your view against what I see in ${pron(d).pos} clips and the research, and it will shape future readings and ${pron(d).pos} profile.`;
+}
+function renderFeedbackCard() {
+  const box = $('fbCard');
+  if (!currentRec || !activeDog()) { box.hidden = true; return; }
+  box.hidden = false;
+  const canReread = !!(lastMedia && S.sessionImg[currentRec.id]);
+  feedbackForm(box, currentRec, { reread: canReread ? fb => {
+    const lm = lastMedia;
+    fullReading(async () => lm.media, async () => lm.audio, lm.kind, { owner: fb, recId: currentRec.id });
+  } : null });
+}
+function openFeedbackSheet(rec) { feedbackForm($('fbSheetBody'), rec, {}); openSheetById('fbSheet'); }
+
+/* ---------- What the app already knows, for the prompt ---------- */
+function knownBlock(d) {
+  if (!d) return '';
+  const P = pron(d); const out = [];
+  const p = d.profile;
+  if (p) {
+    out.push(`- Personality profile (from ${p.basedOn || '?'} earlier readings): "${p.archetype || ''}". Usual mood: ${p.usual_mood || 'unknown'}.`);
+    if (p.tells && p.tells.length) out.push(`- ${cap(P.pos)} known tells: ${p.tells.map(t => `${t.signal} = ${t.meaning}${t.source === 'owner' ? ' (owner-confirmed)' : ''}`).join('; ')}.`);
+    if (p.loves && p.loves.length) out.push(`- Loves: ${p.loves.join(', ')}.`);
+    if (p.unsettled_by && p.unsettled_by.length) out.push(`- Unsettled by: ${p.unsettled_by.join(', ')}.`);
+    if (p.calibration && p.calibration.length) out.push(`- How to read ${P.obj} differently from a typical dog: ${p.calibration.join('; ')}.`);
+  }
+  if (d.ownerView) out.push(`- Owner's view of ${P.pos} personality (0-100, 50 = typical dog): ${TRAITS.map(t => `${t.n.toLowerCase()} ${d.ownerView[t.k] ?? 50}`).join(', ')}.`);
+  const rated = S.readings.filter(r => r.feedback && r.feedback.rating);
+  if (rated.length) {
+    const spot = rated.slice(0, 10).filter(r => r.feedback.rating === 'spot').length;
+    out.push(`- The owner fully agreed with ${spot} of the last ${Math.min(10, rated.length)} rated readings.`);
+    const lessons = rated.filter(r => r.feedback.rating !== 'spot' || r.feedback.note || (r.feedback.felt || []).length).slice(0, 8);
+    if (lessons.length) out.push('- The owner\'s views on earlier readings, newest first. Treat these as HYPOTHESES, not facts: factual context about what happened is usually reliable, but their interpretations of feelings must be weighed against the evidence. A view repeated across several readings is stronger than a one-off:\n' + lessons.map(r => `  * ${new Date(r.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${r.situation ? `, ${SITS[r.situation] || r.situation}` : ''}: app read "${r.state_label}"; owner said ${RATE_TXT[r.feedback.rating]}${r.feedback.note ? ` - "${r.feedback.note}"` : ''}${(r.feedback.felt || []).length ? `; ${P.subj} actually felt ${r.feedback.felt.join(', ')}` : ''}`).join('\n'));
+  }
+  if (!out.length) return '';
+  return `\nWHAT WE ALREADY KNOW ABOUT ${(d.name || 'THIS DOG').toUpperCase()}
+Use this as ${P.pos} individual baseline, but the current clip's evidence and the research still decide: if the clip contradicts the profile or the owner's earlier views, trust the clip and say so in "mixed_signals".
+${out.join('\n')}
+`;
+}
+
+/* ---------- Personality profile ---------- */
+const TRAITS = [
+  { k: 'energy', n: 'Energy', d: 'activity and excitability (MCPQ-R Extraversion; DPQ Activity/excitability)' },
+  { k: 'people', n: 'People-loving', d: 'friendliness and closeness to people (MCPQ-R Amicability; human sociability)' },
+  { k: 'sensitivity', n: 'Sensitivity', d: 'how easily worried or startled (MCPQ-R Neuroticism; DPQ Fearfulness; insecurity). Higher = more easily worried' },
+  { k: 'curiosity', n: 'Curiosity', d: 'interest in exploring and checking things out (exploration-boldness)' },
+  { k: 'playfulness', n: 'Playfulness', d: 'how readily play starts and how much (playfulness)' },
+  { k: 'persistence', n: 'Persistence', d: 'sticking at a goal such as begging, a toy or getting attention (MCPQ-R Motivation; perseverance)' }
+];
+let profBusy = false;
+function maybeUpdateProfile(force) {
+  const d = activeDog(); if (!d || profBusy) return;
+  const n = S.readings.length, fbn = S.readings.filter(r => r.feedback).length, p = d.profile;
+  if (!force) {
+    if (n < 3) return;
+    if (p && n - (p.basedOn || 0) < 3 && fbn - (p.feedbackCount || 0) < 3) return;
+  }
+  updateProfile(d).catch(() => {});
+}
+async function updateProfile(d) {
+  if (profBusy) return; profBusy = true;
+  $('profRefresh').disabled = true; $('profAge').textContent = 'Updating the profile…';
+  try {
+    const P = pron(d);
+    const rows = S.readings.slice(0, 60).map(r => ({
+      date: new Date(r.t).toISOString().slice(0, 10), situation: r.situation || '', context: r.context || '', read_as: r.state_label, emotions: (r.emotions || []).map(e => `${e.name} ${e.share}%`).join(', '),
+      wants: r.wants || '', clues: (r.clues || []).slice(0, 2).map(c => c.clue), owner: r.feedback ? { rating: RATE_TXT[r.feedback.rating], note: r.feedback.note || '', felt: r.feedback.felt || [] } : null
+    }));
+    const prompt = `You are building a personality profile of ${d.name}, a dog (${breedLine(d)}, ${(Breeds.colourById[d.colour] || {}).n || ''}), from an app's diary of readings and the owner's feedback. Refer to the dog as ${P.subj}/${P.obj}/${P.pos}.
+
+PERSONALITY SCIENCE: researchers have not agreed one structure. Validated owner questionnaires include the MCPQ-R (Extraversion, Motivation, Training Focus, Amicability, Neuroticism), the Dog Personality Questionnaire (Fearfulness, Aggression towards people, Aggression towards animals, Activity/excitability, Responsiveness to training) and a large Finnish study (Insecurity, Training focus, Energy, Aggressiveness, Human sociability, Dog sociability, Perseverance). Those rate months of everyday behaviour; you only have short clips, so score ONLY these six clip-observable traits, 0-100, where 50 = a typical companion dog:
+${TRAITS.map(t => `- ${t.k}: ${t.d}`).join('\n')}
+Account for breed: judge ${P.obj} against what is typical for ${P.pos} breed (e.g. lying around a lot is normal for giant breeds; herding stares are normal for herding breeds).
+EVIDENCE RULES: owner feedback is valuable but it is NOT ground truth. Owners are reliable on factual context (what happened, routines, history) and on patterns they see repeatedly; their interpretations of feelings are hypotheses. Test each owner view against the reading's observed clues, breed norms and the research: where it fits, give it weight (a reading rated "not really right" with a well-supported note should be reinterpreted; "partly right" is half-weight); where a single owner view conflicts with consistent clip evidence, don't adopt it, and note the disagreement in that trait's evidence or in calibration. Mark a tell as source "owner" only if the owner reported it and the clips don't contradict it. With fewer than 10 readings every confidence is "low"; 10-24 at most "medium"; 25+ can be "high" if consistent. Never overclaim; say what you don't yet know.
+
+${d.ownerView ? `OWNER'S OWN RATINGS (0-100): ${TRAITS.map(t => `${t.k} ${d.ownerView[t.k] ?? 50}`).join(', ')}. Report the clip-based score independently; where it differs, note it in that trait's evidence.\n` : ''}
+DIARY (${rows.length} readings, newest first):
+${rows.map(r => JSON.stringify(r)).join('\n')}
+
+Reply with ONLY a JSON object:
+{"archetype":"2-4 word affectionate title, e.g. 'The Watchful Sweetheart'",
+ "portrait":"4-5 warm, specific sentences about who ${P.subj} is, grounded in the diary and owner notes, mentioning breed-typical versus individual traits",
+ "usual_mood":"short phrase",
+ "traits":[{"key":"energy","score":60,"confidence":"low|medium|high","evidence":"one short line citing situations or owner notes"}],
+ "tells":[{"signal":"something ${P.subj} does","meaning":"what it means for ${P.obj}","source":"owner|observed"}],
+ "loves":["up to 5 short items"],
+ "unsettled_by":["up to 4 short items, or none"],
+ "calibration":["up to 4 lessons on how to read ${P.obj} differently from a typical dog, mostly from owner corrections"],
+ "next_to_learn":"which kind of clip would teach the most next, and why, in one sentence"}
+Include all six traits in that order.`;
+    const { text } = await ask(prompt, [], { tier: 'sonnet', maxTokens: 1800 });
+    const p = parseJson(text);
+    d.profile = { ...p, generatedAt: Date.now(), basedOn: S.readings.length, feedbackCount: S.readings.filter(r => r.feedback).length };
+    await Store.saveDog(d);
+    renderMe();
+    toast(`${d.name}'s profile has been updated.`);
+  } catch (e) {
+    $('profAge').textContent = (e && e.message) ? `Couldn't update the profile: ${e.message}` : 'Couldn\'t update the profile just now.';
+  } finally { profBusy = false; $('profRefresh').disabled = false; }
+}
+$('profRefresh').addEventListener('click', () => { if (S.readings.length < 1) { toast('Record a clip first.'); return; } maybeUpdateProfile(true); });
+
+/* ---------- Game: bond levels, streaks, collections, challenges ---------- */
+const MOODS_C = { playful: 'Playful', excited: 'Excited', 'happy-relaxed': 'Happy', affectionate: 'Affectionate', calm: 'Calm', sleepy: 'Sleepy', 'curious-alert': 'Curious', vigilant: 'On watch', 'attention-seeking': 'Look at me', begging: 'Puppy eyes' };
+const SITS = { 'home-rest': 'Chilling at home', play: 'Playtime', food: 'Food and treats', walk: 'Walks', car: 'Car rides', visitors: 'Visitors', 'other-dogs': 'Other dogs', alone: 'Reunions', 'vet-grooming': 'Vet and grooming', bedtime: 'Bedtime', cuddles: 'Cuddles', training: 'Tricks and training' };
+const CHALLENGES = ['play', 'food', 'walk', 'cuddles', 'training', 'bedtime', 'home-rest', 'car', 'other-dogs', 'visitors'];
+const LEVELS = [[0, 'new friends'], [40, 'sniffing around'], [120, 'acquaintances'], [260, 'pals'], [480, 'good friends'], [800, 'close friends'], [1250, 'best friends'], [1850, 'soulmates']];
+const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function challengeFor(date, readings) {
+  const seen = new Set(readings.filter(r => r.t < new Date(date).setHours(0, 0, 0, 0)).map(r => r.situation));
+  const pool = CHALLENGES.filter(c => !seen.has(c));
+  const list = pool.length ? pool : CHALLENGES;
+  const k = dayKey(date); let h = 0; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return list[h % list.length];
+}
+function game(readings, dog) {
+  const asc = readings.slice().sort((a, b) => a.t - b.t);
+  const moods = new Set(), sits = new Set(); let xp = 0;
+  for (const r of asc) {
+    xp += 10;
+    if (r.feedback && r.feedback.rating) xp += 5;
+    if (r.feedback && (r.feedback.note || '').length >= 10) xp += 5;
+    if (MOODS_C[r.state] && !moods.has(r.state)) { moods.add(r.state); xp += 15; }
+    if (SITS[r.situation] && !sits.has(r.situation)) { sits.add(r.situation); xp += 15; }
+    if (r.challenge) xp += 10;
+  }
+  if (dog && dog.ownerView) xp += 20;
+  let li = 0; for (let i = 0; i < LEVELS.length; i++) if (xp >= LEVELS[i][0]) li = i;
+  const level = { i: li, name: LEVELS[li][1], next: LEVELS[li + 1] ? LEVELS[li + 1][0] : null, base: LEVELS[li][0] };
+  const days = new Set(readings.map(r => dayKey(r.t)));
+  let streak = 0; const cur = new Date(); if (!days.has(dayKey(cur))) cur.setDate(cur.getDate() - 1);
+  while (days.has(dayKey(cur))) { streak++; cur.setDate(cur.getDate() - 1); }
+  const rated = asc.filter(r => r.feedback && r.feedback.rating);
+  const last10 = rated.slice(-10);
+  const agree = last10.length ? last10.reduce((s, r) => s + RATE_SCORE[r.feedback.rating], 0) / last10.length : null;
+  const series = rated.map((_, i) => { const w = rated.slice(Math.max(0, i - 4), i + 1); return w.reduce((s, r) => s + RATE_SCORE[r.feedback.rating], 0) / w.length; });
+  const today = new Date(); const ch = challengeFor(today, readings);
+  const challengeDoneToday = readings.some(r => dayKey(r.t) === dayKey(today) && r.situation === ch);
+  return { xp, level, moods, sits, streak, agree, series, ratedN: rated.length, challenge: ch, challengeDoneToday };
+}
+
+/* ---------- Profile screen ---------- */
+let momShown = 12;
+function renderMe() {
+  const d = activeDog();
+  if (!d) {
+    $('meName').textContent = 'Add your dog'; $('meArch').textContent = ''; $('meBreed').textContent = '';
+    $('meAv').innerHTML = ''; $('portrait').innerHTML = '<div class="locked">Add your dog to start building a profile.</div>';
+    return;
+  }
+  const P = pron(d); const g = game(S.readings, d); const pal = palOf(d);
+  const latestImg = S.readings.map(r => S.sessionImg[r.id] || safeImg(r.img)).find(Boolean);
+  $('meAv').innerHTML = latestImg ? `<img class="av" src="${esc(latestImg)}" alt="">` : `<svg class="av" viewBox="40 10 180 220" aria-hidden="true" style="background:${pal.stage[0]}">${Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', '')}</svg>`;
+  $('meName').textContent = d.name;
+  $('meArch').textContent = d.profile && d.profile.archetype ? d.profile.archetype : (S.readings.length < 3 ? 'Getting to know each other' : '');
+  $('meBreed').textContent = `${breedLine(d)} · ${(Breeds.colourById[d.colour] || {}).n || ''}`;
+  $('lvlName').textContent = `Level ${g.level.i + 1}: ${cap(g.level.name)}`;
+  $('lvlXp').textContent = g.level.next ? `${g.xp} / ${g.level.next} bond` : `${g.xp} bond`;
+  $('xpBar').style.width = (g.level.next ? Math.round((g.xp - g.level.base) / (g.level.next - g.level.base) * 100) : 100) + '%';
+  $('stClips').textContent = S.readings.length;
+  $('stStreak').textContent = g.streak;
+  $('stAgree').textContent = g.agree == null ? '–' : Math.round(g.agree * 100) + '%';
+  // challenge
+  const ch = $('chal'); ch.classList.toggle('done', g.challengeDoneToday);
+  ch.innerHTML = `<div class="ring">${g.challengeDoneToday ? '✓' : '+10'}</div><div><b>Today's challenge</b><div>${g.challengeDoneToday ? `Done: you caught ${esc(d.name)} in "${esc(SITS[g.challenge])}". See you tomorrow.` : `Film ${esc(d.name)} during <b>${esc(SITS[g.challenge].toLowerCase())}</b> for bonus bond points.`}</div></div>`;
+  // portrait
+  const p = d.profile;
+  if (p && p.portrait) {
+    $('portrait').innerHTML = `<p style="margin:0;font-size:16.5px;line-height:1.55">${esc(p.portrait)}</p>${p.usual_mood ? `<p class="small" style="margin:10px 0 0"><b>Usual mood:</b> ${esc(p.usual_mood)}</p>` : ''}${p.next_to_learn ? `<p class="small muted" style="margin:6px 0 0"><b>To learn more:</b> ${esc(p.next_to_learn)}</p>` : ''}`;
+    $('profAge').textContent = `Based on ${p.basedOn} reading${p.basedOn === 1 ? '' : 's'} and ${p.feedbackCount} of your ratings · updated ${new Date(p.generatedAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}. It updates itself as you add more.`;
+  } else {
+    const n = S.readings.length;
+    $('portrait').innerHTML = `<div class="locked">${n < 3 ? `Record ${3 - n} more clip${3 - n === 1 ? '' : 's'} to unlock ${esc(d.name)}'s personality.` : 'Tap Update to build the profile.'}<div class="dots">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div></div>`;
+    $('profAge').textContent = '';
+  }
+  // traits
+  const tr = p && Array.isArray(p.traits) ? Object.fromEntries(p.traits.map(t => [t.key, t])) : {};
+  $('traits').innerHTML = TRAITS.map(t => { const x = tr[t.k]; const sc = x ? Math.max(0, Math.min(100, +x.score || 0)) : null; const ov = d.ownerView ? d.ownerView[t.k] : null;
+    return `<div class="trait"><span>${t.n}</span><div class="tbar">${sc != null ? `<b style="width:${sc}%"></b>` : ''}${ov != null ? `<i style="left:${ov}%" title="Your view"></i>` : ''}</div><em>${x ? esc(x.confidence || '') : 'locked'}</em>${x && x.evidence ? `<div class="tev">${esc(x.evidence)}</div>` : ''}</div>`; }).join('');
+  // tells, loves, unsettled
+  $('tells').innerHTML = (p && p.tells && p.tells.length) ? p.tells.map(t => `<li><b>${esc(t.signal)}</b>${t.source === 'owner' ? ' <span class="tag2 spot">you told me</span>' : ''}<p>${esc(t.meaning)}</p></li>`).join('') : `<li class="muted">${cap(P.pos)} individual tells appear as you rate readings and add notes.</li>`;
+  $('loves').innerHTML = (p && p.loves && p.loves.length) ? p.loves.map(x => `<span class="pill">${esc(x)}</span>`).join('') : '<span class="small muted">Not known yet</span>';
+  $('unsettled').innerHTML = (p && p.unsettled_by && p.unsettled_by.length) ? p.unsettled_by.map(x => `<span class="pill">${esc(x)}</span>`).join('') : '<span class="small muted">Nothing noted yet</span>';
+  // collections
+  const counts = {}; for (const r of S.readings) { counts['m:' + r.state] = (counts['m:' + r.state] || 0) + 1; counts['s:' + r.situation] = (counts['s:' + r.situation] || 0) + 1; }
+  $('moodGrid').innerHTML = Object.entries(MOODS_C).map(([k, l]) => g.moods.has(k) ? `<div class="tile got">${l}<small>× ${counts['m:' + k]}</small></div>` : `<div class="tile lock">?<small>Not seen yet</small></div>`).join('');
+  $('moodCount').textContent = `${g.moods.size} / ${Object.keys(MOODS_C).length}`;
+  $('sitGrid').innerHTML = Object.entries(SITS).map(([k, l]) => `<div class="tile ${g.sits.has(k) ? 'got' : 'lock'}${k === g.challenge && !g.challengeDoneToday ? ' today' : ''}">${l}<small>${g.sits.has(k) ? `× ${counts['s:' + k]}` : k === g.challenge ? 'Today\'s challenge' : 'Not yet'}</small></div>`).join('');
+  $('sitCount').textContent = `${g.sits.size} / ${Object.keys(SITS).length}`;
+  // accuracy
+  $('accPct').textContent = g.agree == null ? '–' : `${Math.round(g.agree * 100)}% agreement`;
+  $('accTxt').textContent = g.ratedN < 3 ? `Rate ${3 - g.ratedN} more reading${3 - g.ratedN === 1 ? '' : 's'} with "Was I right?" to track how well I'm learning ${P.obj}.` : `Your rating of my last ${Math.min(10, g.ratedN)} readings (spot on = 100%, partly = 50%). This measures agreement with you, not proof of what ${P.subj} felt, but it's the best guide we have.`;
+  drawSpark(g.series);
+  $('calib').innerHTML = (p && p.calibration && p.calibration.length) ? p.calibration.map(c => `<li>${esc(c)}</li>`).join('') : '';
+  // owner view
+  const ov = d.ownerView || {};
+  $('ownerView').innerHTML = TRAITS.map(t => `<label for="ov-${t.k}">${t.n}<input type="range" min="0" max="100" step="5" id="ov-${t.k}" value="${ov[t.k] ?? 50}"><output id="ovo-${t.k}">${ov[t.k] ?? 50}</output></label>`).join('');
+  $('ovSave').textContent = d.ownerView ? 'Update my view' : 'Save my view (+20 bond)';
+  renderMoments();
+}
+$('ownerView').addEventListener('input', e => { const o = $('ovo-' + e.target.id.slice(3)); if (o) o.textContent = e.target.value; });
+$('ovSave').addEventListener('click', async () => {
+  const d = activeDog(); if (!d) return;
+  const first = !d.ownerView;
+  d.ownerView = Object.fromEntries(TRAITS.map(t => [t.k, +$('ov-' + t.k).value]));
+  renderMe();
+  try { await Store.saveDog(d); toast(first ? `+20 bond · Saved. I'll compare your view with what the clips show.` : 'Your view is updated.'); } catch { toast('Couldn\'t save that just now.'); }
+});
+function drawSpark(series) {
+  const svg = $('spark'); const w = svg.clientWidth || 300, h = 60;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  if (series.length < 2) { svg.innerHTML = ''; return; }
+  const pts = series.map((v, i) => `${(i / (series.length - 1) * (w - 8) + 4).toFixed(1)},${(h - 6 - v * (h - 12)).toFixed(1)}`).join(' ');
+  svg.innerHTML = `<line x1="0" x2="${w}" y1="${h - 6 - 0.5 * (h - 12)}" y2="${h - 6 - 0.5 * (h - 12)}" stroke="var(--line)" stroke-dasharray="3 4"/><polyline points="${pts}" fill="none" stroke="var(--pink)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+}
+function renderMoments() {
+  const list = S.readings;
+  $('momCount').textContent = list.length;
+  $('moments').innerHTML = list.slice(0, momShown).map(r => { const img = S.sessionImg[r.id] || safeImg(r.img); const fb = r.feedback;
+    return `<div class="mom">${img ? `<img src="${esc(img)}" alt="">` : '<img alt="">'}<div><span class="small muted">${esc(new Date(r.t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}${r.situation && SITS[r.situation] ? ` · ${esc(SITS[r.situation])}` : ''}</span><p>“${esc(r.translation)}”</p><div class="row"><span class="tag2">${esc(r.state_label || '')}</span>${fb ? `<span class="tag2 ${fb.rating}">You: ${esc(RATE_TXT[fb.rating])}</span>` : ''}<button type="button" class="pill" data-fb="${esc(r.id)}" style="min-height:32px">${fb ? 'Edit rating' : 'Was I right?'}</button></div></div></div>`; }).join('') || `<div class="locked">Every reading lands here. Film ${esc((activeDog() || {}).name || 'your dog')} to start.</div>`;
+  $('momMore').hidden = list.length <= momShown;
+}
+$('moments').addEventListener('click', e => { const b = e.target.closest('[data-fb]'); if (!b) return; const r = S.readings.find(x => x.id === b.dataset.fb); if (r) openFeedbackSheet(r); });
+$('momMore').addEventListener('click', () => { momShown += 12; renderMoments(); });
+
+/* ---------- Tabs ---------- */
+function showTab(me) {
+  $('viewNow').hidden = me; $('viewMe').hidden = !me;
+  $('tabNow').setAttribute('aria-selected', String(!me)); $('tabMe').setAttribute('aria-selected', String(me));
+  if (me) { renderMe(); if (location.hash !== '#profile') history.replaceState(null, '', '#profile'); }
+  else if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  window.scrollTo({ top: 0 });
+}
+$('tabNow').addEventListener('click', () => showTab(false));
+$('tabMe').addEventListener('click', () => { if (!activeDog()) return openEditor(null); showTab(true); });
+addEventListener('hashchange', () => showTab(location.hash === '#profile'));
+
+/* ---------- Show the latest reading on the stage ---------- */
+function showLatest() {
+  const r = S.readings[0];
+  if (!r || !r.translation) return;
+  const view = { state: r.state || 'calm', state_label: r.state_label || '', confidence: r.confidence || 0, translation: r.translation, care_note: r.care_note || '', headline: r.feeling || '', emotions: r.emotions || [], intensity: r.intensity || '', wants: r.wants || '', needs: r.needs || '', next: r.next || '', focus: r.focus || '', context: r.context || '', mixed: r.mixed || '', clues: r.clues || [], body: r.body || [], sound: r.sound || null, alternatives: r.alternatives || [], basis: (r.basis || []).filter(b => REFS[b]), secondary: r.secondary || '' };
+  lastResult = view;
+  renderStage(view, S.sessionImg[r.id] || safeImg(r.img) || null);
+  if (!r.legacy) { renderWhy(view, { name: dogName(), kind: r.kind, audio: r.counts ? { counts: r.counts } : null, thumbs: [], t: r.t }); drawSpec(null); $('specDur').textContent = 'sound print is only kept for the latest clip'; }
+  currentRec = r; renderFeedbackCard();
+}
+
+/* ---------- Access gate (Safari / GitHub version only) ---------- */
+// A deterrent, not real security: the code is public. Codes are checked against SHA-256 hashes.
+const ACCESS_HASHES = ['b3158b215a58ac965e44a30c2a294a428e7fd4a3ca6ead799dc693190fe78ca0'];
+const OWNER_MAIL = ['canningla', 'gmail.com'].join('@');
+async function sha256(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+async function gate() {
+  if (inClaude || !window.crypto || !crypto.subtle) return true;
+  const saved = store.get('access', '');
+  if (saved && ACCESS_HASHES.includes(saved)) return true;
+  $('gate').hidden = false; document.body.style.overflow = 'hidden';
+  $('gateAddr').textContent = OWNER_MAIL;
+  const mail = () => { $('gateMail').href = `mailto:${OWNER_MAIL}?subject=${encodeURIComponent('Pawlez-vous access request')}&body=${encodeURIComponent(`Hi, I'd like access to Pawlez-vous.\n\nName: ${$('gateName').value.trim()}\n${$('gateWhy').value.trim()}`)}`; };
+  mail(); $('gateName').addEventListener('input', mail); $('gateWhy').addEventListener('input', mail);
+  let fails = 0, lockUntil = 0;
+  return new Promise(res => {
+    const go = async () => {
+      if (Date.now() < lockUntil) { $('gateMsg').textContent = 'Too many tries. Wait a moment.'; return; }
+      const h = await sha256($('gateCode').value.trim().toLowerCase());
+      if (ACCESS_HASHES.includes(h)) { store.set('access', h); $('gate').hidden = true; document.body.style.overflow = ''; res(true); }
+      else { fails++; $('gateMsg').textContent = 'That code isn\'t right.'; if (fails >= 5) { lockUntil = Date.now() + 30000; fails = 0; } }
+    };
+    $('gateGo').addEventListener('click', go);
+    $('gateCode').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  });
+}
+
+/* ---------- Start ---------- */
+async function startApp() {
+  applyTheme();
+  await gate();
+  try {
+    const { settings, dogs } = await Store.loadAll();
+    if (settings) {
+      Object.assign(S.settings, settings);
+      if (typeof settings.speakOn === 'boolean') { $('speakOn').checked = settings.speakOn; store.set('speakOn', settings.speakOn); syncVoice(); }
+      if (settings.voice) { store.set('voice', settings.voice); renderVoices(); }
+    }
+    S.settingsLoaded = true;
+    S.dogs = dogs || [];
+  } catch (e) { S.loadFailed = true; toast((e && e.message) || 'Couldn\'t load your saved data.'); }
+  applyTheme();
+  if (!S.dogs.length) { if (!S.loadFailed) openEditor(null); renderMe(); return; }
+  const d = activeDog(); S.settings.activeDog = d.id;
+  try { S.readings = await Store.listReadings(d.id); } catch (e) { toast((e && e.message) || 'Couldn\'t load the diary.'); }
+  showLatest(); renderMe();
+  if (location.hash === '#profile') showTab(true);
+}
+
+/* ---------- Live mode (Safari only: the Claude app doesn't allow the live camera) ---------- */
+const WIN = 5, IDLE_SEND = 20000, AUTO_PAUSE = 5 * 60000;
+const L = { on: false, paused: false, stream: null, ac: null, proc: null, buf: null, pos: 0, filled: 0, sr: 48000, frames: [], prevSmall: null, motion: [], timers: [], inflight: null, lastSend: 0, backoffUntil: 0, lastSay: '', lastState: '', speaking: false, cost: 0, touch: 0 };
+const liveOK = !inClaude && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+$('liveBtn').hidden = !liveOK;
+if (liveOK) { $('filmBtn').classList.add('alt'); $('filmBtn').setAttribute('aria-label', 'Record a clip'); $('filmTxt').hidden = true; }
+const setStatus = (t, thinking) => { $('lStatusTxt').textContent = t; $('lStatus').classList.toggle('think', !!thinking); };
+function liveMsg(text, btn) { $('lMsgTxt').textContent = text; $('lMsgBtn').hidden = !btn; $('lMsg').classList.toggle('on', !!text); }
+$('live').addEventListener('pointerdown', () => { L.touch = Date.now(); });
+$('lMsgBtn').addEventListener('click', () => { L.paused = false; L.touch = Date.now(); liveMsg(''); setStatus('Watching'); });
+function windowAudio() { const n = L.filled, out = new Float32Array(n), len = L.buf.length, start = (L.pos - n + len) % len; for (let i = 0; i < n; i++) out[i] = L.buf[(start + i) % len]; return out; }
+function clearAudio() { L.filled = 0; L.pos = 0; }
+function grabFrame() {
+  const v = $('liveVid');
+  if (!L.on || v.readyState < 2 || !v.videoWidth) return;
+  const c = frameCanvas(v, v.videoWidth, v.videoHeight, 720);
+  const s = document.createElement('canvas'); s.width = 32; s.height = 18;
+  const g = s.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 32, 18);
+  const d = g.getImageData(0, 0, 32, 18).data, grey = new Float32Array(576);
+  for (let i = 0; i < 576; i++) grey[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 765;
+  if (L.prevSmall) { let m = 0; for (let i = 0; i < 576; i++) m += Math.abs(grey[i] - L.prevSmall[i]); L.motion.push({ t: Date.now(), m: m / 576 }); }
+  L.prevSmall = grey;
+  L.frames.push({ c, t: Date.now() }); if (L.frames.length > 8) L.frames.shift();
+  L.motion = L.motion.filter(x => Date.now() - x.t < WIN * 1000);
+}
+async function framesForSend(n) {
+  const f = L.frames, picks = [];
+  for (let i = 0; i < n; i++) { const idx = Math.round((f.length - 1) * (n === 1 ? 1 : i / (n - 1))); if (!picks.includes(f[idx])) picks.push(f[idx]); }
+  const t0 = picks[0] ? picks[0].t : Date.now(), out = [];
+  for (const p of picks) out.push({ t: +((p.t - t0) / 1000).toFixed(1), blob: await canvasBlob(p.c, 'image/jpeg', 0.8), thumb: p.c.toDataURL('image/jpeg', 0.7) });
+  return out;
+}
+const liveAddendum = () => `
+
+LIVE MODE: frames come from a live camera, oldest first, covering roughly the last ${WIN} seconds; this reply is one update in a running commentary. ${L.lastSay ? `Your previous line was: "${L.lastSay}" (reading: ${L.lastState}).` : 'This is the first update.'} Still do the full head-to-tail scan internally, but to keep the reply fast: translation at most 20 words, phrased freshly as the next thing she'd say (never repeat earlier wording); body_map only the 4 most informative regions; 2-3 emotions; 1 alternative. The translation must still voice her feelings and wants, not narrate. Change the reading only if the evidence changed.`;
+async function tick() {
+  if (!L.on || L.paused || L.inflight || L.speaking) return;
+  const now = Date.now();
+  if (now - L.touch > AUTO_PAUSE) { L.paused = true; setStatus('Paused'); liveMsg('Paused to save your credit. Still watching?', true); return; }
+  const gap = liveModel() === 'sonnet' ? 7000 : 5000;
+  if (now - L.lastSend < gap || now < L.backoffUntil || L.frames.length < 3) return;
+  let a = null; try { if (L.filled > L.sr) a = DSP.analyse([windowAudio()], L.sr, { maxSeconds: WIN }); } catch {}
+  const moved = L.motion.reduce((m, x) => Math.max(m, x.m), 0) > 0.03;
+  const heard = !!(a && !a.quiet && a.events.some(e => e.rel >= 14));
+  if (!moved && !heard && now - L.lastSend < IDLE_SEND && L.lastSay) { setStatus('Watching · all quiet'); return; }
+  await sendLive(a);
+}
+async function sendLive(a) {
+  L.lastSend = Date.now(); L.inflight = new AbortController();
+  const killer = setTimeout(() => L.inflight && L.inflight.abort(), 25000);
+  setStatus('Thinking…', true);
+  try {
+    const frames = await framesForSend(3);
+    const sc = document.createElement('canvas'); sc.width = 720; sc.height = 256;
+    let specBlob = null; if (a && !a.quiet) { drawSpec(a, sc); specBlob = await canvasBlob(sc, 'image/png'); }
+    const meta = { name: dogName(), pers: persVal(), kind: 'live', duration: WIN, frameTimes: frames.map(f => f.t), hasSpec: !!specBlob, audio: DSP.summary(a) };
+    const images = frames.map(f => f.blob); if (specBlob) images.push(specBlob);
+    const { text, usd } = await ask(buildPrompt(meta) + liveAddendum(), images, { tier: liveModel(), maxTokens: 1200, signal: L.inflight.signal });
+    if (!L.on) return;
+    L.cost += usd; $('lCost').textContent = '$' + L.cost.toFixed(3);
+    const r = normalise(parseJson(text));
+    const say = $('lSay'); say.textContent = r.translation; say.classList.remove('new'); void say.offsetWidth; say.classList.add('new');
+    $('lMood').textContent = r.state_label; $('lConf').textContent = `· ${r.confidence}% sure`;
+    $('lWhy').textContent = r.care_note || (r.wants ? 'Wants: ' + r.wants : r.headline);
+    const extra = { name: meta.name, kind: 'video', audio: a, thumbs: frames.map(f => f.thumb), t: Date.now() };
+    lastResult = r; renderStage(r, frames[frames.length - 1].thumb); renderWhy(r, extra); if (a) drawSpec(a);
+    L.lastSay = r.translation; L.lastState = r.state_label;
+    if (speakOn() && store.get('voice', null)) { L.speaking = true; setStatus('Speaking…'); await speak(r.translation); L.speaking = false; clearAudio(); }
+    if (L.on && !L.paused) setStatus('Watching');
+  } catch (e) {
+    if (!L.on || (e && e.code === 'abort')) return;
+    if (e && (e.code === 'nokey' || e.code === 'credit')) { stopLive(); toast(e.message); openSheet(); return; }
+    L.backoffUntil = Date.now() + (e && e.code === 'rate' ? 20000 : 8000);
+    setStatus((e && e.message) || 'Hiccup, retrying');
+  } finally { clearTimeout(killer); L.inflight = null; L.speaking = false; }
+}
+$('liveBtn').addEventListener('click', async () => {
+  if (L.on) return;
+  if (!store.get('apikey', '')) { toast('Add your Anthropic API key in Settings first.'); openSheet(); return; }
+  unlockSpeech();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ac = null; try { ac = AC ? new AC() : null; } catch {}
+  Object.assign(L, { on: true, paused: false, frames: [], motion: [], prevSmall: null, lastSend: 0, backoffUntil: 0, lastSay: '', lastState: '', speaking: false, cost: 0, touch: Date.now() });
+  $('lCost').textContent = '$0.000'; $('lSay').textContent = 'Watching and listening…'; $('lMood').textContent = 'Warming up'; $('lConf').textContent = ''; $('lWhy').textContent = '';
+  liveMsg(''); setStatus('Starting camera…');
+  $('live').classList.add('on'); document.body.style.overflow = 'hidden';
+  try {
+    L.stream = await withTimeout(navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }), 15000, 'camera');
+  } catch {
+    stopLive(); toast('Camera or microphone access was blocked. Allow both for this site in Safari settings, then try again.');
+    try { ac && ac.close(); } catch {}
+    return;
+  }
+  const v = $('liveVid'); v.srcObject = L.stream; try { await v.play(); } catch {}
+  if (ac && L.stream.getAudioTracks().length) {
+    try {
+      await ac.resume();
+      L.ac = ac; L.sr = ac.sampleRate; L.buf = new Float32Array(Math.round(ac.sampleRate * WIN)); clearAudio();
+      const src = ac.createMediaStreamSource(L.stream), proc = ac.createScriptProcessor(4096, 1, 1), sink = ac.createGain(); sink.gain.value = 0;
+      proc.onaudioprocess = e => {
+        const x = e.inputBuffer.getChannelData(0); let s = 0;
+        for (let i = 0; i < x.length; i++) s += x[i] * x[i];
+        $('lLevel').style.width = Math.min(100, Math.sqrt(s / x.length) * 400) + '%';
+        if (L.speaking) return;
+        const len = L.buf.length;
+        for (let i = 0; i < x.length; i++) { L.buf[L.pos] = x[i]; L.pos = (L.pos + 1) % len; }
+        L.filled = Math.min(len, L.filled + x.length);
+      };
+      src.connect(proc); proc.connect(sink); sink.connect(ac.destination); L.proc = proc;
+    } catch { L.ac = null; }
+  }
+  setStatus(L.ac ? 'Watching' : 'Watching · no sound');
+  L.timers.push(setInterval(grabFrame, 700), setInterval(() => { tick(); }, 1000));
+});
+function stopLive() {
+  L.on = false;
+  for (const t of L.timers) clearInterval(t); L.timers = [];
+  try { L.inflight && L.inflight.abort(); } catch {}
+  if (L.stream) for (const t of L.stream.getTracks()) t.stop();
+  L.stream = null; $('liveVid').srcObject = null;
+  try { L.proc && (L.proc.onaudioprocess = null); L.ac && L.ac.close(); } catch {}
+  L.ac = null; L.proc = null; stopSpeaking();
+  $('live').classList.remove('on'); document.body.style.overflow = '';
+}
+$('lClose').addEventListener('click', stopLive);
+document.addEventListener('visibilitychange', () => { if (document.hidden && L.on) stopLive(); });
+$('lDetail').addEventListener('click', async () => {
+  if (!L.on || L.frames.length < 2) return;
+  const frames = await framesForSend(Math.min(5, L.frames.length));
+  let a = null; try { if (L.ac && L.filled > L.sr) a = DSP.analyse([windowAudio()], L.sr, { maxSeconds: WIN }); } catch {}
+  stopLive();
+  current = null;
+  fullReading(async n => ({ frames: frames.slice(-n), duration: WIN }), async () => a, 'live');
+});
+
+/* ---------- Start ---------- */
+renderVoices();
+startApp();
+}
