@@ -1289,7 +1289,9 @@ async function startApp() {
 /* ---------- Live mode (Safari only: the Claude app doesn't allow the live camera) ---------- */
 const WIN = 5, IDLE_SEND = 20000, AUTO_PAUSE = 5 * 60000;
 const L = { on: false, paused: false, stream: null, ac: null, proc: null, buf: null, pos: 0, filled: 0, sr: 48000, frames: [], prevSmall: null, motion: [], timers: [], inflight: null, lastSend: 0, backoffUntil: 0, lastSay: '', lastState: '', speaking: false, cost: 0, touch: 0 };
-const liveOK = !inClaude && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+// Live mode is switched off for testing: clips give better readings and each costs a known amount.
+const LIVE_ENABLED = false;
+const liveOK = LIVE_ENABLED && !inClaude && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 $('liveBtn').hidden = !liveOK;
 if (liveOK) { $('filmBtn').classList.add('alt'); $('filmBtn').setAttribute('aria-label', 'Record a clip'); $('filmTxt').hidden = true; }
 const setStatus = (t, thinking) => { $('lStatusTxt').textContent = t; $('lStatus').classList.toggle('think', !!thinking); };
