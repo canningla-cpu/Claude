@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fbfaf8,#0f0d0c);--card:light-dark(#fff,#1a1715);--soft:light-dark(#f3efeb,#231f1c);--ink:light-dark(#1b1714,#f5efe9);--muted:light-dark(#71675f,#a3978d);--line:light-dark(#ebe4de,#2e2825);--pink:light-dark(#e2457a,#ff7da8);--on-pink:light-dark(#fff,#2a0f18);--good:light-dark(#2f8a5f,#7fd8a8);--warn:light-dark(#9a4b12,#ffb27a)}
 :root{--st1:#fbe6cf;--st2:#efc59c}
@@ -145,6 +145,7 @@ a{color:var(--pink);font-weight:700}
 </style>
 <div id="viewNow" hidden>
 <div class="wrap a2hswrap" id="a2hsBar" hidden><div class="a2hs"><img class="appicon" src="apple-touch-icon.png" alt=""><div class="a2t"><b>Add to your Home Screen</b><span class="small muted">Opens full screen, like an app.</span></div><button class="btn dark" id="a2hsBtn">Add</button><button class="a2x" id="a2hsX" aria-label="Not now">&times;</button></div></div>
+<div class="wrap rdbar"><button class="pill" id="rdBack"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button><span class="small muted" id="rdWhen"></span></div>
 <main class="wrap main">
   <div class="stagecol">
     <div class="stage" id="stage">
@@ -370,7 +371,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
 <div class="toast" id="toast" role="alert" hidden><span id="toastTxt"></span><button id="toastBtn" hidden>Try again</button></div>
 <nav class="tabbar" role="tablist" aria-label="Sections">
   <button role="tab" id="tabHome" data-v="home" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-5h-6v5H5.5A1.5 1.5 0 0 1 4 19z"/></svg><span>Home</span></button>
-  <button role="tab" id="tabNow" data-v="now" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 11h.01M12 11h.01M16 11h.01" stroke-width="2.6"/></svg><span>Translate</span></button>
+  <button role="tab" id="tabJournal" data-v="journal" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7.5h6M9 11h4"/></svg><span>Journal</span></button>
   <label class="cam" id="filmBtn" aria-label="Film your dog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/></svg><input id="inVideo" type="file" accept="video/*" capture="environment"></label>
   <button role="tab" id="tabCare" data-v="care" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M9.5 11.5h5M12 9v5"/></svg><span>Care</span></button>
   <button role="tab" id="tabMe" data-v="me" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>Profile</span></button>
@@ -379,55 +380,93 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
 <div id="viewHome">
 <section class="wrap vwrap home">
   <div class="hhero" id="hHero">
-    <div class="htop"><div class="hav" id="hAv"></div><div><span id="hHello">Hello</span><b id="hName"></b></div>
+    <div class="htop"><button class="hav" id="hAv" aria-label="Press and hold for a thought"></button><div><span id="hHello">Hello</span><b id="hName"></b></div>
       <button class="hhear" id="hHear" aria-label="Hear it"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button></div>
-    <p class="hsay" id="hSay"></p>
+    <p class="hsay vq" id="hSay"></p>
     <button class="btn dark" id="hStart" hidden>Add your dog</button>
   </div>
-  <div class="qlog" id="qlog" aria-label="Log today"></div>
-  <div class="card" id="hNext"><div class="head"><h3 style="margin:0">Coming up</h3><button class="pill" data-go="care">All care</button></div><ul class="clist" id="hNextList"></ul></div>
+  <div class="qlog" id="qlog" aria-label="Log something"></div>
+  <div class="card today" id="hToday"><div class="head"><h3 style="margin:0">Today</h3></div><div class="tdgrid"><div id="tdRings"></div><div id="tdRows"></div></div><div class="streak" id="tdStreak"></div></div>
+  <div class="card alertc" id="hAlert" hidden></div>
+  <div class="card" id="hNext"><div class="head"><h3 style="margin:0">Coming up</h3><button class="pill" data-go="care" data-pane="plan">Care plan</button></div><ul class="clist" id="hNextList"></ul></div>
   <button class="card hlast" id="hLast" hidden></button>
-  <div class="card" id="hWeek"><div class="head"><h3 style="margin:0">This week</h3><span class="pill" id="hWeekN"></span></div><div class="week7" id="hWeek7"></div><p class="small muted" style="margin:8px 0 0">Dot: mood from readings. Number: walks logged.</p></div>
-  <div id="chalSlot"><div class="card chal" id="chal"></div></div>
+  <div class="card" id="hWeek"><div class="head"><h3 style="margin:0" id="hWeekT">This week</h3><button class="pill" id="hRecapShare">Share</button></div><div class="week7" id="hWeek7"></div><div class="rstats" id="hRecapStats"></div></div>
+  <div class="card wxc" id="hWx" hidden><b>Weather-aware walks</b><p class="small muted">Get a heads-up on hot days. Your approximate location is sent to Open-Meteo for the forecast and isn't stored anywhere else.</p><div class="row2"><button class="btn dark" id="hWxOn">Turn on</button><button class="btn" id="hWxNo">Not now</button></div></div>
+  <div hidden><div class="card chal" id="chal"></div></div>
   <p class="small muted" style="text-align:center;margin:6px 0 0">Pawlez-vous · by LaurCan</p>
+</section>
+</div>
+<div id="viewJournal" hidden>
+<section class="wrap vwrap journal">
+  <div class="vhead"><h1>Journal</h1><p id="jSub"></p></div>
+  <div class="seg2" id="jFilter"><button data-f="all" aria-pressed="true">All</button><button data-f="thought" aria-pressed="false">Thoughts</button><button data-f="care" aria-pressed="false">Care</button><button data-f="health" aria-pressed="false">Health</button></div>
+  <div id="jList"></div>
+  <button class="btn wide" id="jMore" hidden>Show more</button>
 </section>
 </div>
 <div id="viewCare" hidden>
 <section class="wrap vwrap carev">
   <div class="vhead"><h1>Care</h1><p id="cSay"></p></div>
-  <div class="card"><div class="head"><h3 style="margin:0">Coming up</h3><button class="pill" id="cAdd">Add</button></div>
-    <ul class="clist" id="cList"></ul><div class="suggest" id="cSuggest"></div></div>
-  <div class="tiles">
-    <button class="card tile" id="cFood"><span class="tl">Food left</span><b id="cFoodV">Set up</b><span class="small muted" id="cFoodS"></span><i class="meter"><b id="cFoodBar"></b></i></button>
-    <button class="card tile" id="cWeight"><span class="tl">Weight</span><b id="cWeightV">Add</b><span class="small muted" id="cWeightS"></span><svg class="spk" id="cSpark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+  <input id="scanIn" type="file" accept="image/*" class="vh">
+  <div class="seg2 five" id="cTabs"><button data-c="needs" aria-pressed="false">Needs</button><button data-c="plan" aria-pressed="true">Plan</button><button data-c="health" aria-pressed="false">Health</button><button data-c="train" aria-pressed="false">Training</button><button data-c="spend" aria-pressed="false">Spending</button></div>
+  <div class="cpane" data-c="needs" hidden>
+    <p class="small muted" id="ndSay" style="margin:0 4px"></p>
+    <div id="ndList" class="ndlist"></div>
   </div>
-  <div class="card"><div class="head"><h3 style="margin:0">Health record</h3><button class="pill" id="cRecEdit">Edit</button></div><dl class="rec" id="cRec"></dl>
-    <button class="btn dark wide" id="cVet">Vet summary</button><p class="small muted" style="margin:8px 0 0">Care history, weight and behaviour trends from the readings, ready to send before an appointment.</p></div>
-  <div class="card"><div class="head"><h3 style="margin:0">Training</h3><span class="pill" id="cTrainN"></span></div>
-    <p class="small muted" style="margin:6px 0 12px">Short, reward-based sessions. Tap a skill for the next step.</p><div class="skills" id="cSkills"></div>
-    <p class="small muted" style="margin:12px 0 0">Reward-based training is linked to less stress and better welfare than punishment-based methods (<a href="https://doi.org/10.1371/journal.pone.0225023">Vieira de Castro et al. 2020</a>).</p></div>
-  <p class="small muted" style="margin:0 4px">Reminder timings are typical starting points (<a href="https://www.esccap.org/guidelines/gl1/">ESCCAP</a>, <a href="https://wsava.org/global-guidelines/vaccination-guidelines/">WSAVA</a>). Your vet's advice comes first.</p>
+  <div class="cpane" data-c="plan">
+    <div class="card"><div class="head"><h3 style="margin:0">Reminders</h3><button class="pill" id="cAdd">Add</button></div>
+      <ul class="clist" id="cList"></ul><div class="suggest" id="cSuggest"></div>
+      <label class="scanbtn" for="scanIn"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg></i><span><b>Scan a vaccination card or vet bill</b><small>I'll read the dates and set the reminders</small></span></label></div>
+    <div class="card"><div class="head"><h3 style="margin:0">Contacts</h3><button class="pill" id="ctEdit">Edit</button></div><ul class="clist" id="cContacts"></ul></div>
+    <div class="card sharec"><h3 style="margin:0 0 6px">Share</h3>
+      <button class="srow" id="cVet"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></i><span><b>Vet summary</b><small>Health notes, care history, weight and behaviour, for appointments</small></span></button>
+      <button class="srow" id="cSitter"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M10 20.5v-5h4v5"/></svg></i><span><b>Sitter guide</b><small>Routine, food, meds, quirks and how to read her, in her words</small></span></button>
+      <button class="srow" id="cLost"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></i><span><b>Lost-dog poster</b><small>Photo, microchip and your number, ready to share in seconds</small></span></button></div>
+  </div>
+  <div class="cpane" data-c="health" hidden>
+    <div class="card"><div class="head"><h3 style="margin:0">Health log</h3><button class="pill" id="hlAdd">Log</button></div><p class="trend" id="cTrend"></p><ul class="clist" id="cHealth"></ul></div>
+    <div class="tiles"><button class="card tile" id="cWeight"><span class="tl">Weight</span><b id="cWeightV">Add</b><span class="small muted" id="cWeightS"></span><svg class="spk" id="cSpark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg></button>
+      <label class="card tile" for="scanIn"><span class="tl">Documents</span><b id="cDocsN" style="font-size:22px">None yet</b><span class="small muted">Scan a card, bill or report and I'll explain it in plain English.</span></label></div>
+    <ul class="clist card" id="cDocs"></ul>
+    <div class="card"><div class="head"><h3 style="margin:0">Health record</h3><button class="pill" id="cRecEdit">Edit</button></div><dl class="rec" id="cRec"></dl></div>
+  </div>
+  <div class="cpane" data-c="train" hidden>
+    <div class="card"><div class="head"><h3 style="margin:0">Training</h3><span class="pill" id="cTrainN"></span></div>
+      <p class="small muted" style="margin:6px 0 12px">Guided, reward-based courses. Each trick takes a few days to a few weeks in five-minute sessions; I'll tell you when to move on.</p><div class="skills" id="cSkills"></div>
+      <p class="small muted" style="margin:12px 0 0">Reward-based training is linked to less stress and better welfare than punishment-based methods (<a href="https://doi.org/10.1371/journal.pone.0225023">Vieira de Castro et al. 2020</a>).</p></div>
+  </div>
+  <div class="cpane" data-c="spend" hidden>
+    <div class="card spend"><div class="head"><h3 style="margin:0">Spending</h3><button class="pill" id="spAdd">Add</button></div>
+      <div class="spbig"><b id="spMonth"></b><span>this month</span></div><p class="small muted" id="spYear" style="margin:0"></p>
+      <button class="pill claim" id="spClaim" hidden></button>
+      <div class="spcats" id="spCats"></div><ul class="clist" id="spList"></ul></div>
+  </div>
+  <div hidden id="cFoodHome"><button class="card tile food" id="cFood"><span class="tl">Food</span><b id="cFoodV">Set up</b><span class="small muted" id="cFoodS"></span><i class="meter"><b id="cFoodBar"></b></i><a class="pill" id="cReorder" target="_blank" rel="noopener" hidden>Reorder</a></button></div>
+  <p class="small muted" style="margin:0 4px">Guidance here is general and based on published sources (<a href="https://www.esccap.org/guidelines/gl1/">ESCCAP</a>, <a href="https://wsava.org/global-guidelines/">WSAVA</a>). Your vet's advice comes first.</p>
 </section>
 </div>
-
 <div id="viewMe" hidden>
-<section class="wrap me">
-  <div class="card mehero full"><div id="meAv"></div><div><h2 id="meName">Your dog</h2><div class="arch" id="meArch"></div><div class="small" id="meBreed" style="opacity:.75"></div>
-    <div class="lvl"><span id="lvlName"></span><span id="lvlXp"></span></div><div class="xp"><b id="xpBar"></b></div></div>
-    <div class="stats"><div><b id="stClips">0</b><span id="stClipsL">clips</span></div><div><b id="stWeek">0</b><span>this week</span></div><div><b id="stAgree">–</b><span>you agreed</span></div></div>
-    <div class="week" id="week" aria-label="This week"></div></div>
-  <div class="card full"><div class="head"><h3 style="margin:0">Moments</h3><span class="pill" id="momCount"></span></div><p class="small muted" style="margin:4px 0 10px">Tap "Was I right?" on any moment to teach me more.</p><div class="moments" id="moments"></div><button class="btn" id="momMore" hidden style="margin-top:10px">Show more</button></div>
-  <div class="card full voicecard"><div class="head"><h3 style="margin:0">My voice</h3><button class="pill" id="vcEdit">Edit</button></div><div class="vchips" id="vcChips"></div><p class="vline" id="vcLine"></p></div>
-  <div class="card full"><div class="head"><h3 style="margin:0" id="whoTitle">Who she is</h3><button class="pill" id="profRefresh">Update</button></div><div id="portrait" style="margin-top:10px"></div><p class="small muted" id="profAge" style="margin:8px 0 0"></p></div>
+<section class="wrap vwrap me">
+  <div class="card mehero full"><div id="meAv"></div><div><h2 id="meName">Your dog</h2><div class="arch" id="meArch"></div><div class="small" id="meBreed" style="opacity:.75"></div><div class="small" id="meAge" style="opacity:.75"></div>
+    <div hidden><div class="lvl"><span id="lvlName"></span><span id="lvlXp"></span></div><div class="xp"><b id="xpBar"></b></div><div class="week" id="week"></div></div></div>
+    <div class="stats"><div><b id="stClips">0</b><span id="stClipsL">thoughts</span></div><div><b id="stWeek">0</b><span>milestones</span></div><div><b id="stAgree">–</b><span>you agreed</span></div></div></div>
+  <div class="card full voicecard"><div class="head"><h3 style="margin:0">My voice</h3><button class="pill" id="vcEdit">Edit</button></div><div class="vchips" id="vcChips"></div><p class="vline vq" id="vcLine"></p></div>
+  <div class="card full"><div class="head"><h3 style="margin:0" id="whoTitle">Who I am</h3><button class="pill" id="profRefresh">Update</button></div><div id="portrait" class="vqsoft" style="margin-top:10px"></div><p class="small muted" id="profAge" style="margin:8px 0 0"></p></div>
+  <div class="card full"><h3 style="margin:0 0 10px">My lists</h3>
+    <div class="lhead"><b>Things I love</b><button class="pill" data-addlist="loves">Add</button></div><div class="chips" id="loves"></div>
+    <div class="lhead"><b>My nemeses</b><button class="pill" data-addlist="nemeses">Add</button></div><div class="chips" id="unsettled"></div>
+    <div class="lhead"><b>My firsts</b></div><ul class="firsts" id="firsts"></ul></div>
   <div class="card"><h3>Personality</h3><p class="small muted" style="margin:-6px 0 8px" id="traitNote">Bars: what the clips show (50 = a typical dog). Dark line: how you see her.</p><div id="traits"></div><p class="small muted" style="margin:10px 0 0">Traits are mapped to validated dog-personality questionnaires (<a href="https://doi.org/10.1016/j.applanim.2008.09.009">MCPQ-R</a>, <a href="https://gosling.psy.utexas.edu/scales-weve-developed/dog-personality-questionnaire-dpq/">DPQ</a>), but those rate months of behaviour; clips are a narrower window.</p></div>
-  <div class="card"><h3 id="tellsTitle">Her tells</h3><ul class="tells" id="tells"></ul><h3 style="margin-top:16px">Loves</h3><div class="chips" id="loves"></div><h3 style="margin-top:16px">Unsettled by</h3><div class="chips" id="unsettled"></div></div>
-  <div class="card"><div class="head"><h3 style="margin:0">Mood collection</h3><span class="pill" id="moodCount"></span></div><div class="grid" id="moodGrid"></div><p class="small muted" style="margin:10px 0 0">Only happy and neutral moods are collectible. Please never set up situations to worry a dog for the game.</p></div>
-  <div class="card"><div class="head"><h3 style="margin:0">Situations</h3><span class="pill" id="sitCount"></span></div><div class="grid" id="sitGrid"></div></div>
+  <div class="card"><h3 id="tellsTitle">Her tells</h3><ul class="tells" id="tells"></ul></div>
+  <div class="card full"><div class="head"><h3 style="margin:0">Milestones</h3><span class="pill" id="msCount"></span></div><ul class="ms" id="msGrid"></ul></div>
+  <div class="card"><div class="head"><h3 style="margin:0">Moods spotted</h3><span class="pill" id="moodCount"></span></div><div class="grid" id="moodGrid"></div><p class="small muted" style="margin:10px 0 0">Only happy and neutral moods are collectible. Please never set up situations to worry a dog for the game.</p></div>
   <div class="card"><h3 id="accTitle">How well I know her</h3><div class="big" id="accPct">–</div><svg class="spark" id="spark" aria-hidden="true"></svg><p class="small muted" id="accTxt" style="margin:6px 0 0"></p><ul class="tells" id="calib" style="margin-top:10px"></ul></div>
   <div class="card"><h3 id="ovTitle">How you see her</h3><p class="small muted" style="margin:-6px 0 8px">Your view is compared with the clips and guides every reading.</p><div class="ov" id="ownerView"></div><button class="btn dark" id="ovSave" style="margin-top:12px">Save my view</button></div>
+  <div hidden><span id="momCount"></span><div id="moments"></div><button id="momMore"></button><span id="sitCount"></span><div id="sitGrid"></div></div>
   <p class="small muted full" style="text-align:center">Pawlez-vous · by LaurCan</p>
 </section>
 </div>
+
 
 <style>
 .scrim{position:fixed;inset:0;background:#0006;z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
@@ -526,36 +565,50 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <div class="dl" id="dogList"></div>
   <button class="btn dark" id="addDog" style="margin-top:14px;width:100%">Add a dog</button>
 </div>
+
 <div class="sheet" id="dogEdit" role="dialog" aria-label="Dog details">
   <div class="grab"></div>
-  <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:22px" id="deTitle">Your dog</h2><button class="btn" data-close>Cancel</button></div>
-  <svg class="prev" id="dePrev" viewBox="20 0 220 250" aria-hidden="true"></svg>
-  <label class="field"><span class="small muted" style="font-weight:700">Name</span><input id="deName" type="text" maxlength="24" autocomplete="off" placeholder="e.g. Annie"></label>
-  <h3>Pronoun</h3>
-  <div class="seg" id="dePron" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
-  <h3>Breed</h3>
-  <select class="sel" id="deBreed1" aria-label="Breed" style="margin-top:10px"></select>
-  <div class="switch"><label for="deMix">Mixed breed</label><input type="checkbox" id="deMix" role="switch"></div>
-  <select class="sel" id="deBreed2" aria-label="Second breed" hidden></select>
-  <p class="small muted" style="margin:8px 0 0">Breed changes the reading: ear type, tail, muzzle, coat and known quirks are all taken into account.</p>
-  <h3>Colour</h3>
-  <div class="sw" id="deColour"></div>
-  <div class="head" style="margin-top:22px"><h3 style="margin:0">Personality and voice</h3><span class="pill" id="deVoiceN">Pick up to 4</span></div>
-  <p class="small muted" style="margin:6px 0 10px">How would you describe them? This becomes how they "talk" all through the app.</p>
-  <div class="pickchips" id="deTraits"></div>
-  <label class="field"><span class="small muted" style="font-weight:700">What do they call you? Optional</span><input id="deCalls" type="text" maxlength="24" autocomplete="off" placeholder="e.g. Mum, Dad, my human"></label>
-  <label class="field"><span class="small muted" style="font-weight:700">Obsessions, pet hates, catchphrases. Optional</span><textarea id="deQuirks" maxlength="240" rows="3" placeholder="e.g. Lives for cheese. Hates the hoover. Thinks the cat next door is plotting something."></textarea></label>
-  <div class="vprev" id="deVoicePrev"></div>
-  <button class="btn dark" id="deSave" style="margin-top:20px;width:100%;min-height:52px">Save</button>
+  <div class="shead"><h2 id="deTitle">Your dog</h2><button class="btn" data-close>Cancel</button></div>
+  <div class="edots" id="deDots"><i></i><i></i><i></i><i></i></div>
+  <div class="estep" data-s="1">
+    <h3 class="eq">Who's this?</h3>
+    <label class="facepick"><span class="face" id="deFace"><svg class="prev" id="dePrev" viewBox="20 0 220 250" aria-hidden="true"></svg><img id="deFaceImg" alt="" hidden></span><span class="small muted" id="deFaceTxt">Add a photo of their face</span><input id="deFaceIn" type="file" accept="image/*"></label>
+    <label class="field"><span class="small muted" style="font-weight:600">Name</span><input id="deName" type="text" maxlength="24" autocomplete="off" placeholder="e.g. Annie"></label>
+    <div class="field"><span class="small muted" style="font-weight:600">Girl or boy</span><div class="seg" id="dePron" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div></div>
+  </div>
+  <div class="estep" data-s="2">
+    <h3 class="eq">Breed and colour</h3>
+    <select class="sel" id="deBreed1" aria-label="Breed" style="margin-top:6px"></select>
+    <div class="switch"><label for="deMix">Mixed breed</label><input type="checkbox" id="deMix" role="switch"></div>
+    <select class="sel" id="deBreed2" aria-label="Second breed" hidden></select>
+    <p class="small muted" style="margin:8px 0 12px">Breed shapes the readings and the care advice: ears, tail, muzzle, coat, exercise and known quirks.</p>
+    <div class="sw" id="deColour"></div>
+  </div>
+  <div class="estep" data-s="3">
+    <div class="head"><h3 class="eq" style="margin:0">What are they like?</h3><span class="pill" id="deVoiceN">Pick up to 4</span></div>
+    <p class="small muted" style="margin:6px 0 10px">This becomes their voice all through the app.</p>
+    <div class="pickchips" id="deTraits"></div>
+    <div class="vprev" id="deVoicePrev"></div>
+  </div>
+  <div class="estep" data-s="4">
+    <h3 class="eq">The little things</h3>
+    <label class="field"><span class="small muted" style="font-weight:600">What do they call you? Optional</span><input id="deCalls" type="text" maxlength="24" autocomplete="off" placeholder="e.g. Mum, Dad, my human"></label>
+    <label class="field"><span class="small muted" style="font-weight:600">Obsessions, pet hates, catchphrases. Optional</span><textarea id="deQuirks" maxlength="240" rows="3" placeholder="e.g. Lives for cheese. Hates the hoover. Thinks the cat next door is plotting something."></textarea></label>
+    <label class="field"><span class="small muted" style="font-weight:600">Birthday, or best guess. Optional</span><input id="deBday" type="date"></label>
+  </div>
+  <div class="enav" id="deNav"><button class="btn" id="deBack">Back</button><button class="btn dark" id="deNext">Next</button></div>
+  <button class="btn dark wide" id="deSave" style="margin-top:20px">Save</button>
 </div>
 <div class="sheet" id="careSheet" role="dialog" aria-label="Care reminder">
   <div class="grab"></div>
   <div class="shead"><h2 id="csTitle">New reminder</h2><button class="btn" data-close>Cancel</button></div>
   <div class="pickchips" id="csKinds" style="margin-top:12px"></div>
-  <label class="field"><span class="small muted" style="font-weight:700">Name</span><input id="csLabel" type="text" maxlength="40" autocomplete="off"></label>
-  <div class="row2"><label class="field"><span class="small muted" style="font-weight:700">Every</span><input id="csN" type="number" min="1" max="99" inputmode="numeric"></label>
-    <label class="field"><span class="small muted" style="font-weight:700">&nbsp;</span><select class="sel" id="csU"><option value="d">days</option><option value="w">weeks</option><option value="m">months</option><option value="y">years</option></select></label></div>
-  <label class="field"><span class="small muted" style="font-weight:700">Last done. Leave empty if it's due now</span><input id="csLast" type="date"></label>
+  <label class="field"><span class="small muted" style="font-weight:600">Name</span><input id="csLabel" type="text" maxlength="40" autocomplete="off"></label>
+  <div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Every</span><input id="csN" type="number" min="1" max="99" inputmode="numeric"></label>
+    <label class="field"><span class="small muted" style="font-weight:600">&nbsp;</span><select class="sel" id="csU"><option value="d">days</option><option value="w">weeks</option><option value="m">months</option><option value="y">years</option></select></label></div>
+  <div class="row2" id="csMeds" hidden><label class="field"><span class="small muted" style="font-weight:600">Dose</span><input id="csDose" type="text" maxlength="40" placeholder="e.g. 1 tablet"></label>
+    <label class="field"><span class="small muted" style="font-weight:600">Doses left</span><input id="csLeft" type="number" min="0" max="999" inputmode="numeric"></label></div>
+  <label class="field"><span class="small muted" style="font-weight:600">Last done. Leave empty if it's due now</span><input id="csLast" type="date"></label>
   <p class="small muted" id="csHint" style="margin:10px 0 0"></p>
   <button class="btn dark wide" id="csSave" style="margin-top:16px">Save</button>
   <div class="row2" style="margin-top:10px"><button class="btn" id="csCal">Add to calendar</button><button class="btn" id="csDel">Delete</button></div>
@@ -563,38 +616,45 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
 <div class="sheet" id="foodSheet" role="dialog" aria-label="Food">
   <div class="grab"></div>
   <div class="shead"><h2>Food</h2><button class="btn" data-close>Cancel</button></div>
-  <label class="field"><span class="small muted" style="font-weight:700">Food. Optional</span><input id="fdName" type="text" maxlength="40" placeholder="e.g. Salmon and rice, small breed"></label>
-  <div class="row2"><label class="field"><span class="small muted" style="font-weight:700">Bag size (kg)</span><input id="fdKg" type="number" step="0.1" min="0.1" inputmode="decimal"></label>
-    <label class="field"><span class="small muted" style="font-weight:700">Grams a day</span><input id="fdG" type="number" step="5" min="5" inputmode="numeric"></label></div>
-  <label class="field"><span class="small muted" style="font-weight:700">Bag opened</span><input id="fdOpen" type="date"></label>
+  <label class="field"><span class="small muted" style="font-weight:600">Food. Optional</span><input id="fdName" type="text" maxlength="40" placeholder="e.g. Salmon and rice, small breed"></label>
+  <div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Bag size (kg)</span><input id="fdKg" type="number" step="0.1" min="0.1" inputmode="decimal"></label>
+    <label class="field"><span class="small muted" style="font-weight:600">Grams a day</span><input id="fdG" type="number" step="5" min="5" inputmode="numeric"></label></div>
+  <label class="field"><span class="small muted" style="font-weight:600">Bag opened</span><input id="fdOpen" type="date"></label>
   <button class="btn" id="fdNew" style="margin-top:10px">Opened a new bag today</button>
+  <label class="field"><span class="small muted" style="font-weight:600">Where you buy it. Optional link, for one-tap reorder</span><input id="fdLink" type="url" inputmode="url" placeholder="https://"></label>
   <p class="small muted" style="margin:10px 0 0">The daily amount is on the pack, or ask your vet. Include treats if they're a big part of the day.</p>
   <button class="btn dark wide" id="fdSave" style="margin-top:14px">Save</button>
 </div>
 <div class="sheet" id="wSheet" role="dialog" aria-label="Weight">
   <div class="grab"></div>
   <div class="shead"><h2>Weight</h2><button class="btn" data-close>Cancel</button></div>
-  <div class="row2"><label class="field"><span class="small muted" style="font-weight:700">Weight (kg)</span><input id="wKg" type="number" step="0.1" min="0.5" inputmode="decimal"></label>
-    <label class="field"><span class="small muted" style="font-weight:700">Date</span><input id="wDate" type="date"></label></div>
+  <div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Weight (kg)</span><input id="wKg" type="number" step="0.1" min="0.5" inputmode="decimal"></label>
+    <label class="field"><span class="small muted" style="font-weight:600">Date</span><input id="wDate" type="date"></label></div>
   <button class="btn dark wide" id="wSave" style="margin-top:14px">Save</button>
   <ul class="wlist" id="wList"></ul>
 </div>
 <div class="sheet" id="recSheet" role="dialog" aria-label="Health record">
   <div class="grab"></div>
   <div class="shead"><h2>Health record</h2><button class="btn" data-close>Cancel</button></div>
-  <div class="row2"><label class="field"><span class="small muted" style="font-weight:700">Vet practice</span><input id="rVet" type="text" maxlength="60"></label>
-    <label class="field"><span class="small muted" style="font-weight:700">Vet phone</span><input id="rPhone" type="tel" maxlength="30"></label></div>
-  <div class="row2"><label class="field"><span class="small muted" style="font-weight:700">Insurer</span><input id="rIns" type="text" maxlength="40"></label>
-    <label class="field"><span class="small muted" style="font-weight:700">Policy number</span><input id="rPol" type="text" maxlength="40"></label></div>
-  <label class="field"><span class="small muted" style="font-weight:700">Microchip number</span><input id="rChip" type="text" maxlength="30" inputmode="numeric"></label>
-  <label class="field"><span class="small muted" style="font-weight:700">Conditions and allergies</span><textarea id="rCond" rows="2" maxlength="300"></textarea></label>
-  <label class="field"><span class="small muted" style="font-weight:700">Medication and doses</span><textarea id="rMeds" rows="2" maxlength="300"></textarea></label>
-  <p class="small muted" style="margin:10px 0 0">Kept on this device or in your Claude account, and only shared when you send a vet summary.</p>
+  <label class="field"><span class="small muted" style="font-weight:600">Conditions and allergies</span><textarea id="rCond" rows="2" maxlength="300"></textarea></label>
+  <label class="field"><span class="small muted" style="font-weight:600">Other medication and doses</span><textarea id="rMeds" rows="2" maxlength="300"></textarea></label>
+  <label class="field"><span class="small muted" style="font-weight:600">Microchip number</span><input id="rChip" type="text" maxlength="30" inputmode="numeric"></label>
+  <div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Insurer</span><input id="rIns" type="text" maxlength="40"></label>
+    <label class="field"><span class="small muted" style="font-weight:600">Policy number</span><input id="rPol" type="text" maxlength="40"></label></div>
+  <label class="field"><span class="small muted" style="font-weight:600">Your phone, for the lost-dog poster and sitter guide</span><input id="rOwner" type="tel" maxlength="30"></label>
+  <p class="small muted" style="margin:10px 0 0">Kept on this device or in your Claude account. It's only shared when you share a summary, guide or poster.</p>
   <button class="btn dark wide" id="rSave" style="margin-top:14px">Save</button>
 </div>
-<div class="sheet" id="vetSheet" role="dialog" aria-label="Vet summary">
+<div class="sheet" id="ctSheet" role="dialog" aria-label="Contacts">
   <div class="grab"></div>
-  <div class="shead"><h2>Vet summary</h2><button class="btn" data-close>Done</button></div>
+  <div class="shead"><h2>Contacts</h2><button class="btn" data-close>Cancel</button></div>
+  <div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Vet</span><input id="ct-vet-n" type="text" maxlength="50" placeholder="Name"></label><label class="field"><span class="small muted" style="font-weight:600">&nbsp;</span><input id="ct-vet-p" type="tel" maxlength="30" placeholder="Phone"></label></div><div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Out-of-hours vet</span><input id="ct-emerg-n" type="text" maxlength="50" placeholder="Name"></label><label class="field"><span class="small muted" style="font-weight:600">&nbsp;</span><input id="ct-emerg-p" type="tel" maxlength="30" placeholder="Phone"></label></div><div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Groomer</span><input id="ct-groomer-n" type="text" maxlength="50" placeholder="Name"></label><label class="field"><span class="small muted" style="font-weight:600">&nbsp;</span><input id="ct-groomer-p" type="tel" maxlength="30" placeholder="Phone"></label></div><div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Walker or sitter</span><input id="ct-sitter-n" type="text" maxlength="50" placeholder="Name"></label><label class="field"><span class="small muted" style="font-weight:600">&nbsp;</span><input id="ct-sitter-p" type="tel" maxlength="30" placeholder="Phone"></label></div><div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Kennels or boarding</span><input id="ct-boarding-n" type="text" maxlength="50" placeholder="Name"></label><label class="field"><span class="small muted" style="font-weight:600">&nbsp;</span><input id="ct-boarding-p" type="tel" maxlength="30" placeholder="Phone"></label></div>
+  <button class="btn dark wide" id="ctSave" style="margin-top:14px">Save</button>
+</div>
+<div class="sheet" id="vetSheet" role="dialog" aria-label="Document">
+  <div class="grab"></div>
+  <div class="shead"><h2 id="vetTitle">Vet summary</h2><button class="btn" data-close>Done</button></div>
+  <img id="vetImg" class="docimg" alt="" hidden>
   <pre class="vetpre" id="vetTxt"></pre>
   <button class="btn dark wide" id="vetShare">Share or copy</button>
 </div>
@@ -603,9 +663,64 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <div class="shead"><h2 id="skTitle">Skill</h2><button class="btn" data-close>Done</button></div>
   <p class="small muted" id="skMeta" style="margin:6px 0 0"></p>
   <ol class="steps" id="skSteps"></ol>
-  <div class="row2"><button class="btn dark" id="skPract">Practised today</button><button class="btn" id="skNext">Got this step</button></div>
+  <div class="skhist"><span class="small muted">Recent sessions on this step</span><div id="skHist"></div></div>
+  <p class="advice" id="skAdvice"></p>
+  <button class="btn dark wide" id="skStart">Start a 5-minute session</button>
+  <div class="skpanel" id="skPanel" hidden>
+    <div class="sktop"><span id="skTime">0:00</span><span id="skRate">Tap after each go</span></div>
+    <div class="skbtns"><button class="okb" id="skOkB"><b id="skOk">0</b><span>Got it</span></button><button class="clicker" id="skClick" aria-label="Clicker">Click</button><button class="missb" id="skMissB"><b id="skMiss">0</b><span>Missed</span></button></div>
+    <button class="btn dark wide" id="skEnd">Finish session</button>
+  </div>
+  <div class="row2" style="margin-top:10px"><button class="btn" id="skNext">Next step</button><button class="btn" id="skBack" hidden>Go back a step</button></div>
+  <label class="field"><span class="small muted" style="font-weight:600">When will you practise?</span><select class="sel" id="skCue"><option value="">Pick a moment you already have</option><option>After breakfast</option><option>Before a walk</option><option>After a walk</option><option>Before dinner</option><option>While the kettle boils</option></select></label>
+</div>
+<div class="sheet" id="scanSheet" role="dialog" aria-label="Scanned document">
+  <div class="grab"></div>
+  <div class="shead"><h2 id="scTitle">Document</h2><button class="btn" data-close>Cancel</button></div>
+  <p class="scsum" id="scSum"></p>
+  <h3 style="margin:14px 0 6px">Add to the plan</h3>
+  <div id="scProps"></div>
+  <p class="small muted" style="margin:10px 0 0">Check the dates against the document before saving. I can misread handwriting.</p>
+  <button class="btn dark wide" id="scSave" style="margin-top:14px">Save</button>
+</div>
+<div class="sheet" id="hlSheet" role="dialog" aria-label="Health note">
+  <div class="grab"></div>
+  <div class="shead"><h2>Health note</h2><button class="btn" data-close>Cancel</button></div>
+  <div class="pickchips" id="hlTypes" style="margin-top:12px"></div>
+  <label class="field"><span class="small muted" style="font-weight:600">When</span><input id="hlWhen" type="datetime-local"></label>
+  <label class="field"><span class="small muted" style="font-weight:600">Details. Optional</span><textarea id="hlNote" rows="2" maxlength="300" placeholder="e.g. Twice after breakfast, then fine"></textarea></label>
+  <label class="photopick"><span id="hlPhotoName">Add a photo. Optional</span><input id="hlPhoto" type="file" accept="image/*"></label>
+  <div class="redflag"><b>Call your vet now if</b> your dog is struggling to breathe, collapses or has a seizure, keeps vomiting or retching with nothing coming up, has a swollen, tight belly, may have eaten something poisonous, is bleeding heavily, or seems in severe pain.</div>
+  <button class="btn dark wide" id="hlSave" style="margin-top:14px">Save</button>
+</div>
+<div class="sheet" id="spSheet" role="dialog" aria-label="Add spending">
+  <div class="grab"></div>
+  <div class="shead"><h2>Add spending</h2><button class="btn" data-close>Cancel</button></div>
+  <label class="field amtf"><span class="small muted" style="font-weight:600">Amount</span><span class="amt"><em id="spCur"></em><input id="spAmt" type="number" step="0.01" min="0" inputmode="decimal"></span></label>
+  <div class="pickchips" id="spCat" style="margin-top:12px"></div>
+  <div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Date</span><input id="spDate" type="date"></label><label class="field"><span class="small muted" style="font-weight:600">Note. Optional</span><input id="spNote" type="text" maxlength="40"></label></div>
+  <div class="switch"><label for="spClaimIn">Claim this on insurance</label><input type="checkbox" id="spClaimIn" role="switch"></div>
+  <button class="btn dark wide" id="spSave" style="margin-top:14px">Save</button>
+</div>
+<div class="sheet" id="listSheet" role="dialog" aria-label="Add to list">
+  <div class="grab"></div>
+  <div class="shead"><h2 id="lsTitle">Add</h2><button class="btn" data-close>Cancel</button></div>
+  <label class="field"><input id="lsIn" type="text" maxlength="40"></label>
+  <button class="btn dark wide" id="lsSave" style="margin-top:14px">Add</button>
+</div>
+<div class="sheet" id="bcsSheet" role="dialog" aria-label="Body shape">
+  <div class="grab"></div>
+  <div class="shead"><h2>Body shape check</h2><button class="btn" data-close>Cancel</button></div>
+  <p class="small muted" style="margin:6px 0 10px">Run your hands along the ribs, then look from above and from the side. Which fits best? Based on the WSAVA body condition score.</p>
+  <div class="bcs" id="bcsOpts"></div>
 </div>
 
+<div class="sheet" id="shareSheet" role="dialog" aria-label="Share">
+  <div class="grab"></div>
+  <div class="shead"><h2>Share</h2><button class="btn" data-close>Cancel</button></div>
+  <button class="shopt ig" id="shIg"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg></i><span><b>Instagram Story</b><small>Tall 9:16 card, sized for Stories</small></span></button>
+  <button class="shopt" id="shOther"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11v8h12v-8"/></svg></i><span><b>Messages, WhatsApp and more</b><small>Portrait card for chats and feed posts</small></span></button>
+</div>
 <div class="sheet" id="a2hsSheet" role="dialog" aria-label="Add to Home Screen">
   <div class="grab"></div>
   <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:22px">Add to Home Screen</h2><button class="btn" id="a2hsDone">Done</button></div>
@@ -788,5 +903,174 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
 @media (prefers-reduced-motion:reduce){.qlog button.pop i{animation:none}.tabbar button svg{transition:none}}
 </style>
 
+<style>
+/* ---- type: system UI, a voice face for the dog ---- */
+:root{--ui:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;--voice:"Bricolage Grotesque",var(--ui)}
+body{font-family:var(--ui);font-weight:400;letter-spacing:-.005em}
+h1,h2,h3{font-weight:700;letter-spacing:-.02em}.card h3{font-size:17px}
+.btn{font-weight:600}.pill{font-weight:600}.small{font-weight:400}
+.vq,#say,.hsay,.vline,.vprev p,.hlast p,.jthought p,.vqsoft p{font-family:var(--voice);letter-spacing:-.02em}
+#say{font-weight:700}.hsay{font-weight:700;font-variation-settings:"opsz" 72}
+.vqsoft p{font-weight:500;font-size:17.5px!important;line-height:1.45!important}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+/* quieter supporting text */
+.clist b,.jrow b{font-weight:600}.qlog button{font-weight:600}.tile>b{font-weight:700}
+.clist .due.over{color:var(--warn);font-weight:600}
+.week7 .m.low{background:color-mix(in srgb,var(--muted) 55%,var(--soft))}
+.skills .learned{background:color-mix(in srgb,var(--pink) 10%,var(--soft))}.skills .learned u{background:var(--pink)}
+/* ---- reading view bar ---- */
+.rdbar{display:flex;align-items:center;justify-content:space-between;padding-top:4px;padding-bottom:6px}
+.rdbar .pill{display:inline-flex;align-items:center;gap:4px}
+/* ---- segmented controls ---- */
+.seg2{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px;border-radius:14px;background:var(--soft);position:sticky;top:calc(60px + env(safe-area-inset-top,0px));z-index:5}
+.seg2 button{min-height:36px;border-radius:11px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.seg2 button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.seg2.five button{font-size:12.5px;padding:0 2px}
+.cpane{display:grid;gap:14px}.cpane[hidden]{display:none}
+/* ---- Today rings ---- */
+.tdgrid{display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:center;margin-top:10px}
+.rings{position:relative;width:118px;height:118px}
+.ring{position:absolute;transform:rotate(-90deg)}.ring circle{fill:none;stroke-linecap:round}
+.ring.r1{inset:0;width:118px;height:118px}.ring.r2{inset:15px;width:88px;height:88px}.ring.r3{inset:30px;width:58px;height:58px}
+.ring .bg{stroke:color-mix(in srgb,currentColor 16%,transparent);stroke-width:5.5}.ring .fg{stroke:currentColor;stroke-width:5.5;transition:stroke-dasharray .6s ease}
+.ring.r2 .bg,.ring.r2 .fg{stroke-width:7.4}.ring.r3 .bg,.ring.r3 .fg{stroke-width:11}
+.r1{color:var(--pink)}.r2{color:#d98a2b}.r3{color:#3f9a8a}
+.trow{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;padding:7px 0;text-align:left;width:100%}
+.trow i{width:10px;height:10px;border-radius:50%;background:currentColor}.trow b{display:block;font-size:14.5px;font-weight:600;color:var(--ink)}.trow span{display:block;font-size:12.5px;color:var(--muted);line-height:1.3}
+.trow em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--muted)}.trow.ok em{color:var(--ink)}
+button.trow span{color:var(--ink);text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 30%,transparent);text-underline-offset:3px}
+.streak{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.streak b{display:block;font-size:15px}.streak span{font-size:13px;color:var(--muted)}
+/* ---- alert card ---- */
+.alertc b{display:block;font-family:var(--voice);font-size:19px;line-height:1.25;letter-spacing:-.02em}.alertc p{margin:8px 0 0;font-size:14.5px;line-height:1.45}
+.alertc .src{font-size:12.5px;color:var(--muted)}.alertc .pill{margin-top:10px;display:inline-block}
+.alertc.xmas{background:color-mix(in srgb,#c0392b 8%,var(--card))}.alertc.heat,.alertc.stock{background:color-mix(in srgb,var(--warn) 10%,var(--card))}.alertc.fireworks{background:color-mix(in srgb,#5b5fc7 9%,var(--card))}
+.rstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.rstats div{padding:10px;border-radius:14px;background:var(--soft)}.rstats b{display:block;font-size:17px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rstats span{font-size:12px;color:var(--muted)}
+.wxc b{font-size:16px}.wxc p{margin:6px 0 12px}
+/* ---- hero extras ---- */
+.hav{padding:0;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hav.wig{animation:wig .5s ease}@keyframes wig{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.hhero.party::before,.hhero.bday::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 20% 30%,#fff9 0 3px,transparent 4px),radial-gradient(circle at 70% 20%,#ffd36e 0 3px,transparent 4px),radial-gradient(circle at 85% 65%,#ff8fb1 0 3px,transparent 4px),radial-gradient(circle at 40% 80%,#7fd8c8 0 3px,transparent 4px),radial-gradient(circle at 55% 45%,#fff 0 2px,transparent 3px);animation:conf 1.6s ease-out}
+@keyframes conf{from{transform:translateY(-30px);opacity:0}30%{opacity:1}to{transform:translateY(10px);opacity:.0}}
+.hhero.bday::before{animation:none;opacity:.9}
+.chipface{width:32px;height:32px;border-radius:50%;object-fit:cover}
+/* ---- journal ---- */
+.jday{margin:10px 4px 0;font-size:13px;font-weight:600;color:var(--muted);text-transform:none}
+.jthought{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center;width:100%;text-align:left;padding:10px;border-radius:22px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);margin-top:8px}
+.jthought img{width:72px;height:72px;border-radius:16px;object-fit:cover}
+.jthought p{margin:0 0 4px;font-weight:700;font-size:16px;line-height:1.3}.jthought span{font-size:12.5px;color:var(--muted)}
+.jthought:not(:has(img)){grid-template-columns:1fr}
+.jrow{display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;padding:8px 4px}
+.jrow i{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--soft)}.jrow i svg{width:19px;height:19px}
+.jrow b{display:block;font-size:14.5px}.jrow span{font-size:12.5px;color:var(--muted)}
+.jrow img{width:44px;height:44px;border-radius:10px;object-fit:cover}
+.jrow.j-milestone i{background:color-mix(in srgb,var(--pink) 16%,var(--soft));color:var(--pink)}
+.jrow[data-doc]{cursor:pointer}
+.jempty{padding:30px 10px;text-align:center}
+/* ---- needs ---- */
+.ndlist{display:grid;gap:14px}
+.need .nhead{display:flex;gap:10px;align-items:center}.need .nhead i{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--soft)}.need .nhead i svg{width:20px;height:20px}
+.need h3{margin:0}.need p{margin:10px 0 0;font-size:15px;line-height:1.5}
+.need .nact{margin-top:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.need.n-stage{background:linear-gradient(150deg,color-mix(in srgb,var(--st1) 70%,var(--card)),var(--card))}
+.meter2{display:block;width:100%;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.meter2 b{display:block;height:100%;background:var(--pink);border-radius:4px}
+.src{font-size:12.5px;color:var(--muted)}
+#foodSlot .tile{margin-top:12px;min-height:0;width:100%;background:var(--soft);box-shadow:none}
+#cReorder{margin-top:8px}
+/* ---- plan, share, documents ---- */
+.scanbtn{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;margin-top:14px;padding:12px;border-radius:18px;background:var(--soft);cursor:pointer}
+.scanbtn b{display:block;font-size:14.5px;font-weight:600}.scanbtn small{color:var(--muted);font-size:12.5px}.scanbtn .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--card)}.scanbtn .ic svg{width:21px;height:21px}
+.srow{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 0;border-top:1px solid var(--line)}
+.srow:first-of-type{border-top:0}.srow i{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--soft)}.srow i svg{width:21px;height:21px}
+.srow b{display:block;font-size:15px;font-weight:600}.srow small{display:block;color:var(--muted);font-size:12.5px;line-height:1.35}
+.trend{margin:8px 0 2px;font-size:14px;line-height:1.45;padding:10px 12px;border-radius:14px;background:var(--soft)}
+.docimg{width:100%;max-height:240px;object-fit:contain;border-radius:16px;background:var(--soft);margin-top:12px}
+#cDocs:empty{display:none}
+/* ---- training course ---- */
+.skhist{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:4px}
+#skHist{display:flex;gap:6px}#skHist span{padding:4px 9px;border-radius:999px;background:var(--soft);font-size:12.5px;font-weight:600}#skHist .good{background:color-mix(in srgb,var(--good) 18%,var(--soft))}#skHist .low{background:color-mix(in srgb,var(--warn) 18%,var(--soft))}#skHist .none{background:none;color:var(--muted);font-weight:400}
+.advice{margin:12px 0;font-size:14.5px;line-height:1.45}
+.skpanel{margin-top:4px;padding:14px;border-radius:22px;background:var(--soft)}
+.sktop{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--muted)}
+.skbtns{display:grid;grid-template-columns:1fr 84px 1fr;gap:10px;align-items:center;margin:12px 0}
+.okb,.missb{min-height:84px;border-radius:20px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.okb b,.missb b{font-size:28px;font-weight:700}.okb span,.missb span{font-size:12.5px;color:var(--muted);font-weight:600}
+.okb{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--good) 50%,transparent)}
+.clicker{width:84px;height:84px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:700;font-size:13px}
+.clicker.pop,.okb:active{animation:pop .25s ease}
+.steps li.now{box-shadow:inset 0 0 0 2px var(--pink)}
+/* ---- spending ---- */
+.spbig{display:flex;align-items:baseline;gap:8px;margin-top:10px}.spbig b{font-size:36px;letter-spacing:-.03em;font-weight:700}.spbig span{color:var(--muted);font-size:14px}
+.claim{margin-top:10px;background:color-mix(in srgb,var(--good) 14%,var(--soft))}
+.spcats{display:grid;gap:8px;margin-top:14px}.spcats div{display:grid;grid-template-columns:110px 1fr 64px;gap:10px;align-items:center;font-size:13px}.spcats i{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.spcats i b{display:block;height:100%;background:var(--pink)}.spcats span:last-child{text-align:right;font-weight:600}
+#spList li{grid-template-columns:1fr auto 30px}#spList .amt{font-size:14.5px}#spList .x{width:30px;height:30px;border-radius:50%;color:var(--muted);font-size:18px}
+.amt{display:flex;align-items:center;gap:8px}.amt em{font-style:normal;font-weight:700;font-size:22px}.amtf input{font-size:24px!important;font-weight:700}
+/* ---- profile ---- */
+.lhead{display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px}.lhead b{font-size:14.5px;font-weight:600}
+.chipl{display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:999px;background:var(--soft);font-size:14px;margin:0 6px 6px 0}
+.chipl.mine{background:color-mix(in srgb,var(--pink) 12%,var(--soft))}.chipl button{font-size:16px;line-height:1;color:var(--muted);padding:0 0 0 4px}
+.firsts{list-style:none;margin:0;padding:0}.firsts li{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.firsts li:first-child{border-top:0}.firsts span{color:var(--muted)}
+.ms{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.ms li{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start;padding:10px;border-radius:16px;background:var(--soft);opacity:.55}
+.ms li.got{opacity:1;background:color-mix(in srgb,var(--pink) 8%,var(--soft))}
+.ms i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--muted)}.ms li.got i{color:var(--pink)}.ms i svg{width:19px;height:19px}
+.ms b{display:block;font-size:14.5px;font-weight:600}.ms p{margin:2px 0 0;font-family:var(--voice);font-size:14.5px}.ms p.muted{font-family:var(--ui)}.ms span{font-size:12px;color:var(--muted)}
+/* ---- editor steps ---- */
+.edots{display:flex;gap:6px;justify-content:center;margin:10px 0 4px}.edots i{width:22px;height:5px;border-radius:3px;background:var(--line)}.edots i.on{background:var(--ink)}
+#dogEdit.wizard .estep{display:none}#dogEdit.wizard .estep.on{display:block}#dogEdit:not(.wizard) .edots,#dogEdit:not(.wizard) .enav{display:none}
+.estep{margin-top:8px}#dogEdit:not(.wizard) .estep{padding-top:12px;border-top:1px solid var(--line);margin-top:18px}#dogEdit:not(.wizard) .estep:first-of-type{border-top:0}
+.eq{font-family:var(--voice);font-size:24px;margin:8px 0 10px}
+.facepick{display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;margin:6px 0 4px}
+.face{position:relative;width:124px;height:124px;border-radius:50%;overflow:hidden;background:var(--soft);box-shadow:0 0 0 4px var(--card),0 0 0 5px var(--line)}
+.face svg,.face img{width:100%;height:100%;object-fit:cover;display:block}.face img{position:absolute;inset:0}
+.facepick input{position:absolute;width:1px;height:1px;opacity:0}
+.enav{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:20px}
+.photopick{display:block;margin-top:12px;padding:12px 14px;border-radius:14px;border:1.5px dashed var(--line);color:var(--muted);font-size:14px;cursor:pointer}.photopick input{position:absolute;width:1px;height:1px;opacity:0}
+.redflag{margin-top:14px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,#c0392b 9%,var(--soft));font-size:13.5px;line-height:1.45}.redflag b{display:block;margin-bottom:2px}
+.scsum{margin:10px 0 0;font-size:15px;line-height:1.5;padding:12px 14px;border-radius:14px;background:var(--soft)}
+.scrow{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;padding:9px 0;border-top:1px solid var(--line)}.scrow input{width:20px;height:20px;margin-top:2px;accent-color:var(--ink)}.scrow b{display:block;font-size:14.5px;font-weight:600}.scrow small{color:var(--muted)}
+.bcs{display:grid;gap:8px}.bcs button{text-align:left;padding:12px 14px;border-radius:16px;background:var(--soft)}.bcs b{display:block;font-size:15px}.bcs span{font-size:13px;color:var(--muted)}
+.bcs button:nth-child(3){box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--good) 45%,transparent)}
+.sheet .grab,.sheet .shead{touch-action:none;cursor:grab}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+@media (prefers-reduced-motion:reduce){.hhero.party::before,.hav.wig,.clicker.pop{animation:none}}
+</style>
+
+<style>
+/* ---- Liquid Glass-style materials ---- */
+:root{--glass:color-mix(in srgb,var(--card) 58%,transparent);--glass-edge:light-dark(rgba(255,255,255,.75),rgba(255,255,255,.14));--glass-shadow:0 8px 30px -12px rgba(30,20,10,.28)}
+.tabbar,.ib,.dogchip,.upl,.seg2,.rdbar .pill{background:var(--glass)!important;backdrop-filter:blur(24px) saturate(1.8);-webkit-backdrop-filter:blur(24px) saturate(1.8);box-shadow:inset 0 1px 0 var(--glass-edge),inset 0 0 0 1px color-mix(in srgb,var(--line) 60%,transparent),var(--glass-shadow)}
+.ib,.dogchip{box-shadow:inset 0 1px 0 var(--glass-edge),inset 0 0 0 1px color-mix(in srgb,var(--line) 60%,transparent)}
+.top{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.seg2 button[aria-pressed=true]{box-shadow:0 1px 4px #0002,inset 0 1px 0 var(--glass-edge)}
+.tabbar .cam{box-shadow:0 10px 24px -8px color-mix(in srgb,var(--pink) 70%,#000),inset 0 1px 0 #ffffff40,0 0 0 5px color-mix(in srgb,var(--bg) 70%,transparent)}
+/* ambient colour from the dog's coat, behind everything */
+body{background:radial-gradient(130% 55% at 50% -8%,color-mix(in srgb,var(--st1) 60%,var(--bg)),var(--bg) 62%) fixed,var(--bg)}
+/* calmer cards, clear radius hierarchy: hero 32, cards 24, rows 16 */
+.vwrap .card{border-radius:24px;border:0;background:var(--card);box-shadow:0 1px 2px rgba(40,25,15,.05),0 0 0 1px color-mix(in srgb,var(--line) 75%,transparent)}
+.hhero{border-radius:32px}
+/* full-bleed photo hero */
+.hhero.photo{min-height:340px;display:flex;flex-direction:column;justify-content:space-between;background-size:cover;background-position:center 30%;color:#fff}
+.hhero.photo::after{display:none}
+.hhero.photo .htop span{opacity:.85}.hhero.photo .hsay{text-shadow:0 2px 18px rgba(0,0,0,.45);margin-top:auto;padding-top:120px}
+.hhero.photo .hav{box-shadow:0 0 0 3px rgba(255,255,255,.7)}
+.hhero.photo .hhear{background:rgba(255,255,255,.22);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.25)}
+/* accessibility: stronger contrast when asked, no colour-only meaning */
+@media (prefers-contrast:more){:root{--muted:light-dark(#4a413b,#d6ccc4);--glass:var(--card)}.tabbar,.ib,.dogchip,.seg2{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.vwrap .card{box-shadow:0 0 0 1.5px var(--ink)}}
+@media (prefers-reduced-transparency:reduce){:root{--glass:var(--card)}}
+</style>
+
+<style>
+.reward{top:calc(66px + env(safe-area-inset-top,0px));bottom:auto}
+.shareview{z-index:70}.toast{z-index:80}.shareview .btn{text-decoration:none;display:inline-flex;align-items:center}
+.row2:has(> #skBack[hidden]){grid-template-columns:1fr}
+.hav[hidden]{display:none}
+</style>
+<style>
+.shopt{display:grid;grid-template-columns:52px 1fr;gap:14px;align-items:center;width:100%;text-align:left;margin-top:12px;padding:14px;border-radius:20px;background:var(--soft)}
+.shopt i{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--card)}.shopt i svg{width:26px;height:26px}
+.shopt.ig i{background:linear-gradient(45deg,#feda75,#fa7e1e 30%,#d62976 60%,#962fbf 85%,#4f5bd5);color:#fff}
+.shopt b{display:block;font-size:16px;font-weight:600}.shopt small{color:var(--muted);font-size:13px}
+.shopt:disabled{opacity:.6}
+</style>
 </body>
 </html>

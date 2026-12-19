@@ -1168,10 +1168,10 @@ function edDraft() {
   return { name: $('deName').value.trim(), pronoun: document.querySelector('input[name=depron]:checked')?.value || 'she',
     breeds: [$('deBreed1').value || 'mixed'].concat($('deMix').checked && $('deBreed2').value ? [$('deBreed2').value] : []),
     colour: document.querySelector('input[name=decol]:checked')?.value || 'fawn',
-    traits: [...$('deTraits').querySelectorAll('[aria-pressed=true]')].map(b => b.dataset.t), callsYou: $('deCalls').value.trim(), quirks: $('deQuirks').value.trim() };
+    traits: [...$('deTraits').querySelectorAll('[aria-pressed=true]')].map(b => b.dataset.t), callsYou: $('deCalls').value.trim(), quirks: $('deQuirks').value.trim(), birthday: fromYmd($('deBday').value) };
 }
 function edPreview() { const d = edDraft(); const pal = palOf(d); $('dePrev').style.setProperty('--pst1', pal.stage[0]); $('dePrev').style.setProperty('--pst2', pal.stage[1]); $('dePrev').innerHTML = Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', ''); }
-function openEditor(dog) {
+function openEditor(dog, jump) {
   editing = dog ? dog.id : null; colourTouched = !!dog;
   const legacyName = store.get('name', '');
   const d = dog || { name: S.dogs.length ? '' : legacyName, pronoun: 'she', breeds: [S.dogs.length || !legacyName ? '' : 'frenchie'], colour: S.dogs.length || !legacyName ? 'fawn' : 'cream', pers: store.get('pers', '') };
@@ -1184,9 +1184,35 @@ function openEditor(dog) {
   const v = voiceOf(d);
   $('deTraits').innerHTML = VOICE_TRAITS.map(([k, l]) => `<button type="button" data-t="${k}" aria-pressed="${v.traits.includes(k) && (dog || d.pers) ? 'true' : 'false'}">${esc(l)}</button>`).join('');
   $('deCalls').value = v.callsYou; $('deQuirks').value = v.quirks;
-  edPreview(); voicePreview();
+  $('deBday').value = d.birthday ? ymd(d.birthday) : ''; $('deBday').max = ymd(Date.now());
+  edPhoto = undefined; const ph = dog ? dogPhoto(dog) : '';
+  $('deFaceImg').hidden = !ph; if (ph) $('deFaceImg').src = ph; $('deFaceTxt').textContent = ph ? 'Change photo' : 'Add a photo of their face';
+  $('dogEdit').classList.toggle('wizard', !dog);
+  edPreview(); voicePreview(); edGo(1);
+  $('deSave').textContent = dog ? 'Save' : 'Done';
   openSheetById('dogEdit');
+  if (dog && jump) setTimeout(() => { const s = document.querySelector(`#dogEdit .estep[data-s="${jump}"]`); if (s) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 350);
 }
+let edStep = 1, edPhoto;
+function edGo(n) {
+  edStep = n; const wiz = $('dogEdit').classList.contains('wizard');
+  for (const s of document.querySelectorAll('#dogEdit .estep')) s.classList.toggle('on', +s.dataset.s === n);
+  [...$('deDots').children].forEach((x, i) => x.classList.toggle('on', i < n));
+  $('deBack').style.visibility = n > 1 ? '' : 'hidden';
+  $('deNext').hidden = wiz && n === 4; $('deSave').hidden = wiz && n < 4;
+  const nm = $('deName').value.trim(); if (wiz && n === 4) $('deSave').textContent = nm ? `Meet ${nm}` : 'Done';
+  if (wiz) { $('deTitle').textContent = ['', 'Add a dog', nm || 'Add a dog', nm || 'Add a dog', nm || 'Add a dog'][n]; $('dogEdit').scrollTop = 0; }
+}
+$('deNext').addEventListener('click', () => {
+  if (edStep === 1 && !$('deName').value.trim()) { $('deName').focus(); toast('What\'s their name?'); return; }
+  if (edStep === 2 && !$('deBreed1').value) { toast('Choose a breed, or "Mixed or not sure".'); return; }
+  edGo(Math.min(4, edStep + 1)); voicePreview();
+});
+$('deBack').addEventListener('click', () => edGo(Math.max(1, edStep - 1)));
+$('deFaceIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { edPhoto = (await fileToCanvas(f, 600, true)).toDataURL('image/jpeg', 0.86); $('deFaceImg').src = edPhoto; $('deFaceImg').hidden = false; $('deFaceTxt').textContent = 'Change photo'; } catch (er) { toast(er.message); }
+});
 for (const id of ['deBreed1', 'deBreed2', 'deColour', 'dePron']) $(id).addEventListener('change', edPreview);
 function voicePreview() {
   const d = edDraft(); const sel = d.traits.length;
@@ -1226,11 +1252,14 @@ $('deSave').addEventListener('click', async () => {
   else { dog = { id: uidGen(), created: Date.now(), ownerView: null, profile: null, ...d }; S.dogs.push(dog); }
   const first = S.dogs.length === 1 && !editing;
   closeSheets();
+  if (edPhoto) { try { const im = await Store.saveImage(edPhoto); dog.photo = { img: im.img || '', asset: im.asset || '' }; S.sessionImg['photo-' + dog.id] = edPhoto; } catch {} }
   try { await Store.saveDog(dog); } catch { toast('Couldn\'t save the dog just now. Try again in a moment.'); }
   if (first) await importLegacy(dog);
   if (!editing || S.settings.activeDog !== dog.id) await switchDog(dog.id); else { applyTheme(); renderMe(); renderHome(); }
   renderVoices(); natWarm(true);
   if (voiceChanged && dog.profile && S.readings.length) maybeUpdateProfile(true);
+  paintChip(); renderHome(); if (curView === 'me') { renderMe(); renderVoiceCard(); renderLists(); renderMilestones(); }
+  if (!editing) showTab('home');
 });
 async function switchDog(id) {
   S.settings.activeDog = id; saveSettings(); closeSheets();
@@ -1240,7 +1269,7 @@ async function switchDog(id) {
   S.readings = [];
   try { S.readings = await Store.listReadings(id); } catch (e) { toast((e && e.message) || 'Couldn\'t load the diary.'); }
   showLatest(); renderMe(); renderVoices(); natWarm(false);
-  if (curView === 'home') renderHome(); if (curView === 'care') renderCare();
+  paintChip(); if (curView === 'home') { renderHome(); renderToday(); } if (curView === 'care') { renderCare(); renderNeeds(); } if (curView === 'journal') renderJournal();
 }
 // Bring readings from the earlier version of the app into the first dog's diary.
 async function importLegacy(dog) {
@@ -1278,7 +1307,7 @@ async function recordReading(r, extra, hero, opts) {
   S.readings = [rec, ...S.readings.filter(x => x.id !== rec.id)].sort((a, b) => b.t - a.t);
   currentRec = rec;
   renderFeedbackCard();
-  renderMe(); renderHome();
+  renderMe(); renderHome(); renderToday();
   if (!prev) celebrate(before, game(S.readings, d), r);
   try {
     if (!rec.img) { const im = await Store.saveImage(await shrink(hero, 640)); rec.img = im.img; rec.asset = im.asset || ''; }
@@ -1290,9 +1319,9 @@ function reward(text, delay) {
   setTimeout(() => { const el = $('reward'); el.textContent = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); $('tabMe').classList.add('new'); }, delay || 0);
 }
 function celebrate(a, b, r) {
-  const fresh = [...b.moods].some(m => !a.moods.has(m)) || [...b.sits].some(x => !a.sits.has(x));
-  reward(`+${b.xp - a.xp} bond${fresh ? ', something new' : ''}`, 900);
-  if (b.level.i > a.level.i) reward(`Level up: ${cap(b.level.name)}`, 4000);
+  const fresh = [...b.moods].filter(m => !a.moods.has(m));
+  if (fresh.length) reward(`New mood spotted: ${MOODS_C[fresh[0]]}`, 900);
+  checkMilestones(activeDog(), fresh.length ? 3900 : 900);
 }
 
 /* ---------- Feedback: "Was I right?" ---------- */
@@ -1504,7 +1533,7 @@ function renderMe() {
   $('lvlName').textContent = `Level ${g.level.i + 1}: ${cap(g.level.name)}`;
   $('lvlXp').textContent = g.level.next ? `${g.xp} / ${g.level.next} bond` : `${g.xp} bond`;
   $('xpBar').style.width = (g.level.next ? Math.round((g.xp - g.level.base) / (g.level.next - g.level.base) * 100) : 100) + '%';
-  $('stClips').textContent = S.readings.length; $('stClipsL').textContent = S.readings.length === 1 ? 'clip' : 'clips';
+  $('stClips').textContent = S.readings.length; $('stClipsL').textContent = S.readings.length === 1 ? 'thought' : 'thoughts';
   // forgiving weekly rhythm: days with a reading in the last 7, coloured by that day's mood
   const today0 = new Date(); today0.setHours(0, 0, 0, 0); let wk = 0;
   $('week').innerHTML = Array.from({ length: 7 }, (_, i) => {
@@ -1515,7 +1544,6 @@ function renderMe() {
     const cls = rs.length ? ('on' + (v < -0.15 ? ' low' : v < 0.25 ? ' calm' : '')) : '';
     return `<div class="${cls}${i === 6 ? ' today' : ''}" title="${day.toLocaleDateString([], { weekday: 'long' })}${rs.length ? `: ${rs.length} reading${rs.length === 1 ? '' : 's'}` : ''}"><i></i>${day.toLocaleDateString([], { weekday: 'narrow' })}</div>`;
   }).join('');
-  $('stWeek').textContent = `${wk}/7`;
   $('stAgree').textContent = g.agree == null ? '–' : Math.round(g.agree * 100) + '%';
   // challenge
   const ch = $('chal'); ch.classList.toggle('done', g.challengeDoneToday);
@@ -1597,62 +1625,13 @@ function wrapLines(g, text, maxW, maxLines) {
 const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
 async function makeShareCard() {
   const r = lastResult; if (!r) throw new Error('no reading');
-  const d = activeDog() || {}; const pal = palOf(d);
-  try { await Promise.all([document.fonts.load('800 56px "Plus Jakarta Sans"'), document.fonts.load('700 34px "Plus Jakarta Sans"')]); } catch {}
-  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, pal.stage[0]); bg.addColorStop(1, pal.stage[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  // picture
-  g.font = '800 56px "Plus Jakarta Sans", system-ui, sans-serif';
-  const lines0 = wrapLines(g, r.translation, 840, 5);
-  const qh0 = 70 + lines0.length * 68 + 70;
-  const px = 60, py = 60, pw = 960, ph = H - 140 - qh0 - py + 70;
-  g.save(); roundRect(g, px, py, pw, ph, 56); g.clip();
-  const photo = $('stage').classList.contains('photo') ? $('stageImg').src : '';
-  if (photo) {
-    try { const im = await loadImg(photo); const sc = Math.max(pw / im.width, ph / im.height); const iw = im.width * sc, ih = im.height * sc; g.drawImage(im, px + (pw - iw) / 2, py + (ph - ih) / 2, iw, ih); } catch {}
-  } else {
-    const art = Breeds.dogSVG(Breeds.artFor(d.breeds || []), pal).replace(/<text class="zz"[^>]*>z<\/text>/g, '').replace(/<path class="flat"[^>]*\/>/, '');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 250" width="780" height="750">${art}</svg>`;
-    try { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)); g.drawImage(im, px + (pw - 700) / 2, py + 40, 700, 673); } catch {}
-  }
-  g.restore();
-  // quote card
-  g.font = '800 56px "Plus Jakarta Sans", system-ui, sans-serif';
-  const lines = wrapLines(g, r.translation, 840, 5);
-  const qh = 70 + lines.length * 68 + 70;
-  const qy = H - 140 - qh;
-  g.save(); g.shadowColor = 'rgba(59,29,14,.25)'; g.shadowBlur = 40; g.shadowOffsetY = 16; g.fillStyle = '#fff'; roundRect(g, 60, qy, 960, qh, 48); g.fill(); g.restore();
-  g.fillStyle = '#1b1714'; g.textBaseline = 'alphabetic';
-  lines.forEach((l, i) => g.fillText(l, 120, qy + 100 + i * 68));
-  g.font = '700 34px "Plus Jakarta Sans", system-ui, sans-serif'; g.fillStyle = pal.accent;
-  g.beginPath(); g.arc(132, qy + qh - 52, 10, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#6a5d54'; g.fillText(`${d.name ? d.name + ' feels ' : ''}${(r.state_label || '').replace(/^./, m => d.name ? m.toLowerCase() : m)}`, 158, qy + qh - 40);
-  // credit
-  g.font = '800 32px "Plus Jakarta Sans", system-ui, sans-serif'; g.fillStyle = '#1b1714'; g.globalAlpha = .82;
-  g.fillText('Pawlez-vous', 72, H - 60); const bw = g.measureText('Pawlez-vous ').width;
-  g.font = '600 32px "Plus Jakarta Sans", system-ui, sans-serif'; g.fillText('by LaurCan', 72 + bw, H - 60); g.globalAlpha = 1;
-  return await new Promise(res => c.toBlob(res, 'image/png'));
+  const d = activeDog() || {};
+  const photo = $('stage').classList.contains('photo') ? $('stageImg').src : dogPhoto(d);
+  return quoteCard(d, r.translation, (r.state_label || '').toLowerCase(), photo);
 }
 async function shareReading() {
-  const b = $('shareBtn'); b.disabled = true;
-  try {
-    const blob = await makeShareCard(); const name = `${(dogName() || 'my-dog').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-pawlez-vous.png`;
-    if (inClaude) {
-      // In Claude, saving a file opens the share sheet on iPhone and a download elsewhere
-      const dl = await claudeUse('downloads').catch(() => null);
-      if (dl) {
-        try { await dl.save({ filename: name, data: blob }); return; }
-        catch (e) { if (e && (e.code === 'declined' || e.code === 'rate_limited')) return; }
-      }
-      const url = URL.createObjectURL(blob); $('shareImg').src = url; $('shareDl').hidden = true; $('shareView').hidden = false; return;
-    }
-    const file = new File([blob], name, { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Pawlez-vous' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
-    }
-    const url = URL.createObjectURL(blob); $('shareImg').src = url; $('shareDl').href = url; $('shareDl').download = name; $('shareView').hidden = false;
-  } catch { toast('Couldn\'t make the card just now. Try again.'); }
-  finally { b.disabled = false; }
+  const d = activeDog() || {};
+  openShareChooser({ make: makeShareCard, name: `${slug(d.name)}-pawlez-vous`, title: 'Pawlez-vous' });
 }
 $('shareBtn').addEventListener('click', shareReading);
 $('shareClose').addEventListener('click', () => { $('shareView').hidden = true; });
@@ -1686,32 +1665,35 @@ $('stage').addEventListener('pointerdown', e => lookAt(e.clientX, e.clientY));
 $('stage').addEventListener('pointerleave', () => { const eyes = $('dog').querySelector('.eyes'); if (eyes) eyes.style.translate = ''; });
 
 /* ---------- Tabs ---------- */
-const VIEWS = { home: 'viewHome', now: 'viewNow', care: 'viewCare', me: 'viewMe' };
-const HASHES = { home: '', now: '#translate', care: '#care', me: '#profile' };
-const fromHash = () => ({ '#translate': 'now', '#care': 'care', '#profile': 'me' })[location.hash] || 'home';
+const VIEWS = { home: 'viewHome', journal: 'viewJournal', now: 'viewNow', care: 'viewCare', me: 'viewMe' };
+const HASHES = { home: '', journal: '#journal', now: '#reading', care: '#care', me: '#profile' };
+const fromHash = () => ({ '#journal': 'journal', '#reading': 'now', '#translate': 'now', '#care': 'care', '#profile': 'me' })[location.hash] || 'home';
 let curView = 'home';
 function showTab(v) {
   if (v === true) v = 'me'; if (v === false) v = 'now'; if (!VIEWS[v]) v = 'home';
-  const changed = v !== curView; curView = v;
-  for (const [k, id] of Object.entries(VIEWS)) $(id).hidden = k !== v;
+  const changed = v !== curView; if (v === 'now' && changed) backTo = curView; curView = v;
+  const swap = () => { for (const [k, id] of Object.entries(VIEWS)) $(id).hidden = k !== v; };
+  if (changed && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(swap); else swap();
   for (const b of document.querySelectorAll('.tabbar [data-v]')) b.setAttribute('aria-selected', String(b.dataset.v === v));
-  if (v === 'me') { $('tabMe').classList.remove('new'); renderMe(); renderVoiceCard(); }
-  if (v === 'home') renderHome();
-  if (v === 'care') renderCare();
+  if (v === 'me') { $('tabMe').classList.remove('new'); renderMe(); renderVoiceCard(); renderLists(); renderMilestones(); }
+  if (v === 'home') { renderHome(); renderToday(); }
+  if (v === 'care') { renderCare(); renderNeeds(); }
+  if (v === 'journal') renderJournal();
+  if (v === 'now') $('rdWhen').textContent = lastResult && currentRec ? new Date(currentRec.t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   if ((location.hash || '') !== HASHES[v] && !/^#k=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + HASHES[v]);
   if (changed) window.scrollTo({ top: 0 });
 }
 document.querySelector('.tabbar').addEventListener('click', e => {
   const b = e.target.closest('[data-v]'); if (!b) return;
-  if (!activeDog() && b.dataset.v !== 'now' && b.dataset.v !== 'home') return openEditor(null);
+  if (!activeDog() && b.dataset.v !== 'home') return openEditor(null);
   showTab(b.dataset.v);
 });
 addEventListener('hashchange', () => { if (!/^#k=/.test(location.hash)) showTab(fromHash()); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); showTab(g.dataset.go); } });
 
 /* ---------- Show the latest reading on the stage ---------- */
-function showLatest() {
-  const r = S.readings[0];
+function showLatest(rec) {
+  const r = rec || S.readings[0];
   if (!r || !r.translation) return;
   const view = { state: r.state || 'calm', state_label: r.state_label || '', confidence: r.confidence || 0, translation: r.translation, care_note: r.care_note || '', headline: r.feeling || '', emotions: r.emotions || [], intensity: r.intensity || '', wants: r.wants || '', needs: r.needs || '', next: r.next || '', focus: r.focus || '', context: r.context || '', mixed: r.mixed || '', clues: r.clues || [], body: r.body || [], sound: r.sound || null, alternatives: r.alternatives || [], basis: (r.basis || []).filter(b => REFS[b]), secondary: r.secondary || '' };
   lastResult = view;
@@ -1831,7 +1813,9 @@ async function startApp() {
   const d = activeDog(); S.settings.activeDog = d.id;
   try { S.readings = await Store.listReadings(d.id); } catch (e) { toast((e && e.message) || 'Couldn\'t load the diary.'); }
   showLatest(); renderMe(); renderVoices(); natWarm(false);
+  checkMilestones(d, 0, true); paintChip();
   showTab(fromHash());
+  setTimeout(() => { dailyLine(d); refreshWeather(); }, 1500);
   // profiles written before the dog had a first-person voice are rewritten once
   if (d.profile && d.profile.v !== 2 && S.readings.length) maybeUpdateProfile(true);
 }
@@ -1974,20 +1958,27 @@ $('lDetail').addEventListener('click', async () => {
 });
 
 /* ================================================================
-   Home and Care: the daily routine, in the dog's voice
+   Home, Journal, Care and Profile helpers: the whole life of the dog
    ================================================================ */
 const DAY = 86400000;
 const day0 = t => { const x = new Date(t); x.setHours(0, 0, 0, 0); return x.getTime(); };
+const ymd = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const fromYmd = s => { if (!s) return null; const [y, m, dd] = s.split('-').map(Number); return y ? new Date(y, m - 1, dd, 12).getTime() : null; };
+const fmtDate = (t, y) => new Date(t).toLocaleDateString([], y ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+const httpsOnly = u => /^https:\/\/[^\s]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
 function careOf(d) {
-  if (!d) return { items: [], log: [], weights: [], done: [], record: {}, train: {}, food: null };
+  if (!d) return { items: [], log: [], weights: [], done: [], record: {}, train: {}, trainLog: [], food: null, contacts: {}, health: [], spend: [], docs: [], totals: {} };
   const c = d.care || (d.care = {});
-  c.items = c.items || []; c.log = c.log || []; c.weights = c.weights || []; c.done = c.done || []; c.record = c.record || {}; c.train = c.train || {};
+  for (const k of ['items', 'log', 'weights', 'done', 'trainLog', 'health', 'spend', 'docs']) c[k] = c[k] || [];
+  for (const k of ['record', 'train', 'contacts', 'totals']) c[k] = c[k] || {};
+  if (c.record.vet && !c.contacts.vet) { c.contacts.vet = { n: c.record.vet, p: c.record.vetPhone || '' }; }
+  if (c.totals.walk == null) { c.totals.walk = c.log.filter(x => x.k === 'walk').length; }
   return c;
 }
 let careSaveT = null;
 function saveCare(d) {
   const c = careOf(d); const cut = Date.now() - 60 * DAY;
-  c.log = c.log.filter(x => x.t > cut); c.done = c.done.slice(-200); c.weights = c.weights.slice(-120);
+  c.log = c.log.filter(x => x.t > cut); c.done = c.done.slice(-300); c.weights = c.weights.slice(-120); c.trainLog = c.trainLog.slice(-300); c.health = c.health.slice(-200); c.spend = c.spend.slice(-500); c.docs = c.docs.slice(-60);
   clearTimeout(careSaveT); careSaveT = setTimeout(() => Store.saveDog(d).catch(() => toast('Couldn\'t save that just now.')), 300);
 }
 function addEvery(t, n, u) {
@@ -2003,7 +1994,7 @@ function dueText(t) {
   if (k < -1) return `overdue by ${-k} days`; if (k === -1) return 'overdue since yesterday';
   if (k === 0) return 'due today'; if (k === 1) return 'due tomorrow';
   if (k < 7) return `due ${new Date(t).toLocaleDateString([], { weekday: 'long' })}`;
-  return `due ${new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
+  return `due ${fmtDate(t)}`;
 }
 const ICONS = {
   walk: '<circle cx="6.5" cy="10" r="1.7"/><circle cx="10" cy="6.5" r="1.7"/><circle cx="14.5" cy="6.5" r="1.7"/><circle cx="18" cy="10" r="1.7"/><path d="M8 17.5c0-3 1.9-5.5 4.2-5.5s4.3 2.5 4.3 5.5c0 1.6-1.3 2.4-2.9 1.9a4 4 0 0 0-2.8 0C9.3 19.9 8 19.1 8 17.5z"/>',
@@ -2018,7 +2009,14 @@ const ICONS = {
   meds: '<rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 8v8"/>',
   nails: '<path d="M6 20l5-5M9 4c4 0 7 3 7 7l-3 3-7-7z"/>',
   teeth: '<path d="M7 4c-2 0-3 2-3 4 0 3 1 5 2 9 .5 2 2.5 2 3 0l1-4h4l1 4c.5 2 2.5 2 3 0 1-4 2-6 2-9 0-2-1-4-3-4-2 0-3 1-5 1S9 4 7 4z"/>',
-  custom: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'
+  custom: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  scale: '<rect x="3" y="5" width="18" height="15" rx="4"/><path d="M8.5 10a4 4 0 0 1 7 0M12 10l1.5-2"/>',
+  health: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
+  star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',
+  doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  money: '<rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="12" cy="12" r="2.5"/>',
+  train: '<path d="M4 20l6-6M14 4l6 6-7 7-6-6z"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ICONS.custom}</svg>`;
 const QLOG = [['walk', 'Walk'], ['meal', 'Meal'], ['play', 'Play'], ['potty', 'Potty'], ['groom', 'Brush']];
@@ -2028,24 +2026,150 @@ const CARE_PRESETS = {
   worm: { l: 'Worming', n: 3, u: 'm', h: 'ESCCAP advises worming most adult dogs at least four times a year, and monthly for higher-risk dogs (scavengers, slug-eaters, homes with small children). Your vet can tailor this.' },
   check: { l: 'Annual health check', n: 1, u: 'y', h: 'WSAVA recommends a health check at least once a year, more often for older dogs.' },
   vacc: { l: 'Vaccinations', n: 1, u: 'y', h: 'Leptospirosis and kennel cough are usually yearly; core vaccines are often every three years. Go by your vaccination card.' },
-  meds: { l: 'Medication', n: 1, u: 'd', h: 'Exactly as your vet prescribed.' },
+  meds: { l: 'Medication', n: 1, u: 'd', h: 'Exactly as your vet prescribed. Add how many doses you have, and I\'ll say when to reorder.' },
   nails: { l: 'Nail trim', n: 4, u: 'w', h: '' },
   groom: { l: 'Grooming', n: 8, u: 'w', h: '' },
   teeth: { l: 'Teeth brushing', n: 1, u: 'd', h: 'Daily brushing is widely recommended as the most effective home dental care.' },
   custom: { l: '', n: 1, u: 'm', h: '' }
 };
 const KIND_NAMES = { flea: 'Flea & tick', worm: 'Worming', check: 'Health check', vacc: 'Vaccines', meds: 'Medication', nails: 'Nails', groom: 'Grooming', teeth: 'Teeth', custom: 'Other' };
+const isBrachy = d => (d.breeds || []).some(id => (Breeds.byId[id] || {}).skull === 'b');
+const CUR = (() => { const z = (Intl.DateTimeFormat().resolvedOptions().timeZone || ''); return /London|Belfast|Jersey|Guernsey|Isle_of_Man/.test(z) ? 'GBP' : /^America\//.test(z) ? 'USD' : /^Australia\//.test(z) ? 'AUD' : 'EUR'; })();
+const money = (v, dp) => new Intl.NumberFormat([], { style: 'currency', currency: CUR, maximumFractionDigits: dp == null ? 0 : dp, minimumFractionDigits: dp == null ? 0 : dp }).format(v || 0);
+
+/* ---------- more of the dog's voice ---------- */
+Object.assign(LINES.sass, { away: h => `You were gone ${h} hours. I counted. Every one.`, walk: h => `${h} hours since my last walk. I'm just saying.`, low: (w, n) => `${w}: ${n} doses left. Sort it.`, hello: (n, y) => `${y ? y + '. ' : ''}I'm ${n}. Let's see how this goes.`, bday: 'It\'s my birthday. I expect gifts. Edible ones.', quips: ['Stop poking me.', 'I was napping. Allegedly.', 'I\'ve seen what you eat when nobody\'s looking.', 'That end of the sofa is mine. Legally.', 'Yes, I heard the fridge.'] });
+Object.assign(LINES.posh, { away: h => `You were away ${h} hours. The staff shortage was noted.`, walk: h => `${h} hours without a promenade. Most irregular.`, low: (w, n) => `${w}: ${n} doses remain. Do restock.`, hello: (n, y) => `Charmed${y ? ', ' + y : ''}. I'm ${n}. I trust you'll be adequate.`, bday: 'It\'s my birthday. A small banquet will suffice.', quips: ['Do mind the fur.', 'One doesn\'t do mornings.', 'The good cushion, please.', 'A plain biscuit? How common.', 'I shall allow one photograph.'] });
+Object.assign(LINES.drama, { away: h => `You left me for ${h} HOURS. I thought you'd moved away forever.`, walk: h => `${h} hours since my walk. My legs have forgotten how to work!`, low: (w, n) => `Only ${n} doses of ${w} left! Disaster looms!`, hello: (n, y) => `${y ? y + '! ' : ''}It's me, ${n}! This is the best day of my life!`, bday: 'IT\'S MY BIRTHDAY. Everyone stay calm. Actually, don\'t.', quips: ['I have never been touched before in my life.', 'Is it dinner? It feels like dinner.', 'The postman. Again. Unbelievable.', 'I simply adore you. That\'s all.', 'I heard a crisp packet three rooms away.'] });
+Object.assign(LINES.sweet, { away: h => `You were gone ${h} hours. I missed you the whole time.`, walk: h => `It's been ${h} hours since my walk. Maybe a little one soon?`, low: (w, n) => `${w}: only ${n} doses left. Can we get more?`, hello: (n, y) => `Hi${y ? ' ' + y : ''}! I'm ${n}. I'm so happy you're here.`, bday: 'It\'s my birthday! Thank you for every single day.', quips: ['Hello. I love you. That\'s it.', 'Can I sit with you?', 'You\'re my favourite person.', 'I like it when you talk to me.', 'Thank you for my bed.'] });
+Object.assign(LINES.goof, { away: h => `You were gone ${h} hours! I found a sock. Don't ask where.`, walk: h => `${h} hours since a walk. I've started chasing my own tail.`, low: (w, n) => `${w}: ${n} doses left. Are they treats? No? OK.`, hello: (n, y) => `${y ? y + '! ' : ''}It's me, ${n}! Do you have snacks? Hi!`, bday: 'MY BIRTHDAY! Is there cake? Can I have the cake?', quips: ['Boop me again.', 'I forgot what I came in here for.', 'Is that a squirrel? It\'s a leaf. Still.', 'I would do anything for a biscuit.', 'Wheeee.'] });
+Object.assign(LINES.chill, { away: h => `You were gone ${h} hours. I napped through most of it.`, walk: h => `${h} hours since a walk. Whenever you're ready.`, low: (w, n) => `${w}: ${n} doses left. Worth picking more up.`, hello: (n, y) => `Hey${y ? ' ' + y : ''}. I'm ${n}. This seems nice.`, bday: 'It\'s my birthday. A nap and a treat would be perfect.', quips: ['All good here.', 'Mm. Comfy.', 'No complaints.', 'Five more minutes.', 'Nice.'] });
+const lastSeen = +store.get('seen', 0); const awayH = lastSeen ? (Date.now() - lastSeen) / 3.6e6 : 0;
+store.set('seen', Date.now()); setInterval(() => store.set('seen', Date.now()), 60000);
+const isBirthday = d => { if (!d.birthday) return false; const b = new Date(d.birthday), n = new Date(); return b.getDate() === n.getDate() && b.getMonth() === n.getMonth(); };
+function ageText(d) {
+  if (!d.birthday) return ''; const b = new Date(d.birthday), n = new Date();
+  let m = (n.getFullYear() - b.getFullYear()) * 12 + n.getMonth() - b.getMonth(); if (n.getDate() < b.getDate()) m--;
+  if (m < 0) return ''; if (m < 24) return `${m} month${m === 1 ? '' : 's'} old`; return `${Math.floor(m / 12)} years old`;
+}
+
+/* ---------- photos ---------- */
+function dogPhoto(d) { return d && d.photo ? (S.sessionImg['photo-' + d.id] || safeImg(d.photo.img)) : ''; }
+function avatarHTML(d) {
+  const p = dogPhoto(d);
+  return p ? `<img src="${esc(p)}" alt="">` : `<svg viewBox="40 10 180 220" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', '')}</svg>`;
+}
+const chipSvg = $('dogChip').firstElementChild.outerHTML;
+function paintChip() {
+  const d = activeDog(), p = dogPhoto(d), el = $('dogChip').firstElementChild;
+  const html = p ? `<img class="chipface" src="${esc(p)}" alt="">` : chipSvg;
+  if (el.outerHTML !== html) el.outerHTML = html;
+}
+function fileToCanvas(file, max, square) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      let sx = 0, sy = 0, sw = im.naturalWidth, sh = im.naturalHeight;
+      if (square) { const s = Math.min(sw, sh); sx = (sw - s) / 2; sy = Math.max(0, (sh - s) * 0.35); sw = sh = s; }
+      const k = Math.min(1, max / Math.max(sw, sh)), c = document.createElement('canvas');
+      c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+      c.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c);
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('That picture couldn\'t be opened.')); };
+    im.src = url;
+  });
+}
+
+/* ---------- share images: one premium, editorial look ---------- */
+async function voiceFont() { try { await Promise.all([document.fonts.load('700 64px "Bricolage Grotesque"'), document.fonts.load('600 30px "Bricolage Grotesque"')]); } catch {} }
+const VF = (w, px) => `${w} ${px}px "Bricolage Grotesque", -apple-system, system-ui, sans-serif`;
+const UF = (w, px) => `${w} ${px}px -apple-system, "SF Pro Display", system-ui, sans-serif`;
+async function drawHero(g, d, x, y, w, h, src) {
+  const pal = palOf(d);
+  const bg = g.createLinearGradient(x, y, x + w, y + h); bg.addColorStop(0, pal.stage[0]); bg.addColorStop(1, pal.stage[1]); g.fillStyle = bg; g.fillRect(x, y, w, h);
+  if (src) { try { const im = await loadImg(src); const sc = Math.max(w / im.width, h / im.height); g.drawImage(im, x + (w - im.width * sc) / 2, y + (h - im.height * sc) / 2, im.width * sc, im.height * sc); return true; } catch {} }
+  const art = Breeds.dogSVG(Breeds.artFor(d.breeds || []), pal).replace(/<text class="zz"[^>]*>z<\/text>/g, '').replace(/<path class="flat"[^>]*\/>/, '');
+  try { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 250" width="780" height="750">${art}</svg>`)); const s = Math.min(w, h) * 0.8; g.drawImage(im, x + (w - s) / 2, y + (h - s * 0.96) / 2 - h * 0.08, s, s * 0.96); } catch {}
+  return false;
+}
+function wordmark(g, x, y, light) {
+  g.font = UF(700, 30); g.fillStyle = light ? 'rgba(255,255,255,.92)' : 'rgba(27,23,20,.85)'; g.fillText('Pawlez-vous', x, y);
+  const w = g.measureText('Pawlez-vous').width; g.font = UF(500, 30); g.fillStyle = light ? 'rgba(255,255,255,.6)' : 'rgba(27,23,20,.5)'; g.fillText(' by LaurCan', x + w, y);
+}
+async function shareImage(blob, name, title) {
+  if (inClaude) {
+    const dl = await claudeUse('downloads').catch(() => null);
+    if (dl) { try { await dl.save({ filename: name, data: blob }); return; } catch (e) { if (e && (e.code === 'declined' || e.code === 'rate_limited')) return; } }
+    const url = URL.createObjectURL(blob); $('shareImg').src = url; $('shareDl').hidden = true; $('shareView').hidden = false; return;
+  }
+  const file = new File([blob], name, { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: title || 'Pawlez-vous' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  const url = URL.createObjectURL(blob); $('shareImg').src = url; $('shareDl').hidden = false; $('shareDl').href = url; $('shareDl').download = name; $('shareView').hidden = false;
+}
+const slug = s => String(s || 'my-dog').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// Translation card: full-bleed photo, a soft scrim, the quote in her typeface.
+async function quoteCard(d, quote, label, src) {
+  await voiceFont();
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const photo = await drawHero(g, d, 0, 0, W, H, src);
+  const sc = g.createLinearGradient(0, H * 0.35, 0, H); sc.addColorStop(0, 'rgba(18,12,8,0)'); sc.addColorStop(0.55, 'rgba(18,12,8,.55)'); sc.addColorStop(1, 'rgba(18,12,8,.86)'); g.fillStyle = sc; g.fillRect(0, 0, W, H);
+  const tg = g.createLinearGradient(0, 0, 0, 200); tg.addColorStop(0, 'rgba(18,12,8,.35)'); tg.addColorStop(1, 'rgba(18,12,8,0)'); g.fillStyle = tg; g.fillRect(0, 0, W, 200);
+  wordmark(g, 72, 96, true);
+  let size = 70; g.font = VF(700, size); let ls = wrapLines(g, `“${quote}”`, 936, 7);
+  while (ls.length > 5 && size > 48) { size -= 4; g.font = VF(700, size); ls = wrapLines(g, `“${quote}”`, 936, 7); }
+  const lh = Math.round(size * 1.12), top = H - 190 - ls.length * lh;
+  g.fillStyle = '#fff'; ls.forEach((l, i) => g.fillText(l, 72, top + i * lh + size));
+  g.font = VF(600, 34); g.fillStyle = 'rgba(255,255,255,.95)'; g.fillText(d.name || '', 72, H - 96);
+  const nw = g.measureText(d.name || '').width;
+  if (label) { g.font = UF(500, 30); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillText(`  ·  ${label}`, 72 + nw, H - 96); }
+  return await new Promise(r => c.toBlob(r, 'image/png'));
+}
+
+// 9:16 Instagram Story version: the 4:5 card floats on a soft, blurred version of itself, clear of Instagram's top and bottom controls.
+async function toStory(blob, d) {
+  const im = await loadImg(URL.createObjectURL(blob)); await voiceFont();
+  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const sc = Math.max(W / im.width, H / im.height); g.filter = 'blur(60px) saturate(1.3)'; g.drawImage(im, (W - im.width * sc) / 2, (H - im.height * sc) / 2, im.width * sc, im.height * sc); g.filter = 'none';
+  g.fillStyle = 'rgba(15,10,6,.28)'; g.fillRect(0, 0, W, H);
+  const cw = 920, ch = cw * im.height / im.width, x = (W - cw) / 2, y = 300;
+  g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 60; g.shadowOffsetY = 24; roundRect(g, x, y, cw, ch, 44); g.fillStyle = '#000'; g.fill(); g.restore();
+  g.save(); roundRect(g, x, y, cw, ch, 44); g.clip(); g.drawImage(im, x, y, cw, ch); g.restore();
+  g.font = VF(700, 44); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(d && d.name ? `${d.name} on Pawlez-vous` : 'Pawlez-vous', W / 2, y + ch + 110); g.textAlign = 'left';
+  return await new Promise(r => c.toBlob(r, 'image/png'));
+}
+let sharePending = null;
+function openShareChooser(o) { sharePending = o; openSheetById('shareSheet'); }
+async function runShare(story) {
+  const o = sharePending; if (!o) return; const d = activeDog();
+  const b1 = $('shIg'), b2 = $('shOther'); b1.disabled = b2.disabled = true;
+  try { let blob = await o.make(); if (story) blob = await toStory(blob, d); closeSheets(); await shareImage(blob, `${o.name}${story ? '-story' : ''}.png`, o.title); if (story) toast('In the share menu, choose Instagram, then Story.'); }
+  catch { toast('Couldn\'t make the image just now. Try again.'); }
+  finally { b1.disabled = b2.disabled = false; }
+}
+$('shIg').addEventListener('click', () => runShare(true));
+$('shOther').addEventListener('click', () => runShare(false));
+
+/* ---------- reminders, food ---------- */
 function foodDays(c) {
   const f = c.food; if (!f || !(f.bagKg > 0) || !(f.gPerDay > 0) || !f.opened) return null;
   return Math.floor((f.bagKg * 1000 - f.gPerDay * (Date.now() - f.opened) / DAY) / f.gPerDay);
 }
 function sortedItems(c) { return c.items.map(it => ({ it, due: dueOf(it) })).sort((a, b) => a.due - b.due); }
+const lowMeds = c => c.items.find(it => it.kind === 'meds' && it.left != null && it.left <= 5);
+const sinceLastWalkH = c => { const w = c.log.filter(x => x.k === 'walk').sort((a, b) => b.t - a.t)[0]; return w ? (Date.now() - w.t) / 3.6e6 : null; };
 function homeLine(d) {
-  const L = lines(d), c = careOf(d), now = Date.now(), items = sortedItems(c);
+  const L = lines(d), c = careOf(d), now = Date.now(), items = sortedItems(c), hr = new Date().getHours();
+  if (isBirthday(d)) return L.bday;
+  if (now - (d.created || 0) < 12 * 3600000 && !S.readings.length) return L.hello(d.name, voiceOf(d).callsYou);
   const o = items.find(x => day0(x.due) < day0(now)); if (o) return L.over(o.it.label);
+  const m = lowMeds(c); if (m) return L.low(m.label, m.left);
   const fd = foodDays(c); if (fd != null && fd <= 5) return L.food(Math.max(0, fd));
-  const soon = items.find(x => day0(x.due) - day0(now) <= 3 * DAY); if (soon) return L.due(soon.it.label, dueText(soon.due));
+  const soon = items.find(x => day0(x.due) - day0(now) <= 2 * DAY); if (soon) return L.due(soon.it.label, dueText(soon.due));
+  if (awayH >= 6 && awayH < 72 && !homeLine.awaySaid) { homeLine.awaySaid = true; homeLine.awayText = L.away(Math.round(awayH)); }
+  if (homeLine.awayText) return homeLine.awayText;
+  const wg = sinceLastWalkH(c); if (wg != null && wg >= 8 && wg < 48 && hr >= 9 && hr <= 21) return L.walk(Math.round(wg));
   const r = S.readings[0]; if (r && r.translation && now - r.t < 6 * 3600000) return r.translation;
+  if (d.daily && d.daily.day === ymd(now) && d.daily.text) return d.daily.text;
   return items.length ? L.ok : L.idle;
 }
 // Facts from the owner's log, given to the reading as context only.
@@ -2053,76 +2177,253 @@ function careContext(d) {
   const c = d && d.care; if (!c) return '';
   const now = Date.now(), log = (c.log || []).filter(x => now - x.t < 2 * DAY);
   const over = (c.items || []).filter(it => dueOf(it) < day0(now)).map(it => it.label);
-  if (!log.length && !over.length) return '';
+  const ill = (c.health || []).filter(x => now - x.t < 3 * DAY).map(x => x.type);
+  if (!log.length && !over.length && !ill.length) return '';
   const today = log.filter(x => x.t >= day0(now));
   const last = k => { const x = log.filter(e => e.k === k).sort((a, b) => b.t - a.t)[0]; return x ? `${Math.max(0, Math.round((now - x.t) / 360000) / 10)} h ago` : 'not logged'; };
-  return `\n- Owner's care log (facts; context only, never evidence of a feeling; local time ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})${log.length ? `: walks today ${today.filter(e => e.k === 'walk').length} (last ${last('walk')}), meals today ${today.filter(e => e.k === 'meal').length} (last ${last('meal')}), play today ${today.filter(e => e.k === 'play').length}.` : '.'}${over.length ? ` Overdue care: ${over.join(', ')}.` : ''}`;
-}
-function avatarHTML(d) {
-  const img = S.readings.map(r => S.sessionImg[r.id] || safeImg(r.img)).find(Boolean);
-  return img ? `<img src="${esc(img)}" alt="">` : `<svg viewBox="40 10 180 220" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', '')}</svg>`;
+  return `\n- Owner's care log (facts; context only, never evidence of a feeling; local time ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})${log.length ? `: walks today ${today.filter(e => e.k === 'walk').length} (last ${last('walk')}), meals today ${today.filter(e => e.k === 'meal').length} (last ${last('meal')}), play today ${today.filter(e => e.k === 'play').length}.` : '.'}${over.length ? ` Overdue care: ${over.join(', ')}.` : ''}${ill.length ? ` Owner logged in the last 3 days: ${ill.join(', ')} (consider discomfort carefully).` : ''}`;
 }
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return `${m} min ago`; const h = Math.round(m / 60); if (h < 24) return `${h} h ago`; const dd = Math.round(h / 24); return dd === 1 ? 'yesterday' : `${dd} days ago`; };
-function itemRow(x, d) {
-  const k = Math.round((day0(x.due) - day0(Date.now())) / DAY);
-  return `<li data-item="${esc(x.it.id)}"><i class="ic">${icon(x.it.kind)}</i><div><b>${esc(x.it.label)}</b><span class="due ${k < 0 ? 'over' : k <= 3 ? 'soon' : ''}">${esc(cap(dueText(x.due)))} · ${esc(everyText(x.it))}</span></div><button type="button" class="done" data-done="${esc(x.it.id)}" aria-label="Mark ${esc(x.it.label)} done">Done</button></li>`;
+function itemRow(x) {
+  const k = Math.round((day0(x.due) - day0(Date.now())) / DAY), it = x.it;
+  const extra = it.kind === 'meds' && it.left != null ? ` · ${it.left} left` : '';
+  return `<li data-item="${esc(it.id)}"><i class="ic">${icon(it.kind)}</i><div><b>${esc(it.label)}</b><span class="due ${k < 0 ? 'over' : k <= 3 ? 'soon' : ''}">${esc(cap(dueText(x.due)))} · ${esc(everyText(it))}${esc(extra)}</span></div><button type="button" class="done" data-done="${esc(it.id)}" aria-label="Mark ${esc(it.label)} done">Done</button></li>`;
+}
+
+/* ---------- seasonal and weather notes ---------- */
+function seasonNote(d) {
+  const n = new Date(), m = n.getMonth() + 1, dd = n.getDate(), P = pron(d);
+  if ((m === 12 && dd >= 12) || (m === 1 && dd <= 2)) return { k: 'xmas', title: `I know where the chocolate is. Please put it where I can't reach.`,
+    body: `Keep these away from ${P.obj}: chocolate; Christmas pudding, cake, mince pies and anything with raisins, sultanas, currants or grapes; sugar-free sweets and some nut butters (xylitol); onions, garlic, stuffing and gravy; macadamia nuts. If ${P.subj} eats any, call your vet straight away.`,
+    src: [['RSPCA', 'https://www.rspca.org.uk/adviceandwelfare/seasonal/christmas/calm'], ['The Kennel Club', 'https://thekennelclub.org.uk/health-and-dog-care/health/health-and-care/a-z-of-health-and-care-issues/poisonous-food']] };
+  if ((m === 10 && dd >= 24) || (m === 11 && dd <= 6) || (m === 12 && dd >= 30) || (m === 1 && dd === 1)) return { k: 'fireworks', title: `Fireworks season. If the bangs get to me, please don't leave me on my own.`,
+    body: `Walk ${P.obj} before dark, close curtains, put the TV or music on and let ${P.obj} hide somewhere cosy. Trembling, panting, pacing or hiding mean ${P.subj}'s scared. If ${P.subj} panics, speak to your vet well before the big nights.`, src: [['Blackwell et al. 2013', REFS.blackwell2013 ? REFS.blackwell2013.l : 'https://doi.org/10.1016/j.jveb.2013.01.002']] };
+  const wx = store.get('wx', null);
+  if (wx && Date.now() - wx.at < 3 * 3600000) {
+    const hot = isBrachy(d) ? 20 : 25, t = Math.round(Math.max(wx.now, wx.max));
+    if (t >= hot) return { k: 'heat', title: isBrachy(d) ? `It's ${t}° today. Flat-faced dogs like me overheat fast. Early or late walks, please.` : `It's ${t}° today. Let's walk early or late and bring water.`,
+      body: `${isBrachy(d) ? 'In UK vet records, French Bulldogs had about six times the heatstroke risk of Labradors, and Bulldogs about fourteen times. ' : ''}Most heatstroke in dogs follows exercise, not hot cars. Keep walks short, shaded and in the cool of the day; heavy panting, drooling, stumbling or vomiting mean stop, cool ${P.obj} down and call your vet.`,
+      src: [['RVC VetCompass', 'https://www.rvc.ac.uk/Media/Default/VetCompass/BWG%20Heat%20related%20illness%20in%20dogs.pdf']] };
+  }
+  return null;
+}
+async function refreshWeather(force) {
+  const geo = store.get('geo', null); if (!geo || inClaude) return;
+  const wx = store.get('wx', null); if (!force && wx && Date.now() - wx.at < 3600000) return;
+  try {
+    const r = await withTimeout(fetch(`https://api.open-meteo.com/v1/forecast?latitude=${geo.lat}&longitude=${geo.lon}&current=temperature_2m&daily=temperature_2m_max&timezone=auto&forecast_days=1`), 8000, 'weather');
+    const j = await r.json(); store.set('wx', { at: Date.now(), now: j.current.temperature_2m, max: j.daily.temperature_2m_max[0] }); renderHome();
+  } catch {}
+}
+async function dailyLine(d) {
+  if (!d || dailyLine.busy || (d.daily && d.daily.day === ymd(Date.now()))) return;
+  if (!inClaude && !store.get('apiKey', '') && !(window.PAWLEZ_SERVER)) return;
+  dailyLine.busy = true;
+  try {
+    const c = careOf(d), p = d.profile || {}, lw = sinceLastWalkH(c), season = seasonNote(d), rs = S.readings.slice(0, 5).map(r => r.state_label).filter(Boolean);
+    const prompt = `You are ${d.name}, a ${breedLine(d)}, writing ONE line to your human for the top of their screen today. Voice: ${voiceBlock(d)}
+Facts you may use (never invent others): it is ${new Date().toLocaleDateString([], { weekday: 'long' })} ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}${lw != null ? `; last walk ${Math.round(lw)} hours ago` : ''}${rs.length ? `; recent moods: ${rs.join(', ')}` : ''}${p.loves && p.loves.length ? `; loves: ${p.loves.slice(0, 4).join(', ')}` : ''}${p.unsettled_by && p.unsettled_by.length ? `; dislikes: ${p.unsettled_by.slice(0, 3).join(', ')}` : ''}${season ? `; season: ${season.k}` : ''}.
+A dog's thought: concrete, specific, funny or sweet in that voice. Max 20 words. No emoji, no hashtags, no quotation marks, don't mention apps. Reply with the line only.`;
+    const { text } = await ask(prompt, [], { tier: 'haiku', maxTokens: 80 });
+    const line = String(text || '').trim().replace(/^["“']+|["”']+$/g, '').split('\n')[0];
+    if (line && line.length < 180) { d.daily = { day: ymd(Date.now()), text: line }; Store.saveDog(d).catch(() => {}); if (curView === 'home') renderHome(); }
+  } catch {} finally { dailyLine.busy = false; }
+}
+
+/* ---------- milestones replace points ---------- */
+const MILESTONES = [
+  ['r1', 'First thought shared', (d, c) => S.readings.length >= 1, 'My first words. Frame them.'],
+  ['rate1', 'First time you checked my work', () => S.readings.some(r => r.feedback && r.feedback.rating), 'You told me when I got it wrong. Respect.'],
+  ['walk1', 'First walk on the record', (d, c) => (c.totals.walk || 0) >= 1, 'First walk logged. Many more, please.'],
+  ['plan', 'First care plan', (d, c) => c.items.length >= 1, 'I have a care plan. I\'m basically royalty.'],
+  ['done1', 'First care done on time', (d, c) => c.done.length >= 1, 'Done and dusted. Proud of us.'],
+  ['weigh1', 'First weigh-in', (d, c) => c.weights.length >= 1, 'I\'ve been weighed. We will never speak of it.'],
+  ['skill1', 'First trick learned', (d, c) => Object.values(c.train).some(t => t.done), 'I learned a whole thing. Treat, please.'],
+  ['r10', '10 thoughts shared', () => S.readings.length >= 10, 'Ten conversations. We\'re basically best friends.'],
+  ['profile', 'Personality unlocked', d => !!(d.profile && d.profile.portrait), 'You\'ve figured me out. Mostly.'],
+  ['mood5', 'Five moods spotted', () => new Set(S.readings.map(r => r.state).filter(s => MOODS_C[s])).size >= 5, 'Five moods. I contain multitudes.'],
+  ['walk25', '25 walks', (d, c) => (c.totals.walk || 0) >= 25, '25 walks. My paws have stories.'],
+  ['week7', 'A full week together', (d, c) => { const t0 = day0(Date.now()); return [...Array(7)].every((_, i) => { const s = t0 - i * DAY; return S.readings.some(r => r.t >= s && r.t < s + DAY) || c.log.some(x => x.t >= s && x.t < s + DAY); }); }, 'Seven days in a row. You really like me.'],
+  ['skill3', 'Three tricks learned', (d, c) => Object.values(c.train).filter(t => t.done).length >= 3, 'Three tricks. I\'m basically a genius.'],
+  ['r50', '50 thoughts shared', () => S.readings.length >= 50, 'Fifty readings. You know me better than the postman does.'],
+  ['walk100', '100 walks', (d, c) => (c.totals.walk || 0) >= 100, '100 walks. I\'d like a medal. Or a sausage.'],
+  ['bday', 'Birthday celebrated', d => isBirthday(d), 'Another year of being excellent.']
+];
+function checkMilestones(d, delay, quiet) {
+  if (!d) return; const c = careOf(d); d.ms = d.ms || {}; const fresh = [];
+  for (const [id, title, test, line] of MILESTONES) if (!d.ms[id]) { let ok = false; try { ok = !!test(d, c); } catch {} if (ok) { d.ms[id] = Date.now(); fresh.push([title, line]); } }
+  if (!fresh.length) return;
+  Store.saveDog(d).catch(() => {});
+  if (!quiet) fresh.forEach(([title], i) => reward(`Milestone: ${title}`, (delay || 0) + i * 3000));
+}
+function renderMilestones() {
+  const d = activeDog(); if (!d) return; d.ms = d.ms || {};
+  const got = MILESTONES.filter(m => d.ms[m[0]]).sort((a, b) => d.ms[b[0]] - d.ms[a[0]]), next = MILESTONES.filter(m => !d.ms[m[0]]).slice(0, 3);
+  $('stWeek').textContent = got.length;
+  $('msCount').textContent = `${got.length} of ${MILESTONES.length}`;
+  $('msGrid').innerHTML = got.map(m => `<li class="got"><i>${icon('star')}</i><div><b>${esc(m[1])}</b><p>“${esc(m[3])}”</p><span>${fmtDate(d.ms[m[0]], true)}</span></div></li>`).join('') +
+    next.map(m => `<li><i>${icon('star')}</i><div><b>${esc(m[1])}</b><p class="muted">Still to come</p></div></li>`).join('');
 }
 
 /* ---------- Home ---------- */
 function renderHome() {
-  const d = activeDog();
-  const h = new Date().getHours();
-  $('hHello').textContent = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-  for (const id of ['qlog', 'hNext', 'hLast', 'hWeek', 'chal']) $(id).hidden = !d;
+  const d = activeDog(); paintChip();
+  const h = new Date().getHours(), wx = store.get('wx', null);
+  $('hHello').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (wx && Date.now() - wx.at < 3 * 3600000 ? ` · ${Math.round(wx.now)}°` : '');
+  for (const id of ['qlog', 'hNext', 'hLast', 'hWeek', 'chal', 'hAlert', 'hWx']) $(id).hidden = !d;
   if (!d) {
-    $('hName').textContent = 'Welcome to Pawlez-vous'; $('hAv').innerHTML = '';
+    $('hName').textContent = 'Welcome to Pawlez-vous'; $('hAv').innerHTML = ''; $('hAv').hidden = true; $('hHero').classList.remove('photo'); $('hHero').style.backgroundImage = '';
     $('hSay').textContent = 'Add your dog to start. I\'ll learn their voice, their routine and what they\'re really thinking.';
     $('hStart').hidden = false; return;
   }
-  $('hStart').hidden = true;
-  const c = careOf(d), pal = palOf(d);
+  $('hStart').hidden = true; $('hAv').hidden = false;
+  const c = careOf(d), pal = palOf(d), L = lines(d);
   $('hHero').style.setProperty('--st1', pal.stage[0]); $('hHero').style.setProperty('--st2', pal.stage[1]);
+  $('hHero').classList.toggle('bday', isBirthday(d));
   $('hAv').innerHTML = avatarHTML(d);
+  const hp = dogPhoto(d); $('hHero').classList.toggle('photo', !!hp);
+  $('hHero').style.backgroundImage = hp ? `linear-gradient(180deg,rgba(15,10,6,.38) 0%,rgba(15,10,6,0) 34%,rgba(15,10,6,.08) 52%,rgba(15,10,6,.72) 100%),url("${hp.replace(/"/g, '%22')}")` : '';
   $('hName').textContent = d.name;
   $('hSay').textContent = homeLine(d);
   const today = c.log.filter(x => x.t >= day0(Date.now()));
   $('qlog').innerHTML = QLOG.map(([k, l]) => { const n = today.filter(x => x.k === k).length; return `<button type="button" data-log="${k}" class="${n ? 'on' : ''}"><i>${icon(k)}${n ? `<em>${n}</em>` : ''}</i><span>${l}</span></button>`; }).join('');
+  // one alert at a time, most useful first
+  const al = seasonNote(d), m = lowMeds(c), fd = foodDays(c);
+  let ah = '';
+  if (m) ah = `<b>${esc(L.low(m.label, m.left))}</b><p>Order more before the last ${m.left} run out.</p><button class="pill" data-item="${esc(m.id)}">Update doses</button>`;
+  else if (fd != null && fd <= 5) ah = `<b>${esc(L.food(Math.max(0, fd)))}</b>${c.food && httpsOnly(c.food.link) ? `<a class="pill" href="${esc(httpsOnly(c.food.link))}" target="_blank" rel="noopener">Reorder</a>` : '<button class="pill" data-go="care" data-pane="food">Food details</button>'}`;
+  else if (al) ah = `<b>${esc(al.title)}</b><p>${esc(al.body)}</p><p class="src">${al.src.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>`;
+  $('hAlert').hidden = !ah; $('hAlert').className = 'card alertc ' + (al && !m && !(fd != null && fd <= 5) ? al.k : 'stock'); $('hAlert').innerHTML = ah;
+  // next up
   const items = sortedItems(c);
-  $('hNextList').innerHTML = items.slice(0, 3).map(x => itemRow(x, d)).join('') || `<li class="none"><div><b>Nothing set up yet</b><span class="due">Add flea, worming, vet and grooming reminders.</span></div><button type="button" class="done" data-go="care">Set up</button></li>`;
+  $('hNextList').innerHTML = items.slice(0, 3).map(itemRow).join('') || `<li class="none"><div><b>No reminders yet</b><span class="due">Flea, worming, vaccines and grooming in one place.</span></div><button type="button" class="done" data-go="care">Set up</button></li>`;
+  // last thought
   const r = S.readings[0];
   $('hLast').hidden = !r || !r.translation;
   if (r && r.translation) {
     const im = S.sessionImg[r.id] || safeImg(r.img);
-    $('hLast').innerHTML = `${im ? `<img src="${esc(im)}" alt="">` : `<div class="ph">${avatarHTML(d)}</div>`}<div><span class="small muted">My last thought · ${esc(ago(r.t))}</span><p>“${esc(r.translation)}”</p><span class="pill">${esc(r.state_label || '')}</span></div>`;
+    $('hLast').innerHTML = `${im ? `<img src="${esc(im)}" alt="">` : `<div class="ph">${avatarHTML(d)}</div>`}<div><span class="small muted">My last thought · ${esc(ago(r.t))}</span><p class="vq">“${esc(r.translation)}”</p><span class="small muted">${esc(r.state_label || '')}</span></div>`;
   }
-  const t0 = day0(Date.now()); let wk = 0;
+  // the week
+  const t0 = day0(Date.now()); let days = 0;
   $('hWeek7').innerHTML = Array.from({ length: 7 }, (_, i) => {
     const s = t0 - (6 - i) * DAY, e = s + DAY;
     const rs = S.readings.filter(x => x.t >= s && x.t < e), walks = c.log.filter(x => x.k === 'walk' && x.t >= s && x.t < e).length;
-    if (rs.length || walks) wk++;
+    if (rs.length || walks) days++;
     const v = rs.length ? rs.reduce((t, x) => t + (+x.valence || 0), 0) / rs.length : null;
     const cls = rs.length ? (v < -0.15 ? 'low' : v < 0.25 ? 'calm' : 'good') : '';
-    return `<div class="${i === 6 ? 'today' : ''}"><i class="m ${cls}"></i><b>${walks || ''}</b><span>${new Date(s).toLocaleDateString([], { weekday: 'narrow' })}</span></div>`;
+    return `<div class="${i === 6 ? 'today' : ''}" title="${new Date(s).toLocaleDateString([], { weekday: 'long' })}${walks ? `: ${walks} walk${walks === 1 ? '' : 's'}` : ''}"><i class="m ${cls}"></i><b>${walks || ''}</b><span>${new Date(s).toLocaleDateString([], { weekday: 'narrow' })}</span></div>`;
   }).join('');
-  $('hWeekN').textContent = `${wk}/7 days`;
+  const wk = weekStats(d);
+  $('hWeekT').textContent = `${d.name}'s week`;
+  $('hRecapStats').innerHTML = [[wk.thoughts, wk.thoughts === 1 ? 'thought' : 'thoughts'], [wk.walks, wk.walks === 1 ? 'walk' : 'walks'], [wk.top || '–', 'top mood']].map(([v, l]) => `<div><b>${esc(String(v))}</b><span>${l}</span></div>`).join('');
+  $('hRecapShare').hidden = !(wk.thoughts || wk.walks);
+  $('hWx').hidden = inClaude || !navigator.geolocation || !!store.get('geo', null) || !!store.get('wxNo', false);
 }
+function weekStats(d) {
+  const c = careOf(d), s = day0(Date.now()) - 6 * DAY;
+  const rs = S.readings.filter(r => r.t >= s), tally = {};
+  for (const r of rs) if (r.state_label) tally[r.state_label] = (tally[r.state_label] || 0) + 1;
+  const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+  return { thoughts: rs.length, walks: c.log.filter(x => x.k === 'walk' && x.t >= s).length, top: top ? top[0] : '', best: rs.slice().sort((a, b) => (b.valence || 0) - (a.valence || 0))[0], ms: Object.values(d.ms || {}).filter(t => t >= s).length };
+}
+async function recapCard(d) {
+  await voiceFont(); const wk = weekStats(d), L = lines(d);
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const best = wk.best; const src = (best && (S.sessionImg[best.id] || safeImg(best.img))) || dogPhoto(d);
+  await drawHero(g, d, 0, 0, W, 760, src);
+  const pal = palOf(d); g.fillStyle = '#fbfaf8'; g.fillRect(0, 760, W, H - 760);
+  const fade = g.createLinearGradient(0, 560, 0, 760); fade.addColorStop(0, 'rgba(251,250,248,0)'); fade.addColorStop(1, 'rgba(251,250,248,1)'); g.fillStyle = fade; g.fillRect(0, 560, W, 200);
+  g.fillStyle = '#1b1714'; g.font = VF(800, 92); g.fillText(`${d.name}'s week`, 72, 800);
+  g.font = UF(500, 30); g.fillStyle = '#71675f'; g.fillText(`${fmtDate(Date.now() - 6 * DAY)} – ${fmtDate(Date.now())}`, 76, 852);
+  const stats = [[wk.thoughts, 'thoughts'], [wk.walks, 'walks'], [wk.ms, 'milestones']];
+  stats.forEach(([v, l], i) => { const x = 72 + i * 320; g.fillStyle = '#f3efeb'; roundRect(g, x, 900, 296, 170, 36); g.fill(); g.fillStyle = '#1b1714'; g.font = VF(800, 76); g.fillText(String(v), x + 32, 990); g.font = UF(600, 28); g.fillStyle = '#71675f'; g.fillText(l, x + 34, 1038); });
+  const quote = best && best.translation ? best.translation : L.ok;
+  g.font = VF(700, 40); g.fillStyle = '#1b1714'; const ql = wrapLines(g, `“${quote}”`, 936, 3); ql.forEach((l, i) => g.fillText(l, 72, 1140 + i * 48));
+  g.fillStyle = pal.accent || '#e2457a'; g.beginPath(); g.arc(80, H - 68, 8, 0, Math.PI * 2); g.fill();
+  g.save(); g.translate(18, 0); wordmark(g, 82, H - 58, false); g.restore();
+  return await new Promise(r => cv.toBlob(r, 'image/png'));
+}
+$('hRecapShare').addEventListener('click', () => { const d = activeDog(); openShareChooser({ make: () => recapCard(d), name: `${slug(d.name)}-week`, title: `${d.name}'s week` }); });
 $('qlog').addEventListener('click', e => {
   const b = e.target.closest('[data-log]'); const d = activeDog(); if (!b || !d) return;
   const c = careOf(d), entry = { t: Date.now(), k: b.dataset.log };
-  c.log.push(entry); saveCare(d); renderHome();
+  c.log.push(entry); c.totals[entry.k] = (c.totals[entry.k] || 0) + 1; saveCare(d); homeLine.awayText = ''; renderHome();
   b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
-  toast(lines(d).log[entry.k], () => { const i = c.log.indexOf(entry); if (i >= 0) c.log.splice(i, 1); saveCare(d); renderHome(); }, 'Undo');
+  toast(lines(d).log[entry.k], () => { const i = c.log.indexOf(entry); if (i >= 0) { c.log.splice(i, 1); c.totals[entry.k]--; } saveCare(d); renderHome(); }, 'Undo');
+  checkMilestones(d, 1500);
 });
 $('hHear').addEventListener('click', () => { unlockSpeech(); speak($('hSay').textContent); });
-$('hLast').addEventListener('click', () => showTab('now'));
+$('hLast').addEventListener('click', () => { if (S.readings[0]) openReading(S.readings[0]); });
 $('hStart').addEventListener('click', () => openEditor(null));
+// long-press her photo for a random thought
+let pokeT = null;
+$('hAv').addEventListener('pointerdown', () => { pokeT = setTimeout(() => { pokeT = null; const d = activeDog(); if (!d) return; const q = lines(d).quips; const line = q[Math.floor(Math.random() * q.length)]; $('hSay').textContent = line; $('hAv').classList.remove('wig'); void $('hAv').offsetWidth; $('hAv').classList.add('wig'); }, 450); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('hAv').addEventListener(ev, () => { clearTimeout(pokeT); });
+$('hWxOn').addEventListener('click', () => {
+  navigator.geolocation.getCurrentPosition(p => { store.set('geo', { lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 }); renderHome(); refreshWeather(true); },
+    () => toast('Location is off for this site, so weather tips can\'t work. You can allow it in Settings > Safari > Location.'), { timeout: 10000, maximumAge: 3600000 });
+});
+$('hWxNo').addEventListener('click', () => { store.set('wxNo', true); renderHome(); });
+
+/* ---------- Journal: everything that happened ---------- */
+let jFilter = 'all', jShown = 40;
+function journalEntries(d) {
+  const c = careOf(d), out = [];
+  for (const r of S.readings) out.push({ t: r.t, k: 'thought', r });
+  const byDay = {};
+  for (const x of c.log) { const k = day0(x.t); (byDay[k] = byDay[k] || { t: 0, n: {} }); byDay[k].t = Math.max(byDay[k].t, x.t); byDay[k].n[x.k] = (byDay[k].n[x.k] || 0) + 1; }
+  const LBL = { walk: ['walk', 'walks'], meal: ['meal', 'meals'], play: ['play', 'plays'], potty: ['potty', 'potties'], groom: ['brush', 'brushes'] };
+  for (const v of Object.values(byDay)) out.push({ t: v.t, k: 'care', ic: 'walk', text: Object.entries(v.n).map(([k, n]) => `${n} ${LBL[k][n === 1 ? 0 : 1]}`).join(' · '), sub: 'Routine' });
+  for (const x of c.done) { const it = c.items.find(i => i.id === x.id); out.push({ t: x.t, k: 'care', ic: it ? it.kind : 'custom', text: `${it ? it.label : 'Care'} done`, sub: 'Care' }); }
+  for (const x of c.trainLog) { const s = SKILLS.find(k => k[0] === x.id); out.push({ t: x.t, k: 'care', ic: 'train', text: x.learned ? `${s ? s[1] : 'Trick'}: learned` : `Practised ${s ? s[1].toLowerCase() : 'training'}${x.reps ? ` · ${Math.round(x.ok / x.reps * 100)}% right` : ''}`, sub: 'Training' }); }
+  for (const x of c.weights) out.push({ t: x.t, k: 'health', ic: 'scale', text: `Weighed ${x.kg} kg`, sub: 'Weight' });
+  for (const x of c.health) out.push({ t: x.t, k: 'health', ic: 'health', text: x.type, sub: x.note || 'Health note', img: x.img });
+  for (const x of c.docs) out.push({ t: x.t, k: 'health', ic: 'doc', text: x.title, sub: 'Document', doc: x.id });
+  for (const x of c.spend) out.push({ t: x.t, k: 'care', ic: 'money', text: `${money(x.amt, 2)} · ${x.cat}`, sub: x.note || 'Spending' });
+  for (const [id, t] of Object.entries(d.ms || {})) { const m = MILESTONES.find(x => x[0] === id); if (m) out.push({ t, k: 'milestone', ic: 'star', text: m[1], sub: `“${m[3]}”` }); }
+  return out.sort((a, b) => b.t - a.t);
+}
+function renderJournal() {
+  const d = activeDog(); if (!d) return;
+  const all = journalEntries(d), want = { all: null, thought: ['thought'], care: ['care', 'milestone'], health: ['health'] }[jFilter];
+  const list = want ? all.filter(e => want.includes(e.k)) : all;
+  $('jSub').textContent = S.readings.length ? `${S.readings.length} thought${S.readings.length === 1 ? '' : 's'} and counting.` : `Everything ${d.name} does and everything you do for ${pron(d).obj}, in one place.`;
+  for (const b of $('jFilter').children) b.setAttribute('aria-pressed', String(b.dataset.f === jFilter));
+  let html = '', lastDay = null; const t0 = day0(Date.now());
+  for (const e of list.slice(0, jShown)) {
+    const dd = day0(e.t);
+    if (dd !== lastDay) { lastDay = dd; html += `<h4 class="jday">${dd === t0 ? 'Today' : dd === t0 - DAY ? 'Yesterday' : new Date(dd).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</h4>`; }
+    const dt = new Date(e.t), time = dt.getHours() === 12 && dt.getMinutes() === 0 && dt.getSeconds() === 0 ? '' : dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (e.k === 'thought') {
+      const r = e.r, im = S.sessionImg[r.id] || safeImg(r.img);
+      html += `<button class="jthought" data-r="${esc(r.id)}">${im ? `<img src="${esc(im)}" alt="">` : ''}<div><p class="vq">“${esc(r.translation || '')}”</p><span>${esc(r.state_label || '')} · ${time}${r.feedback && r.feedback.rating ? ` · you said ${esc(RATE_TXT[r.feedback.rating])}` : ''}</span></div></button>`;
+    } else html += `<div class="jrow j-${e.k}"${e.doc ? ` data-doc="${esc(e.doc)}"` : ''}><i>${icon(e.ic)}</i><div><b>${esc(e.text)}</b><span>${esc(e.sub)}${time ? ` · ${time}` : ''}</span></div>${e.img ? `<img src="${esc(safeImg(e.img))}" alt="">` : ''}</div>`;
+  }
+  $('jList').innerHTML = html || `<div class="jempty"><b>Nothing here yet</b><p class="muted">Film ${esc(d.name)}, log a walk or tick off some care, and it all lands here.</p></div>`;
+  $('jMore').hidden = list.length <= jShown;
+}
+$('jFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; jFilter = b.dataset.f; jShown = 40; renderJournal(); });
+$('jMore').addEventListener('click', () => { jShown += 40; renderJournal(); });
+$('jList').addEventListener('click', e => {
+  const t = e.target.closest('[data-r]'); if (t) { const r = S.readings.find(x => x.id === t.dataset.r); if (r) openReading(r); return; }
+  const dc = e.target.closest('[data-doc]'); if (dc) openDoc(dc.dataset.doc);
+});
+let backTo = 'home';
+function openReading(r) { showLatest(r); showTab('now'); }
+$('rdBack').addEventListener('click', () => showTab(backTo || 'home'));
 
 /* ---------- Care ---------- */
+let cPane = 'plan';
+function setPane(p) { cPane = p; for (const b of $('cTabs').children) b.setAttribute('aria-pressed', String(b.dataset.c === p)); for (const el of document.querySelectorAll('.cpane')) el.hidden = el.dataset.c !== p; }
+$('cTabs').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { setPane(b.dataset.c); window.scrollTo({ top: 0 }); } });
+document.addEventListener('click', e => { const g = e.target.closest('[data-pane]'); if (g) setTimeout(() => setPane(g.dataset.pane), 0); });
 function markDone(id) {
   const d = activeDog(); const c = careOf(d); const it = c.items.find(x => x.id === id); if (!it) return;
-  const prev = it.last; it.last = Date.now(); c.done.push({ t: it.last, id });
-  saveCare(d); renderHome(); renderCare();
-  toast(lines(d).done(it.label), () => { it.last = prev; c.done.pop(); saveCare(d); renderHome(); renderCare(); }, 'Undo');
+  const prev = it.last, prevLeft = it.left; it.last = Date.now(); if (it.left != null && it.left > 0) it.left--; c.done.push({ t: it.last, id });
+  saveCare(d); renderHome(); renderCare(); if (curView === 'journal') renderJournal();
+  toast(lines(d).done(it.label), () => { it.last = prev; it.left = prevLeft; c.done.pop(); saveCare(d); renderHome(); renderCare(); }, 'Undo');
+  checkMilestones(d, 1500);
 }
 document.addEventListener('click', e => {
   const dn = e.target.closest('[data-done]'); if (dn) { e.stopPropagation(); markDone(dn.dataset.done); return; }
@@ -2130,34 +2431,55 @@ document.addEventListener('click', e => {
 });
 function renderCare() {
   const d = activeDog(); if (!d) return;
-  const c = careOf(d), P = pron(d), L = lines(d);
+  const c = careOf(d), L = lines(d), P = pron(d);
   $('cSay').textContent = homeLine(d);
+  setPane(cPane);
+  // plan
   const items = sortedItems(c);
-  $('cList').innerHTML = items.map(x => itemRow(x, d)).join('') || `<li class="none"><div><b>Start ${esc(d.name)}'s care plan</b><span class="due">Tap a common one to add it. You can change the timing.</span></div></li>`;
+  $('cList').innerHTML = items.map(itemRow).join('') || `<li class="none"><div><b>Start ${esc(d.name)}'s care plan</b><span class="due">Tap a common one below, or scan a vaccination card and I'll fill it in.</span></div></li>`;
   const have = new Set(c.items.map(x => x.kind));
-  $('cSuggest').innerHTML = ['flea', 'worm', 'check', 'vacc', 'nails', 'teeth', 'groom'].filter(k => !have.has(k)).map(k => `<button type="button" data-preset="${k}">${icon(k)}${esc(KIND_NAMES[k])}</button>`).join('');
-  // food
-  const fd = foodDays(c);
-  $('cFoodV').textContent = fd == null ? 'Set up' : `${Math.max(0, fd)} days`;
-  $('cFoodS').textContent = fd == null ? 'Know before the bag runs out' : fd <= 5 ? L.food(Math.max(0, fd)) : `Runs out around ${new Date(Date.now() + fd * DAY).toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
-  $('cFood').classList.toggle('alert', fd != null && fd <= 5);
-  const f = c.food; $('cFoodBar').style.width = fd == null || !f ? '0%' : Math.max(0, Math.min(100, fd * f.gPerDay / (f.bagKg * 1000) * 100)) + '%';
-  // weight
+  $('cSuggest').innerHTML = ['flea', 'worm', 'vacc', 'check', 'meds', 'nails', 'teeth', 'groom'].filter(k => !have.has(k) || k === 'meds').map(k => `<button type="button" data-preset="${k}">${icon(k)}${esc(KIND_NAMES[k])}</button>`).join('');
+  const CT = [['vet', 'Vet'], ['emerg', 'Out-of-hours vet'], ['groomer', 'Groomer'], ['sitter', 'Walker or sitter'], ['boarding', 'Kennels or boarding']];
+  const ct = CT.filter(([k]) => c.contacts[k] && (c.contacts[k].n || c.contacts[k].p));
+  $('cContacts').innerHTML = ct.map(([k, l]) => { const x = c.contacts[k]; const tel = (x.p || '').replace(/[^\d+]/g, ''); return `<li><i class="ic">${icon(k === 'vet' || k === 'emerg' ? 'check' : 'phone')}</i><div><b>${esc(x.n || l)}</b><span class="due">${esc(l)}${x.p ? ` · ${esc(x.p)}` : ''}</span></div>${tel ? `<a class="done" href="tel:${esc(tel)}">Call</a>` : ''}</li>`; }).join('') || `<li class="none"><div><b>No contacts yet</b><span class="due">Your vet, out-of-hours vet, groomer and sitter, one tap away.</span></div></li>`;
+  // health
+  const hl = c.health.slice().sort((a, b) => b.t - a.t);
+  $('cHealth').innerHTML = hl.slice(0, 5).map(x => `<li><i class="ic">${icon('health')}</i><div><b>${esc(x.type)}</b><span class="due">${esc(fmtDate(x.t))}${x.note ? ` · ${esc(x.note)}` : ''}</span></div></li>`).join('') || `<li class="none"><div><b>Nothing logged</b><span class="due">Note sickness, limping, itching or appetite changes. It all goes in the vet summary.</span></div></li>`;
+  $('cTrend').textContent = trendNote(d);
   const ws = c.weights.slice().sort((a, b) => a.t - b.t), lw = ws[ws.length - 1];
   $('cWeightV').textContent = lw ? `${lw.kg} kg` : 'Add';
-  $('cWeightS').textContent = lw ? (ws.length > 1 ? `${lw.kg - ws[ws.length - 2].kg >= 0 ? '+' : ''}${(lw.kg - ws[ws.length - 2].kg).toFixed(1)} kg since ${new Date(ws[ws.length - 2].t).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : `Logged ${new Date(lw.t).toLocaleDateString([], { day: 'numeric', month: 'short' })}`) : 'Track it monthly';
+  $('cWeightS').textContent = lw ? (ws.length > 1 ? `${lw.kg - ws[ws.length - 2].kg >= 0 ? '+' : ''}${(lw.kg - ws[ws.length - 2].kg).toFixed(1)} kg since ${fmtDate(ws[ws.length - 2].t)}` : `Logged ${fmtDate(lw.t)}`) : 'Weigh monthly to spot changes early';
   $('cSpark').innerHTML = sparkPath(ws.map(w => w.kg));
-  // record
+  $('cDocsN').textContent = c.docs.length ? `${c.docs.length} saved` : 'None yet';
   const rc = c.record;
-  const rows = [['Vet', rc.vet ? `${esc(rc.vet)}${rc.vetPhone ? ` · <a href="tel:${esc(rc.vetPhone.replace(/[^\d+]/g, ''))}">${esc(rc.vetPhone)}</a>` : ''}` : ''], ['Insurance', [rc.insurer, rc.policy].filter(Boolean).map(esc).join(' · ')], ['Microchip', esc(rc.chip || '')], ['Conditions and allergies', esc(rc.conditions || '')], ['Medication', esc(rc.meds || '')]];
-  $('cRec').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd class="${v ? '' : 'muted'}">${v || 'Not added'}</dd></div>`).join('');
+  const rows = [['Conditions and allergies', rc.conditions], ['Medication', rc.meds], ['Microchip', rc.chip], ['Insurance', [rc.insurer, rc.policy].filter(Boolean).join(' · ')], ['Born', d.birthday ? `${fmtDate(d.birthday, true)} (${ageText(d)})` : '']];
+  $('cRec').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd class="${v ? '' : 'muted'}">${v ? esc(v) : 'Not added'}</dd></div>`).join('');
+  $('cDocs').innerHTML = c.docs.slice().sort((a, b) => b.t - a.t).slice(0, 6).map(x => `<li data-doc="${esc(x.id)}"><i class="ic">${icon('doc')}</i><div><b>${esc(x.title)}</b><span class="due">${esc(fmtDate(x.t))} · ${esc(x.type || 'Document')}</span></div></li>`).join('');
+  // food and spend
+  const fd = foodDays(c), f = c.food;
+  $('cFoodV').textContent = fd == null ? 'Set up food' : `${Math.max(0, fd)} days left`;
+  $('cFoodS').textContent = fd == null ? 'I\'ll warn you before the bag runs out.' : `${f.name ? f.name + ' · ' : ''}${f.gPerDay} g a day · runs out around ${fmtDate(Date.now() + Math.max(0, fd) * DAY)}`;
+  $('cFood').classList.toggle('alert', fd != null && fd <= 5);
+  $('cFoodBar').style.width = fd == null || !f ? '0%' : Math.max(0, Math.min(100, fd * f.gPerDay / (f.bagKg * 1000) * 100)) + '%';
+  const link = f && httpsOnly(f.link); $('cReorder').hidden = !link; if (link) $('cReorder').href = link;
+  renderSpending(d);
   // training
-  const done = SKILLS.filter(s => (c.train[s[0]] || {}).done).length;
-  $('cTrainN').textContent = `${done}/${SKILLS.length} learned`;
+  const doneN = SKILLS.filter(s => (c.train[s[0]] || {}).done).length;
+  $('cTrainN').textContent = `${doneN} of ${SKILLS.length} learned`;
   $('cSkills').innerHTML = SKILLS.map(([id, name, steps]) => {
     const t = c.train[id] || {}; const st = t.done ? steps.length : (t.step || 0);
     return `<button type="button" data-skill="${id}" class="${t.done ? 'learned' : t.sessions ? 'started' : ''}"><b>${esc(name)}</b><span>${t.done ? 'Learned' : t.sessions ? `Step ${st + 1} of ${steps.length}` : 'Not started'}</span><i>${steps.map((_, i) => `<u class="${i < st ? 'on' : ''}"></u>`).join('')}</i></button>`;
   }).join('');
+}
+function trendNote(d) {
+  const c = careOf(d), now = Date.now();
+  const recent = S.readings.filter(r => now - r.t < 7 * DAY), base = S.readings.filter(r => now - r.t >= 7 * DAY && now - r.t < 37 * DAY);
+  const avg = a => a.reduce((t, r) => t + (+r.valence || 0), 0) / a.length;
+  const types = {}; for (const x of c.health.filter(x => now - x.t < 7 * DAY)) types[x.type] = (types[x.type] || 0) + 1;
+  const rep = Object.entries(types).find(([, n]) => n >= 2);
+  if (rep) return `${rep[0]} logged ${rep[1]} times this week. Worth a call to your vet, especially with any change in appetite or energy.`;
+  if (recent.length >= 3 && base.length >= 5 && avg(recent) < avg(base) - 0.3) return `This week's readings look more unsettled than ${d.name}'s usual. Think about what's changed; if appetite, energy or toilet habits have changed too, talk to your vet.`;
+  return recent.length || c.health.length ? `Nothing unusual in ${d.name}'s readings or notes this week.` : `Readings and health notes are compared with ${d.name}'s usual, so changes stand out.`;
 }
 function sparkPath(v) {
   if (v.length < 2) return '';
@@ -2170,8 +2492,7 @@ $('cAdd').addEventListener('click', () => openCareItem(null, 'custom'));
 
 /* care item sheet */
 let csEditing = null, csKind = 'custom';
-const ymd = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-const fromYmd = s => { if (!s) return null; const [y, m, dd] = s.split('-').map(Number); return new Date(y, m - 1, dd, 12).getTime(); };
+function csShowMeds() { $('csMeds').hidden = csKind !== 'meds'; }
 function openCareItem(id, kind) {
   const d = activeDog(); if (!d) return openEditor(null);
   const c = careOf(d); const it = id ? c.items.find(x => x.id === id) : null;
@@ -2182,22 +2503,25 @@ function openCareItem(id, kind) {
   $('csKinds').hidden = !!it;
   $('csLabel').value = it ? it.label : p.l; $('csN').value = it ? it.n : p.n; $('csU').value = it ? it.u : p.u;
   $('csLast').value = it && it.last ? ymd(it.last) : ''; $('csLast').max = ymd(Date.now());
-  $('csHint').textContent = p.h; $('csDel').hidden = !it; $('csCal').hidden = !it;
+  $('csDose').value = it && it.dose || ''; $('csLeft').value = it && it.left != null ? it.left : '';
+  $('csHint').textContent = p.h; $('csDel').hidden = !it; $('csCal').hidden = !it; csShowMeds();
   openSheetById('careSheet');
 }
 $('csKinds').addEventListener('click', e => {
   const b = e.target.closest('[data-k]'); if (!b) return; csKind = b.dataset.k; const p = CARE_PRESETS[csKind];
   for (const x of $('csKinds').children) x.setAttribute('aria-pressed', String(x === b));
-  $('csLabel').value = p.l; $('csN').value = p.n; $('csU').value = p.u; $('csHint').textContent = p.h; $('csTitle').textContent = p.l || 'New reminder';
+  $('csLabel').value = p.l; $('csN').value = p.n; $('csU').value = p.u; $('csHint').textContent = p.h; $('csTitle').textContent = p.l || 'New reminder'; csShowMeds();
 });
 $('csSave').addEventListener('click', () => {
   const d = activeDog(); const c = careOf(d);
   const label = $('csLabel').value.trim(); if (!label) { $('csLabel').focus(); toast('Give it a name.'); return; }
   const n = Math.max(1, Math.min(99, parseInt($('csN').value, 10) || 1)), u = $('csU').value, last = fromYmd($('csLast').value);
+  const dose = $('csDose').value.trim(), leftV = $('csLeft').value === '' ? null : Math.max(0, parseInt($('csLeft').value, 10) || 0);
   let it = csEditing ? c.items.find(x => x.id === csEditing) : null;
   if (it) { Object.assign(it, { label, n, u, last: last || null }); if (!it.last) it.start = it.start || day0(Date.now()); }
   else { it = { id: uidGen(), kind: csKind, label, n, u, last, start: day0(Date.now()) }; c.items.push(it); }
-  saveCare(d); closeSheets(); renderCare(); renderHome();
+  if (it.kind === 'meds') { it.dose = dose; it.left = leftV; }
+  saveCare(d); closeSheets(); renderCare(); renderHome(); checkMilestones(d, 1200);
   toast(lines(d).due(label, dueText(dueOf(it))), () => exportIcs(it), 'Add to calendar');
 });
 $('csDel').addEventListener('click', () => { const d = activeDog(); const c = careOf(d); c.items = c.items.filter(x => x.id !== csEditing); saveCare(d); closeSheets(); renderCare(); renderHome(); });
@@ -2225,70 +2549,232 @@ async function exportIcs(it) {
 }
 
 /* food */
-$('cFood').addEventListener('click', () => {
+$('cFood').addEventListener('click', e => {
+  if (e.target.closest('#cReorder')) return;
   const f = careOf(activeDog()).food || {};
-  $('fdName').value = f.name || ''; $('fdKg').value = f.bagKg || ''; $('fdG').value = f.gPerDay || ''; $('fdOpen').value = ymd(f.opened || Date.now()); $('fdOpen').max = ymd(Date.now());
+  $('fdName').value = f.name || ''; $('fdKg').value = f.bagKg || ''; $('fdG').value = f.gPerDay || ''; $('fdLink').value = f.link || ''; $('fdOpen').value = ymd(f.opened || Date.now()); $('fdOpen').max = ymd(Date.now());
   openSheetById('foodSheet');
 });
-$('fdNew').addEventListener('click', () => { $('fdOpen').value = ymd(Date.now()); });
+$('fdNew').addEventListener('click', () => { $('fdOpen').value = ymd(Date.now()); toast('Opened date set to today. Tap Save.'); });
 $('fdSave').addEventListener('click', () => {
   const d = activeDog(); const c = careOf(d);
   const kg = parseFloat($('fdKg').value), g = parseFloat($('fdG').value);
-  if (!(kg > 0) || !(g > 0)) { toast('Add the bag size and how much she eats a day.'.replace('she', pron(d).subj)); return; }
-  c.food = { name: $('fdName').value.trim(), bagKg: kg, gPerDay: g, opened: fromYmd($('fdOpen').value) || Date.now() };
+  if (!(kg > 0) || !(g > 0)) { toast(`Add the bag size and how much ${pron(d).subj} eats a day.`); return; }
+  const link = $('fdLink').value.trim(); if (link && !httpsOnly(link)) { toast('The shop link should start with https://'); return; }
+  c.food = { name: $('fdName').value.trim(), bagKg: kg, gPerDay: g, opened: fromYmd($('fdOpen').value) || Date.now(), link };
   saveCare(d); closeSheets(); renderCare(); renderHome();
 });
+
+/* spending */
+const SPEND_CATS = ['Vet', 'Insurance', 'Food', 'Medication', 'Grooming', 'Toys and treats', 'Training', 'Sitting and boarding', 'Other'];
+function renderSpending(d) {
+  const c = careOf(d), n = new Date(), m0 = new Date(n.getFullYear(), n.getMonth(), 1).getTime(), y0 = new Date(n.getFullYear(), 0, 1).getTime();
+  const mo = c.spend.filter(x => x.t >= m0), yr = c.spend.filter(x => x.t >= y0), sum = a => a.reduce((t, x) => t + (+x.amt || 0), 0);
+  $('spMonth').textContent = money(sum(mo)); $('spYear').textContent = `${money(sum(yr))} this year`;
+  const claim = c.spend.filter(x => x.claim && !x.claimed); $('spClaim').hidden = !claim.length; $('spClaim').textContent = `${money(sum(claim), 2)} to claim from insurance`;
+  const byCat = {}; for (const x of yr) byCat[x.cat] = (byCat[x.cat] || 0) + (+x.amt || 0);
+  const top = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 4), mx = top.length ? top[0][1] : 1;
+  $('spCats').innerHTML = top.map(([k, v]) => `<div><span>${esc(k)}</span><i><b style="width:${Math.round(v / mx * 100)}%"></b></i><span>${money(v)}</span></div>`).join('');
+  $('spList').innerHTML = c.spend.slice().sort((a, b) => b.t - a.t).slice(0, 5).map(x => `<li><div><b>${esc(x.note || x.cat)}</b><span class="due">${esc(x.cat)} · ${esc(fmtDate(x.t))}${x.claim ? ` · ${x.claimed ? 'claimed' : 'to claim'}` : ''}</span></div><b class="amt">${money(x.amt, 2)}</b><button class="x" data-spdel="${esc(x.id)}" aria-label="Remove">×</button></li>`).join('') || `<li class="none"><div><b>Nothing added yet</b><span class="due">Vet bills, insurance, food and the rest. Mark vet bills to claim back.</span></div></li>`;
+}
+$('spAdd').addEventListener('click', () => {
+  $('spAmt').value = ''; $('spNote').value = ''; $('spDate').value = ymd(Date.now()); $('spDate').max = ymd(Date.now()); $('spClaimIn').checked = false;
+  $('spCat').innerHTML = SPEND_CATS.map((k, i) => `<button type="button" data-cat="${esc(k)}" aria-pressed="${i === 0}">${esc(k)}</button>`).join('');
+  $('spCur').textContent = money(0).replace(/[\d.,\s]/g, '') || CUR;
+  openSheetById('spSheet');
+});
+$('spCat').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (!b) return; for (const x of $('spCat').children) x.setAttribute('aria-pressed', String(x === b)); });
+$('spSave').addEventListener('click', () => {
+  const d = activeDog(), amt = Math.round(parseFloat($('spAmt').value) * 100) / 100;
+  if (!(amt > 0)) { $('spAmt').focus(); toast('Enter an amount.'); return; }
+  const cat = ($('spCat').querySelector('[aria-pressed=true]') || {}).dataset?.cat || 'Other';
+  careOf(d).spend.push({ id: uidGen(), t: fromYmd($('spDate').value) || Date.now(), amt, cat, note: $('spNote').value.trim(), claim: $('spClaimIn').checked });
+  saveCare(d); closeSheets(); renderCare();
+});
+$('spList').addEventListener('click', e => {
+  const b = e.target.closest('[data-spdel]'); if (!b) return; const d = activeDog(), c = careOf(d), i = c.spend.findIndex(x => x.id === b.dataset.spdel); if (i < 0) return;
+  const [x] = c.spend.splice(i, 1); saveCare(d); renderCare(); toast('Removed.', () => { c.spend.push(x); saveCare(d); renderCare(); }, 'Undo');
+});
+$('spClaim').addEventListener('click', () => { const d = activeDog(), c = careOf(d); for (const x of c.spend) if (x.claim) x.claimed = true; saveCare(d); renderCare(); toast('Marked as claimed.'); });
 
 /* weight */
 $('cWeight').addEventListener('click', () => {
   const ws = careOf(activeDog()).weights.slice().sort((a, b) => b.t - a.t);
   $('wKg').value = ''; $('wDate').value = ymd(Date.now()); $('wDate').max = ymd(Date.now());
-  $('wList').innerHTML = ws.slice(0, 8).map(w => `<li><span>${new Date(w.t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${w.kg} kg</b></li>`).join('') || '<li class="muted">No weights yet.</li>';
+  $('wList').innerHTML = ws.slice(0, 8).map(w => `<li><span>${fmtDate(w.t, true)}</span><b>${w.kg} kg</b></li>`).join('') || '<li class="muted">No weights yet.</li>';
   openSheetById('wSheet');
 });
 $('wSave').addEventListener('click', () => {
   const d = activeDog(); const kg = Math.round(parseFloat($('wKg').value) * 10) / 10;
   if (!(kg > 0 && kg < 150)) { $('wKg').focus(); toast('Enter a weight in kilograms.'); return; }
-  careOf(d).weights.push({ t: fromYmd($('wDate').value) || Date.now(), kg }); saveCare(d); closeSheets(); renderCare(); toast(lines(d).weight);
+  careOf(d).weights.push({ t: fromYmd($('wDate').value) || Date.now(), kg }); saveCare(d); closeSheets(); renderCare(); toast(lines(d).weight); checkMilestones(d, 1200);
 });
 
-/* health record */
-const REC_FIELDS = [['rVet', 'vet'], ['rPhone', 'vetPhone'], ['rIns', 'insurer'], ['rPol', 'policy'], ['rChip', 'chip'], ['rCond', 'conditions'], ['rMeds', 'meds']];
+/* health record and contacts */
+const REC_FIELDS = [['rChip', 'chip'], ['rIns', 'insurer'], ['rPol', 'policy'], ['rCond', 'conditions'], ['rMeds', 'meds'], ['rOwner', 'ownerPhone']];
 $('cRecEdit').addEventListener('click', () => { const r = careOf(activeDog()).record; for (const [el, k] of REC_FIELDS) $(el).value = r[k] || ''; openSheetById('recSheet'); });
 $('rSave').addEventListener('click', () => { const d = activeDog(); const r = careOf(d).record; for (const [el, k] of REC_FIELDS) r[k] = $(el).value.trim(); saveCare(d); closeSheets(); renderCare(); });
+const CT_KEYS = ['vet', 'emerg', 'groomer', 'sitter', 'boarding'];
+$('ctEdit').addEventListener('click', () => { const c = careOf(activeDog()); for (const k of CT_KEYS) { const x = c.contacts[k] || {}; $('ct-' + k + '-n').value = x.n || ''; $('ct-' + k + '-p').value = x.p || ''; } openSheetById('ctSheet'); });
+$('ctSave').addEventListener('click', () => { const d = activeDog(), c = careOf(d); for (const k of CT_KEYS) c.contacts[k] = { n: $('ct-' + k + '-n').value.trim(), p: $('ct-' + k + '-p').value.trim() }; saveCare(d); closeSheets(); renderCare(); });
 
-/* vet summary: everything the vet would ask, including behaviour trends from the readings */
+/* health log */
+const HL_TYPES = ['Vomiting', 'Diarrhoea', 'Not eating', 'Low energy', 'Limping', 'Itching or scratching', 'Coughing or sneezing', 'Drinking a lot', 'Other'];
+let hlImg = null;
+$('hlAdd').addEventListener('click', () => {
+  hlImg = null; $('hlNote').value = ''; $('hlPhotoName').textContent = 'Add a photo. Optional';
+  $('hlTypes').innerHTML = HL_TYPES.map((k, i) => `<button type="button" data-t="${esc(k)}" aria-pressed="${i === 0}">${esc(k)}</button>`).join('');
+  const n = new Date(); n.setMinutes(n.getMinutes() - n.getTimezoneOffset()); $('hlWhen').value = n.toISOString().slice(0, 16);
+  openSheetById('hlSheet');
+});
+$('hlTypes').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; for (const x of $('hlTypes').children) x.setAttribute('aria-pressed', String(x === b)); });
+$('hlPhoto').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { hlImg = (await fileToCanvas(f, 900)).toDataURL('image/jpeg', 0.82); $('hlPhotoName').textContent = 'Photo added'; } catch (er) { toast(er.message); } });
+$('hlSave').addEventListener('click', async () => {
+  const d = activeDog(), type = ($('hlTypes').querySelector('[aria-pressed=true]') || {}).dataset?.t || 'Other';
+  const t = $('hlWhen').value ? new Date($('hlWhen').value).getTime() : Date.now();
+  const entry = { id: uidGen(), t: Math.min(t, Date.now()), type, note: $('hlNote').value.trim(), img: '' };
+  $('hlSave').disabled = true;
+  try { if (hlImg) { const im = await Store.saveImage(hlImg); entry.img = im.img || ''; } } catch {} finally { $('hlSave').disabled = false; }
+  careOf(d).health.push(entry); saveCare(d); closeSheets(); renderCare(); toast(`Noted. It's in ${d.name}'s vet summary.`);
+});
+
+/* scan a vaccination card, invoice, prescription or report */
+$('scanIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; const d = activeDog(); if (!d) return;
+  toast('Reading the document…');
+  try {
+    const cv = await fileToCanvas(f, 1600); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
+    const prompt = `You are reading a photo of a document about ${d.name}, a dog: a vaccination card, vet invoice, prescription, lab report, insurance letter or similar. Extract ONLY what is clearly printed or written; never guess. If something is unreadable, leave it out. Today is ${ymd(Date.now())}.
+Reply with ONLY JSON:
+{"doc_type":"vaccination card|invoice|prescription|lab report|insurance|other","title":"<=6 words","date":"YYYY-MM-DD or null",
+"summary":"2-4 plain-English sentences saying what this document says, for an owner with no medical knowledge. Explain any medical or Latin terms. Don't add advice the document doesn't give.",
+"care":[{"kind":"vacc|worm|flea|check|meds|custom","label":"short name, e.g. Leptospirosis vaccine","last_done":"YYYY-MM-DD or null","next_due":"YYYY-MM-DD or null"}],
+"medications":[{"name":"as written","dose":"as written","how_often_days":null}],
+"weight_kg":null,"total_paid":null}`;
+    const { text } = await ask(prompt, [blob], { tier: 'sonnet', maxTokens: 1400 });
+    const j = repairJson(text) || {};
+    const im = await Store.saveImage(cv.toDataURL('image/jpeg', 0.7)).catch(() => ({ img: '' }));
+    scanResult = { j, img: im.img || '' };
+    showScan(d, j);
+  } catch (er) { toast((er && er.message) || 'Couldn\'t read that. Try a sharper photo in good light.'); }
+});
+let scanResult = null;
+function showScan(d, j) {
+  const props = [];
+  for (const x of (Array.isArray(j.care) ? j.care : []).slice(0, 8)) {
+    const kind = CARE_PRESETS[x.kind] ? x.kind : 'custom', p = CARE_PRESETS[kind];
+    const last = fromYmd(x.last_done), next = fromYmd(x.next_due); let n = p.n, u = p.u;
+    if (last && next && next > last) { const days = (next - last) / DAY; if (days >= 330) { n = Math.max(1, Math.round(days / 365)); u = 'y'; } else if (days >= 25) { n = Math.round(days / 30.4); u = 'm'; } else if (days >= 7) { n = Math.round(days / 7); u = 'w'; } else { n = Math.round(days); u = 'd'; } }
+    props.push({ t: 'care', label: String(x.label || p.l || 'Care').slice(0, 40), kind, n, u, last, start: next || day0(Date.now()), sub: `${last ? `Done ${fmtDate(last, true)}` : ''}${last && next ? ' · ' : ''}${next ? `next ${fmtDate(next, true)}` : ''}` });
+  }
+  for (const m of (Array.isArray(j.medications) ? j.medications : []).slice(0, 4)) if (m && m.name) props.push({ t: 'care', kind: 'meds', label: String(m.name).slice(0, 40), dose: m.dose || '', n: Math.max(1, +m.how_often_days || 1), u: 'd', last: null, start: day0(Date.now()), sub: `Medication${m.dose ? ` · ${m.dose}` : ''}` });
+  if (+j.weight_kg > 0) props.push({ t: 'weight', kg: Math.round(+j.weight_kg * 10) / 10, at: fromYmd(j.date) || Date.now(), label: `Weight ${+j.weight_kg} kg`, sub: j.date ? fmtDate(fromYmd(j.date), true) : 'today' });
+  if (+j.total_paid > 0) props.push({ t: 'spend', amt: +j.total_paid, at: fromYmd(j.date) || Date.now(), label: `Vet bill ${money(+j.total_paid, 2)}`, sub: 'Add to spending, marked to claim' });
+  scanResult.props = props;
+  $('scTitle').textContent = j.title || 'Document';
+  $('scSum').textContent = j.summary || 'No summary came back.';
+  $('scProps').innerHTML = props.map((p, i) => `<label class="scrow"><input type="checkbox" data-i="${i}" checked><span><b>${esc(p.label)}</b><small>${esc(p.sub || '')}</small></span></label>`).join('') || '<p class="small muted">Nothing to add to reminders. The summary is saved with your documents.</p>';
+  openSheetById('scanSheet');
+}
+$('scSave').addEventListener('click', () => {
+  const d = activeDog(), c = careOf(d), j = scanResult.j || {};
+  for (const el of $('scProps').querySelectorAll('input:checked')) {
+    const p = scanResult.props[+el.dataset.i];
+    if (p.t === 'care') { const ex = c.items.find(x => x.label.toLowerCase() === p.label.toLowerCase()); if (ex) { if (p.last && (!ex.last || p.last > ex.last)) ex.last = p.last; } else c.items.push({ id: uidGen(), kind: p.kind, label: p.label, n: p.n, u: p.u, last: p.last, start: p.start, dose: p.dose }); }
+    if (p.t === 'weight') c.weights.push({ t: p.at, kg: p.kg });
+    if (p.t === 'spend') c.spend.push({ id: uidGen(), t: p.at, amt: p.amt, cat: 'Vet', note: j.title || 'Vet bill', claim: true });
+  }
+  c.docs.push({ id: uidGen(), t: fromYmd(j.date) || Date.now(), title: j.title || 'Document', type: j.doc_type || 'other', summary: j.summary || '', img: scanResult.img || '' });
+  saveCare(d); closeSheets(); renderCare(); renderHome(); checkMilestones(d, 1200); toast('Saved. Your reminders are updated.');
+});
+function openDoc(id) {
+  const x = careOf(activeDog()).docs.find(k => k.id === id); if (!x) return;
+  showDocSheet(x.title, `${fmtDate(x.t, true)} · ${cap(x.type || 'document')}\n\n${x.summary || ''}`, safeImg(x.img));
+}
+
+/* shareable documents: vet summary, sitter guide, lost-dog poster */
+function showDocSheet(title, text, img) { $('vetTitle').textContent = title; $('vetTxt').textContent = text; $('vetImg').hidden = !img; if (img) $('vetImg').src = img; openSheetById('vetSheet'); }
 function vetSummary(d) {
   const c = careOf(d), P = pron(d), r = c.record, now = Date.now();
-  const fmt = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
-  const out = [`${d.name}: summary for the vet (${fmt(now)})`, `${breedLine(d)}, ${P.subj === 'he' ? 'male' : 'female'}.`];
+  const out = [`${d.name}: summary for the vet (${fmtDate(now, true)})`, `${breedLine(d)}, ${P.subj === 'he' ? 'male' : 'female'}${d.birthday ? `, ${ageText(d)}` : ''}.`];
   const ws = c.weights.slice().sort((a, b) => a.t - b.t);
-  if (ws.length) out.push(`Weight: ${ws[ws.length - 1].kg} kg on ${fmt(ws[ws.length - 1].t)}${ws.length > 1 ? `; ${ws[0].kg} kg on ${fmt(ws[0].t)}` : ''}.`);
+  if (ws.length) out.push(`Weight: ${ws[ws.length - 1].kg} kg on ${fmtDate(ws[ws.length - 1].t, true)}${ws.length > 1 ? `; ${ws[0].kg} kg on ${fmtDate(ws[0].t, true)}` : ''}.`);
   if (r.conditions) out.push(`Conditions and allergies: ${r.conditions}`);
-  if (r.meds) out.push(`Medication: ${r.meds}`);
-  if (c.items.length) { out.push('', 'Preventive care:'); for (const x of sortedItems(c)) out.push(`- ${x.it.label} (${everyText(x.it)}): last ${x.it.last ? fmt(x.it.last) : 'not recorded'}, next ${fmt(x.due)}`); }
+  const meds = c.items.filter(i => i.kind === 'meds');
+  if (r.meds || meds.length) out.push(`Medication: ${[r.meds, ...meds.map(m => `${m.label}${m.dose ? ` ${m.dose}` : ''} (${everyText(m)})`)].filter(Boolean).join('; ')}`);
+  const hl = c.health.filter(x => now - x.t < 60 * DAY).sort((a, b) => b.t - a.t);
+  if (hl.length) { out.push('', 'Health notes, last 60 days:'); for (const x of hl.slice(0, 12)) out.push(`- ${fmtDate(x.t, true)}: ${x.type}${x.note ? `. ${x.note}` : ''}`); }
+  if (c.items.length) { out.push('', 'Preventive care:'); for (const x of sortedItems(c).filter(x => x.it.kind !== 'meds')) out.push(`- ${x.it.label} (${everyText(x.it)}): last ${x.it.last ? fmtDate(x.it.last, true) : 'not recorded'}, next ${fmtDate(x.due, true)}`); }
   const rs = S.readings.filter(x => now - x.t < 30 * DAY && x.state_label);
   if (rs.length) {
     const tally = {}; for (const x of rs) tally[x.state_label] = (tally[x.state_label] || 0) + 1;
     out.push('', `Behaviour, last 30 days (${rs.length} short clips read by the Pawlez-vous app; estimates, not a diagnosis):`);
     out.push(`- Most often: ${Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} (${n})`).join(', ')}`);
-    const notes = [...new Set(rs.map(x => x.care_note).filter(Boolean))].slice(0, 4);
-    for (const n of notes) out.push(`- Flagged: ${n}`);
-    const owner = rs.map(x => x.feedback && x.feedback.note).filter(Boolean).slice(0, 3);
-    for (const n of owner) out.push(`- Owner note: ${n}`);
+    for (const n of [...new Set(rs.map(x => x.care_note).filter(Boolean))].slice(0, 4)) out.push(`- Flagged: ${n}`);
+    for (const n of rs.map(x => x.feedback && x.feedback.note).filter(Boolean).slice(0, 3)) out.push(`- Owner note: ${n}`);
+    const tn = trendNote(d); if (/unsettled|logged/.test(tn)) out.push(`- ${tn}`);
   }
   const walks = c.log.filter(x => x.k === 'walk' && now - x.t < 14 * DAY).length;
   if (walks) out.push('', `Walks logged in the last 14 days: ${walks}.`);
+  if (c.food) out.push(`Food: ${c.food.name || 'not named'}, ${c.food.gPerDay} g a day.`);
   if (r.chip) out.push(`Microchip: ${r.chip}`);
   if (r.insurer) out.push(`Insurance: ${r.insurer}${r.policy ? `, policy ${r.policy}` : ''}`);
   return out.join('\n');
 }
-$('cVet').addEventListener('click', () => { $('vetTxt').textContent = vetSummary(activeDog()); openSheetById('vetSheet'); });
+function typicalTimes(c, k) {
+  const xs = c.log.filter(x => x.k === k && Date.now() - x.t < 21 * DAY); if (xs.length < 3) return '';
+  const hrs = {}; for (const x of xs) { const h = new Date(x.t).getHours(); hrs[h] = (hrs[h] || 0) + 1; }
+  return Object.entries(hrs).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h]) => +h).sort((a, b) => a - b).map(h => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' })).join(', ');
+}
+function sitterGuide(d) {
+  const c = careOf(d), P = pron(d), p = d.profile || {}, v = voiceOf(d), you = v.callsYou || 'my human';
+  const out = [`Looking after ${d.name}`, `A guide from ${d.name}, with a little help from ${you}.`, '', `About me: ${breedLine(d)}${d.birthday ? `, ${ageText(d)}` : ''}.${p.archetype ? ` ${p.archetype}.` : ''}`];
+  const wt = typicalTimes(c, 'walk'), mt = typicalTimes(c, 'meal');
+  out.push('', 'My routine:');
+  out.push(`- Walks: ${wt ? `usually around ${wt}` : 'ask ' + you + ' for my usual times'}.`);
+  out.push(`- Meals: ${mt ? `usually around ${mt}` : 'at my usual times'}${c.food ? `. ${c.food.name ? c.food.name + ', ' : ''}${c.food.gPerDay} g a day in total` : ''}.`);
+  const meds = c.items.filter(i => i.kind === 'meds');
+  if (meds.length || c.record.meds) out.push('', 'Medication:', ...meds.map(m => `- ${m.label}${m.dose ? `, ${m.dose}` : ''}, ${everyText(m)}`), ...(c.record.meds ? [`- ${c.record.meds}`] : []));
+  if (c.record.conditions) out.push('', `Allergies and conditions: ${c.record.conditions}`);
+  const loves = [...(p.loves || []), ...((d.lists || {}).loves || [])], hates = [...(p.unsettled_by || []), ...((d.lists || {}).nemeses || [])];
+  if (loves.length) out.push('', `Things I love: ${[...new Set(loves)].join(', ')}.`);
+  if (hates.length) out.push(`Things that get to me: ${[...new Set(hates)].join(', ')}.`);
+  if (v.quirks) out.push(`${cap(you)} says: ${v.quirks}`);
+  if (p.tells && p.tells.length) { out.push('', 'How to read me:'); for (const t of p.tells.slice(0, 5)) out.push(`- ${t.signal}: ${t.meaning}`); }
+  const learned = SKILLS.filter(s => (c.train[s[0]] || {}).done).map(s => s[1]); if (learned.length) out.push('', `Cues I know: ${learned.join(', ')}.`);
+  out.push('', 'If something goes wrong:');
+  const ct = c.contacts; if (ct.vet && (ct.vet.n || ct.vet.p)) out.push(`- Vet: ${[ct.vet.n, ct.vet.p].filter(Boolean).join(', ')}`); if (ct.emerg && (ct.emerg.n || ct.emerg.p)) out.push(`- Out of hours: ${[ct.emerg.n, ct.emerg.p].filter(Boolean).join(', ')}`);
+  if (c.record.ownerPhone) out.push(`- ${cap(you)}: ${c.record.ownerPhone}`); if (c.record.chip) out.push(`- Microchip: ${c.record.chip}`); if (c.record.insurer) out.push(`- Insurance: ${c.record.insurer}${c.record.policy ? `, policy ${c.record.policy}` : ''}`);
+  return out.join('\n');
+}
+$('cVet').addEventListener('click', () => showDocSheet('Vet summary', vetSummary(activeDog())));
+$('cSitter').addEventListener('click', () => showDocSheet('Sitter guide', sitterGuide(activeDog())));
 $('vetShare').addEventListener('click', async () => {
-  const text = $('vetTxt').textContent, d = activeDog();
-  if (navigator.share && !inClaude) { try { await navigator.share({ title: `${d.name}: vet summary`, text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-  if (inClaude) { const dl = await claudeUse('downloads').catch(() => null); if (dl) { try { await dl.save({ filename: `${d.name} vet summary.txt`, data: text }); return; } catch (e) { if (e && e.code === 'declined') return; } } }
-  try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into an email or message to your vet.'); } catch { toast('Press and hold the text to copy it.'); }
+  const text = $('vetTxt').textContent, d = activeDog(), title = `${d.name}: ${$('vetTitle').textContent.toLowerCase()}`;
+  if (navigator.share && !inClaude) { try { await navigator.share({ title, text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (inClaude) { const dl = await claudeUse('downloads').catch(() => null); if (dl) { try { await dl.save({ filename: `${title}.txt`.replace(/[^\w .-]/g, ''), data: text }); return; } catch (e) { if (e && e.code === 'declined') return; } } }
+  try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into a message or email.'); } catch { toast('Press and hold the text to copy it.'); }
+});
+async function lostPoster(d) {
+  await voiceFont(); const c = careOf(d), r = c.record;
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#d4313a'; g.font = UF(800, 40); g.fillText('MISSING DOG', 72, 110);
+  g.fillStyle = '#1b1714'; g.font = VF(800, 104); g.fillText(`Have you seen ${d.name}?`.length > 18 ? d.name : `Have you seen ${d.name}?`, 72, 220);
+  g.save(); roundRect(g, 72, 270, W - 144, 640, 40); g.clip(); await drawHero(g, d, 72, 270, W - 144, 640, dogPhoto(d) || (S.readings[0] && (S.sessionImg[S.readings[0].id] || safeImg(S.readings[0].img)))); g.restore();
+  g.fillStyle = '#1b1714'; g.font = UF(600, 38); g.fillText(`${breedLine(d)} · ${(Breeds.colourById[d.colour] || {}).n || ''} · ${pron(d).subj === 'he' ? 'male' : 'female'}`, 72, 980);
+  g.font = UF(500, 34); g.fillStyle = '#4a413b';
+  const facts = [r.chip ? `Microchipped: ${r.chip}` : 'Microchipped: ask a vet to scan', `Please don't chase ${pron(d).obj}. Call straight away.`];
+  facts.forEach((t, i) => g.fillText(t, 72, 1036 + i * 48));
+  g.fillStyle = '#1b1714'; roundRect(g, 72, 1130, W - 144, 130, 34); g.fill();
+  g.fillStyle = '#fff'; g.font = UF(800, 56); g.fillText(r.ownerPhone ? `Call ${r.ownerPhone}` : 'Call the number on the tag', 110, 1215);
+  g.save(); wordmark(g, 72, H - 36, false); g.restore();
+  return await new Promise(res => cv.toBlob(res, 'image/png'));
+}
+$('cLost').addEventListener('click', async () => {
+  const d = activeDog(); const r = careOf(d).record;
+  if (!r.ownerPhone) { toast('Add your phone number in the health record first, so people can reach you.', () => $('cRecEdit').click(), 'Add it'); return; }
+  openShareChooser({ make: () => lostPoster(d), name: `${slug(d.name)}-missing`, title: `Missing: ${d.name}` });
 });
 
 /* training: short, reward-based steps ({s}/{o}/{p} = she/her/her) */
@@ -2299,37 +2785,191 @@ const SKILLS = [
   ['come', 'Come when called', ['Indoors, say a happy cue once and reward with something special when {s} reaches you.', 'Call from another room. Big rewards every time.', 'In the garden or on a long line, call when {s} isn\'t distracted.', 'Practise on walks on a long line. Never call {o} to something {s} dislikes.']],
   ['leave', 'Leave it', ['Hold a treat in a closed fist and wait. The moment {s} backs off, reward from your other hand.', 'Show the treat on an open palm; close it if {s} goes for it. Reward when {s} waits.', 'Put a treat on the floor under your hand, then uncovered, rewarding each look away.', 'Say "leave it" first. Practise with toys and dropped food.']],
   ['lead', 'Loose-lead walking', ['Indoors, reward {o} often for walking at your side.', 'If the lead goes tight, stand still. When it slackens, reward and carry on.', 'Change direction often and reward {o} for following.', 'Practise on quiet streets, then busier ones.']],
-  ['settle', 'Settle on a mat', ['Put a mat down. Reward any interest: a sniff, a paw on it.', 'Reward {o} for lying down on the mat.', 'Reward calm while {s} stays there, slowly adding time.', 'Use the mat at mealtimes, with visitors or at a café.']]
+  ['settle', 'Settle on a mat', ['Put a mat down. Reward any interest: a sniff, a paw on it.', 'Reward {o} for lying down on the mat.', 'Reward calm while {s} stays there, slowly adding time.', 'Use the mat at mealtimes, with visitors or at a café.']],
+  ['paw', 'Give a paw', ['Hold a treat in a closed hand low by {p} paw. Reward the moment {s} lifts or paws at it.', 'Offer your open palm; reward when {p} paw touches it.', 'Add "paw" just before you offer your hand.', 'Ask with your hand a little higher, then from standing.']]
 ];
 let skOpen = null;
-function openSkill(id) {
-  const d = activeDog(), P = pron(d), c = careOf(d), sk = SKILLS.find(s => s[0] === id); if (!sk) return;
-  skOpen = id; const t = c.train[id] || {}; const st = t.done ? sk[2].length : (t.step || 0);
-  const fill = x => x.replace(/\{s\}/g, P.subj).replace(/\{o\}/g, P.obj).replace(/\{p\}/g, P.pos);
-  $('skTitle').textContent = sk[1];
-  $('skMeta').textContent = t.sessions ? `${t.sessions} session${t.sessions === 1 ? '' : 's'} so far${t.last ? `, last ${ago(t.last)}` : ''}` : 'About five minutes a session, a few times a week, ending on a win.';
-  $('skSteps').innerHTML = sk[2].map((x, i) => `<li class="${i < st ? 'done' : i === st ? 'now' : ''}"><span>${i + 1}</span><p>${esc(fill(x))}</p></li>`).join('');
-  $('skNext').hidden = !!t.done; $('skNext').textContent = st >= sk[2].length - 1 ? `${P.Subj}'s got it` : `${P.Subj}'s got this step`;
-  openSheetById('skSheet');
-}
-$('cSkills').addEventListener('click', e => { const b = e.target.closest('[data-skill]'); if (b) openSkill(b.dataset.skill); });
-$('skPract').addEventListener('click', () => {
-  const d = activeDog(), c = careOf(d); const t = c.train[skOpen] || (c.train[skOpen] = { step: 0, sessions: 0 });
-  t.sessions++; t.last = Date.now(); saveCare(d); renderCare(); closeSheets(); toast(lines(d).train);
-});
+$('cSkills').addEventListener('click', e => { const b = e.target.closest('[data-skill]'); if (b) openSkillCourse(b.dataset.skill); });
+document.addEventListener('click', e => { const b = e.target.closest('.trow[data-skill]'); if (b) openSkillCourse(b.dataset.skill); });
 $('skNext').addEventListener('click', () => {
   const d = activeDog(), c = careOf(d), sk = SKILLS.find(s => s[0] === skOpen); const t = c.train[skOpen] || (c.train[skOpen] = { step: 0, sessions: 0 });
-  if ((t.step || 0) >= sk[2].length - 1) { t.done = true; reward(`${sk[1]}: learned`, 200); } else t.step = (t.step || 0) + 1;
-  t.last = Date.now(); saveCare(d); renderCare(); openSkill(skOpen);
+  if ((t.step || 0) >= sk[2].length - 1) { t.done = true; c.trainLog.push({ t: Date.now(), id: skOpen, learned: true }); reward(`${sk[1]}: learned`, 300); } else t.step = (t.step || 0) + 1;
+  t.last = Date.now(); saveCare(d); renderCare(); openSkillCourse(skOpen); checkMilestones(d, 3000);
+});
+// a training clicker: a short, sharp click marks the exact moment
+$('skClick').addEventListener('pointerdown', () => {
+  const ac = audioCtx(); if (!ac) return; if (ac.state === 'suspended') ac.resume();
+  const len = Math.floor(ac.sampleRate * 0.02), buf = ac.createBuffer(1, len, ac.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
+  const src = ac.createBufferSource(), hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500; src.buffer = buf; src.connect(hp); hp.connect(ac.destination); src.start();
+  $('skClick').classList.remove('pop'); void $('skClick').offsetWidth; $('skClick').classList.add('pop');
 });
 
-/* ---------- Profile: the dog's voice card ---------- */
+/* ---------- Profile: her voice, her lists, milestones ---------- */
 function renderVoiceCard() {
   const d = activeDog(); if (!d) return; const v = voiceOf(d);
   $('vcChips').innerHTML = v.traits.map(k => `<span class="chipx">${esc(VT[k][1])}</span>`).join('') + (v.callsYou ? `<span class="chipx soft">Calls you ${esc(v.callsYou)}</span>` : '');
   $('vcLine').textContent = `“${lines(d).idle}”`;
+  $('meAge').textContent = ageText(d);
 }
 $('vcEdit').addEventListener('click', () => { const d = activeDog(); if (d) openEditor(d); });
+function renderLists() {
+  const d = activeDog(); if (!d) return; const p = d.profile || {}, own = d.lists || { loves: [], nemeses: [] };
+  const chips = (auto, mine, key) => [...auto.filter(x => !mine.includes(x)).map(x => `<span class="chipl">${esc(x)}</span>`), ...mine.map((x, i) => `<span class="chipl mine">${esc(x)}<button data-rm="${key}:${i}" aria-label="Remove ${esc(x)}">×</button></span>`)].join('') || '<span class="muted small">Nothing yet.</span>';
+  $('loves').innerHTML = chips(p.loves || [], own.loves || [], 'loves');
+  $('unsettled').innerHTML = chips(p.unsettled_by || [], own.nemeses || [], 'nemeses');
+  const firsts = MILESTONES.filter(m => (d.ms || {})[m[0]] && /^First/.test(m[1]));
+  $('firsts').innerHTML = firsts.map(m => `<li><b>${esc(m[1].replace(/^First /, '').replace(/^./, x => x.toUpperCase()))}</b><span>${fmtDate(d.ms[m[0]], true)}</span></li>`).join('') || '<li class="muted small">Her firsts collect here.</li>'.replace('Her', cap(pron(d).pos));
+}
+let listKey = 'loves';
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-addlist]'); if (a) { listKey = a.dataset.addlist; $('lsTitle').textContent = listKey === 'loves' ? 'Add something I love' : 'Add a nemesis'; $('lsIn').value = ''; $('lsIn').placeholder = listKey === 'loves' ? 'e.g. Cheese' : 'e.g. The hoover'; openSheetById('listSheet'); setTimeout(() => $('lsIn').focus(), 300); return; }
+  const r = e.target.closest('[data-rm]'); if (r) { const d = activeDog(); const [k, i] = r.dataset.rm.split(':'); d.lists[k].splice(+i, 1); Store.saveDog(d).catch(() => {}); renderLists(); }
+});
+$('lsSave').addEventListener('click', () => {
+  const d = activeDog(), v = $('lsIn').value.trim().slice(0, 40); if (!v) return;
+  d.lists = d.lists || { loves: [], nemeses: [] }; d.lists[listKey] = d.lists[listKey] || []; d.lists[listKey].push(v);
+  Store.saveDog(d).catch(() => {}); closeSheets(); renderLists(); toast(listKey === 'loves' ? lines(d).log.play : lines(d).over(v).replace(/ is overdue.*/, ': noted.'));
+});
+
+/* ---------- sheets: drag the handle down to close ---------- */
+for (const sh of document.querySelectorAll('.sheet')) {
+  let y0 = null, dy = 0;
+  sh.addEventListener('pointerdown', e => {
+    if (!e.target.closest('.grab, .shead, .sheet > div:nth-child(2)') || e.target.closest('button, input, select, textarea, a, label')) return;
+    y0 = e.clientY; dy = 0; sh.style.transition = 'none'; try { sh.setPointerCapture(e.pointerId); } catch {}
+  });
+  sh.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); sh.style.transform = `translateY(${dy}px)`; });
+  const end = () => { if (y0 == null) return; y0 = null; sh.style.transition = ''; sh.style.transform = ''; if (dy > 90) closeSheets(); };
+  sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', end);
+}
+
+/* ---------- What she needs: breed type, size and life stage ---------- */
+const ENERGY_HIGH = ['bordercollie', 'aussie', 'husky', 'malamute', 'springer', 'gsp', 'vizsla', 'weimaraner', 'dalmatian', 'jrt', 'lab', 'golden', 'gsd', 'boxer', 'doberman', 'labradoodle', 'cocker', 'basenji', 'samoyed', 'staffy', 'bullterrier'];
+const ENERGY_LOW = ['frenchie', 'pug', 'bulldog', 'shihtzu', 'basset', 'chihuahua', 'maltese', 'pom', 'newfoundland', 'stbernard', 'dane', 'bichon', 'yorkie'];
+function needsOf(d) {
+  const ids = d.breeds || [], first = Breeds.byId[ids[0]] || {}, size = first.size || 'medium';
+  const energy = ids.some(i => ENERGY_HIGH.includes(i)) ? 'high' : ids.every(i => ENERGY_LOW.includes(i)) && ids.length ? 'low' : 'moderate';
+  const months = d.birthday ? ((Date.now() - d.birthday) / (30.44 * DAY)) : null;
+  const seniorAt = { toy: 10, small: 10, medium: 8, large: 7, giant: 6 }[size] || 8, adultAt = size === 'giant' ? 18 : size === 'large' ? 15 : 12;
+  const stage = months == null ? null : months < adultAt ? 'puppy' : months >= seniorAt * 12 ? 'senior' : 'adult';
+  return { size, energy, stage, months, seniorAt, brachy: isBrachy(d), walkGoal: energy === 'high' ? 3 : 2, coat: String(first.coat || '') };
+}
+function lastWeight(c) { const ws = c.weights.slice().sort((a, b) => b.t - a.t); return ws[0] || null; }
+function kcalRange(d, n) {
+  const w = lastWeight(careOf(d)); if (!w) return null;
+  const rer = 70 * Math.pow(w.kg, 0.75), f = n.stage === 'puppy' ? [2, 3] : n.stage === 'senior' ? [1.2, 1.4] : [1.4, 1.6];
+  return [Math.round(rer * f[0] / 10) * 10, Math.round(rer * f[1] / 10) * 10, w.kg];
+}
+const BCS = [['Very thin', 'Ribs, spine and hip bones easy to see; no fat.'], ['Thin', 'Ribs easily felt with almost no fat; obvious waist.'], ['Ideal', 'Ribs easy to feel under a thin layer of fat; waist visible from above; tummy tucks up from the side.'], ['Overweight', 'Ribs hard to feel; waist barely visible; some fat over the back and tail base.'], ['Obese', 'Ribs can\'t be felt; no waist; tummy may sag; fat deposits.']];
+function renderNeeds() {
+  const d = activeDog(); if (!d) return; const c = careOf(d), n = needsOf(d), P = pron(d), L = lines(d);
+  const wkWalks = c.log.filter(x => x.k === 'walk' && Date.now() - x.t < 7 * DAY).length;
+  const ex = n.stage === 'puppy' ? `Short, gentle play and training spread through the day, building up slowly as ${P.subj} grows. Lots of sleep is normal.`
+    : n.energy === 'high' ? `Breeds like ${P.obj} usually need well over an hour a day, often two, including off-lead running and brain games.`
+    : n.energy === 'low' ? `Up to about an hour a day in short, easy walks.${n.brachy ? ` Flat-faced dogs tire and overheat quickly, so go at cooler times and stop if ${P.subj} pants heavily.` : ''}`
+    : `About an hour a day, split into two or more walks, plus play.`;
+  const senior = n.stage === 'senior' ? ` As a senior, keep ${P.obj} moving, but shorter and gentler.` : '';
+  const kc = kcalRange(d, n), bcs = (c.bcs || []).slice().sort((a, b) => b.t - a.t)[0];
+  const coat = /curl/i.test(n.coat) ? 'Brush every day or two and book a clip about every 6–8 weeks; curly coats mat fast.' : /double|thick|plush/i.test(n.coat) ? 'Brush a few times a week, daily when shedding.' : /long|silk|feather/i.test(n.coat) ? 'Brush most days to stop tangles.' : /wire|rough/i.test(n.coat) ? 'Brush weekly; wiry coats are often hand-stripped a few times a year.' : 'A quick brush once a week keeps the coat healthy.';
+  const stageCard = !d.birthday ? { t: 'Life stage', b: `Add ${d.name}'s birthday and I'll guide you through each stage of ${P.pos} life.`, a: `<button class="pill" data-editdog="4">Add birthday</button>` }
+    : n.stage === 'puppy' ? { t: `Puppy, ${ageText(d)}`, b: `The early weeks matter most: puppies are most open to new people, places and sounds until roughly 12–14 weeks, so gentle, positive introductions now pay off for life. Finish ${P.pos} vaccine course, keep training sessions to a few minutes, and give ${P.obj} plenty of rest and safe things to chew.`, a: '' }
+    : n.stage === 'senior' ? { t: `Senior, ${ageText(d)}`, b: `Senior dogs are usually advised a vet check every six months. Watch for stiffness, weight changes, drinking more, and confusion or restlessness at night, and mention them early. Softer beds, ramps and shorter, more frequent walks help.`, a: '' }
+    : { t: `Adult, ${ageText(d)}`, b: `Keeping ${P.obj} lean is the single biggest thing you control: in a lifelong study, Labradors fed to stay lean lived a median of about two years longer than their littermates. Yearly check-ups, daily teeth brushing and steady exercise do the rest.`, a: `<a class="src" href="https://doi.org/10.2460/javma.2002.220.1315">Kealy et al. 2002</a>` };
+  const cards = [
+    { k: 'stage', ic: 'star', ...stageCard },
+    { k: 'ex', ic: 'walk', t: 'Exercise', b: ex + senior, a: `<span class="meter2"><b style="width:${Math.min(100, wkWalks / (n.walkGoal * 7) * 100)}%"></b></span><span class="small muted">${wkWalks} walk${wkWalks === 1 ? '' : 's'} logged this week · aim for about ${n.walkGoal} a day</span>` },
+    { k: 'food', ic: 'meal', t: 'Food', b: `${kc ? `At ${kc[2]} kg, ${d.name} probably needs roughly ${kc[0]}–${kc[1]} kcal a day (an estimate from ${P.pos} weight and life stage). ` : `Log ${P.pos} weight and I'll estimate ${P.pos} daily energy needs. `}Start from the pack's feeding guide, then adjust to keep ${P.obj} at an ideal body shape. Keep treats to about a tenth of ${P.pos} daily food.`, a: '', food: true },
+    { k: 'body', ic: 'scale', t: 'Body shape', b: `Weight alone can mislead. Once a month, feel ${P.pos} ribs and look from above and the side. ${bcs ? `Last check: ${BCS[bcs.s][0].toLowerCase()}, ${fmtDate(bcs.t)}.` : ''}`, a: `<button class="pill" id="bcsBtn">Check ${P.pos} shape</button>` },
+    { k: 'groom', ic: 'groom', t: 'Coat, nails and teeth', b: `${coat} Trim nails about every 3–4 weeks, or when you hear them click on the floor. Daily teeth brushing is the best home dental care.${n.brachy ? ` Wipe ${P.pos} face folds a few times a week and keep them dry.` : ''}`, a: '' },
+    { k: 'mind', ic: 'play', t: 'Mind and play', b: `Dogs need to use their noses and brains as well as their legs. Daily sniffing time on walks, chews and food puzzles keep ${P.obj} content. ${L.log.play}`, a: '' }
+  ];
+  if ($('cFood')) $('cFoodHome').appendChild($('cFood'));
+  $('ndList').innerHTML = cards.map(x => `<div class="card need n-${x.k}"><div class="nhead"><i>${icon(x.ic)}</i><h3>${esc(x.t)}</h3></div><p>${esc(x.b)}</p>${x.food ? '<div id="foodSlot"></div>' : ''}${x.a ? `<div class="nact">${x.a}</div>` : ''}</div>`).join('');
+  $('foodSlot').appendChild($('cFood'));
+  $('ndSay').textContent = n.stage ? `Basics for a ${n.stage === 'puppy' ? 'puppy' : n.stage === 'senior' ? 'senior' : 'grown-up'} ${breedLine(d)}, based on ${P.pos} breed type, size and age. Your vet knows ${P.obj} best.` : `Basics for a ${breedLine(d)}, based on ${P.pos} breed type and size. Your vet knows ${P.obj} best.`;
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#bcsBtn')) { const d = activeDog(); $('bcsOpts').innerHTML = BCS.map(([t, b], i) => `<button type="button" data-bcs="${i}"><b>${t}</b><span>${b}</span></button>`).join(''); openSheetById('bcsSheet'); return; }
+  const b = e.target.closest('[data-bcs]'); if (b) {
+    const d = activeDog(), c = careOf(d), s = +b.dataset.bcs; c.bcs = c.bcs || []; c.bcs.push({ t: Date.now(), s }); saveCare(d); closeSheets(); renderNeeds();
+    toast(s === 2 ? `${lines(d).weight} And for the record: ideal.` : s < 2 ? `Looking a little thin. If it's new or ${pron(d).subj}'s eating normally, check with your vet.` : `A bit of extra padding. Cut treats first, then trim meals by about a tenth and recheck in a month. Your vet can set a target.`);
+  }
+  const ed = e.target.closest('[data-editdog]'); if (ed) { const d = activeDog(); if (d) openEditor(d, +ed.dataset.editdog); }
+});
+
+/* ---------- Today: three rings, a forgiving streak ---------- */
+function ringsFor(d, t) {
+  const c = careOf(d), s = day0(t), e = s + DAY, n = needsOf(d);
+  const walks = c.log.filter(x => x.k === 'walk' && x.t >= s && x.t < e).length;
+  const bond = S.readings.some(r => r.t >= s && r.t < e) || c.trainLog.some(x => x.t >= s && x.t < e) || S.readings.some(r => r.feedback && r.feedback.at >= s && r.feedback.at < e);
+  const fed = c.log.some(x => x.k === 'meal' && x.t >= s && x.t < e) || c.done.some(x => x.t >= s && x.t < e);
+  const overdue = s === day0(Date.now()) && c.items.some(it => dueOf(it) < s);
+  return { walk: Math.min(1, walks / n.walkGoal), walks, goal: n.walkGoal, bond: bond ? 1 : 0, care: fed && !overdue ? 1 : fed ? 0.5 : 0, overdue };
+}
+function streakOf(d) {
+  d.days = d.days || {}; const today = ymd(Date.now());
+  let n = 0, rest = {}, t = day0(Date.now()); const restLeft = () => 2 - (rest[ymd(t).slice(0, 7)] || 0);
+  if (!d.days[today]) t -= DAY;
+  for (let i = 0; i < 400; i++, t -= DAY) {
+    const k = ymd(t);
+    if (d.days[k]) { n++; continue; }
+    const m = k.slice(0, 7); if ((rest[m] || 0) < 2 && n > 0) { rest[m] = (rest[m] || 0) + 1; continue; }
+    break;
+  }
+  return { n, restLeft: 2 - (rest[today.slice(0, 7)] || 0) };
+}
+const ringSVG = (r, cls) => { const C = 2 * Math.PI * 16; return `<svg viewBox="0 0 40 40" class="ring ${cls}"><circle cx="20" cy="20" r="16" class="bg"/>${r > 0 ? `<circle cx="20" cy="20" r="16" class="fg" stroke-dasharray="${(C * Math.min(1, r)).toFixed(1)} ${C.toFixed(1)}"/>` : ''}</svg>`; };
+function renderToday() {
+  const d = activeDog(); if (!d) return; const c = careOf(d), P = pron(d), R = ringsFor(d, Date.now()), g = game(S.readings, d);
+  const all = R.walk >= 1 && R.bond >= 1 && R.care >= 1, key = ymd(Date.now());
+  d.days = d.days || {};
+  if (all && !d.days[key]) { d.days[key] = 1; Store.saveDog(d).catch(() => {}); const q = lines(d).quips; setTimeout(() => { $('hSay').textContent = q[Math.floor(Math.random() * q.length)]; $('hHero').classList.remove('party'); void $('hHero').offsetWidth; $('hHero').classList.add('party'); reward('All three rings closed', 200); }, 300); }
+  const st = streakOf(d);
+  const tr = SKILLS.find(s => (c.train[s[0]] || {}).sessions && !(c.train[s[0]] || {}).done);
+  const bondHint = tr ? `Five minutes of ${tr[1].toLowerCase()}, or film ${P.obj}` : `Film ${P.obj}${g.challenge && !g.challengeDoneToday ? ` during ${SITS[g.challenge].toLowerCase()}` : ''}, or start a trick`;
+  $('tdRings').innerHTML = `<div class="rings">${ringSVG(R.walk, 'r1')}${ringSVG(R.bond, 'r2')}${ringSVG(R.care, 'r3')}</div>`;
+  $('tdRows').innerHTML = [
+    ['r1', 'Walks', `${R.walks} of ${R.goal}`, R.walk >= 1 ? 'Done' : 'Tap Walk above after each one', R.walk >= 1],
+    ['r2', 'Bond', R.bond ? 'Done' : 'Not yet', R.bond ? 'Thanks for checking in' : bondHint, R.bond >= 1, R.bond ? '' : (tr ? `data-skill="${tr[0]}"` : 'data-film="1"')],
+    ['r3', 'Care', R.care >= 1 ? 'Done' : R.overdue ? 'Overdue' : 'Not yet', R.care >= 1 ? 'Fed and up to date' : R.overdue ? 'Something on the plan is overdue' : 'Log a meal', R.care >= 1, R.overdue ? 'data-go="care" data-pane="plan"' : '']
+  ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="trow ${cls}${ok ? ' ok' : ''}" ${act || ''}><i></i><div><b>${t}</b><span>${esc(sub)}</span></div><em>${esc(v)}</em></${act ? 'button' : 'div'}>`).join('');
+  $('tdStreak').innerHTML = st.n ? `<b>${st.n}-day streak</b><span>${st.restLeft} rest day${st.restLeft === 1 ? '' : 's'} left this month. Missed days use them up automatically.</span>` : `<b>Close all three rings to start a streak</b><span>Two rest days a month are built in, so life doesn't break it.</span>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-film]')) $('inVideo').click(); });
+
+/* ---------- Training as a guided course: reps, success rate, when to move on ---------- */
+let sess = null;
+function trainStats(c, id) { return c.trainLog.filter(x => x.id === id && x.reps); }
+function openSkillCourse(id) {
+  const d = activeDog(), P = pron(d), c = careOf(d), sk = SKILLS.find(s => s[0] === id); if (!sk) return;
+  skOpen = id; const t = c.train[id] || {}, st = t.done ? sk[2].length - 1 : (t.step || 0);
+  const fill = x => x.replace(/\{s\}/g, P.subj).replace(/\{o\}/g, P.obj).replace(/\{p\}/g, P.pos);
+  const hist = trainStats(c, id).filter(x => x.step === st).slice(-3), days = new Set(trainStats(c, id).map(x => ymd(x.t))).size;
+  $('skTitle').textContent = sk[1];
+  $('skMeta').textContent = t.done ? `Learned. Keep it sharp with a quick go now and then.` : `Step ${st + 1} of ${sk[2].length}${days ? ` · practised on ${days} day${days === 1 ? '' : 's'}` : ''}`;
+  $('skSteps').innerHTML = sk[2].map((x, i) => `<li class="${i < st || t.done ? 'done' : i === st ? 'now' : ''}"><span>${i + 1}</span><p>${esc(fill(x))}</p></li>`).join('');
+  $('skHist').innerHTML = hist.length ? hist.map(x => `<span class="${x.ok / x.reps >= 0.8 ? 'good' : x.ok / x.reps < 0.5 ? 'low' : ''}">${Math.round(x.ok / x.reps * 100)}%</span>`).join('') : '<span class="none">No sessions on this step yet</span>';
+  const ready = hist.length >= 2 && hist.slice(-2).every(x => x.ok / x.reps >= 0.8), stuck = hist.length >= 2 && hist.slice(-2).every(x => x.ok / x.reps < 0.5);
+  $('skAdvice').textContent = t.done ? '' : ready ? `${P.Subj}'s getting it right 8 times out of 10. Time for the next step.` : stuck ? `This step is too hard right now. Make it easier (quieter room, closer, bigger reward) or go back a step. That's normal.` : `Move on when ${P.subj} gets it right about 8 times in 10, two sessions running.`;
+  $('skNext').hidden = !!t.done; $('skNext').classList.toggle('dark', ready); $('skBack').hidden = !stuck || st === 0;
+  $('skNext').textContent = st >= sk[2].length - 1 ? `${P.Subj}'s got it` : 'Next step';
+  $('skCue').value = t.cue || '';
+  $('skPanel').hidden = true; $('skStart').hidden = !!t.done && false;
+  sess = null; openSheetById('skSheet');
+}
+function sessPaint() { if (!sess) return; const tot = sess.ok + sess.miss; $('skOk').textContent = sess.ok; $('skMiss').textContent = sess.miss; $('skRate').textContent = tot ? `${Math.round(sess.ok / tot * 100)}% right` : 'Tap after each go'; const s = Math.floor((Date.now() - sess.t0) / 1000); $('skTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${s >= 300 ? ' · time to stop on a win' : ''}`; }
+$('skStart').addEventListener('click', () => { sess = { t0: Date.now(), ok: 0, miss: 0 }; $('skPanel').hidden = false; $('skStart').hidden = true; sessPaint(); clearInterval(sessPaint.t); sessPaint.t = setInterval(sessPaint, 1000); });
+$('skOkB').addEventListener('click', () => { if (sess) { sess.ok++; sessPaint(); $('skClick').dispatchEvent(new PointerEvent('pointerdown')); } });
+$('skMissB').addEventListener('click', () => { if (sess) { sess.miss++; sessPaint(); } });
+$('skEnd').addEventListener('click', () => {
+  clearInterval(sessPaint.t); if (!sess) return; const d = activeDog(), c = careOf(d), tot = sess.ok + sess.miss;
+  const t = c.train[skOpen] || (c.train[skOpen] = { step: 0, sessions: 0 });
+  if (tot) { t.sessions++; t.last = Date.now(); c.trainLog.push({ t: t.last, id: skOpen, step: t.step || 0, ok: sess.ok, reps: tot, mins: Math.round((Date.now() - sess.t0) / 60000) }); saveCare(d); toast(`${lines(d).train} ${Math.round(sess.ok / tot * 100)}% right this time.`); }
+  sess = null; renderCare(); if (curView === 'home') renderHome(); openSkillCourse(skOpen);
+});
+$('skBack').addEventListener('click', () => { const d = activeDog(), c = careOf(d), t = c.train[skOpen]; if (t && t.step > 0) { t.step--; saveCare(d); openSkillCourse(skOpen); } });
+$('skCue').addEventListener('change', () => { const d = activeDog(), c = careOf(d); const t = c.train[skOpen] || (c.train[skOpen] = { step: 0, sessions: 0 }); t.cue = $('skCue').value; saveCare(d); toast(t.cue ? `Practise ${t.cue.toLowerCase()}. Tying it to something you already do makes it stick.` : 'Cleared.'); });
 
 /* ---------- Start ---------- */
 renderVoices();
