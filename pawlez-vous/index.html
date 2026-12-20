@@ -428,7 +428,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
     <div class="card"><div class="head"><h3 style="margin:0">Contacts</h3><button class="pill" id="ctEdit">Edit</button></div><ul class="clist" id="cContacts"></ul></div>
     <div class="card sharec"><h3 style="margin:0 0 6px">Share</h3>
       <button class="srow" id="cVet"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></i><span><b>Vet summary</b><small>Health notes, care history, weight and behaviour, for appointments</small></span></button>
-      <button class="srow" id="cSitter"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M10 20.5v-5h4v5"/></svg></i><span><b>Sitter guide</b><small>Routine, food, meds, quirks and how to read her, in her words</small></span></button>
+      <button class="srow" id="cSitter"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M10 20.5v-5h4v5"/></svg></i><span><b>Sitter handover</b><small>A link for your sitter: routine, food, meds, emergency numbers and a daily checklist</small></span></button>
       <button class="srow" id="cLost"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></i><span><b>Lost-dog poster</b><small>Photo, microchip and your number, ready to share in seconds</small></span></button></div>
   </div>
   <div class="cpane" data-c="health" hidden>
@@ -444,6 +444,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
       <p class="small muted" style="margin:12px 0 0">Reward-based training is linked to less stress and better welfare than punishment-based methods (<a href="https://doi.org/10.1371/journal.pone.0225023">Vieira de Castro et al. 2020</a>).</p></div>
   </div>
   <div class="cpane" data-c="spend" hidden>
+    <div class="card insc2" id="insCard"></div>
     <div class="card spend"><div class="head"><h3 style="margin:0">Spending</h3><button class="pill" id="spAdd">Add</button></div>
       <div class="spbig"><b id="spMonth"></b><span>this month</span></div><p class="small muted" id="spYear" style="margin:0"></p>
       <button class="pill claim" id="spClaim" hidden></button>
@@ -647,8 +648,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <label class="field"><span class="small muted" style="font-weight:600">Conditions and allergies</span><textarea id="rCond" rows="2" maxlength="300"></textarea></label>
   <label class="field"><span class="small muted" style="font-weight:600">Other medication and doses</span><textarea id="rMeds" rows="2" maxlength="300"></textarea></label>
   <label class="field"><span class="small muted" style="font-weight:600">Microchip number</span><input id="rChip" type="text" maxlength="30" inputmode="numeric"></label>
-  <div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Insurer</span><input id="rIns" type="text" maxlength="40"></label>
-    <label class="field"><span class="small muted" style="font-weight:600">Policy number</span><input id="rPol" type="text" maxlength="40"></label></div>
+  <div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Dog licence</span><select class="sel" id="rLicType"><option value="">None yet</option><option>Annual</option><option>Lifetime</option><option>General</option></select></label>
+    <label class="field"><span class="small muted" style="font-weight:600">Licence number</span><input id="rLicNo" type="text" maxlength="30"></label></div>
+  <label class="field" id="rLicExpF"><span class="small muted" style="font-weight:600">Licence expires</span><input id="rLicExp" type="date"></label>
+  <p class="small muted" id="rLicTip" style="margin:6px 0 0"></p>
   <label class="field"><span class="small muted" style="font-weight:600">Your phone, for the lost-dog poster and sitter guide</span><input id="rOwner" type="tel" maxlength="30"></label>
   <p class="small muted" style="margin:10px 0 0">Kept on this device or in your Claude account. It's only shared when you share a summary, guide or poster.</p>
   <button class="btn dark wide" id="rSave" style="margin-top:14px">Save</button>
@@ -753,6 +756,61 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <div id="dlList" class="dllist"></div>
   <button class="btn wide" id="dlAdd" style="margin-top:12px">Add with details</button>
 </div>
+<div class="sheet" id="hoSheet" role="dialog" aria-label="Sitter handover">
+  <div class="grab"></div>
+  <div class="shead"><h2>Sitter handover</h2><button class="btn" data-close>Cancel</button></div>
+  <p class="small muted" style="margin:0 0 12px">Your sitter gets a link that opens on their phone: routine, food, medication, emergency numbers and a daily checklist they can tick. The routine, food and care plan fill in automatically.</p>
+  <p class="hmiss" id="hoMiss" hidden></p>
+  <label class="field"><span class="small muted fw">Sitter's name. Optional</span><input id="hoWho" type="text" maxlength="40"></label>
+  <div class="row2"><label class="field"><span class="small muted fw">From</span><input id="hoFrom" type="date"></label><label class="field"><span class="small muted fw">Until</span><input id="hoTo" type="date"></label></div>
+  <h3 class="owh" style="margin-top:18px">Things only you know</h3>
+  <label class="field"><span class="small muted fw">Where the food and treats are</span><input id="hoFood" type="text" maxlength="160" placeholder="Kitchen press, left of the fridge"></label>
+  <label class="field"><span class="small muted fw">Walk notes</span><input id="hoWalk" type="text" maxlength="200" placeholder="Harness only. Pulls towards other dogs. Never off-lead."></label>
+  <label class="field"><span class="small muted fw">Bedtime and sleeping spot</span><input id="hoBed" type="text" maxlength="160" placeholder="Last wee at 10, sleeps in her crate"></label>
+  <label class="field"><span class="small muted fw">House rules</span><input id="hoRules" type="text" maxlength="200" placeholder="Allowed on the sofa, not the bed"></label>
+  <label class="field"><span class="small muted fw">Anything else</span><textarea id="hoOther" rows="2" maxlength="300"></textarea></label>
+  <div class="row2"><label class="field"><span class="small muted fw">Backup contact</span><input id="hoBackN" type="text" maxlength="40"></label><label class="field"><span class="small muted fw">Their phone</span><input id="hoBackP" type="tel" maxlength="30"></label></div>
+  <p class="small muted" style="margin:10px 0 0">Everything is inside the link itself, not stored online. Your address isn't included. Only send it to people you trust.</p>
+  <button class="btn dark wide" id="hoShare" style="margin-top:14px">Share link</button>
+  <div class="row2" style="margin-top:8px"><button class="btn" id="hoPreview">Preview</button><button class="btn" id="hoText">Copy as text</button></div>
+</div>
+<div class="sheet" id="insSheet" role="dialog" aria-label="Insurance policy">
+  <div class="grab"></div>
+  <div class="shead"><h2>Insurance policy</h2><button class="btn" data-close>Cancel</button></div>
+  <div class="row2"><label class="field"><span class="small muted fw">Insurer</span><input id="inInsurer" type="text" maxlength="40"></label><label class="field"><span class="small muted fw">Policy number</span><input id="inPolicy" type="text" maxlength="40"></label></div>
+  <label class="field"><span class="small muted fw">Renewal date</span><input id="inRenew" type="date"></label>
+  <p class="small muted" style="margin:4px 0 0">Bills are grouped into policy years from this date, the way your insurer counts them.</p>
+  <div class="row2"><label class="field"><span class="small muted fw">Excess</span><input id="inExcess" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="field"><span class="small muted fw">Annual vet-fee limit</span><input id="inLimit" type="number" min="0" step="1" inputmode="decimal"></label></div>
+  <label class="field"><span class="small muted fw">Claims phone or website</span><input id="inClaims" type="text" maxlength="80"></label>
+  <button class="btn dark wide" id="inSave" style="margin-top:14px">Save</button>
+</div>
+<div class="sheet" id="billSheet" role="dialog" aria-label="Vet bill">
+  <div class="grab"></div>
+  <div class="shead"><h2 id="blTitle">Add a vet bill</h2><button class="btn" data-close>Cancel</button></div>
+  <label class="photopick"><span id="blPhotoL">Photograph the receipt</span><input id="blPhoto" type="file" accept="image/*" capture="environment"></label>
+  <img id="blPrev" class="blprev" alt="Receipt" hidden>
+  <button type="button" class="btn wide" id="blRead" hidden style="margin-top:8px">Fill in from the photo</button>
+  <div class="row2"><label class="field"><span class="small muted fw">Amount paid</span><input id="blAmt" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="field"><span class="small muted fw">Date</span><input id="blDate" type="date"></label></div>
+  <label class="field"><span class="small muted fw">Clinic</span><input id="blWhere" type="text" maxlength="60"></label>
+  <label class="field"><span class="small muted fw">What it was for</span><input id="blWhat" type="text" maxlength="100" placeholder="Consultation and antibiotics"></label>
+  <label class="field"><span class="small muted fw">Condition. Insurers usually ask</span><input id="blCond" type="text" maxlength="60" placeholder="Ear infection"></label>
+  <span class="small muted fw" style="display:block;margin:14px 0 6px">Claim</span>
+  <div class="pickchips" id="blState"><button type="button" data-st="to">To claim</button><button type="button" data-st="sent">Claim sent</button><button type="button" data-st="paid">Paid back</button><button type="button" data-st="no">Not claiming</button></div>
+  <label class="field" id="blPaidF" hidden><span class="small muted fw">Amount paid back</span><input id="blPaid" type="number" min="0" step="0.01" inputmode="decimal"></label>
+  <button class="btn dark wide" id="blSave" style="margin-top:16px">Save</button>
+  <button class="btn wide" id="blDel" style="margin-top:8px" hidden>Delete</button>
+</div>
+<div class="sheet" id="yrSheet" role="dialog" aria-label="Vet bills by policy year">
+  <div class="grab"></div>
+  <div class="shead"><h2>Vet bills</h2><button class="btn" data-close>Done</button></div>
+  <div class="otabs" id="yrPick"></div>
+  <p class="small muted" id="yrRange" style="margin:0 0 10px"></p>
+  <div class="insy four" id="yrTot"></div>
+  <ul class="yrlist" id="yrList"></ul>
+  <p class="small muted" id="yrNote" style="margin:10px 0 0"></p>
+  <button class="btn dark wide" id="yrExport" style="margin-top:14px">Export claim PDF</button>
+  <button class="btn wide" id="yrMark" style="margin-top:8px" hidden>Mark all as claim sent</button>
+</div>
 <div class="sheet" id="fcSheet" role="dialog" aria-label="Walk forecast">
   <div class="grab"></div>
   <div class="shead"><h2>Walks and weather</h2><button class="btn" data-close>Done</button></div>
@@ -768,6 +826,7 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <div class="cecard"><div class="cefx" id="celeFx" aria-hidden="true"></div><div class="cebud" id="celeBud"></div><span class="cek" id="celeK"></span><h2 id="celeT"></h2><p class="vq" id="celeL"></p>
   <div class="ceact"><button class="btn" id="celeShare">Your record</button><button class="btn dark" id="celeOk">Nice</button></div></div>
 </div>
+<div class="sitview" id="sitView" hidden></div>
 <div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-label="Welcome">
   <div class="ttrack" id="tourTrack"></div>
   <div class="tfoot"><button class="tskip" id="tourSkip">Skip</button><div class="tdots" id="tourDots"></div><button class="btn dark" id="tourNext">Next</button></div>
@@ -849,10 +908,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797724850"></script>
-<script src="breeds.js?v=1797724850"></script>
-<script src="config.js?v=1797724850"></script>
-<script src="app.js?v=1797724850"></script>
+<script src="dsp.js?v=1797758983"></script>
+<script src="breeds.js?v=1797758983"></script>
+<script src="config.js?v=1797758983"></script>
+<script src="app.js?v=1797758983"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1289,6 +1348,45 @@ body.walking .toast{z-index:95;bottom:calc(250px + env(safe-area-inset-bottom,0p
 .tabav{width:26px;height:26px;border-radius:50%;overflow:hidden;display:block;background:var(--soft);box-shadow:0 0 0 1.5px color-mix(in srgb,currentColor 35%,transparent)}
 .tabav img{width:100%;height:100%;object-fit:cover;display:block}.tabav .buddy{width:100%;height:100%}.tabav .buddy .dart{animation:none}
 [aria-selected=true] .tabav{box-shadow:0 0 0 2px currentColor}
+/* ==== insurance ==== */
+.insc2 .gsub{margin:0 0 12px}
+.insy{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.insy.four{grid-template-columns:repeat(2,1fr)}
+.insy div{padding:12px;border-radius:16px;background:var(--soft);min-width:0}.insy b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.insy span{font-size:12px;color:var(--muted)}
+.insy .hot{background:color-mix(in srgb,#f2b632 18%,var(--card))}
+.inslim{margin-top:12px;font-size:13px;color:var(--muted)}
+.insbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.insbtns .btn{min-height:46px}
+.blprev{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:16px;background:var(--soft);margin-top:10px}
+.yrlist{list-style:none;margin:12px 0 0;padding:0}.yrrow{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;width:100%;padding:10px 0;border-top:1px solid var(--line);background:none;text-align:left}
+.yrlist li:first-child .yrrow{border-top:0}.yrrow img,.yrrow .noimg{width:52px;height:52px;border-radius:12px;object-fit:cover;background:var(--soft)}.yrrow .noimg{display:grid;place-items:center;font-size:10px;font-style:normal;color:var(--muted);text-align:center}
+.yrrow span b{display:block;font-size:15px;font-weight:600}.yrrow small{display:block;font-size:12.5px;color:var(--muted)}.yrrow>b{font-size:15px;font-variant-numeric:tabular-nums}
+.st{display:inline-block;margin-top:4px;font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft)}.st-to{background:color-mix(in srgb,#f2b632 24%,var(--card));color:#7a5200}.st-sent{background:color-mix(in srgb,#7c84c8 20%,var(--card))}.st-paid{background:color-mix(in srgb,#3f9a8a 20%,var(--card));color:#1f5f54}
+/* ==== sitter handover ==== */
+.hmiss{margin:0 0 12px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,#f2b632 16%,var(--card));font-size:13.5px}.hmiss .tlink{font-size:13.5px;padding:0;margin-left:4px}
+body.sitmode>*:not(#sitView):not(#toast){display:none!important}
+.sitview{min-height:100vh;background:var(--bg);color:var(--ink);padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+.shero{position:relative;padding:calc(36px + env(safe-area-inset-top,0px)) 24px 30px;background:linear-gradient(160deg,var(--st1),var(--st2));color:#2a1d14;border-radius:0 0 34px 34px}
+.sback{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:16px;background:#fff9}
+.sph{width:108px;height:108px;border-radius:50%;overflow:hidden;background:#fff6;box-shadow:0 14px 30px -12px #0005;margin:18px 0 18px}.sph img{width:100%;height:100%;object-fit:cover}.sph .buddy{width:100%;height:100%}
+.sk{margin:0;font-size:13.5px;font-weight:700;opacity:.7}
+.shero h1{margin:4px 0 10px;font-family:var(--voice);font-weight:800;font-size:34px;line-height:1.02;letter-spacing:-.035em}
+.shi{margin:0;font-size:17px;line-height:1.35;max-width:34ch;opacity:.85}
+.sbody{max-width:620px;margin:0 auto;padding:18px 16px 0;display:grid;gap:14px}
+.scard{background:var(--card);border-radius:24px;padding:18px 18px 14px;box-shadow:0 1px 0 var(--line)}
+.shd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}.shd h2{margin:0;font-size:20px;letter-spacing:-.02em}.shd span{font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.scard p{margin:0 0 10px;font-size:15.5px;line-height:1.45}.scard p b{font-weight:600}
+.schk{list-style:none;margin:0 0 12px;padding:0}.schk .ag{width:100%;background:none;border:0;text-align:left;padding:8px 0}
+.semerg{background:color-mix(in srgb,#c9506e 8%,var(--card))}
+.scall{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none}.scall:first-of-type{border-top:0}
+.scall b{display:block;font-size:15.5px}.scall small{font-size:13.5px;color:var(--muted)}.scall i{font-style:normal;font-weight:700;font-size:14px;color:#fff;background:#3f9a8a;padding:8px 16px;border-radius:999px}
+.sids{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.sids span{padding:8px 12px;border-radius:14px;background:var(--card)}.sids small{display:block;font-size:11.5px;color:var(--muted)}.sids b{font-size:14px;font-variant-numeric:tabular-nums}
+.sdet{border-top:1px solid var(--line);padding:12px 0 2px}.sdet summary{font-weight:600;font-size:15.5px;cursor:pointer;list-style:none}.sdet summary::after{content:"›";float:right;color:var(--muted);transition:transform .2s}.sdet[open] summary::after{transform:rotate(90deg)}
+.sdet ol,.sdet ul{margin:10px 0 6px;padding-left:20px;font-size:15px;line-height:1.5}
+.stime{list-style:none;margin:0;padding:0;position:relative}.stime::before{content:"";position:absolute;left:62px;top:8px;bottom:8px;width:2px;background:var(--soft)}
+.stime li{display:grid;grid-template-columns:52px 1fr;gap:22px;padding:8px 0;position:relative}.stime li::before{content:"";position:absolute;left:58px;top:15px;width:10px;height:10px;border-radius:50%;background:var(--pink)}
+.stime time{font-size:13.5px;font-weight:700;color:var(--muted);padding-top:2px;font-variant-numeric:tabular-nums}.stime b{display:block;font-size:15.5px;font-weight:600}.stime small{font-size:13.5px;color:var(--muted)}
+.snever{padding:12px 14px;border-radius:16px;background:color-mix(in srgb,#c9506e 10%,var(--card));font-size:14px;line-height:1.45}.snever b{color:#b23a5c;margin-right:4px}
+.swarn{padding:10px 12px;border-radius:14px;background:color-mix(in srgb,#f2b632 16%,var(--card));font-size:14.5px!important}
+.sfoot{text-align:center;font-size:12.5px;color:var(--muted);margin:10px 0 0}
 /* ==== design system pass: one header, one row, one bar ==== */
 .home .card>.head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 4px}
 .home .card>.head h3{margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em}

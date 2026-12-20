@@ -1695,7 +1695,7 @@ document.querySelector('.tabbar').addEventListener('click', e => {
   if (!activeDog() && b.dataset.v !== 'home') return openEditor(null);
   showTab(b.dataset.v);
 });
-addEventListener('hashchange', () => { if (!/^#k=/.test(location.hash)) showTab(fromHash()); });
+addEventListener('hashchange', () => { if (/^#sit=/.test(location.hash)) { openSitterFromHash(); return; } if (!/^#k=/.test(location.hash) && !document.body.classList.contains('sitmode')) showTab(fromHash()); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); showTab(g.dataset.go); } });
 
 /* ---------- Show the latest reading on the stage ---------- */
@@ -1802,6 +1802,7 @@ $('testerLink').addEventListener('click', async () => {
 
 /* ---------- Start ---------- */
 async function startApp() {
+  if (/^#sit=/.test(location.hash)) { await openSitterFromHash(); return; }
   applyTheme();
   await applyTesterLink();
   await gate();
@@ -2534,7 +2535,7 @@ function renderCare() {
   $('cSpark').innerHTML = sparkPath(ws.map(w => w.kg));
   $('cDocsN').textContent = c.docs.length ? `${c.docs.length} saved` : 'None yet';
   const rc = c.record;
-  const rows = [['Conditions and allergies', rc.conditions], ['Medication', rc.meds], ['Microchip', rc.chip], ['Insurance', [rc.insurer, rc.policy].filter(Boolean).join(' · ')], ['Born', d.birthday ? `${fmtDate(d.birthday, true)} (${ageText(d)})` : '']];
+  const rows = [['Conditions and allergies', rc.conditions], ['Medication', rc.meds], ['Microchip', rc.chip], ['Dog licence', rc.licNo || rc.licType ? [rc.licType, rc.licNo, rc.licType !== 'Lifetime' && rc.licExp ? `expires ${fmtDate(fromYmd(rc.licExp), true)}` : ''].filter(Boolean).join(' · ') : ''], ['Insurance', [rc.insurer, rc.policy].filter(Boolean).join(' · ')], ['Born', d.birthday ? `${fmtDate(d.birthday, true)} (${ageText(d)})` : '']];
   $('cRec').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd class="${v ? '' : 'muted'}">${v ? esc(v) : 'Not added'}</dd></div>`).join('');
   $('cDocs').innerHTML = c.docs.slice().sort((a, b) => b.t - a.t).slice(0, 6).map(x => `<li data-doc="${esc(x.id)}"><i class="ic">${icon('doc')}</i><div><b>${esc(x.title)}</b><span class="due">${esc(fmtDate(x.t))} · ${esc(x.type || 'Document')}</span></div></li>`).join('');
   // food and spend
@@ -2655,6 +2656,7 @@ $('fdSave').addEventListener('click', () => {
 /* spending */
 const SPEND_CATS = ['Vet', 'Insurance', 'Food', 'Medication', 'Grooming', 'Toys and treats', 'Training', 'Sitting and boarding', 'Other'];
 function renderSpending(d) {
+  renderInsurance(d);
   const c = careOf(d), n = new Date(), m0 = new Date(n.getFullYear(), n.getMonth(), 1).getTime(), y0 = new Date(n.getFullYear(), 0, 1).getTime();
   const mo = c.spend.filter(x => x.t >= m0), yr = c.spend.filter(x => x.t >= y0), sum = a => a.reduce((t, x) => t + (+x.amt || 0), 0);
   $('spMonth').textContent = money(sum(mo)); $('spYear').textContent = `${money(sum(yr))} this year`;
@@ -2698,8 +2700,10 @@ $('wSave').addEventListener('click', () => {
 });
 
 /* health record and contacts */
-const REC_FIELDS = [['rChip', 'chip'], ['rIns', 'insurer'], ['rPol', 'policy'], ['rCond', 'conditions'], ['rMeds', 'meds'], ['rOwner', 'ownerPhone']];
-$('cRecEdit').addEventListener('click', () => { const r = careOf(activeDog()).record; for (const [el, k] of REC_FIELDS) $(el).value = r[k] || ''; openSheetById('recSheet'); });
+const REC_FIELDS = [['rLicType', 'licType'], ['rLicNo', 'licNo'], ['rLicExp', 'licExp'], ['rChip', 'chip'], ['rCond', 'conditions'], ['rMeds', 'meds'], ['rOwner', 'ownerPhone']];
+function licUI() { const t = $('rLicType').value; $('rLicExpF').hidden = !t || t === 'Lifetime'; $('rLicTip').textContent = IRL ? (t === 'Annual' ? 'Annual licences last 12 months (€20). A lifetime licence is €140, so it pays for itself after 7 years. I\'ll remind you before it runs out.' : t === 'Lifetime' ? 'Valid for her whole life. Nothing to renew.'.replace('her', pron(activeDog()).pos) : t ? '' : 'Every dog in Ireland over four months old needs a licence: €20 a year or €140 for life, at licences.ie or any post office.') : (t === 'Annual' ? 'I\'ll remind you before it runs out.' : ''); }
+$('rLicType').addEventListener('change', licUI);
+$('cRecEdit').addEventListener('click', () => { const r = careOf(activeDog()).record; for (const [el, k] of REC_FIELDS) $(el).value = r[k] || ''; licUI(); openSheetById('recSheet'); });
 $('rSave').addEventListener('click', () => { const d = activeDog(); const r = careOf(d).record; for (const [el, k] of REC_FIELDS) r[k] = $(el).value.trim(); saveCare(d); closeSheets(); renderCare(); });
 const CT_KEYS = ['vet', 'emerg', 'groomer', 'sitter', 'boarding'];
 $('ctEdit').addEventListener('click', () => { const c = careOf(activeDog()); for (const k of CT_KEYS) { const x = c.contacts[k] || {}; $('ct-' + k + '-n').value = x.n || ''; $('ct-' + k + '-p').value = x.p || ''; } openSheetById('ctSheet'); });
@@ -2769,7 +2773,7 @@ $('scSave').addEventListener('click', () => {
     const p = scanResult.props[+el.dataset.i];
     if (p.t === 'care') { const ex = c.items.find(x => x.label.toLowerCase() === p.label.toLowerCase()); if (ex) { if (p.last && (!ex.last || p.last > ex.last)) ex.last = p.last; } else c.items.push({ id: uidGen(), kind: p.kind, label: p.label, n: p.n, u: p.u, last: p.last, start: p.start, dose: p.dose }); }
     if (p.t === 'weight') c.weights.push({ t: p.at, kg: p.kg });
-    if (p.t === 'spend') c.spend.push({ id: uidGen(), t: p.at, amt: p.amt, cat: 'Vet', note: j.title || 'Vet bill', claim: true });
+    if (p.t === 'spend') c.spend.push({ id: uidGen(), t: p.at, amt: p.amt, cat: 'Vet', note: j.title || 'Vet bill', claim: true, img: (scanResult && scanResult.img) || '' });
   }
   c.docs.push({ id: uidGen(), t: fromYmd(j.date) || Date.now(), title: j.title || 'Document', type: j.doc_type || 'other', summary: j.summary || '', img: scanResult.img || '' });
   saveCare(d); closeSheets(); renderCare(); renderHome(); checkMilestones(d, 1200); toast('Saved. Reminders updated. Paperwork defeated.');
@@ -2806,7 +2810,7 @@ function vetSummary(d) {
   const poos = c.log.filter(x => x.k === 'potty' && x.poo && now - x.t < 14 * DAY && (x.stool || x.blood || x.mucus));
   if (poos.length) out.push(`Stool notes, last 14 days: ${poos.map(x => `${fmtDate(x.t)} ${[(STOOL.find(s => s[0] === x.stool) || [])[1], x.blood ? 'blood' : '', x.mucus ? 'mucus' : ''].filter(Boolean).join(', ')}`).join('; ')}.`);
   if (c.food) out.push(`Food: ${c.food.name || 'not named'}, ${c.food.gPerDay} g a day.`);
-  if (r.chip) out.push(`Microchip: ${r.chip}`);
+  if (r.chip) out.push(`Microchip: ${r.chip}`); if (r.licNo) out.push(`Dog licence: ${r.licNo}${r.licType ? ` (${r.licType})` : ''}`);
   if (r.insurer) out.push(`Insurance: ${r.insurer}${r.policy ? `, policy ${r.policy}` : ''}`);
   return out.join('\n');
 }
@@ -2837,7 +2841,6 @@ function sitterGuide(d) {
   return out.join('\n');
 }
 $('cVet').addEventListener('click', () => showDocSheet('Vet summary', vetSummary(activeDog())));
-$('cSitter').addEventListener('click', () => showDocSheet('Sitter guide', sitterGuide(activeDog())));
 $('vetShare').addEventListener('click', async () => {
   const text = $('vetTxt').textContent, d = activeDog(), title = `${d.name}: ${$('vetTitle').textContent.toLowerCase()}`;
   if (navigator.share && !inClaude) { try { await navigator.share({ title, text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
@@ -3507,6 +3510,7 @@ const SRC = {
   pain: ['Reid et al. 2007, Glasgow pain scale', 'https://impact.ref.ac.uk/CaseStudies/CaseStudy.aspx?Id=35862'],
   aaha: ['AAHA weight management guidelines', 'https://www.aaha.org/aaha-guidelines/weight-management/'],
   bvna: ['BVNA Veterinary Nursing Journal 2022, on WSAVA guidance', 'https://vnj.bvna.org.uk/volume-38-july-2022/0150847001656508635/p29'],
+  govlic: ['gov.ie: dog licences', 'https://www.gov.ie/en/service/1059161009-dog-licence'],
   wsava: ['WSAVA global nutrition guidelines', 'https://wsava.org/global-guidelines/global-nutrition-guidelines/']
 };
 const LVL = { urgent: 0, warn: 1, info: 2, good: 3 };
@@ -3589,6 +3593,12 @@ function insightsFor(d) {
   const ws = (c.weights || []).slice().sort((a, b) => a.t - b.t), wl = ws[ws.length - 1], wOld = ws.filter(x => wl && wl.t - x.t >= 21 * DAY && wl.t - x.t <= 90 * DAY)[0];
   if (wl && wOld && now - wl.t < 30 * DAY) { const ch = (wl.kg - wOld.kg) / wOld.kg;
     if (Math.abs(ch) >= 0.05) { const diet = c.bcs && c.bcs >= 4; add({ id: 'weight', lvl: ch <= -0.1 && !diet ? 'warn' : 'info', ic: 'scale', title: `${ch > 0 ? 'Up' : 'Down'} ${Math.abs(ch * 100).toFixed(0)}% in ${Math.round((wl.t - wOld.t) / (7 * DAY))} weeks`, sum: `${wOld.kg} kg to ${wl.kg} kg.`, what: ch < 0 ? (diet ? 'If this is a planned diet, AAHA suggests 1 to 2% of body weight a week as a safe pace.' : 'Unplanned weight loss can be an early sign of illness, even when a dog seems well.') : 'Gradual gain is usually food and treats creeping up, but sudden gain can be fluid or hormonal.', todo: ['Weigh at the same time of day, on the same scales.', 'Check the food plan in Needs.'], vet: ch < 0 && !diet ? (ch <= -0.1 ? 'Unplanned loss of 10% or more should be checked by a vet as a priority.' : 'Mention it at the next vet visit, sooner if it keeps dropping or anything else changes.') : '', src: ch < 0 && !diet ? ['bvna'] : ['aaha'] }); } }
+  // ---- insurance: money left on the table ----
+  { const old = vetBills(d).filter(x => billState(x) === 'to' && now - x.t > 14 * DAY), amt = old.reduce((s, x) => s + (+x.amt || 0), 0);
+    if (old.length && policyOf(d)) add({ id: 'claims', lvl: 'info', ic: 'doc', title: `${money(amt, 2)} of vet bills not claimed yet`, sum: `${old.length} bill${old.length === 1 ? '' : 's'} older than two weeks. Most insurers set a time limit for claims.`, what: 'Check your policy for the claim deadline: it\'s often a few months from treatment.', todo: ['Export the claim PDF from Care > Spending > Bills and export.', 'Mark them as sent once you\'ve submitted.'], vet: '', src: [], act: ['Open bills', 'ins'] }); }
+  // ---- dog licence ----
+  { const li = licenceInfo(d); if (li && li.days != null && li.days < 0) add({ id: 'licence', lvl: 'info', ic: 'doc', title: 'Dog licence has expired', sum: IRL ? 'Every dog in Ireland needs a licence: €20 a year or €140 for life, at licences.ie or any post office.' : 'Renew it with your local council or licensing body.', what: IRL ? 'Dog wardens check licences, and having no licence can mean an on-the-spot fine.' : '', todo: IRL ? ['Renew online at licences.ie, or at any post office.', 'A lifetime licence costs the same as 7 years of annual ones.'] : ['Renew with your local licensing body.'], vet: '', src: IRL ? ['govlic'] : [] });
+  else if (IRL && !careOf(d).record.licNo && !careOf(d).record.licType && (careOf(d).totals.walk || 0) > 10) add({ id: 'nolicence', lvl: 'info', ic: 'doc', title: 'Add her dog licence'.replace('her', P.pos), sum: `Keep the number here so you, and anyone minding ${N}, always have it.`, what: 'Every dog in Ireland over four months old needs a licence: €20 a year or €140 for the dog\'s lifetime.', todo: ['Find the licence number on the licence An Post sent you.', 'Add it under Health record in Care.'], vet: '', src: ['govlic'], act: ['Add licence', 'lic'] }); }
   // ---- good news, only when nothing else is going on ----
   const ideal = recent('potty', 5 * DAY, x => x.poo && x.stool);
   if (!out.length && ideal.length >= 4 && ideal.every(x => x.stool === 'ideal')) add({ id: 'goodpoo', lvl: 'good', ic: 'potty', title: 'Ideal poos all week', sum: 'Boring is beautiful. Gut looks happy.', what: '', todo: [], vet: '', src: [] });
@@ -3613,7 +3623,7 @@ document.addEventListener('click', e => {
   const ok = e.target.closest('[data-insok]'); if (ok) { const d = activeDog(), s = store.get('insSnooze', {}); s[d.id + ':' + ok.dataset.insok] = Date.now() + DAY; for (const k of Object.keys(s)) if (s[k] < Date.now()) delete s[k]; store.set('insSnooze', s); renderInsights(d); setMood(d); return; }
   if (e.target.closest('[data-insall]')) { const b = $('hIns'); b.dataset.all ? delete b.dataset.all : (b.dataset.all = '1'); renderInsights(activeDog()); return; }
   const a = e.target.closest('[data-insact]'); if (a) { const k = a.dataset.insact;
-    if (k === 'walk') startWalk(); else if (k === 'meal' || k === 'potty') openLog(null, k); else if (k === 'vet') { const b = document.querySelector('[data-open="vet"], #vetBtn, #cVet'); b ? b.click() : showTab('care'); } else if (k === 'wx') { renderForecast(); openSheetById('fcSheet'); } }
+    if (k === 'walk') startWalk(); else if (k === 'meal' || k === 'potty') openLog(null, k); else if (k === 'vet') { const b = document.querySelector('[data-open="vet"], #vetBtn, #cVet'); b ? b.click() : showTab('care'); } else if (k === 'wx') { renderForecast(); openSheetById('fcSheet'); } else if (k === 'lic') $('cRecEdit').click(); else if (k === 'ins') { showTab('care'); setTimeout(() => { const p = document.querySelector('[data-c="spend"]'); p && p.click(); openYear(Date.now()); }, 60); } }
 });
 
 
@@ -4081,6 +4091,8 @@ function agendaFor(d) {
   }
   if (0) for (const g of weeklyGoals(d)) if (!g.done && g.id !== 'walk') week.push({ id: 'g-' + g.id, ic: g.ic, t: `${g.name}: ${g.goal - Math.floor(g.have)} to go`, meta: `${fmtN(g.have)} of ${fmtN(g.goal)} this week`, act: g.id === 'train' ? 'go:training' : g.id === 'bond' ? 'film' : 'log:play', pct: g.pct });
   const mc = monthChallenge(d); if (0 && !mc.done) later.unshift({ id: 'mc', ic: 'star', t: `${mc.month} challenge: ${mc.name}`, meta: `${fmtN(mc.have)} of ${mc.goal} ${mc.unit} · ${mc.daysLeft} days left`, act: 'own:week', pct: mc.pct, days: mc.daysLeft });
+  { const pol = policyOf(d); if (pol && pol.renew) { const py = policyYear(pol, Date.now()), days = Math.round((py.to - t0) / DAY); if (days <= 30) (days <= 7 ? week : later).push({ id: 'insr', ic: 'doc', t: `${pol.insurer || 'Insurance'} renews`, meta: `${fmtDate(py.to, true)}. Claim anything outstanding first, and compare quotes.`, act: 'ins', days }); } }
+  { const li = licenceInfo(d); if (li && li.days != null && li.days <= 60) (li.days <= 0 ? today : li.days <= 7 ? week : later).push({ id: 'lic', ic: 'doc', t: 'Renew dog licence', meta: li.days < 0 ? `Expired ${-li.days} day${li.days === -1 ? '' : 's'} ago` : li.days === 0 ? 'Expires today' : `Expires ${fmtDate(li.exp, true)}`, warn: li.days < 0, act: 'lic', days: li.days }); }
   if (d.birthday) { const b = new Date(d.birthday), nb = new Date(new Date().getFullYear(), b.getMonth(), b.getDate()); if (nb < new Date(t0)) nb.setFullYear(nb.getFullYear() + 1); const days = Math.round((nb - t0) / DAY); if (days > 0 && days <= 60) later.push({ id: 'bday', ic: 'star', t: `${d.name}'s birthday`, meta: days === 1 ? 'Tomorrow!' : `In ${days} days`, days, act: '' }); }
   later.sort((a, b) => (a.days || 0) - (b.days || 0));
   // the one thing that matters most right now
@@ -4113,12 +4125,296 @@ document.addEventListener('click', e => {
   if (a.startsWith('log:')) { const k = a.slice(4); if (b.classList.contains('agtick')) { const li = b.closest('.ag'); li && li.classList.add('ticking'); try { navigator.vibrate && navigator.vibrate(15); } catch {} setTimeout(() => { const q = document.querySelector(`#qlog [data-log="${k}"]`); q ? q.click() : openLog(null, k); }, calmMotion() ? 0 : 260); } else openLog(null, k); }
   else if (a.startsWith('done:')) { const li = b.closest('.ag'); li && li.classList.add('ticking'); setTimeout(() => { markDone(a.slice(5)); renderHome(); }, calmMotion() ? 0 : 260); }
   else if (a === 'walk') startWalk();
+  else if (a === 'lic') { $('cRecEdit').click(); }
+  else if (a === 'ins') { showTab('care'); setTimeout(() => { const p = document.querySelector('[data-c="spend"]'); p && p.click(); openYear(Date.now()); }, 60); }
   else if (a === 'fc') { renderForecast(); openSheetById('fcSheet'); }
   else if (a === 'film') $('inVideo').click();
   else if (a.startsWith('own:')) openOwner(a.slice(4));
   else if (a === 'go:training') { showTab('care'); setTimeout(() => { const p = document.querySelector('[data-c="training"]'); p && p.click(); }, 50); }
   else if (a.startsWith('ins:')) { const el = document.querySelector(`#hIns [data-ins="${a.slice(4)}"]`); if (el) { el.classList.add('open'); el.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth', block: 'center' }); } }
 });
+
+
+/* ---------- Sitter handover: a link the sitter opens on their own phone ---------- */
+const PUBLIC_URL = 'https://canningla-cpu.github.io/claude/pawlez-vous/';
+const IRL = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Dublin' || /-IE$/i.test(navigator.language); } catch { return false; } })();
+const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function packStay(obj) {
+  const raw = new TextEncoder().encode(JSON.stringify(obj));
+  try { const cs = new CompressionStream('deflate-raw'), out = new Response(new Blob([raw]).stream().pipeThrough(cs)); return 'z' + b64u(new Uint8Array(await out.arrayBuffer())); } catch { return 'j' + b64u(raw); }
+}
+async function unpackStay(s) {
+  const bytes = unb64u(s.slice(1));
+  if (s[0] === 'z') { const ds = new DecompressionStream('deflate-raw'); return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(ds)).text()); }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+async function thumbOf(d) {
+  const src = dogPhoto(d); if (!src) return '';
+  try { const img = new Image(); img.crossOrigin = 'anonymous'; img.src = src; await img.decode(); const cv = document.createElement('canvas'), s = 180; cv.width = cv.height = s; const g = cv.getContext('2d'), m = Math.min(img.naturalWidth, img.naturalHeight); g.drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, s, s); return cv.toDataURL('image/jpeg', .62); } catch { return ''; }
+}
+const fmtD = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+async function handoverData(d, st) {
+  const c = careOf(d), P = pron(d), p = d.profile || {}, v = voiceOf(d), n = needsOf(d), L = wxLimits(d), r = c.record || {}, ct = c.contacts || {}, H = d.house || {};
+  const from = st.from || day0(Date.now()), to = st.to || from + 7 * DAY;
+  const mealHrs = typicalHours(c, 'meal', 2) , walkHrs = typicalHours(c, 'walk', n.walkGoal);
+  const perMeal = c.food && c.food.gPerDay ? Math.round(c.food.gPerDay / Math.max(1, mealHrs.length || 2)) : null;
+  const meds = c.items.filter(i => i.kind === 'meds').map(m => ({ l: m.label, d: m.dose || '', e: everyText(m) }));
+  const due = c.items.filter(i => i.kind !== 'meds').map(i => ({ l: i.label, t: dueOf(i) })).filter(x => x.t >= from - DAY && x.t <= to + DAY).map(x => ({ l: x.l, t: day0(x.t) }));
+  const walks = c.log.filter(x => x.k === 'walk' && x.dur && Date.now() - x.t < 21 * DAY), wmin = walks.length ? Math.round(walks.reduce((a, x) => a + x.dur, 0) / walks.length / 5) * 5 : null;
+  const lines0 = lines(d);
+  return {
+    v: 1, name: d.name, sex: P.subj, breeds: d.breeds, colour: d.colour, coat: d.coat, breed: breedLine(d), age: d.birthday ? ageText(d) : '', ph: await thumbOf(d), you: v.callsYou || 'my human',
+    hi: `Hi. I'm ${d.name}.`, stay: { who: st.who || '', from, to },
+    food: { name: (c.food && c.food.name) || '', perMeal, hrs: mealHrs, where: H.food || '', treats: 'No more than a few small treats a day.' },
+    walk: { n: n.walkGoal, mins: wmin, hrs: walkHrs, notes: H.walk || '', brachy: !!n.brachy, warm: L.warm, hot: L.hot, cold: L.coldy ? L.cool : null },
+    meds, due, cond: [r.conditions, r.meds].filter(Boolean).join('. '),
+    loves: [...new Set([...(p.loves || []), ...((d.lists || {}).loves || [])])].slice(0, 8), hates: [...new Set([...(p.unsettled_by || []), ...((d.lists || {}).nemeses || [])])].slice(0, 8),
+    tells: (p.tells || []).slice(0, 5).map(t => [t.signal, t.meaning]), cues: SKILLS.filter(s => (c.train[s[0]] || {}).done).map(s => s[1]), quirks: v.quirks || '',
+    house: { bed: H.bed || '', rules: H.rules || '', other: H.other || '' },
+    ct: { owner: r.ownerPhone || '', backN: H.backN || '', backP: H.backP || '', vetN: (ct.vet || {}).n || '', vetP: (ct.vet || {}).p || '', ohN: (ct.emerg || {}).n || '', ohP: (ct.emerg || {}).p || '' },
+    chip: r.chip || '', lic: r.licNo ? `${r.licNo}${r.licType ? ` (${r.licType})` : ''}` : '', ins: r.insurer ? `${r.insurer}${r.policy ? `, policy ${r.policy}` : ''}` : '', irl: IRL
+  };
+}
+function typicalHours(c, k, want) {
+  const xs = c.log.filter(x => x.k === k && Date.now() - x.t < 21 * DAY && x.what !== 'Treat'); if (xs.length < 3) return [];
+  const hrs = {}; for (const x of xs) { const h = new Date(x.t).getHours(); hrs[h] = (hrs[h] || 0) + 1; }
+  const top = Object.entries(hrs).sort((a, b) => b[1] - a[1]).map(([h]) => +h), out = [];
+  for (const h of top) if (out.every(o => Math.abs(o - h) >= 3)) { out.push(h); if (out.length >= want) break; }
+  return out.sort((a, b) => a - b);
+}
+function handoverText(D) {
+  const o = [`Looking after ${D.name}`, `${fmtD(D.stay.from)} to ${fmtD(D.stay.to)}`, '', `${D.breed}${D.age ? `, ${D.age}` : ''}.`, ''];
+  o.push('ROUTINE'); for (const r of routineOf(D)) o.push(`${r[0]}  ${r[1]}${r[2] ? `: ${r[2]}` : ''}`);
+  if (D.meds.length || D.due.length) { o.push('', 'MEDICATION AND CARE'); for (const m of D.meds) o.push(`- ${m.l}${m.d ? `, ${m.d}` : ''}, ${m.e}`); for (const x of D.due) o.push(`- ${x.l}: ${fmtD(x.t)}`); }
+  if (D.cond) o.push('', `HEALTH: ${D.cond}`);
+  o.push('', 'NEVER FEED: chocolate, grapes or raisins, onion or garlic, anything with xylitol (sugar-free sweets, some peanut butter), macadamia nuts, alcohol, coffee.');
+  o.push('', 'EMERGENCIES'); const C = D.ct;
+  if (C.vetN || C.vetP) o.push(`Vet: ${[C.vetN, C.vetP].filter(Boolean).join(', ')}`); if (C.ohN || C.ohP) o.push(`Out of hours: ${[C.ohN, C.ohP].filter(Boolean).join(', ')}`);
+  if (C.owner) o.push(`${cap(D.you)}: ${C.owner}`); if (C.backN || C.backP) o.push(`Backup: ${[C.backN, C.backP].filter(Boolean).join(', ')}`);
+  if (D.chip) o.push(`Microchip: ${D.chip}`); if (D.lic) o.push(`Dog licence: ${D.lic}`); if (D.ins) o.push(`Insurance: ${D.ins}`);
+  return o.join('\n');
+}
+function routineOf(D) {
+  const R = [], hh2 = h => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const mh = D.food.hrs.length ? D.food.hrs : [8, 18], wh = D.walk.hrs.length ? D.walk.hrs : D.walk.n >= 2 ? [9, 17] : [9];
+  mh.forEach((h, i) => R.push([h, hh2(h), `${mh.length > 1 ? (i === 0 ? 'Breakfast' : i === mh.length - 1 ? 'Dinner' : 'Lunch') : 'Meal'}${D.food.perMeal ? `, ${D.food.perMeal} g` : ''}`, 'meal']));
+  wh.forEach((h, i) => R.push([h, hh2(h), `Walk${D.walk.mins ? `, about ${D.walk.mins} min` : ''}`, 'walk']));
+  if (D.meds.some(m => /daily|day/i.test(m.e))) R.push([D.food.hrs[0] || 8, hh2(D.food.hrs[0] || 8), `Medication: ${D.meds.map(m => m.l).join(', ')}`, 'meds']);
+  R.push([22, hh2(22), D.house.bed ? `Bedtime: ${D.house.bed}` : 'Last loo trip and bed', 'bed']);
+  return R.sort((a, b) => a[0] - b[0]).map(r => [r[1], r[2].split(':')[0], r[2].includes(':') ? r[2].split(':').slice(1).join(':').trim() : '', r[3]]);
+}
+// ---- the owner's side: set up and share
+function openHandover() {
+  const d = activeDog(); if (!d) return; const H = d.house || {}, S0 = d.stay || {}, c = careOf(d);
+  const iso = t => { const x = new Date(t); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+  $('hoWho').value = S0.who || ''; $('hoFrom').value = iso(S0.from || Date.now()); $('hoTo').value = iso(S0.to || Date.now() + 7 * DAY);
+  $('hoFood').value = H.food || ''; $('hoWalk').value = H.walk || ''; $('hoBed').value = H.bed || ''; $('hoRules').value = H.rules || ''; $('hoOther').value = H.other || ''; $('hoBackN').value = H.backN || ''; $('hoBackP').value = H.backP || '';
+  const miss = []; const r = c.record || {}, ct = c.contacts || {};
+  if (!r.ownerPhone) miss.push('your phone'); if (!(ct.vet && ct.vet.p)) miss.push('vet phone'); if (!r.chip) miss.push('microchip');
+  $('hoMiss').hidden = !miss.length; $('hoMiss').innerHTML = miss.length ? `Worth adding first: ${miss.join(', ')}. <button type="button" class="tlink" id="hoFix">Add them</button>` : '';
+  openSheetById('hoSheet');
+}
+function readHandover() {
+  const d = activeDog(); d.house = { food: $('hoFood').value.trim(), walk: $('hoWalk').value.trim(), bed: $('hoBed').value.trim(), rules: $('hoRules').value.trim(), other: $('hoOther').value.trim(), backN: $('hoBackN').value.trim(), backP: $('hoBackP').value.trim() };
+  d.stay = { who: $('hoWho').value.trim(), from: fromYmd($('hoFrom').value) || day0(Date.now()), to: fromYmd($('hoTo').value) || day0(Date.now()) + 7 * DAY };
+  if (d.stay.to < d.stay.from) d.stay.to = d.stay.from; Store.saveDog(d).catch(() => {}); return d;
+}
+$('cSitter').addEventListener('click', openHandover);
+document.addEventListener('click', e => { if (e.target.closest('#hoFix')) { closeSheets(); setTimeout(() => $('cRecEdit').click(), 350); } });
+$('hoPreview').addEventListener('click', async () => { const d = readHandover(); const D = await handoverData(d, d.stay); closeSheets(); renderSitter(D, true); });
+$('hoShare').addEventListener('click', async () => {
+  const d = readHandover(), D = await handoverData(d, d.stay), code = await packStay(D), base = inClaude ? PUBLIC_URL : location.origin + location.pathname, url = `${base}#sit=${code}`;
+  const text = `Here's everything you need for looking after ${d.name}${D.stay.who ? `, ${D.stay.who}` : ''}: routine, food, medication, emergency numbers and a daily checklist.`;
+  if (navigator.share && !inClaude) { try { await navigator.share({ title: `Looking after ${d.name}`, text, url }); return; } catch (er) { if (er && er.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Link copied. Paste it into a message to your sitter.'); } catch { showDocSheet('Sitter link', `${text}\n\n${url}`); }
+});
+$('hoText').addEventListener('click', async () => { const d = readHandover(); const D = await handoverData(d, d.stay); closeSheets(); setTimeout(() => showDocSheet('Sitter handover', handoverText(D)), 350); });
+
+// ---- the sitter's side
+function sitKey(D) { return `pv:sit:${D.name}:${D.stay.from}`; }
+function renderSitter(D, preview) {
+  const C = D.ct, P = D.sex === 'he' ? { pos: 'his', obj: 'him', subj: 'he' } : { pos: 'her', obj: 'her', subj: 'she' }, today = day0(Date.now());
+  const nights = Math.max(1, Math.round((D.stay.to - D.stay.from) / DAY)), dayN = Math.floor((today - D.stay.from) / DAY) + 1;
+  const pal = Breeds.colourById[D.colour || 'fawn'] || Breeds.colourById.fawn, bud = `<svg class="dog buddy" data-mood="happy" viewBox="20 18 220 232" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(D.breeds || ['mixed']), pal).replace('id="dogArt"', 'class="dart"')}</svg>`;
+  const tel = (n, p, cls) => p ? `<a class="scall ${cls || ''}" href="tel:${esc(p.replace(/[^\d+]/g, ''))}"><span><b>${esc(n)}</b><small>${esc(p)}</small></span><i>Call</i></a>` : '';
+  const R = routineOf(D);
+  const checks = [...R.filter(r => r[3] !== 'bed').map((r, i) => [`r${i}`, r[1], r[0] + (r[2] ? ` · ${r[2]}` : '')]), ['water', 'Fresh water', 'Topped up and clean'], ['poo', 'Poo check', 'Firm and normal? If not, see Health below']];
+  let st = {}; try { st = JSON.parse(localStorage.getItem(sitKey(D)) || '{}'); } catch {}
+  const doneToday = st[ymd(today)] || [];
+  const dueSoon = D.due.filter(x => x.t >= today - DAY);
+  const wxLine = D.walk.brachy ? `${D.breed.split(',')[0]}s overheat easily. Above about ${D.walk.warm}° keep walks short and in shade; above ${D.walk.hot}° stick to early mornings and late evenings.` : D.walk.cold != null ? `${D.name} feels the cold. Below about ${D.walk.cold}°, a coat helps.` : '';
+  $('sitView').innerHTML = `
+  <header class="shero" style="--st1:${pal.stage[0]};--st2:${pal.stage[1]}">
+    ${preview ? '<button class="pill sback" id="sitClose">Back to the app</button>' : ''}
+    <div class="sph">${D.ph ? `<img src="${D.ph}" alt="">` : bud}</div>
+    <p class="sk">${dayN >= 1 && dayN <= nights + 1 ? `Day ${dayN} of ${nights + 1}` : `${fmtD(D.stay.from)} – ${fmtD(D.stay.to)}`}</p>
+    <h1>Looking after ${esc(D.name)}</h1>
+    <p class="shi vq">“${esc(D.hi)} Thanks for looking after me${D.stay.who ? `, ${esc(D.stay.who)}` : ''}. Read the bits that matter. I'll judge the rest.”</p>
+  </header>
+  <main class="sbody">
+    <section class="scard"><div class="shd"><h2>Today</h2><span id="sitCount"></span></div>
+      <ul class="schk">${checks.map(([k, t, s]) => `<li><button type="button" class="ag${doneToday.includes(k) ? ' done' : ''}" data-sitk="${k}"><span class="agtick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="agbody"><b>${esc(t)}</b><small>${esc(s)}</small></span></button></li>`).join('')}</ul>
+      ${C.owner ? `<button type="button" class="btn dark wide" id="sitUpd">Send ${D.you === 'my human' ? `${esc(D.name)}'s owner` : esc(D.you)} an update</button>` : ''}</section>
+    <section class="scard semerg"><div class="shd"><h2>If something goes wrong</h2></div>
+      ${tel(D.you === 'my human' ? 'Owner' : cap(D.you), C.owner)}${tel(C.vetN || 'Vet', C.vetP)}${tel(C.ohN || 'Out-of-hours vet', C.ohP)}${tel(C.backN || 'Backup contact', C.backP)}
+      <div class="sids">${D.chip ? `<span><small>Microchip</small><b>${esc(D.chip)}</b></span>` : ''}${D.lic ? `<span><small>Dog licence</small><b>${esc(D.lic)}</b></span>` : ''}${D.ins ? `<span><small>Insurance</small><b>${esc(D.ins)}</b></span>` : ''}</div>
+      <details class="sdet"><summary>If ${esc(D.name)} gets lost</summary><ol><li>Call ${esc(D.you === 'my human' ? 'the owner' : D.you)} straight away${C.owner ? ` (${esc(C.owner)})` : ''}.</li><li>Search close by first and call ${P.pos} name: most lost dogs are found nearby.</li><li>Ring local vets and the ${D.irl ? 'council dog warden' : 'local dog warden or animal control'} with ${P.pos} microchip number${D.chip ? ` (${esc(D.chip)})` : ''}.</li><li>Post on local lost-dog groups with a photo.</li></ol></details>
+      <details class="sdet"><summary>Call the vet straight away if…</summary><ul><li>${esc(D.name)} eats something toxic: chocolate, grapes or raisins, xylitol (sugar-free sweets, some peanut butter), onion, garlic, macadamias.</li>${D.walk.brachy ? '<li>Heavy panting that won\'t settle, a dark red tongue, wobbliness or collapse. Cool with water (not ice-cold) on the way.</li>' : '<li>Signs of heatstroke: heavy panting, drooling, wobbliness, collapse.</li>'}<li>Blood in poo or vomit, or black, tarry poo.</li><li>Repeated vomiting, a swollen tummy, struggling to breathe, or collapse.</li><li>Not eating for more than a day, or not drinking.</li></ul></details>
+    </section>
+    <section class="scard"><div class="shd"><h2>Food</h2></div>
+      <p>${D.food.name ? `<b>${esc(D.food.name)}</b>` : 'Usual food'}${D.food.perMeal ? `, ${D.food.perMeal} g a meal. Weigh it if you can; scoops vary a lot.` : '.'}</p>${D.food.where ? `<p>${esc(D.food.where)}</p>` : ''}<p>${esc(D.food.treats)}</p>
+      <div class="snever"><b>Never</b> chocolate, grapes, raisins, sultanas, onion, garlic, xylitol (sugar-free sweets and gum, some peanut butters), macadamias, alcohol, coffee, cooked bones.</div></section>
+    <section class="scard"><div class="shd"><h2>Walks</h2></div><p>${D.walk.n} a day${D.walk.mins ? `, about ${D.walk.mins} minutes each` : ''}.</p>${D.walk.notes ? `<p>${esc(D.walk.notes)}</p>` : ''}${wxLine ? `<p class="swarn">${esc(wxLine)}</p>` : ''}</section>
+    ${D.meds.length || dueSoon.length || D.cond ? `<section class="scard"><div class="shd"><h2>Medication and health</h2></div>${D.meds.map(m => `<p><b>${esc(m.l)}</b>${m.d ? `, ${esc(m.d)}` : ''} · ${esc(m.e)}</p>`).join('')}${dueSoon.map(x => `<p><b>${esc(x.l)}</b> · due ${esc(fmtD(x.t))}</p>`).join('')}${D.cond ? `<p>${esc(D.cond)}</p>` : ''}<p class="small muted">Normal for ${esc(D.name)}: eats every meal, firm poo, bright and nosy.</p></section>` : ''}
+    ${D.loves.length || D.hates.length || D.tells.length || D.cues.length || D.quirks ? `<section class="scard"><div class="shd"><h2>How to read me</h2></div>${D.tells.map(t => `<p><b>${esc(t[0])}</b> ${esc(t[1])}</p>`).join('')}${D.loves.length ? `<p><b>I love</b> ${esc(D.loves.join(', '))}</p>` : ''}${D.hates.length ? `<p><b>I'm not keen on</b> ${esc(D.hates.join(', '))}</p>` : ''}${D.cues.length ? `<p><b>Cues I know</b> ${esc(D.cues.join(', '))}</p>` : ''}${D.quirks ? `<p>${esc(D.quirks)}</p>` : ''}</section>` : ''}
+    ${D.house.bed || D.house.rules || D.house.other ? `<section class="scard"><div class="shd"><h2>House notes</h2></div>${D.house.bed ? `<p><b>Bedtime</b> ${esc(D.house.bed)}</p>` : ''}${D.house.rules ? `<p><b>Rules</b> ${esc(D.house.rules)}</p>` : ''}${D.house.other ? `<p>${esc(D.house.other)}</p>` : ''}</section>` : ''}
+    <p class="sfoot">Made with Pawlez-vous · by LaurCan. This page lives in the link: nothing is stored online.</p>
+  </main>`;
+  document.body.classList.add('sitmode'); $('sitView').hidden = false; scrollTo(0, 0);
+  const paint = () => { const n = document.querySelectorAll('#sitView .schk .ag.done').length; $('sitCount').textContent = `${n} of ${checks.length}`; };
+  paint();
+  $('sitView').onclick = async e => {
+    const k = e.target.closest('[data-sitk]'); if (k) { k.classList.toggle('done'); try { navigator.vibrate && navigator.vibrate(12); } catch {} const ids = [...document.querySelectorAll('#sitView .schk .ag.done')].map(x => x.dataset.sitk); st[ymd(today)] = ids; try { localStorage.setItem(sitKey(D), JSON.stringify(st)); } catch {} paint(); return; }
+    if (e.target.closest('#sitClose')) { document.body.classList.remove('sitmode'); $('sitView').hidden = true; return; }
+    if (e.target.closest('#sitUpd')) {
+      const done = [...document.querySelectorAll('#sitView .schk .ag')].map(x => `${x.classList.contains('done') ? '✓' : '·'} ${x.querySelector('b').textContent}`).join('\n');
+      const msg = `${D.name}'s day, ${fmtD(Date.now())}:\n${done}\nAll good here 🐾`;
+      if (navigator.share) { try { await navigator.share({ text: msg }); return; } catch (er) { if (er && er.name === 'AbortError') return; } }
+      location.href = `sms:${C.owner.replace(/[^\d+]/g, '')}&body=${encodeURIComponent(msg)}`;
+    }
+  };
+}
+async function openSitterFromHash() {
+  try { const D = await unpackStay(location.hash.slice(5)); renderSitter(D, false); document.title = `Looking after ${D.name}`; return true; }
+  catch { document.body.innerHTML = '<p style="font:17px system-ui;padding:40px 24px">This sitter link looks incomplete. Ask for it to be sent again.</p>'; return true; }
+}
+// ---- dog licence
+function licenceInfo(d) {
+  const r = careOf(d).record || {}; if (!r.licType && !r.licNo) return null;
+  const exp = r.licType === 'Lifetime' ? null : fromYmd(r.licExp || '') || null;
+  return { type: r.licType || '', no: r.licNo || '', exp, days: exp ? Math.round((day0(exp) - day0(Date.now())) / DAY) : null };
+}
+
+
+/* ---------- Pet insurance: policy, vet bills with receipts, policy years, claim export ---------- */
+function policyOf(d) {
+  const r = careOf(d).record || {}; if (!r.insurer && !r.insRenew) return null;
+  return { insurer: r.insurer || '', policy: r.policy || '', renew: r.insRenew ? fromYmd(r.insRenew) : null, excess: +r.insExcess || 0, limit: +r.insLimit || 0, claims: r.insClaims || '' };
+}
+// policy year that contains t, from the renewal anniversary
+function policyYear(pol, t) {
+  if (!pol || !pol.renew) { const y = new Date(t).getFullYear(); return { from: new Date(y, 0, 1).getTime(), to: new Date(y + 1, 0, 1).getTime(), label: String(y) }; }
+  const r = new Date(pol.renew), x = new Date(t); let s = new Date(x.getFullYear(), r.getMonth(), r.getDate()); if (s.getTime() > t) s = new Date(x.getFullYear() - 1, r.getMonth(), r.getDate());
+  const e = new Date(s.getFullYear() + 1, r.getMonth(), r.getDate());
+  return { from: s.getTime(), to: e.getTime(), label: `${s.getFullYear()}–${String(e.getFullYear()).slice(2)}` };
+}
+const vetBills = d => careOf(d).spend.filter(x => x.cat === 'Vet' || x.claim || x.img);
+const billState = x => x.paid ? 'paid' : x.claimed ? 'sent' : x.claim === false ? 'no' : 'to';
+const STATE_L = { to: 'To claim', sent: 'Claim sent', paid: 'Paid back', no: 'Not claiming' };
+function yearSummary(d, py) {
+  const xs = vetBills(d).filter(x => x.t >= py.from && x.t < py.to).sort((a, b) => b.t - a.t), sum = f => xs.filter(f).reduce((s, x) => s + (+x.amt || 0), 0);
+  return { xs, total: sum(() => true), to: sum(x => billState(x) === 'to'), sent: sum(x => billState(x) === 'sent'), paidBack: xs.filter(x => x.paid).reduce((s, x) => s + (+x.paidAmt || 0), 0), n: xs.length };
+}
+function renderInsurance(d) {
+  const box = $('insCard'); if (!box) return; const pol = policyOf(d), py = policyYear(pol, Date.now()), Y = yearSummary(d, py);
+  const renewIn = pol && pol.renew ? Math.round((py.to - day0(Date.now())) / DAY) : null;
+  box.innerHTML = `<div class="head"><h3>Insurance</h3><button class="tlink" id="insEdit">${pol ? 'Policy' : 'Add policy'}</button></div>
+  ${pol ? `<p class="gsub">${esc(pol.insurer || 'Your insurer')}${pol.policy ? ` · ${esc(pol.policy)}` : ''}${renewIn != null ? ` · renews ${fmtDate(py.to, true)}${renewIn <= 30 ? ` (${renewIn} days)` : ''}` : ''}</p>` : `<p class="gsub">Snap vet receipts as you go. At claim time, everything for the policy year is in one PDF.</p>`}
+  <div class="insy"><div><b>${money(Y.total, 2)}</b><span>vet bills ${pol && pol.renew ? 'this policy year' : 'this year'}</span></div><div class="${Y.to ? 'hot' : ''}"><b>${money(Y.to, 2)}</b><span>still to claim</span></div><div><b>${money(Y.paidBack, 2)}</b><span>paid back</span></div></div>
+  ${pol && pol.limit ? `<div class="inslim"><span>${money(Y.total, 0)} of ${money(pol.limit, 0)} annual limit used</span><span class="gbar"><i style="width:${Math.min(100, Math.round(Y.total / pol.limit * 100))}%"></i></span></div>` : ''}
+  <div class="insbtns"><button class="btn dark" id="billAdd">Add a vet bill</button><button class="btn" id="insYear"${vetBills(d).length ? '' : ' disabled'}>Bills and export</button></div>`;
+}
+let billEd = null, billImg = '';
+function openBill(id) {
+  const d = activeDog(), c = careOf(d); const x = id ? c.spend.find(s => s.id === id) : null;
+  billEd = x ? { ...x } : { id: uidGen(), t: Date.now(), cat: 'Vet', claim: true, isNew: true }; billImg = '';
+  $('blTitle').textContent = x ? 'Vet bill' : 'Add a vet bill';
+  $('blAmt').value = billEd.amt || ''; $('blDate').value = ymd(billEd.t); $('blDate').max = ymd(Date.now()); $('blWhere').value = billEd.clinic || ''; $('blWhat').value = billEd.note && billEd.note !== 'Vet bill' ? billEd.note : ''; $('blCond').value = billEd.cond || '';
+  $('blPaid').value = billEd.paidAmt || ''; paintBillState(); $('blDel').hidden = !x;
+  const src = billEd.img ? safeImg(billEd.img) : ''; $('blPrev').hidden = !src; if (src) $('blPrev').src = src; $('blPhotoL').textContent = src ? 'Retake receipt photo' : 'Photograph the receipt';
+  $('blRead').hidden = true; openSheetById('billSheet');
+}
+function paintBillState() { const s = billState(billEd); for (const b of $('blState').children) b.setAttribute('aria-pressed', String(b.dataset.st === s)); $('blPaidF').hidden = s !== 'paid'; }
+$('blState').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (!b) return; const s = b.dataset.st; billEd.claim = s !== 'no'; billEd.claimed = s === 'sent' || s === 'paid'; billEd.paid = s === 'paid'; if (s === 'sent' && !billEd.sentAt) billEd.sentAt = Date.now(); paintBillState(); });
+$('blPhoto').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const cv = await fileToCanvas(f, 1800); billImg = cv.toDataURL('image/jpeg', .82); $('blPrev').src = billImg; $('blPrev').hidden = false; $('blPhotoL').textContent = 'Retake receipt photo'; $('blRead').hidden = false; } catch { toast('That photo couldn\'t be read. Try another.'); }
+});
+$('blRead').addEventListener('click', async () => {
+  if (!billImg) return; const b = $('blRead'); b.disabled = true; b.textContent = 'Reading the receipt…';
+  try {
+    const blob = await (await fetch(billImg)).blob(); const { text } = await ask(`Read this veterinary receipt or invoice. Extract only what is printed; never guess. Reply with ONLY JSON: {"total": number (the final amount paid, including VAT, in the receipt's currency, no symbol), "date": "YYYY-MM-DD" or "", "clinic": "practice name" or "", "items": "a short plain list of what was charged for, max 12 words", "condition": "the illness or injury if stated, else empty"}. If it's not a vet receipt, return {"total": null}.`, [blob], { tier: 'sonnet', maxTokens: 400 }); const j = repairJson(text) || {};
+    if (j && j.total != null) { if (j.total) $('blAmt').value = j.total; if (j.date) $('blDate').value = j.date; if (j.clinic) $('blWhere').value = j.clinic; if (j.items) $('blWhat').value = j.items; if (j.condition && !$('blCond').value) $('blCond').value = j.condition; toast('Filled in from the receipt. Check the total before saving.'); }
+    else toast('That doesn\'t look like a vet receipt. Fill it in by hand.');
+  } catch { toast('Couldn\'t read it. Fill it in by hand.'); } finally { b.disabled = false; b.textContent = 'Fill in from the photo'; }
+});
+$('blSave').addEventListener('click', async () => {
+  const d = activeDog(), c = careOf(d), amt = parseFloat(String($('blAmt').value).replace(',', '.')); if (!(amt > 0)) { toast('Add the amount from the receipt.'); return; }
+  const x = billEd; x.amt = Math.round(amt * 100) / 100; x.t = fromYmd($('blDate').value) || x.t; x.clinic = $('blWhere').value.trim(); x.note = $('blWhat').value.trim() || 'Vet bill'; x.cond = $('blCond').value.trim(); x.cat = 'Vet';
+  x.paidAmt = x.paid ? (parseFloat(String($('blPaid').value).replace(',', '.')) || 0) : 0;
+  $('blSave').disabled = true; try { if (billImg) { const im = await Store.saveImage(billImg); x.img = im.img || billImg; } } catch {} finally { $('blSave').disabled = false; }
+  const isNew = x.isNew; delete x.isNew; const i = c.spend.findIndex(s => s.id === x.id); if (i >= 0) c.spend[i] = x; else c.spend.push(x);
+  saveCare(d); closeSheets(); renderCare(); toast(isNew ? `${money(x.amt, 2)} added to ${policyYear(policyOf(d), x.t).label}.` : 'Saved.');
+  if (!$('yrSheet').classList.contains('on') && !isNew) return; if (!isNew) openYear();
+});
+$('blDel').addEventListener('click', () => { const d = activeDog(), c = careOf(d), i = c.spend.findIndex(s => s.id === billEd.id); if (i < 0) return; const [x] = c.spend.splice(i, 1); saveCare(d); closeSheets(); renderCare(); toast('Bill removed.', () => { c.spend.push(x); saveCare(d); renderCare(); }, 'Undo'); });
+let yrAt = Date.now();
+function openYear(at) {
+  const d = activeDog(); if (at) yrAt = at; const pol = policyOf(d), py = policyYear(pol, yrAt), Y = yearSummary(d, py);
+  const years = [...new Set(vetBills(d).map(x => policyYear(pol, x.t).from))].sort((a, b) => b - a); if (!years.includes(py.from)) years.unshift(py.from);
+  $('yrPick').innerHTML = years.map(f => `<button type="button" data-yr="${f + DAY}" aria-pressed="${f === py.from}">${esc(policyYear(pol, f + DAY).label)}</button>`).join('');
+  $('yrRange').textContent = `${fmtDate(py.from, true)} to ${fmtDate(py.to - DAY, true)}`;
+  $('yrTot').innerHTML = `<div><b>${money(Y.total, 2)}</b><span>${Y.n} bill${Y.n === 1 ? '' : 's'}</span></div><div class="${Y.to ? 'hot' : ''}"><b>${money(Y.to, 2)}</b><span>to claim</span></div><div><b>${money(Y.sent, 2)}</b><span>claim sent</span></div><div><b>${money(Y.paidBack, 2)}</b><span>paid back</span></div>`;
+  $('yrList').innerHTML = Y.xs.map(x => `<li><button type="button" class="yrrow" data-bill="${esc(x.id)}">${x.img ? `<img src="${esc(safeImg(x.img))}" alt="">` : '<i class="noimg">No photo</i>'}<span><b>${esc(x.clinic || x.note)}</b><small>${esc(fmtDate(x.t, true))}${x.clinic && x.note !== 'Vet bill' ? ` · ${esc(x.note)}` : ''}</small><em class="st st-${billState(x)}">${STATE_L[billState(x)]}${x.paid && x.paidAmt ? ` · ${money(x.paidAmt, 2)}` : ''}</em></span><b>${money(x.amt, 2)}</b></button></li>`).join('') || '<li class="none"><div><b>No bills in this policy year</b></div></li>';
+  $('yrNote').textContent = pol && pol.excess ? `Your excess is ${money(pol.excess, 2)}. How it applies (per claim, per condition, or per policy year) depends on your policy.` : 'Add your excess and limit under Policy to see them here.';
+  $('yrExport').disabled = !Y.n; $('yrMark').hidden = !Y.to;
+  if (!$('yrSheet').classList.contains('on')) openSheetById('yrSheet');
+}
+$('yrPick').addEventListener('click', e => { const b = e.target.closest('[data-yr]'); if (b) openYear(+b.dataset.yr); });
+$('yrList').addEventListener('click', e => { const b = e.target.closest('[data-bill]'); if (b) { closeSheets(); setTimeout(() => openBill(b.dataset.bill), 320); } });
+$('yrMark').addEventListener('click', () => { const d = activeDog(), py = policyYear(policyOf(d), yrAt); let n = 0; for (const x of vetBills(d)) if (x.t >= py.from && x.t < py.to && billState(x) === 'to') { x.claimed = true; x.sentAt = Date.now(); n++; } saveCare(d); renderCare(); openYear(); toast(`${n} bill${n === 1 ? '' : 's'} marked as claim sent.`); });
+let pdfP = null;
+const loadPdf = () => pdfP || (pdfP = new Promise((res, rej) => { if (window.jspdf) return res(window.jspdf); const s = document.createElement('script'); s.src = 'jspdf.umd.min.js?v=252'; s.onload = () => res(window.jspdf); s.onerror = () => { pdfP = null; rej(new Error('pdf')); }; document.head.appendChild(s); }));
+async function imgData(src) { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = src; await im.decode(); const cv = document.createElement('canvas'), k = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight)); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); return { url: cv.toDataURL('image/jpeg', .85), w: cv.width, h: cv.height }; }
+$('yrExport').addEventListener('click', async () => {
+  const d = activeDog(), pol = policyOf(d) || {}, py = policyYear(policyOf(d), yrAt), Y = yearSummary(d, py), r = careOf(d).record || {}, b = $('yrExport');
+  b.disabled = true; b.textContent = 'Making the PDF…';
+  try {
+    const { jsPDF } = await loadPdf(), doc = new jsPDF({ unit: 'mm', format: 'a4' }), W = 210, M = 18; let y = 24;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.text(`Vet bills: ${d.name}`, M, y); y += 8;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(90);
+    const meta = [`Policy year ${fmtDate(py.from, true)} to ${fmtDate(py.to - DAY, true)}`, [pol.insurer, pol.policy ? `Policy ${pol.policy}` : ''].filter(Boolean).join(' · '), `${breedLine(d)}${d.birthday ? `, born ${fmtDate(d.birthday, true)}` : ''}${r.chip ? ` · Microchip ${r.chip}` : ''}`, `Prepared ${fmtDate(Date.now(), true)} with Pawlez-vous`].filter(Boolean);
+    for (const m of meta) { doc.text(m, M, y); y += 5.5; }
+    y += 4; doc.setTextColor(20); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+    const cols = [M, M + 28, M + 100, M + 140, W - M]; doc.text('Date', cols[0], y); doc.text('Clinic and treatment', cols[1], y); doc.text('Condition', cols[2], y); doc.text('Status', cols[3], y); doc.text('Amount', cols[4], y, { align: 'right' }); y += 2; doc.setDrawColor(200); doc.line(M, y, W - M, y); y += 5;
+    doc.setFont('helvetica', 'normal');
+    for (const [i, x] of Y.xs.slice().reverse().entries()) {
+      const desc = doc.splitTextToSize(`${x.clinic || ''}${x.clinic && x.note ? ': ' : ''}${x.note || ''}`, 68), cond = doc.splitTextToSize(x.cond || '', 36), hgt = Math.max(desc.length, cond.length, 1) * 4.6 + 2;
+      if (y + hgt > 270) { doc.addPage(); y = 24; }
+      doc.text(fmtDate(x.t, true), cols[0], y); doc.text(desc, cols[1], y); doc.text(cond, cols[2], y); doc.text(STATE_L[billState(x)], cols[3], y); doc.text(money(x.amt, 2), cols[4], y, { align: 'right' }); doc.setTextColor(150); doc.text(`Receipt ${i + 1}`, cols[1], y + desc.length * 4.6); doc.setTextColor(20); y += hgt + 3;
+    }
+    doc.line(M, y - 2, W - M, y - 2); y += 4; doc.setFont('helvetica', 'bold'); doc.text('Total', cols[3], y); doc.text(money(Y.total, 2), cols[4], y, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(90); y += 6; doc.text(`Still to claim ${money(Y.to, 2)} · Claim sent ${money(Y.sent, 2)} · Paid back ${money(Y.paidBack, 2)}`, M, y);
+    for (const [i, x] of Y.xs.slice().reverse().entries()) {
+      if (!x.img) continue; let im; try { im = await imgData(safeImg(x.img)); } catch { continue; }
+      doc.addPage(); doc.setTextColor(20); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text(`Receipt ${i + 1}: ${x.clinic || x.note} · ${fmtDate(x.t, true)} · ${money(x.amt, 2)}`, M, 16);
+      const mw = W - 2 * M, mh = 297 - 40, k = Math.min(mw / im.w, mh / im.h); doc.addImage(im.url, 'JPEG', M + (mw - im.w * k) / 2, 24, im.w * k, im.h * k);
+    }
+    const name = `${d.name} vet bills ${py.label.replace('–', '-')}.pdf`.replace(/[^\w .-]/g, ''), blob = doc.output('blob');
+    if (inClaude) { const dl = await claudeUse('downloads').catch(() => null); if (dl) { try { await dl.save({ filename: name, data: blob }); return; } catch (e) { if (e && e.code === 'declined') return; } } toast('Open Pawlez-vous in Safari to save the PDF.'); return; }
+    const file = new File([blob], name, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { toast('The PDF couldn\'t be made. Try again.'); } finally { b.disabled = false; b.textContent = 'Export claim PDF'; }
+});
+const INS_FIELDS = [['inInsurer', 'insurer'], ['inPolicy', 'policy'], ['inRenew', 'insRenew'], ['inExcess', 'insExcess'], ['inLimit', 'insLimit'], ['inClaims', 'insClaims']];
+document.addEventListener('click', e => {
+  if (e.target.closest('#insEdit')) { const r = careOf(activeDog()).record; for (const [el, k] of INS_FIELDS) $(el).value = r[k] || ''; openSheetById('insSheet'); }
+  else if (e.target.closest('#billAdd')) openBill();
+  else if (e.target.closest('#insYear')) openYear(Date.now());
+});
+$('inSave').addEventListener('click', () => { const d = activeDog(), r = careOf(d).record; for (const [el, k] of INS_FIELDS) r[k] = $(el).value.trim(); saveCare(d); closeSheets(); renderCare(); });
 
 /* ---------- Log entries: details, edit, delete ---------- */
 const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];
