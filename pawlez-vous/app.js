@@ -3968,7 +3968,7 @@ function renderGoalsCard(d) {
   box.hidden = false;
   box.innerHTML = `<div class="head"><h3>This week</h3><button class="tlink" data-own="week">See all</button></div>
   <p class="gsub">${n === 4 ? 'All four goals hit. Perfect week.' : `${n} of 4 goals · ${dleft} day${dleft === 1 ? '' : 's'} left`}</p>
-  <div class="gwk">${G.map(g => `<button type="button" class="gw${g.done ? ' done' : ''}" data-own="week"><span class="gr">${miniRing(g.pct)}<i>${g.done ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : icon(g.ic)}</i></span><b>${esc(g.name)}</b><small>${fmtN(g.have)}${g.unit ? '' : ''}/${fmtN(g.goal)}${g.unit ? ' ' + g.unit : ''}</small></button>`).join('')}</div>
+  <div class="gwk">${G.map(g => `<button type="button" class="gw${g.done ? ' done' : ''}" data-own="week"><span class="gr">${miniRing(g.pct)}<i>${g.done ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : icon(g.ic)}</i></span><b>${esc(g.name)}</b><small>${g.done ? 'Done' : `${fmtN(g.have)}/${fmtN(g.goal)}${g.unit ? ' ' + g.unit : ''}`}</small></button>`).join('')}</div>
   ${(() => { const mc = monthChallenge(d); return `<button type="button" class="mline${mc.done ? ' done' : ''}" data-own="week"><span><b>${esc(mc.month)} challenge · ${esc(mc.name)}</b><small>${mc.done ? 'Badge earned' : `${fmtN(mc.have)} of ${mc.goal} ${esc(mc.unit)} · ${mc.daysLeft} days left`}</small></span><span class="gbar warm"><i style="width:${Math.round(mc.pct * 100)}%"></i></span></button>`; })()}
   <button type="button" class="lvrow" data-own="levels"><span class="lvn">${lv.n}</span><span class="lvt"><b>${esc(lv.title)}</b><span class="lvbar"><i style="width:${pct}%"></i></span><small>${lv.to ? `${lv.to - lv.xp} points to ${esc(lv.next)}` : 'Top level. Legend.'}</small></span><em>›</em></button>`;
 }
@@ -4052,7 +4052,7 @@ function checkMonthAndWeek(d) {
 let ownTab = 'week';
 function openOwner(tab) {
   const d = activeDog(); if (!d) return; if (typeof tab === 'string') ownTab = tab;
-  const tabs = [['week', 'This week'], ['goals', 'Goals'], ['streaks', 'Streaks'], ['levels', 'Levels'], ['facts', 'Collection']];
+  const tabs = [['week', 'Week'], ['goals', 'Goals'], ['streaks', 'Streaks'], ['levels', 'Levels'], ['facts', 'Facts']];
   $('ownTabs').innerHTML = tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === ownTab}" data-otab="${k}">${l}</button>`).join('');
   $('ownBody').innerHTML = ownPane(d, ownTab);
   if (!$('ownSheet').classList.contains('on')) openSheetById('ownSheet');
@@ -4063,7 +4063,7 @@ function ownPane(d, tab) {
   if (tab === 'week') {
     const G = weeklyGoals(d), mc = monthChallenge(d), n = G.filter(g => g.done).length, dleft = 7 - Math.floor((day0(Date.now()) - weekStart(Date.now())) / DAY);
     return `<div class="gbig"><div class="gbring">${miniRing(n / 4, 'big')}<b>${n}<small>/4</small></b></div><div><h3>${n === 4 ? 'Perfect week' : `${4 - n} goal${4 - n === 1 ? '' : 's'} to go`}</h3><p class="small muted">${dleft} day${dleft === 1 ? '' : 's'} left · Perfect weeks earn 100 bonus points. New goals every Monday, set a little above what you've managed lately.</p></div></div>
-    <div class="glist">${G.map(g => `<div class="gitem${g.done ? ' done' : ''}"><i>${icon(g.ic)}</i><div><b>${esc(g.name)}</b><span class="gnum">${fmtN(g.have)} / ${fmtN(g.goal)}${g.unit ? ' ' + g.unit : ''}</span>${bar(g.pct)}<small>${esc(g.why)}</small></div></div>`).join('')}</div>
+    <div class="glist">${G.map(g => `<div class="gitem${g.done ? ' done' : ''}"><i>${icon(g.ic)}</i><div><span class="ghead"><b>${esc(g.name)}</b><span class="gnum">${g.done ? `Done · ${fmtN(g.have)}${g.unit ? ' ' + g.unit : ''}` : `${fmtN(g.have)} of ${fmtN(g.goal)}${g.unit ? ' ' + g.unit : ''}`}</span></span>${bar(g.pct)}<small>${esc(g.why)}</small></div></div>`).join('')}</div>
     <h3 class="owh">${esc(mc.month)} challenge</h3><div class="mcard${mc.done ? ' done' : ''}"><b>${esc(mc.name)}</b><span>${fmtN(mc.have)} of ${mc.goal} ${esc(mc.unit)} · ${mc.done ? 'Badge earned' : `${mc.daysLeft} days left`}</span>${bar(mc.pct, 'warm')}</div>
     <h3 class="owh">Daily reminder</h3><p class="small muted" style="margin:0 0 10px">Add a daily nudge to your calendar, so ${esc(d.name)} reminds you to check in.${prog.ritual != null ? ` Currently set for ${prog.ritual}:00.` : ''}</p>
     <div class="pickchips">${[[8, 'Morning'], [12, 'Lunchtime'], [18, 'Evening']].map(([h, l]) => `<button type="button" data-ritual="${h}" aria-pressed="${prog.ritual === h}">${l}</button>`).join('')}</div>`;
@@ -4071,7 +4071,7 @@ function ownPane(d, tab) {
   if (tab === 'goals') {
     const A = activeGoals(d), L = lifeOf(d), ok = LONG_GOALS.filter(g => !g.only || g.only(d));
     return `<div class="lstats"><div><b>${fmtN(L.km, 'km')}</b><span>km together</span></div><div><b>${Math.round(L.min / 60)}</b><span>hours walked</span></div><div><b>${L.walks}</b><span>walks</span></div><div><b>${L.tricks}</b><span>tricks mastered</span></div></div>
-    <h3 class="owh">Your goals</h3><div class="glist">${A.map(g => `<div class="gitem${g.done ? ' done' : ''}"><i>${icon(g.ic)}</i><div><b>${esc(g.name)}</b><span class="gnum">${fmtN(g.have, g.unit)} / ${fmtN(g.goal, g.unit)}${g.unit ? ' ' + g.unit : ''}</span>${bar(g.pct)}<small>${g.done ? 'Done. Pick a new one below.' : g.eta ? `At this pace, about ${g.eta} day${g.eta === 1 ? '' : 's'} to go.` : esc(g.tip || 'Keep going.')}</small></div></div>`).join('') || '<p class="muted">Pick up to three goals below.</p>'}</div>
+    <h3 class="owh">Your goals</h3><div class="glist">${A.map(g => `<div class="gitem${g.done ? ' done' : ''}"><i>${icon(g.ic)}</i><div><span class="ghead"><b>${esc(g.name)}</b><span class="gnum">${fmtN(g.have, g.unit)} of ${fmtN(g.goal, g.unit)}${g.unit ? ' ' + g.unit : ''}</span></span>${bar(g.pct)}<small>${g.done ? 'Done. Pick a new one below.' : g.eta ? `At this pace, about ${g.eta} day${g.eta === 1 ? '' : 's'} to go.` : esc(g.tip || 'Keep going.')}</small></div></div>`).join('') || '<p class="muted">Pick up to three goals below.</p>'}</div>
     <h3 class="owh">Choose up to three</h3><div class="pickchips gpick">${ok.map(g => `<button type="button" data-gpick="${g.id}" aria-pressed="${(d.goals || []).includes(g.id)}">${esc(g.name)}</button>`).join('')}</div>`;
   }
   if (tab === 'streaks') {

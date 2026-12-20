@@ -910,10 +910,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797761480"></script>
-<script src="breeds.js?v=1797761480"></script>
-<script src="config.js?v=1797761480"></script>
-<script src="app.js?v=1797761480"></script>
+<script src="dsp.js?v=1797763559"></script>
+<script src="breeds.js?v=1797763559"></script>
+<script src="config.js?v=1797763559"></script>
+<script src="app.js?v=1797763559"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1439,15 +1439,15 @@ body.sitmode>*:not(#sitView):not(#toast){display:none!important}
 .prog .lvrow{border-top:1px solid var(--line);padding-top:14px}
 .mline{display:block;width:100%;text-align:left;background:none;padding:2px 0 16px}.mline b{display:block;font-size:14.5px;font-weight:600}.mline small{font-size:12.5px;color:var(--muted)}
 /* Progress sheet */
-.otabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px -4px 14px;padding:0 4px}.otabs::-webkit-scrollbar{display:none}
-.otabs button{flex:none;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:600;background:var(--soft);color:var(--muted)}.otabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.otabs{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:4px -4px 14px;padding:0 4px}.otabs::-webkit-scrollbar{display:none}
+.otabs button{flex:1 1 auto;padding:8px 10px;white-space:nowrap;border-radius:999px;font-size:14px;font-weight:600;background:var(--soft);color:var(--muted)}.otabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .gbig{display:grid;grid-template-columns:84px 1fr;gap:16px;align-items:center;padding:16px;border-radius:24px;background:var(--soft)}
-.gbring{position:relative;width:84px;height:84px}.gbring b{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;font-weight:800}.gbring b small{font-size:13px;color:var(--muted);font-weight:600}
+.gbring{position:relative;width:84px;height:84px}.gbring b{position:absolute;inset:0;display:flex;align-items:baseline;justify-content:center;padding-top:27px;font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1}.gbring b small{font-size:14px;color:var(--muted);font-weight:600;margin-left:1px}
 .mring.big .bg,.mring.big .fg{stroke-width:3.4}.mring.big .bg{stroke:var(--card)}
 .gbig h3{margin:0 0 4px;font-size:19px}
 .glist{display:grid;gap:2px;margin-top:10px}.gitem{display:grid;grid-template-columns:38px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.gitem:first-child{border-top:0}
-.gitem i{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:var(--soft);color:var(--muted)}.gitem i svg{width:19px;height:19px}.gitem.done i{background:linear-gradient(135deg,var(--pink),#f2a15a);color:#fff}
-.gitem b{font-size:15.5px;font-weight:600}.gnum{float:right;font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}.gitem small{display:block;margin-top:8px;font-size:12.5px;color:var(--muted);line-height:1.4}
+.gitem>i{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:var(--soft);color:var(--muted)}.gitem>i svg{width:19px;height:19px}.gitem.done>i{background:linear-gradient(135deg,var(--pink),#f2a15a);color:#fff}
+.gitem>div{min-width:0}.ghead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.gitem b{font-size:15.5px;font-weight:600}.gnum{font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}.gitem.done .gnum{color:var(--pink);font-weight:700}.gitem small{display:block;margin-top:8px;font-size:12.5px;color:var(--muted);line-height:1.4}
 .mcard{padding:14px 16px;border-radius:20px;background:color-mix(in srgb,#f2b632 14%,var(--card))}.mcard b{display:block;font-size:16px}.mcard span{font-size:13px;color:var(--muted)}
 .lstats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.lstats div{padding:14px;border-radius:18px;background:var(--soft)}.lstats b{display:block;font-size:26px;font-weight:800;letter-spacing:-.03em}.lstats span{font-size:12.5px;color:var(--muted)}
 .gpick button{font-size:13.5px}
