@@ -1550,7 +1550,7 @@ function renderMe() {
     const cls = rs.length ? ('on' + (v < -0.15 ? ' low' : v < 0.25 ? ' calm' : '')) : '';
     return `<div class="${cls}${i === 6 ? ' today' : ''}" title="${day.toLocaleDateString([], { weekday: 'long' })}${rs.length ? `: ${rs.length} reading${rs.length === 1 ? '' : 's'}` : ''}"><i></i>${day.toLocaleDateString([], { weekday: 'narrow' })}</div>`;
   }).join('');
-  $('stAgree').textContent = g.agree == null ? '–' : Math.round(g.agree * 100) + '%';
+  $('stAgree').textContent = g.agree == null ? '–' : Math.round(g.agree * 100) + '%'; $('stAgree').parentElement.hidden = g.agree == null; $('stClips').parentElement.hidden = !S.readings.length;
   // challenge
   const ch = $('chal'); ch.classList.toggle('done', g.challengeDoneToday);
   ch.innerHTML = `<div class="ring">${g.challengeDoneToday ? '✓' : '+10'}</div><div><b>Today's challenge</b><div>${g.challengeDoneToday ? `Done: you caught ${esc(d.name)} in "${esc(SITS[g.challenge])}". See you tomorrow.` : `Film ${esc(d.name)} during <b>${esc(SITS[g.challenge].toLowerCase())}</b> for bonus bond points.`}</div></div>`;
@@ -1985,6 +1985,7 @@ function careOf(d) {
 let careSaveT = null;
 function saveCare(d) {
   const c = careOf(d); const cut = Date.now() - 60 * DAY;
+  const old = c.log.filter(x => x.t <= cut && x.k === 'walk'); if (old.length) { c.arch = c.arch || { km: 0, min: 0, walks: 0 }; for (const x of old) { c.arch.km += x.dist || 0; c.arch.min += x.dur || 0; c.arch.walks++; } }
   c.log = c.log.filter(x => x.t > cut); c.done = c.done.slice(-300); c.weights = c.weights.slice(-120); c.trainLog = c.trainLog.slice(-300); c.health = c.health.slice(-200); c.spend = c.spend.slice(-500); c.docs = c.docs.slice(-60);
   clearTimeout(careSaveT); careSaveT = setTimeout(() => Store.saveDog(d).catch(() => toast('That didn\'t save. The internet had a little moment. Try again.')), 300);
 }
@@ -2338,8 +2339,8 @@ function renderHome() {
   const d = activeDog(); paintChip();
   const h = new Date().getHours(), wx = store.get('wx', null);
   $('hHello').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (() => { const n = wxNow(); return n ? ` · ${Math.round(n.temp)}° ${WMO(n.code)[0].toLowerCase()}` : wx && Date.now() - wx.at < 3 * 3600000 ? ` · ${Math.round(wx.now)}°` : ''; })();
-  if (!d) { $('hLog').hidden = true; $('hIns').hidden = true; $('hNote').hidden = true; }
-  for (const id of ['qlog', 'hNext', 'hLast', 'hWeek', 'chal', 'hAlert', 'hFc']) $(id).hidden = !d;
+  if (!d) { $('hLog').hidden = true; $('hIns').hidden = true; $('hUp').hidden = true; $('hProg').hidden = true; }
+  for (const id of ['qlog', 'hLast', 'hWeek', 'chal', 'hAlert']) $(id).hidden = !d;
   if (!d) {
     $('hName').textContent = 'Welcome to Pawlez-vous'; $('hAv').innerHTML = ''; $('hAv').hidden = true; $('hHero').classList.remove('photo'); $('hPh').style.backgroundImage = '';
     $('hSay').textContent = 'Add your dog to start. I\'ll learn their voice, their routine and what they\'re really thinking. Brace yourself.';
@@ -2357,7 +2358,7 @@ function renderHome() {
   $('hName').textContent = d.name;
   const hm = homeMsg(d); if ($('hSay').dataset.full !== hm.t) typeInto($('hSay'), hm.t); $('hKind').textContent = hm.k; $('hKind').dataset.r = hm.r ? hm.r.id : '';
   const today = c.log.filter(x => x.t >= day0(Date.now()));
-  renderTodayLog(d, today); renderInsights(d); renderNote(d); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
+  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
   $('qlog').innerHTML = QLOG.map(([k, l]) => { const n = today.filter(x => x.k === k).length; return `<button type="button" data-log="${k}" class="${n ? 'on' : ''}"><i>${icon(k)}${n ? `<em>${n}</em>` : ''}</i><span>${l}</span></button>`; }).join('');
   // one alert at a time, most useful first
   const al = seasonNote(d), m = lowMeds(c), fd = foodDays(c);
@@ -2388,7 +2389,7 @@ function renderHome() {
   }).join('');
   const wk = weekStats(d);
   $('hWeekT').textContent = `${d.name}'s week`;
-  $('hRecapStats').innerHTML = [[wk.thoughts, wk.thoughts === 1 ? 'thought' : 'thoughts'], [wk.walks, wk.walks === 1 ? 'walk' : 'walks'], [wk.top || '–', 'top mood']].map(([v, l]) => `<div><b>${esc(String(v))}</b><span>${l}</span></div>`).join('');
+  $('hRecapStats').innerHTML = [[wk.walks, wk.walks === 1 ? 'walk' : 'walks'], [wk.thoughts, wk.thoughts === 1 ? 'thought' : 'thoughts'], [wk.top, 'top mood']].filter(([v]) => v).map(([v, l]) => `<div><b>${esc(String(v))}</b><span>${l}</span></div>`).join('');
   $('hRecapShare').hidden = !(wk.thoughts || wk.walks);
   renderForecast();
 }
@@ -2513,7 +2514,7 @@ document.addEventListener('click', e => {
 function renderCare() {
   const d = activeDog(); if (!d) return;
   const c = careOf(d), L = lines(d), P = pron(d);
-  $('cSay').textContent = homeLine(d);
+  $('cSay').textContent = `What ${d.name} needs, and everything you've planned for ${pron(d).obj}.`;
   setPane(cPane);
   // plan
   const items = sortedItems(c);
@@ -2996,13 +2997,14 @@ function ringsFor(d, t) {
   return { walk: Math.min(1, walks / n.walkGoal), walks, goal: n.walkGoal, bond: bond ? 1 : 0, care: fed && !overdue ? 1 : fed ? 0.5 : 0, overdue };
 }
 function streakOf(d) {
-  d.days = d.days || {}; const today = ymd(Date.now());
+  d.days = d.days || {}; const today = ymd(Date.now()); let sh = (d.prog && d.prog.shields) || 0;
   let n = 0, rest = {}, t = day0(Date.now()); const restLeft = () => 2 - (rest[ymd(t).slice(0, 7)] || 0);
   if (!d.days[today]) t -= DAY;
   for (let i = 0; i < 400; i++, t -= DAY) {
     const k = ymd(t);
     if (d.days[k]) { n++; continue; }
     const m = k.slice(0, 7); if ((rest[m] || 0) < 2 && n > 0) { rest[m] = (rest[m] || 0) + 1; continue; }
+    if (n > 0 && sh > 0) { sh--; continue; }
     break;
   }
   return { n, restLeft: 2 - (rest[today.slice(0, 7)] || 0) };
@@ -3021,10 +3023,10 @@ function renderToday() {
   $('tdTitle').textContent = `${d.name}'s day`; mountBuddy(d); setMood(d);
   $('tdRows').innerHTML = [
     ['r1', 'Walks', `${R.walks} of ${R.goal}`, R.walk >= 1 ? 'Done' : 'Tap Walk, or track one live', R.walk >= 1],
-    ['r2', 'Bond', R.bond ? 'Done' : 'Not yet', R.bond ? 'Bonded. Officially.' : bondHint, R.bond >= 1, R.bond ? '' : (tr ? `data-skill="${tr[0]}"` : 'data-film="1"')],
-    ['r3', 'Care', R.care >= 1 ? 'Done' : R.overdue ? 'Overdue' : 'Not yet', R.care >= 1 ? 'Fed and up to date' : R.overdue ? 'Something on the plan is overdue' : 'Log a meal', R.care >= 1, R.overdue ? 'data-go="care" data-pane="plan"' : '']
-  ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="trow ${cls}${ok ? ' ok' : ''}" ${act || ''}><i></i><div><b>${t}</b><span>${esc(sub)}</span></div><em>${esc(v)}</em></${act ? 'button' : 'div'}>`).join('');
-  renderProgress(d);
+    ['r2', 'Bond', R.bond ? 'Done' : '–', R.bond ? 'Bonded. Officially.' : bondHint, R.bond >= 1, R.bond ? '' : (tr ? `data-skill="${tr[0]}"` : 'data-film="1"')],
+    ['r3', 'Care', R.care >= 1 ? 'Done' : R.overdue ? 'Overdue' : '–', R.care >= 1 ? 'Fed and up to date' : R.overdue ? 'Something on the plan is overdue' : 'Log a meal', R.care >= 1, R.overdue ? 'data-go="care" data-pane="plan"' : '']
+  ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="tleg ${cls}${ok ? ' ok' : ''}" ${act || ''} title="${esc(sub)}"><i></i><span>${t}</span><b>${esc(v)}</b></${act ? 'button' : 'div'}>`).join('');
+  $('tdStreak').innerHTML = ''; $('hTreat').hidden = !treatReady(d); renderGoalsCard(d);
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-film]')) $('inVideo').click(); });
 
@@ -3611,7 +3613,7 @@ document.addEventListener('click', e => {
   const ok = e.target.closest('[data-insok]'); if (ok) { const d = activeDog(), s = store.get('insSnooze', {}); s[d.id + ':' + ok.dataset.insok] = Date.now() + DAY; for (const k of Object.keys(s)) if (s[k] < Date.now()) delete s[k]; store.set('insSnooze', s); renderInsights(d); setMood(d); return; }
   if (e.target.closest('[data-insall]')) { const b = $('hIns'); b.dataset.all ? delete b.dataset.all : (b.dataset.all = '1'); renderInsights(activeDog()); return; }
   const a = e.target.closest('[data-insact]'); if (a) { const k = a.dataset.insact;
-    if (k === 'walk') startWalk(); else if (k === 'meal' || k === 'potty') openLog(null, k); else if (k === 'vet') { const b = document.querySelector('[data-open="vet"], #vetBtn, #cVet'); b ? b.click() : showTab('care'); } else if (k === 'wx') $('hFc').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    if (k === 'walk') startWalk(); else if (k === 'meal' || k === 'potty') openLog(null, k); else if (k === 'vet') { const b = document.querySelector('[data-open="vet"], #vetBtn, #cVet'); b ? b.click() : showTab('care'); } else if (k === 'wx') { renderForecast(); openSheetById('fcSheet'); } }
 });
 
 
@@ -3662,14 +3664,14 @@ function maybeTour() { if (store.get('tourDone', 0) || !activeDog() || !$('tour'
 const OWN_LEVELS = [[0, 'Treat Dispenser'], [150, 'Lead Holder'], [400, 'Poo Bag Professional'], [800, 'Sniff Walk Sommelier'], [1400, 'Belly Rub Technician'], [2200, 'Certified Good Human'], [3300, 'Head of Snacks'], [4700, 'Pack Leader'], [6500, 'Dog Whisperer'], [9000, 'Legend of the Lead']];
 function xpOf(d) {
   const c = careOf(d), T = c.totals || {}, rs = S.readings.filter(r => !r.dogId || r.dogId === d.id);
-  return Math.round(10 * (T.walk || 0) + 3 * (T.meal || 0) + 4 * (T.potty || 0) + 6 * (T.play || 0) + 6 * (T.groom || 0) + 15 * c.trainLog.filter(x => x.reps).length + 12 * rs.length + 5 * rs.filter(r => r.feedback).length + 25 * c.done.length + 10 * c.weights.length + 20 * Object.keys(d.ms || {}).length + 8 * (c.checks || []).length);
+  return Math.round(10 * (T.walk || 0) + 3 * (T.meal || 0) + 4 * (T.potty || 0) + 6 * (T.play || 0) + 6 * (T.groom || 0) + 15 * c.trainLog.filter(x => x.reps).length + 12 * rs.length + 5 * rs.filter(r => r.feedback).length + 25 * c.done.length + 10 * c.weights.length + 20 * Object.keys(d.ms || {}).length + 8 * (c.checks || []).length + ((d.prog && d.prog.gxp) || 0));
 }
 function levelOf(xp) { let i = 0; while (i < OWN_LEVELS.length - 1 && xp >= OWN_LEVELS[i + 1][0]) i++; const next = OWN_LEVELS[i + 1]; return { n: i + 1, title: OWN_LEVELS[i][1], xp, from: OWN_LEVELS[i][0], to: next ? next[0] : null, next: next ? next[1] : null }; }
 const graceOf = it => it.u === 'd' ? 12 * 3600000 : 3 * DAY;
-function runStreak(days) {
-  const today = ymd(Date.now()); let n = 0, t = day0(Date.now()); const rest = {};
+function runStreak(days, sh) {
+  sh = sh || 0; const today = ymd(Date.now()); let n = 0, t = day0(Date.now()); const rest = {};
   if (!days.has(today)) t -= DAY;
-  for (let i = 0; i < 800; i++, t -= DAY) { const k = ymd(t); if (days.has(k)) { n++; continue; } const m = k.slice(0, 7); if ((rest[m] || 0) < 2 && n > 0) { rest[m] = (rest[m] || 0) + 1; continue; } break; }
+  for (let i = 0; i < 800; i++, t -= DAY) { const k = ymd(t); if (days.has(k)) { n++; continue; } const m = k.slice(0, 7); if ((rest[m] || 0) < 2 && n > 0) { rest[m] = (rest[m] || 0) + 1; continue; } if (n > 0 && sh > 0) { sh--; continue; } break; }
   return n;
 }
 function weekKey(t) { const x = new Date(day0(t)); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ymd(x.getTime()); }
@@ -3692,7 +3694,7 @@ function tracksOf(d) {
   const utd = upToDate(d);
   return [
     { id: 'care', ic: 'star', n: streakOf(d).n, u: 'day', name: 'Daily care', hint: 'Close all three rings' },
-    { id: 'walk', ic: 'walk', n: runStreak(walkDays), u: 'day', name: 'Walks', hint: 'At least one walk a day' },
+    { id: 'walk', ic: 'walk', n: runStreak(walkDays, (d.prog && d.prog.shields) || 0), u: 'day', name: 'Walks', hint: 'At least one walk a day' },
     { id: 'vet', ic: 'health', n: utd, u: 'day', name: 'Up to date', hint: utd == null ? 'Add a care plan to start' : 'Nothing on the care plan overdue' },
     { id: 'train', ic: 'train', n: weekStreak(c.trainLog.filter(x => x.reps).map(x => x.t), 2), u: 'week', name: 'Training', hint: 'Two sessions a week' },
     { id: 'bond', ic: 'chat', n: weekStreak(rs.map(r => r.t), 1), u: 'week', name: 'Check-ins', hint: 'Film her once a week' }
@@ -3726,9 +3728,9 @@ function ownerType(d) {
 }
 const STREAK_MARKS = [3, 7, 14, 30, 50, 100, 200, 365];
 function checkProgress(d) {
-  if (!d) return; d.prog = d.prog || { best: {}, seen: {} }; let msg = null;
+  if (!d) return; d.prog = d.prog || { best: {}, seen: {} }; let msg = checkWeek(d) || null; msg = checkMonthAndWeek(d) || msg;
   const lv = levelOf(xpOf(d));
-  if (d.prog.lvl && lv.n > d.prog.lvl) msg = ['level', `Level ${lv.n}`, lv.title, pick(['You\'ve been promoted. No pay rise. I\'m a dog.', 'New title unlocked. I\'ll expect it on the post.', 'Look at you, being responsible. Gross. Proud of you.'])];
+  if (d.prog.lvl && lv.n > d.prog.lvl && (!msg || msg[0] === 'goal')) msg = ['level', `Level ${lv.n}`, lv.title, pick(['You\'ve been promoted. No pay rise. I\'m a dog.', 'New title unlocked. I\'ll expect it on the post.', 'Look at you, being responsible. Gross. Proud of you.'])];
   d.prog.lvl = Math.max(d.prog.lvl || 0, lv.n);
   for (const t of tracksOf(d)) {
     if (t.n == null) continue; d.prog.best[t.id] = Math.max(d.prog.best[t.id] || 0, t.n);
@@ -3741,6 +3743,7 @@ function checkProgress(d) {
 function cheer(d, [kind, big, title, line]) {
   if (!$('cele').hidden || !$('tour').hidden) return;
   $('celeBud').innerHTML = buddySVG(d).replace('class="dog buddy"', 'class="dog buddy" data-mood="happy"');
+  B.celeKind = kind; $('celeShare').textContent = kind === 'fact' ? 'Collection' : kind === 'treat' || kind === 'pts' ? 'Progress' : kind === 'goal' || kind === 'perfect' || kind === 'week' ? 'This week' : 'Progress';
   $('celeK').textContent = big; $('celeT').textContent = title; $('celeL').textContent = `“${line}”`;
   $('cele').hidden = false; requestAnimationFrame(() => $('cele').classList.add('in'));
   try { navigator.vibrate && navigator.vibrate([20, 40, 30]); } catch {}
@@ -3750,24 +3753,13 @@ function cheer(d, [kind, big, title, line]) {
 function closeCheer() { $('cele').classList.remove('in'); setTimeout(() => { $('cele').hidden = true; buddyReact('party'); }, calmMotion() ? 0 : 300); }
 $('celeOk').addEventListener('click', closeCheer);
 $('cele').addEventListener('click', e => { if (e.target === $('cele')) closeCheer(); });
-$('celeShare').addEventListener('click', () => { closeCheer(); setTimeout(openOwner, 350); });
+$('celeShare').addEventListener('click', () => { const k = B.celeKind; closeCheer(); setTimeout(() => openOwner(k === 'fact' ? 'facts' : k === 'level' ? 'levels' : k === 'type' ? 'streaks' : k === 'long' ? 'goals' : 'week'), 350); });
 function renderProgress(d) {
   const lv = levelOf(xpOf(d)), tr = tracksOf(d), pct = lv.to ? Math.round((lv.xp - lv.from) / (lv.to - lv.from) * 100) : 100;
   $('tdStreak').innerHTML = `<button type="button" class="lvrow" data-own><span class="lvn">${lv.n}</span><span class="lvt"><b>${esc(lv.title)}</b><span class="lvbar"><i style="width:${pct}%"></i></span><small>${lv.to ? `${lv.to - lv.xp} points to ${esc(lv.next)}` : 'Top level. Legend.'}</small></span><em>›</em></button>
   <div class="schips" role="list">${tr.map(t => `<button type="button" role="listitem" class="schip${t.n ? ' lit' : ''}" data-own title="${esc(t.hint)}"><i>${icon(t.ic)}</i><b>${t.n == null ? '–' : t.n}</b><span>${esc(t.name)}<br><small>${t.n == null ? 'Not started' : `${t.u}${t.n === 1 ? '' : 's'}`}</small></span></button>`).join('')}</div>`;
 }
-function openOwner() {
-  const d = activeDog(); if (!d) return; const lv = levelOf(xpOf(d)), tr = tracksOf(d), ot = ownerType(d), best = (d.prog && d.prog.best) || {}, pct = lv.to ? Math.round((lv.xp - lv.from) / (lv.to - lv.from) * 100) : 100;
-  $('ownBody').innerHTML = `<div class="owtype">${ot ? `<span class="small muted">What kind of owner you are</span><h2>${esc(ot.t)}</h2><p class="vq">“${esc(ot.line)}”</p><span class="small muted">Based on your last 30 days. It can change.</span>` : `<span class="small muted">What kind of owner you are</span><h2>Still deciding</h2><p class="vq">“Give me a week of logging. I\'m a dog, not a psychic.”</p>`}</div>
-  <div class="owlv"><div class="lvrow static"><span class="lvn">${lv.n}</span><span class="lvt"><b>${esc(lv.title)}</b><span class="lvbar"><i style="width:${pct}%"></i></span><small>${lv.xp} points${lv.to ? ` · ${lv.to - lv.xp} to ${esc(lv.next)}` : ''}</small></span></div>
-  <p class="small muted" style="margin:10px 0 0">Points come from looking after ${esc(d.name)}: walks, meals, care done on time, training, check-ins. Nothing for just opening the app.</p></div>
-  <h3 class="owh">Streaks</h3><div class="owtr">${tr.map(t => `<div class="owt${t.n ? ' lit' : ''}"><i>${icon(t.ic)}</i><span><b>${esc(t.name)}</b><small>${esc(t.hint)}</small></span><em><b>${t.n == null ? '–' : t.n}</b><small>${t.n == null ? '' : `${t.u}${t.n === 1 ? '' : 's'}`}${best[t.id] > (t.n || 0) ? ` · best ${best[t.id]}` : ''}</small></em></div>`).join('')}</div>
-  <p class="small muted" style="margin:12px 0 0">Daily streaks get two rest days a month, used automatically. Missing a day doesn\'t wipe your progress.</p>
-  <h3 class="owh">Levels</h3><ol class="owlist">${OWN_LEVELS.map(([x, t], i) => `<li class="${i + 1 < lv.n ? 'done' : i + 1 === lv.n ? 'now' : ''}"><b>${i + 1}</b><span>${esc(t)}</span><small>${x}</small></li>`).join('')}</ol>
-  <button class="btn wide" data-go="me" data-close style="margin-top:14px">See ${esc(d.name)}'s milestones</button>`;
-  openSheetById('ownSheet');
-}
-document.addEventListener('click', e => { if (e.target.closest('[data-own]')) openOwner(); });
+document.addEventListener('click', e => { const o = e.target.closest('[data-own]'); if (o) openOwner(o.dataset.own || 'week'); });
 
 
 /* ---------- Living weather on the Home photo, and her note about walks ---------- */
@@ -3857,17 +3849,276 @@ function walkNote(d) {
   if (done >= goal) return { v: 'done', t: r && r.s >= 3 && hr < 19 ? `${tally} But it's ${temp}° and ${lab}. A bonus sniff would not be refused.` : `${tally} I'm retiring to the sofa. Wake me for dinner.`, s: `${temp}° · ${lab}` };
   if (r && r.s >= 2) return { v: 'now', t: turns ? `Now. It's ${lab} and ${temp}°, but ${WMO(turns.code)[0].toLowerCase()} from ${hh(turns.t)}. Grab the lead.` : `Walk me now. ${temp}°, ${lab}. ${done ? 'One more would be lovely.' : 'I\'ve been very patient.'}${now && !now.day ? ' Bring a light.' : ''}`, s: `${tally} ${temp}° · ${lab}` };
   const why = r && r.why[0] ? r.why[0].replace(/^\d+°: /, '') : lab;
-  if (later && later.s >= 2) return { v: 'later', t: `Not now: ${why}. ${(s => s.charAt(0).toUpperCase() + s.slice(1))(win(later))} looks better. Quick loo trip till then.`, s: `${tally} ${temp}° · ${lab}` };
+  if (later && later.s >= 2) return { v: 'later', win: win(later), t: `Not now: ${why}. ${(s => s.charAt(0).toUpperCase() + s.slice(1))(win(later))} looks better. Quick loo trip till then.`, s: `${tally} ${temp}° · ${lab}` };
   if (L.brachy && temp >= L.warm) return { v: 'skip', t: `Too hot for my face today. Short loo trips in the shade, then I'm lying on the tiles.`, s: `${tally} ${temp}°` };
   return { v: 'skip', t: V.wxBad || `It's grim all day. Quick loo trips only.`, s: `${tally} ${temp}° · ${lab}` };
 }
 function renderNote(d) {
   const el = $('hNote'); if (!el) return; if (!d) { el.hidden = true; return; }
   const n = walkNote(d), h = wxNow(), k = h ? WMO(h.code)[1] : 'sun';
-  el.hidden = false; el.dataset.v = n.v;
-  el.innerHTML = `<span class="wnh"><i>${wxIcon(n.v === 'night' ? 'moon' : k)}</i>Note from ${esc(d.name)}<em>${n.v === 'now' ? 'Walk now' : n.v === 'later' ? 'Walk later' : n.v === 'done' ? 'Walked' : n.v === 'night' ? 'Tomorrow' : n.v === 'set' ? '' : 'Short ones'}</em></span><span class="wnt">${esc(n.t)}</span>${n.s ? `<span class="wns">${esc(n.s)}</span>` : ''}`;
+  el.hidden = false; el.dataset.v = n.v; const act = n.v === 'set' ? '<button type="button" class="btn dark" data-fcopen>Set location</button>' : `${n.v === 'night' ? '' : `<button type="button" class="btn ${n.v === 'now' ? 'dark' : ''}" data-walkgo>Start a walk</button>`}<button type="button" class="btn" data-fcopen>Forecast</button>`;
+  el.innerHTML = `<span class="wnh"><i>${wxIcon(n.v === 'night' ? 'moon' : k)}</i>Note from ${esc(d.name)}<em>${n.v === 'now' ? 'Walk now' : n.v === 'later' ? 'Walk later' : n.v === 'done' ? 'Walked' : n.v === 'night' ? 'Tomorrow' : n.v === 'set' ? '' : 'Short ones'}</em></span><span class="wnt">${esc(n.t)}</span>${n.s ? `<span class="wns">${esc(n.s)}</span>` : ''}<span class="wnact">${act}</span>`;
 }
-document.addEventListener('click', e => { if (e.target.closest('#hNote')) { const f = $('hFc'); if (f && !f.hidden) f.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth', block: 'center' }); } });
+document.addEventListener('click', e => { if (e.target.closest('[data-walkgo]')) return startWalk(); if (e.target.closest('[data-fcopen]') || (e.target.closest('#hNote') && !e.target.closest('button'))) { renderForecast(); openSheetById('fcSheet'); } });
+
+
+/* ---------- Goals: this week's targets, long-term goals, lifetime totals ---------- */
+function weekStart(t) { const x = new Date(day0(t)); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getTime(); }
+function lifeOf(d) {
+  const c = careOf(d), a = c.arch || { km: 0, min: 0, walks: 0 }, w = c.log.filter(x => x.k === 'walk');
+  return { km: a.km + w.reduce((s, x) => s + (x.dist || 0), 0), min: a.min + w.reduce((s, x) => s + (x.dur || 0), 0), walks: (c.totals.walk || 0), reads: S.readings.length, tricks: masteredOf(d).length };
+}
+function masteredOf(d) {
+  const c = careOf(d), by = {};
+  for (const x of c.trainLog) if (x.reps && x.skill) (by[x.skill] = by[x.skill] || []).push(x);
+  return Object.keys(by).filter(k => { const s = by[k].sort((a, b) => a.t - b.t).slice(-2); return s.length === 2 && s.every(x => x.hits / x.reps >= .8); });
+}
+function weeklyGoals(d) {
+  const c = careOf(d), n = needsOf(d), ws = weekStart(Date.now()), inW = x => x.t >= ws, young = n.stage === 'puppy';
+  const mins = young ? 0 : n.energy === 'high' ? 90 : n.energy === 'low' ? 40 : 60;
+  const walks = c.log.filter(x => x.k === 'walk' && inW(x));
+  const G = [
+    mins ? { id: 'walk', ic: 'walk', name: 'Walk time', unit: 'min', have: walks.reduce((a, x) => a + (x.dur || 20), 0), goal: mins * 7, why: `About ${mins} minutes a day suits ${n.energyLabel || 'her'} energy level. Walks without a time count as 20 minutes.` }
+      : { id: 'walk', ic: 'walk', name: 'Walks', unit: '', have: walks.length, goal: n.walkGoal * 7, why: 'Short, frequent outings suit growing joints.' },
+    { id: 'train', ic: 'train', name: 'Training', unit: '', have: c.trainLog.filter(x => x.reps && inW(x)).length, goal: young ? 5 : 3, why: 'Short sessions a few times a week beat one long one. Use the guided tricks in Care.' },
+    { id: 'play', ic: 'play', name: 'Play', unit: '', have: c.log.filter(x => x.k === 'play' && inW(x)).length, goal: n.energy === 'high' ? 5 : n.energy === 'low' ? 2 : 3, why: 'Play and sniffing games tire the brain as well as the legs.' },
+    { id: 'bond', ic: 'chat', name: 'Check-ins', unit: '', have: S.readings.filter(inW).length, goal: 2, why: 'Filming twice a week builds the picture of how she\'s really feeling.' }
+  ];
+  for (const g of G) { g.pct = Math.min(1, g.have / g.goal); g.done = g.have >= g.goal; g.why = g.why.replace(/\bher\b/g, pron(d).pos === 'his' ? 'his' : 'her').replace(/\bshe\b/g, pron(d).subj); }
+  return G;
+}
+const LONG_GOALS = [
+  { id: 'km50', ic: 'walk', name: 'Walk 50 km together', unit: 'km', goal: 50, have: (d, L) => L.km, rate: d => kmRate(d) },
+  { id: 'km250', ic: 'walk', name: 'Walk 250 km together', unit: 'km', goal: 250, have: (d, L) => L.km, rate: d => kmRate(d) },
+  { id: 'tricks3', ic: 'train', name: 'Master 3 tricks', unit: '', goal: 3, have: (d, L) => L.tricks, tip: 'A trick counts as mastered at 80% success two sessions running.' },
+  { id: 'tricks8', ic: 'train', name: 'Master every trick', unit: '', goal: 8, have: (d, L) => L.tricks },
+  { id: 'streak30', ic: 'walk', name: '30-day walk streak', unit: 'days', goal: 30, have: d => tracksOf(d)[1].n || 0, tip: 'Two rest days a month don\'t break it.' },
+  { id: 'perfect4', ic: 'star', name: '4 perfect weeks', unit: '', goal: 4, have: d => Object.values((d.prog && d.prog.weeks) || {}).filter(w => w.perfect).length, tip: 'Hit all four weekly goals in a week.' },
+  { id: 'reads25', ic: 'chat', name: '25 check-ins', unit: '', goal: 25, have: (d, L) => L.reads },
+  { id: 'weight', ic: 'scale', name: 'Reach a healthy weight', unit: 'kg', only: d => !!weightPlan(d), goal: d => weightPlan(d).lose, have: d => weightPlan(d).lost, rate: d => weightRate(d), tip: 'Aim for 1 to 2% of body weight a week (AAHA).' }
+];
+function weightPlan(d) {
+  const c = careOf(d); if (!c.bcs || c.bcs < 4 || !c.weights.length) return null;
+  const ws = c.weights.slice().sort((a, b) => a.t - b.t), start = (d.goalStart && d.goalStart.kg) || ws[0].kg, now = ws[ws.length - 1].kg, target = Math.round(start / (c.bcs >= 5 ? 1.35 : 1.15) * 10) / 10;
+  return { start, now, target, lose: Math.round((start - target) * 10) / 10, lost: Math.max(0, Math.round((start - now) * 10) / 10) };
+}
+function kmRate(d) { const c = careOf(d), w = c.log.filter(x => x.k === 'walk' && Date.now() - x.t < 28 * DAY); return w.reduce((s, x) => s + (x.dist || 0), 0) / 28; }
+function weightRate(d) { const ws = careOf(d).weights.filter(x => Date.now() - x.t < 42 * DAY).sort((a, b) => a.t - b.t); return ws.length >= 2 ? Math.max(0, (ws[0].kg - ws[ws.length - 1].kg) / Math.max(1, (ws[ws.length - 1].t - ws[0].t) / DAY)) : 0; }
+function activeGoals(d) {
+  const ok = LONG_GOALS.filter(g => !g.only || g.only(d));
+  if (!d.goals) d.goals = [ok.find(g => g.id === 'weight') ? 'weight' : 'km50', 'tricks3', 'streak30'].filter(id => ok.some(g => g.id === id));
+  const L = lifeOf(d);
+  return d.goals.map(id => ok.find(g => g.id === id)).filter(Boolean).map(g => {
+    const goal = typeof g.goal === 'function' ? g.goal(d) : g.goal, have = Math.min(goal, Math.max(0, g.have(d, L))), r = g.rate ? g.rate(d) : 0;
+    const left = goal - have, eta = r > 0 && left > 0 ? Math.ceil(left / r) : null;
+    return { ...g, goal, have, pct: goal ? have / goal : 0, done: have >= goal, eta };
+  });
+}
+const fmtN = (v, u) => u === 'km' ? (Math.round(v * 10) / 10).toString() : Math.round(v).toString();
+function miniRing(p, cls) { const C = 2 * Math.PI * 15; return `<svg class="mring ${cls || ''}" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="bg"/>${p > 0 ? `<circle cx="18" cy="18" r="15" class="fg" stroke-dasharray="${(C * Math.min(1, p)).toFixed(1)} ${C.toFixed(1)}"/>` : ''}</svg>`; }
+function checkWeek(d) {
+  d.prog = d.prog || { best: {}, seen: {} }; d.prog.weeks = d.prog.weeks || {}; const ws = weekStart(Date.now()), k = ymd(ws), W = d.prog.weeks[k] = d.prog.weeks[k] || { done: [] };
+  let msg = null;
+  for (const g of weeklyGoals(d)) if (g.done && !W.done.includes(g.id)) { W.done.push(g.id); d.prog.gxp = (d.prog.gxp || 0) + 40; msg = msg || ['goal', 'Weekly goal', `${g.name}: done`, pick(['Goal smashed. I\'ll pretend I wasn\'t keeping score.', 'Look at us, hitting targets like a proper household.', 'Done. I expect a medal. A biscuit-shaped one.'])]; }
+  if (W.done.length >= 4 && !W.perfect) { W.perfect = 1; d.prog.gxp = (d.prog.gxp || 0) + 100; msg = ['perfect', 'Perfect week', 'All four goals hit', 'Walked, trained, played and understood. I\'ve never been so well managed.']; }
+  for (const g of activeGoals(d)) { d.prog.gdone = d.prog.gdone || {}; if (g.done && !d.prog.gdone[g.id]) { d.prog.gdone[g.id] = Date.now(); d.prog.gxp = (d.prog.gxp || 0) + 150; msg = ['long', 'Goal complete', g.name, 'Long game, won. Pick a new goal, overachiever.']; } }
+  for (const key of Object.keys(d.prog.weeks)) if (fromYmd(key) < ws - 120 * DAY) delete d.prog.weeks[key];
+  return msg;
+}
+function renderGoalsCard(d) {
+  const box = $('hProg'); if (!box) return; if (!d) { box.hidden = true; return; }
+  const G = weeklyGoals(d), n = G.filter(g => g.done).length, lv = levelOf(xpOf(d)), pct = lv.to ? Math.round((lv.xp - lv.from) / (lv.to - lv.from) * 100) : 100;
+  const dleft = 7 - Math.floor((day0(Date.now()) - weekStart(Date.now())) / DAY);
+  box.hidden = false;
+  box.innerHTML = `<div class="head"><h3>This week</h3><button class="tlink" data-own="week">See all</button></div>
+  <p class="gsub">${n === 4 ? 'All four goals hit. Perfect week.' : `${n} of 4 goals · ${dleft} day${dleft === 1 ? '' : 's'} left`}</p>
+  <div class="gwk">${G.map(g => `<button type="button" class="gw${g.done ? ' done' : ''}" data-own="week"><span class="gr">${miniRing(g.pct)}<i>${g.done ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : icon(g.ic)}</i></span><b>${esc(g.name)}</b><small>${fmtN(g.have)}${g.unit ? '' : ''}/${fmtN(g.goal)}${g.unit ? ' ' + g.unit : ''}</small></button>`).join('')}</div>
+  ${(() => { const mc = monthChallenge(d); return `<button type="button" class="mline${mc.done ? ' done' : ''}" data-own="week"><span><b>${esc(mc.month)} challenge · ${esc(mc.name)}</b><small>${mc.done ? 'Badge earned' : `${fmtN(mc.have)} of ${mc.goal} ${esc(mc.unit)} · ${mc.daysLeft} days left`}</small></span><span class="gbar warm"><i style="width:${Math.round(mc.pct * 100)}%"></i></span></button>`; })()}
+  <button type="button" class="lvrow" data-own="levels"><span class="lvn">${lv.n}</span><span class="lvt"><b>${esc(lv.title)}</b><span class="lvbar"><i style="width:${pct}%"></i></span><small>${lv.to ? `${lv.to - lv.xp} points to ${esc(lv.next)}` : 'Top level. Legend.'}</small></span><em>›</em></button>`;
+}
+
+/* ---------- Habit loops: daily treat, monthly challenge, shields, reminders ---------- */
+const FACTS = [
+  ['nose', 'Dogs have roughly 40 times more scent receptors than we do: around 220 to 300 million, against our 5 or 6 million.'],
+  ['nose2', 'A dog\'s nose print is unique, a bit like a fingerprint.'],
+  ['sniff', 'Dogs breathe in and out of their nose separately: air going out leaves through the side slits, so it doesn\'t blow away the smell they\'re reading.'],
+  ['eyes', 'Dogs see mostly in blues and yellows. Red and green look much the same to them.'],
+  ['lid', 'Dogs have a third eyelid that sweeps across the eye to clean and protect it.'],
+  ['ears', 'Dogs hear much higher sounds than we do, up to about 45,000 Hz. We top out around 20,000.'],
+  ['sweat', 'Dogs barely sweat. They cool down mainly by panting, which is why heat hits flat-faced breeds so hard.'],
+  ['teeth', 'Adult dogs have 42 teeth. Puppies have 28 baby teeth, which fall out from around 3 to 4 months.'],
+  ['pups', 'Puppies are born with their eyes and ears closed. Their eyes open at about two weeks old.'],
+  ['dream', 'Dogs go through the same sleep stages as us, including REM sleep, which is when twitchy paws and muffled woofs happen.'],
+  ['gaze', 'When dogs and their owners gaze at each other, oxytocin rises in both. It\'s the same bonding hormone as between parent and baby (Nagasawa et al., Science, 2015).'],
+  ['point', 'Dogs understand human pointing better than chimpanzees do. Even young puppies follow a pointed finger (Hare et al., 2002).'],
+  ['wag', 'Tail wags lean: more to the dog\'s right when they feel positive, more to the left when they\'re uneasy (Quaranta et al., 2007).'],
+  ['words', 'Dogs process words and tone of voice in different halves of the brain, a bit like we do (Andics et al., Science, 2016).'],
+  ['yawn', 'Dogs can catch yawns from people, especially from people they know (Romero et al., 2013).'],
+  ['taste', 'Dogs have about 1,700 taste buds. We have around 9,000, which may be why kibble doesn\'t bother them.'],
+  ['water', 'Dogs drink by curling the tip of their tongue backwards into a ladle and flicking water up.'],
+  ['whiskers', 'Whiskers are touch sensors. They pick up air movement and help dogs judge close objects in the dark.'],
+  ['basenji', 'Basenjis don\'t really bark. They yodel.'],
+  ['play', 'The play bow, front down and bum up, means "everything after this is a game". Dogs use it to keep rough play friendly.'],
+  ['calm', 'Lip licks, yawns and looking away are often calming signals: a polite "I\'m a bit uncomfortable".'],
+  ['whale', 'A half-moon of white in a dog\'s eye, called whale eye, often means they\'re worried.'],
+  ['shake', 'A whole-body shake-off after a tense moment is a dog resetting their stress, like letting out a breath.'],
+  ['frenchie', 'French Bulldogs descend from toy Bulldogs that English lace workers took to France in the 1800s.'],
+  ['swim', 'Many flat-faced breeds, like French Bulldogs and Pugs, struggle to swim. A dog life jacket is a good idea near water.'],
+  ['time', 'Dogs seem to sense how long you\'ve been gone. In one study, they greeted owners more intensely after two hours than after 30 minutes (Rehn & Keeling, 2011).'],
+  ['puppy', 'The key socialisation window in puppies is roughly 3 to 14 weeks. What they meet then shapes how they see the world.'],
+  ['chew', 'Chewing and licking are calming for dogs. A lick mat or chew can genuinely help on stressful days.'],
+  ['sleep', 'Adult dogs sleep around 12 to 14 hours a day. Puppies and seniors often sleep more.'],
+  ['left', 'Dogs pick up on their owner\'s mood. Studies show they respond differently to happy and angry human faces.']
+];
+const MONTHS = [
+  ['Fresh start', 'walk', 'walks', 40], ['Brain gains', 'train', 'training sessions', 8], ['Spring sniffs', 'km', 'km walked', 30], ['Play month', 'play', 'play sessions', 15],
+  ['Walk it out', 'walk', 'walks', 45], ['Mind reader', 'bond', 'check-ins', 6], ['Early birds', 'early', 'walks before 9am', 15], ['Trick summer', 'train', 'training sessions', 10],
+  ['Back to routine', 'walk', 'walks', 40], ['Spooky season', 'bond', 'check-ins', 6], ['Cosy month', 'play', 'play sessions', 12], ['Advent of sniffs', 'walk', 'walks', 24]
+];
+function monthChallenge(d) {
+  const now = new Date(), m = now.getMonth(), [name, kind, unit, goal] = MONTHS[m], c = careOf(d);
+  const m0 = new Date(now.getFullYear(), m, 1).getTime(), inM = x => x.t >= m0, end = new Date(now.getFullYear(), m + 1, 1).getTime();
+  const walks = c.log.filter(x => x.k === 'walk' && inM(x));
+  const have = kind === 'walk' ? walks.length : kind === 'km' ? walks.reduce((s, x) => s + (x.dist || 0), 0) : kind === 'early' ? walks.filter(x => new Date(x.t).getHours() < 9).length : kind === 'play' ? c.log.filter(x => x.k === 'play' && inM(x)).length : kind === 'train' ? c.trainLog.filter(x => x.reps && inM(x)).length : S.readings.filter(inM).length;
+  const key = `${now.getFullYear()}-${String(m + 1).padStart(2, '0')}`;
+  return { key, name, unit, goal, have: Math.min(goal, have), pct: Math.min(1, have / goal), done: have >= goal, daysLeft: Math.ceil((end - Date.now()) / DAY), month: now.toLocaleDateString(undefined, { month: 'long' }) };
+}
+function treatReady(d) { return d && (!d.prog || d.prog.treat !== ymd(Date.now())); }
+function openTreat() {
+  const d = activeDog(); if (!treatReady(d)) return; d.prog = d.prog || { best: {}, seen: {} };
+  d.prog.treat = ymd(Date.now()); d.prog.facts = d.prog.facts || [];
+  const left = FACTS.filter(f => !d.prog.facts.includes(f[0])), r = Math.random();
+  let msg;
+  if (r < .07 && (d.prog.shields || 0) < 3) { d.prog.shields = (d.prog.shields || 0) + 1; msg = ['treat', 'Rare find', 'A streak shield', 'Keep it. If you miss a day, it quietly covers for you. I\'m generous like that.']; }
+  else if (left.length && r < .72) { const f = left[Math.floor(Math.random() * left.length)]; d.prog.facts.push(f[0]); msg = ['fact', `Fact ${d.prog.facts.length} of ${FACTS.length}`, 'Something I know', f[1]]; }
+  else { const pts = [10, 15, 20, 25, 50][Math.floor(Math.random() * (Math.random() < .2 ? 5 : 4))]; d.prog.gxp = (d.prog.gxp || 0) + pts; msg = ['pts', `+${pts} points`, pts >= 50 ? 'Jackpot' : 'A little bonus', pts >= 50 ? 'Don\'t get used to it.' : 'For being here. Again tomorrow?']; }
+  Store.saveDog(d).catch(() => {}); cheer(d, msg); renderHome(); renderToday();
+}
+async function exportRitual(hour) {
+  const d = activeDog(); if (!d) return; const t = new Date(); t.setHours(hour, 0, 0, 0); if (t < new Date()) t.setDate(t.getDate() + 1);
+  const p2 = n => String(n).padStart(2, '0'), dt = `${t.getFullYear()}${p2(t.getMonth() + 1)}${p2(t.getDate())}T${p2(hour)}0000`, stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const msg = hour < 11 ? `${d.name} has thoughts about today's walk. Check the note.` : hour < 15 ? `Lunchtime check-in: how's ${d.name}'s day going?` : `Close ${d.name}'s rings and open today's treat.`;
+  const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LaurCan//Pawlez-vous//EN', 'BEGIN:VEVENT', `UID:ritual-${d.id}@pawlez-vous`, `DTSTAMP:${stamp}`, `DTSTART:${dt}`, 'DURATION:PT5M', 'RRULE:FREQ=DAILY', `SUMMARY:${d.name} 🐾`, `DESCRIPTION:${msg}`, `URL:${location.origin + location.pathname}`, 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', `DESCRIPTION:${msg}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  if (inClaude) { const dl = await claudeUse('downloads').catch(() => null); if (dl) { try { await dl.save({ filename: `${d.name} daily check-in.ics`, data: text }); return; } catch {} } toast('Open Pawlez-vous in Safari to add this to your calendar.'); return; }
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' })), a = document.createElement('a'); a.href = url; a.download = `${d.name} daily check-in.ics`.replace(/[^\w .-]/g, ''); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  d.prog.ritual = hour; Store.saveDog(d).catch(() => {});
+}
+function checkMonthAndWeek(d) {
+  d.prog = d.prog || { best: {}, seen: {} }; d.prog.months = d.prog.months || {};
+  const mc = monthChallenge(d); let msg = null;
+  if (mc.done && !d.prog.months[mc.key]) { d.prog.months[mc.key] = 1; d.prog.gxp = (d.prog.gxp || 0) + 200; msg = ['month', `${mc.month} challenge`, mc.name, 'Badge earned. I\'ll be insufferable about this for weeks.']; }
+  const wk = ymd(weekStart(Date.now()));
+  if (d.prog.lastWeek && d.prog.lastWeek !== wk && !msg) { const prev = (d.prog.weeks || {})[d.prog.lastWeek]; const n = prev ? prev.done.length : 0; msg = ['week', 'New week', n >= 4 ? 'Last week was perfect' : `Last week: ${n} of 4 goals`, n >= 4 ? 'Do it again. I dare you.' : n >= 2 ? 'Not bad. New goals are up. Let\'s beat it.' : 'Fresh start. Nobody needs to know about last week.']; }
+  d.prog.lastWeek = wk;
+  return msg;
+}
+/* ---------- Progress sheet: week, goals, streaks, levels, collection ---------- */
+let ownTab = 'week';
+function openOwner(tab) {
+  const d = activeDog(); if (!d) return; if (typeof tab === 'string') ownTab = tab;
+  const tabs = [['week', 'This week'], ['goals', 'Goals'], ['streaks', 'Streaks'], ['levels', 'Levels'], ['facts', 'Collection']];
+  $('ownTabs').innerHTML = tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === ownTab}" data-otab="${k}">${l}</button>`).join('');
+  $('ownBody').innerHTML = ownPane(d, ownTab);
+  if (!$('ownSheet').classList.contains('on')) openSheetById('ownSheet');
+}
+function ownPane(d, tab) {
+  const prog = d.prog || {}, ot = ownerType(d);
+  const bar = (p, cls) => `<span class="gbar ${cls || ''}"><i style="width:${Math.round(Math.min(1, p) * 100)}%"></i></span>`;
+  if (tab === 'week') {
+    const G = weeklyGoals(d), mc = monthChallenge(d), n = G.filter(g => g.done).length, dleft = 7 - Math.floor((day0(Date.now()) - weekStart(Date.now())) / DAY);
+    return `<div class="gbig"><div class="gbring">${miniRing(n / 4, 'big')}<b>${n}<small>/4</small></b></div><div><h3>${n === 4 ? 'Perfect week' : `${4 - n} goal${4 - n === 1 ? '' : 's'} to go`}</h3><p class="small muted">${dleft} day${dleft === 1 ? '' : 's'} left · Perfect weeks earn 100 bonus points. Goals reset on Monday.</p></div></div>
+    <div class="glist">${G.map(g => `<div class="gitem${g.done ? ' done' : ''}"><i>${icon(g.ic)}</i><div><b>${esc(g.name)}</b><span class="gnum">${fmtN(g.have)} / ${fmtN(g.goal)}${g.unit ? ' ' + g.unit : ''}</span>${bar(g.pct)}<small>${esc(g.why)}</small></div></div>`).join('')}</div>
+    <h3 class="owh">${esc(mc.month)} challenge</h3><div class="mcard${mc.done ? ' done' : ''}"><b>${esc(mc.name)}</b><span>${fmtN(mc.have)} of ${mc.goal} ${esc(mc.unit)} · ${mc.done ? 'Badge earned' : `${mc.daysLeft} days left`}</span>${bar(mc.pct, 'warm')}</div>
+    <h3 class="owh">Daily reminder</h3><p class="small muted" style="margin:0 0 10px">Add a daily nudge to your calendar, so ${esc(d.name)} reminds you to check in.${prog.ritual != null ? ` Currently set for ${prog.ritual}:00.` : ''}</p>
+    <div class="pickchips">${[[8, 'Morning'], [12, 'Lunchtime'], [18, 'Evening']].map(([h, l]) => `<button type="button" data-ritual="${h}" aria-pressed="${prog.ritual === h}">${l}</button>`).join('')}</div>`;
+  }
+  if (tab === 'goals') {
+    const A = activeGoals(d), L = lifeOf(d), ok = LONG_GOALS.filter(g => !g.only || g.only(d));
+    return `<div class="lstats"><div><b>${fmtN(L.km, 'km')}</b><span>km together</span></div><div><b>${Math.round(L.min / 60)}</b><span>hours walked</span></div><div><b>${L.walks}</b><span>walks</span></div><div><b>${L.tricks}</b><span>tricks mastered</span></div></div>
+    <h3 class="owh">Your goals</h3><div class="glist">${A.map(g => `<div class="gitem${g.done ? ' done' : ''}"><i>${icon(g.ic)}</i><div><b>${esc(g.name)}</b><span class="gnum">${fmtN(g.have, g.unit)} / ${fmtN(g.goal, g.unit)}${g.unit ? ' ' + g.unit : ''}</span>${bar(g.pct)}<small>${g.done ? 'Done. Pick a new one below.' : g.eta ? `At this pace, about ${g.eta} day${g.eta === 1 ? '' : 's'} to go.` : esc(g.tip || 'Keep going.')}</small></div></div>`).join('') || '<p class="muted">Pick up to three goals below.</p>'}</div>
+    <h3 class="owh">Choose up to three</h3><div class="pickchips gpick">${ok.map(g => `<button type="button" data-gpick="${g.id}" aria-pressed="${(d.goals || []).includes(g.id)}">${esc(g.name)}</button>`).join('')}</div>`;
+  }
+  if (tab === 'streaks') {
+    const tr = tracksOf(d), best = prog.best || {};
+    return `<div class="owtype">${ot ? `<span class="small muted">What kind of owner you are</span><h2>${esc(ot.t)}</h2><p class="vq">“${esc(ot.line)}”</p><span class="small muted">Based on your last 30 days. It can change.</span>` : `<span class="small muted">What kind of owner you are</span><h2>Still deciding</h2><p class="vq">“Give me a week of logging. I'm a dog, not a psychic.”</p>`}</div>
+    <div class="owtr" style="margin-top:14px">${tr.map(t => `<div class="owt${t.n ? ' lit' : ''}"><i>${icon(t.ic)}</i><span><b>${esc(t.name)}</b><small>${esc(t.hint)}</small></span><em><b>${t.n == null ? '–' : t.n}</b><small>${t.n == null ? '' : `${t.u}${t.n === 1 ? '' : 's'}`}${best[t.id] > (t.n || 0) ? ` · best ${best[t.id]}` : ''}</small></em></div>`).join('')}</div>
+    <div class="shieldrow"><i>${icon('star')}</i><span><b>${prog.shields || 0} streak shield${prog.shields === 1 ? '' : 's'}</b><small>Each one covers a missed day on your daily streaks, on top of the two rest days a month. Find them in daily treats.</small></span></div>`;
+  }
+  if (tab === 'levels') {
+    const lv = levelOf(xpOf(d)), pct = lv.to ? Math.round((lv.xp - lv.from) / (lv.to - lv.from) * 100) : 100;
+    return `<div class="lvrow static"><span class="lvn">${lv.n}</span><span class="lvt"><b>${esc(lv.title)}</b><span class="lvbar"><i style="width:${pct}%"></i></span><small>${lv.xp} points${lv.to ? ` · ${lv.to - lv.xp} to ${esc(lv.next)}` : ''}</small></span></div>
+    <p class="small muted" style="margin:12px 0 0">Points come from looking after ${esc(d.name)}: 10 a walk, 15 a training session, 25 for care done on time, 40 a weekly goal, 150 a long-term goal. Nothing for just opening the app.</p>
+    <ol class="owlist" style="margin-top:14px">${OWN_LEVELS.map(([x, t], i) => `<li class="${i + 1 < lv.n ? 'done' : i + 1 === lv.n ? 'now' : ''}"><b>${i + 1}</b><span>${esc(t)}</span><small>${x}</small></li>`).join('')}</ol>
+    <button class="btn wide" data-go="me" data-close style="margin-top:14px">See ${esc(d.name)}'s milestones</button>`;
+  }
+  const got = prog.facts || [], months = Object.keys(prog.months || {}).sort();
+  return `<p class="small muted" style="margin:4px 0 12px">Open ${esc(d.name)}'s daily treat on Home to collect these. ${got.length} of ${FACTS.length} found.</p>
+  <div class="facts">${FACTS.map((f, i) => got.includes(f[0]) ? `<div class="fact"><span>${i + 1}</span><p>${esc(f[1])}</p></div>` : `<div class="fact locked"><span>${i + 1}</span><p>Not found yet</p></div>`).join('')}</div>
+  ${months.length ? `<h3 class="owh">Monthly badges</h3><div class="pickchips">${months.map(k => `<span class="badge">${esc(MONTHS[+k.slice(5) - 1][0])} · ${k.slice(0, 4)}</span>`).join('')}</div>` : ''}`;
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-otab]'); if (t) { ownTab = t.dataset.otab; openOwner(); $('ownBody').scrollTop = 0; return; }
+  const r = e.target.closest('[data-ritual]'); if (r) { exportRitual(+r.dataset.ritual).then(() => openOwner()); return; }
+  const g = e.target.closest('[data-gpick]'); if (g) { const d = activeDog(), id = g.dataset.gpick; d.goals = d.goals || []; if (d.goals.includes(id)) d.goals = d.goals.filter(x => x !== id); else { if (d.goals.length >= 3) d.goals.shift(); d.goals.push(id); if (id === 'weight') { const w = careOf(d).weights.slice().sort((a, b) => b.t - a.t)[0]; if (w) d.goalStart = { kg: w.kg, t: Date.now() }; } } Store.saveDog(d).catch(() => {}); openOwner(); renderGoalsCard(d); return; }
+  if (e.target.closest('#hTreat')) openTreat();
+});
+
+
+/* ---------- Up next: one prioritised list across today, this week and further ahead ---------- */
+function agendaFor(d) {
+  const c = careOf(d), n = needsOf(d), now = Date.now(), t0 = day0(now), hr = new Date().getHours(), P = pron(d);
+  const meals = c.log.filter(x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew' && x.t >= t0).length;
+  const walks = c.log.filter(x => x.k === 'walk' && x.t >= t0).length, goal = n.walkGoal, wn = walkNote(d);
+  const perDay = n.stage === 'puppy' ? 3 : 2, today = [], week = [], later = [];
+  const slots = perDay === 3 ? [['Breakfast', 7, 11], ['Lunch', 12, 15], ['Dinner', 17, 20]] : [['Breakfast', 7, 11], ['Dinner', 17, 20]];
+  slots.forEach(([name, from, to], i) => { const done = meals > i, late = !done && hr >= to; today.push({ id: 'meal' + i, ic: 'meal', t: name, meta: done ? 'Logged' : late ? 'Not logged yet' : hr >= from ? 'Now-ish' : `Around ${hh(t0 + from * 3600000)}`, done, warn: late, act: 'log:meal', due: from }); });
+  for (let i = 0; i < goal; i++) { const done = walks > i, nextUp = walks === i; today.push({ id: 'walk' + i, ic: 'walk', t: goal > 1 ? `${['First', 'Second', 'Third', 'Fourth'][i] || 'Another'} walk` : 'Walk', meta: done ? 'Done' : nextUp && wn.v === 'now' ? 'Good time now' : nextUp && wn.v === 'later' ? (wn.win ? `Best ${wn.win}` : 'Later today') : nextUp && wn.v === 'skip' ? 'Keep it short today' : 'Later', done, act: 'log:walk', due: i === 0 ? 9 : 17 }); }
+  for (const it of c.items) {
+    const due = dueOf(it), days = Math.round((day0(due) - t0) / DAY), doneToday = it.last && it.last >= t0;
+    if (it.u === 'd') { today.push({ id: 'it-' + it.id, ic: it.kind, t: it.label, meta: doneToday ? 'Done' : 'Due today', done: doneToday, act: 'done:' + it.id, due: 12, warn: !doneToday && hr >= 20 }); continue; }
+    const row = { id: 'it-' + it.id, ic: it.kind, t: it.label, meta: days < 0 ? `Overdue by ${-days} day${days === -1 ? '' : 's'}` : days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : cap(dueText(due)), warn: days < 0, act: 'done:' + it.id, days };
+    if (days <= 0) today.push(row); else if (days <= 7) week.push(row); else if (days <= 365) later.push(row);
+  }
+  if (0) for (const g of weeklyGoals(d)) if (!g.done && g.id !== 'walk') week.push({ id: 'g-' + g.id, ic: g.ic, t: `${g.name}: ${g.goal - Math.floor(g.have)} to go`, meta: `${fmtN(g.have)} of ${fmtN(g.goal)} this week`, act: g.id === 'train' ? 'go:training' : g.id === 'bond' ? 'film' : 'log:play', pct: g.pct });
+  const mc = monthChallenge(d); if (0 && !mc.done) later.unshift({ id: 'mc', ic: 'star', t: `${mc.month} challenge: ${mc.name}`, meta: `${fmtN(mc.have)} of ${mc.goal} ${mc.unit} · ${mc.daysLeft} days left`, act: 'own:week', pct: mc.pct, days: mc.daysLeft });
+  if (d.birthday) { const b = new Date(d.birthday), nb = new Date(new Date().getFullYear(), b.getMonth(), b.getDate()); if (nb < new Date(t0)) nb.setFullYear(nb.getFullYear() + 1); const days = Math.round((nb - t0) / DAY); if (days > 0 && days <= 60) later.push({ id: 'bday', ic: 'star', t: `${d.name}'s birthday`, meta: days === 1 ? 'Tomorrow!' : `In ${days} days`, days, act: '' }); }
+  later.sort((a, b) => (a.days || 0) - (b.days || 0));
+  // the one thing that matters most right now
+  const ins = insightsFor(d)[0], overdue = today.find(r => r.warn && r.act.startsWith('done:')), hungry = today.find(r => r.ic === 'meal' && r.warn), nextWalk = today.find(r => r.ic === 'walk' && !r.done);
+  let top;
+  if (ins && ins.lvl === 'urgent') top = { k: 'alert', label: 'Needs a look', t: ins.title, s: ins.sum, btn: ['See what to do', 'ins:' + ins.id] };
+  else if (overdue) top = { k: 'warn', label: 'Overdue', t: overdue.t, s: `${overdue.meta}. Mark it done once it's sorted.`, btn: ['Mark done', overdue.act] };
+  else if (hungry) top = { k: 'warn', label: `${hungry.t} time`, t: `${hungry.t} isn't logged yet`, s: `If ${P.subj}'s eaten, log it. If ${P.subj} refused it, keep an eye on ${P.obj}: I'll flag it if it carries on.`, btn: ['Log a meal', 'log:meal'] };
+  else if (nextWalk && wn.v !== 'set' && wn.v !== 'night') top = { k: wn.v === 'now' ? 'go' : 'wait', label: wn.v === 'now' ? 'Walk now' : wn.v === 'later' ? 'Walk later' : 'Short walks today', t: wn.t, s: wn.s, btn: ['Start a walk', 'walk'], btn2: ['Forecast', 'fc'], voice: 1 };
+  else if (wn.v === 'set') top = { k: 'wait', label: 'Walk weather', t: wn.t, s: 'I\'ll tell you the best time to walk, every day.', btn: ['Set location', 'fc'], voice: 1 };
+  else { const w = week[0]; top = { k: 'calm', label: hr >= 21 ? 'Tonight' : 'All done for now', t: hr >= 21 ? wn.t : `Everything for today is done. ${w ? `Next: ${w.t.toLowerCase()}.` : 'Go and do something nice.'}`, s: wn.s, btn: w ? ['See the week', 'own:week'] : null, voice: 1 }; }
+  return { top, today, week: week.slice(0, 4), later: later.slice(0, 4) };
+}
+function agRow(r) {
+  const tick = r.act && (r.act.startsWith('log:') || r.act.startsWith('done:'));
+  return `<li class="ag${r.done ? ' done' : ''}${r.warn ? ' warn' : ''}">${tick ? `<button type="button" class="agtick" data-ag="${esc(r.act)}" ${r.done ? 'disabled' : ''} aria-label="${r.done ? 'Done' : `Mark ${esc(r.t)} done`}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>` : `<span class="agic">${icon(r.ic)}</span>`}
+  <button type="button" class="agbody" data-ag="${esc(r.act || '')}" ${r.act && !r.done ? '' : 'tabindex="-1"'}><b>${esc(r.t)}</b><small>${esc(r.meta)}</small>${r.pct != null ? `<span class="gbar"><i style="width:${Math.round(r.pct * 100)}%"></i></span>` : ''}</button></li>`;
+}
+function renderAgenda(d) {
+  const box = $('hUp'); if (!box) return; if (!d) { box.hidden = true; return; }
+  const A = agendaFor(d), T = A.top, left = A.today.filter(r => !r.done).length, all = A.today.length;
+  box.hidden = false; box.dataset.k = T.k;
+  const sec = (title, rows, extra) => rows.length ? `<div class="agsec"><div class="aghead"><h4>${title}</h4>${extra || ''}</div><ul>${rows.map(agRow).join('')}</ul></div>` : '';
+  box.innerHTML = `<div class="agtop"><span class="agk">${esc(T.label)}</span><p class="${T.voice ? 'vq' : ''}">${esc(T.t)}</p>${T.s ? `<small>${esc(T.s)}</small>` : ''}
+    ${T.btn ? `<div class="agbtns"><button type="button" class="btn dark" data-ag="${esc(T.btn[1])}">${esc(T.btn[0])}</button>${T.btn2 ? `<button type="button" class="btn" data-ag="${esc(T.btn2[1])}">${esc(T.btn2[0])}</button>` : ''}</div>` : ''}</div>
+    ${sec('Today', A.today, `<span class="agcount">${all - left} of ${all}</span>`)}${sec('This week', A.week)}${sec('Coming up', A.later, '<button type="button" class="tlink" data-go="care" data-pane="plan">Care plan</button>')}`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ag]'); if (!b || !b.dataset.ag || b.disabled) return; const a = b.dataset.ag, d = activeDog();
+  if (a.startsWith('log:')) { const k = a.slice(4); if (b.classList.contains('agtick')) { const li = b.closest('.ag'); li && li.classList.add('ticking'); try { navigator.vibrate && navigator.vibrate(15); } catch {} setTimeout(() => { const q = document.querySelector(`#qlog [data-log="${k}"]`); q ? q.click() : openLog(null, k); }, calmMotion() ? 0 : 260); } else openLog(null, k); }
+  else if (a.startsWith('done:')) { const li = b.closest('.ag'); li && li.classList.add('ticking'); setTimeout(() => { markDone(a.slice(5)); renderHome(); }, calmMotion() ? 0 : 260); }
+  else if (a === 'walk') startWalk();
+  else if (a === 'fc') { renderForecast(); openSheetById('fcSheet'); }
+  else if (a === 'film') $('inVideo').click();
+  else if (a.startsWith('own:')) openOwner(a.slice(4));
+  else if (a === 'go:training') { showTab('care'); setTimeout(() => { const p = document.querySelector('[data-c="training"]'); p && p.click(); }, 50); }
+  else if (a.startsWith('ins:')) { const el = document.querySelector(`#hIns [data-ins="${a.slice(4)}"]`); if (el) { el.classList.add('open'); el.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth', block: 'center' }); } }
+});
 
 /* ---------- Log entries: details, edit, delete ---------- */
 const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];
@@ -3965,9 +4216,10 @@ $('dlAdd').addEventListener('click', () => openLog(null, $('dlAdd').dataset.k));
 
 function renderTodayLog(d, today) {
   const xs = [...today].sort((a, b) => b.t - a.t), box = $('hLog'); box.hidden = !xs.length; if (!xs.length) return;
-  const shown = box.dataset.all ? xs : xs.slice(0, 4);
-  box.innerHTML = `<div class="hlhead"><h3>Logged today</h3><span class="small muted">Tap to edit</span></div>` + shown.map(x => `<div class="hlrow"><button type="button" class="hlmain" data-logid="${esc(uidOf(x))}" aria-label="Edit ${LOGNAME[x.k]} at ${new Date(x.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}"><i>${icon(x.k)}</i><span><b>${LOGNAME[x.k]}${x.k === 'potty' && x.poo ? ': poo' : ''}</b><small>${new Date(x.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${logSummary(x) ? ' · ' + esc(logSummary(x)) : ''}</small></span>${x.route ? routeSVG(x.route, 48, 32) : ''}</button><button type="button" class="hlx" data-logdel="${esc(uidOf(x))}" aria-label="Remove ${LOGNAME[x.k]}">×</button></div>`).join('') + (xs.length > 4 ? `<button type="button" class="pill hlmore" data-hlmore>${box.dataset.all ? 'Show less' : `Show all ${xs.length}`}</button>` : '');
+  const open = !!box.dataset.open;
+  box.innerHTML = `<button type="button" class="hltog" data-hltoggle aria-expanded="${open}"><span>${xs.length} logged today</span><em>${open ? 'Hide' : 'Edit'}</em></button>` + (open ? xs.map(x => `<div class="hlrow"><button type="button" class="hlmain" data-logid="${esc(uidOf(x))}" aria-label="Edit ${LOGNAME[x.k]}"><i>${icon(x.k)}</i><span><b>${LOGNAME[x.k]}${x.k === 'potty' && x.poo ? ': poo' : ''}</b><small>${new Date(x.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${logSummary(x) ? ' · ' + esc(logSummary(x)) : ''}</small></span>${x.route ? routeSVG(x.route, 48, 32) : ''}</button><button type="button" class="hlx" data-logdel="${esc(uidOf(x))}" aria-label="Remove ${LOGNAME[x.k]}">×</button></div>`).join('') : '');
 }
+document.addEventListener('click', e => { if (e.target.closest('[data-hltoggle]')) { const b = $('hLog'); b.dataset.open ? delete b.dataset.open : (b.dataset.open = '1'); renderHome(); } });
 function removeLog(id) {
   const d = activeDog(), c = careOf(d), i = c.log.findIndex(e => uidOf(e) === id); if (i < 0) return;
   const [x] = c.log.splice(i, 1); c.totals[x.k] = Math.max(0, (c.totals[x.k] || 1) - 1); saveCare(d); renderHome(); renderToday(); if (curView === 'journal') renderJournal();
