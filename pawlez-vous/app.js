@@ -2425,7 +2425,7 @@ $('qlog').addEventListener('click', e => {
   if (qlLong) { qlLong = false; return; }
   if (e.target.closest('em')) return openDayLog(b.dataset.log);
   const c = careOf(d), entry = { id: uidGen(), t: Date.now(), k: b.dataset.log }; if (entry.k === 'walk') snapWx(entry);
-  c.log.push(entry); c.totals[entry.k] = (c.totals[entry.k] || 0) + 1; saveCare(d); homeMsg.away = ''; renderHome(); renderToday(); buddyReact(entry.k);
+  c.log.push(entry); c.totals[entry.k] = (c.totals[entry.k] || 0) + 1; saveCare(d); homeMsg.away = ''; renderHome(); renderToday(); buddyReact(entry.k); if (entry.k === 'walk') walkFind(d);
   b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
   toast(lines(d).log[entry.k], () => openLog(entry.id), entry.k === 'walk' || entry.k === 'potty' || entry.k === 'meal' ? 'Add details' : 'Edit');
   checkMilestones(d, 1500);
@@ -3044,7 +3044,7 @@ function renderToday() {
     ['r2', 'Bond', R.bond >= 1 ? 'Done' : `${R.bondMin} of ${R.bondGoal} min`, R.bond >= 1 ? 'Bonded. Officially.' : `${R.bondGoal - R.bondMin} more minutes of play, training or brushing`, R.bond >= 1, R.bond >= 1 ? '' : 'data-ag="log:play"'],
     ['r3', 'Care', R.care >= 1 ? 'Done' : R.overdue ? 'Overdue' : `${Math.round(R.care * 100)}%`, R.care >= 1 ? 'Fed, watered and up to date' : `Still to do: ${R.careLeft.join(', ')}`, R.care >= 1, R.care >= 1 ? '' : R.overdue ? 'data-go="care" data-pane="plan"' : !R.water ? 'data-ag="log:water"' : 'data-ag="log:meal"'],
   ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="tleg ${cls}${ok ? ' ok' : ''}" ${act || ''} title="${esc(sub)}"><i></i><span>${t}</span><b>${esc(v)}</b></${act ? 'button' : 'div'}>`).join('');
-  $('tdStreak').innerHTML = ''; $('hTreat').hidden = !treatReady(d); renderGoalsCard(d);
+  $('tdStreak').innerHTML = ''; $('hTreat').hidden = !treatReady(d); $('hBones').innerHTML = `${BONE}<b>${bonesOf(d)}</b>`; renderGoalsCard(d);
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-film]')) $('inVideo').click(); });
 
@@ -3377,6 +3377,7 @@ document.addEventListener('click', async e => {
 
 
 /* ---------- Companion: she lives on the screen ---------- */
+const BONE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.2 4.5a2.6 2.6 0 0 0-2.3 3.8 2.6 2.6 0 0 0 .3 5.1c1 .1 1.8-.4 2.3-1.1l5.9 5.9c-.7.5-1.2 1.3-1.1 2.3a2.6 2.6 0 0 0 5.1.3 2.6 2.6 0 0 0 3.8-2.3 2.6 2.6 0 0 0-3.2-2.5l-6-6a2.6 2.6 0 0 0-2.5-3.2 2.6 2.6 0 0 0-2.3-2.3z"/></svg>';
 const COMP = {
   sass: { pet: ['Yes. That spot. Don\'t stop.', 'I\'ll allow it.', 'Fine. One more.'], over: ['Okay, that\'s enough touching. I have a reputation.', 'Boop me again and I\'m calling my lawyer.'], sleep: ['I was asleep. I\'ll remember this.', 'Do you mind? Beauty sleep. Clearly needed.'] },
   posh: { pet: ['How very kind.', 'Gently. I\'m porcelain.', 'Acceptable technique.'], over: ['That will be quite enough, thank you.', 'One is not a stress ball.'], sleep: ['One was resting.', 'Do lower your voice. And your hand.'] },
@@ -3419,7 +3420,7 @@ function moodNow(d) {
   return ['', 'All good', 'default'];
 }
 function buddySVG(d) {
-  return `<svg class="dog buddy" viewBox="20 18 220 232" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', 'class="dart"')}</svg>`;
+  return `<svg class="dog buddy" viewBox="20 18 220 250" aria-hidden="true">${dressed(Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', 'class="dart"'), d)}</svg>`;
 }
 // typewriter that never leaves partial text for speech or screen readers
 const typing = new WeakMap();
@@ -3433,7 +3434,7 @@ function typeInto(el, text) {
 }
 const B = { key: '', sayUntil: 0, mood: '', taps: [], chatter: 0, lastAct: Date.now(), saveT: null, why: '' };
 function mountBuddy(d) {
-  const key = [d.id, (d.breeds || []).join('+'), d.colour || '', d.coat || ''].join('|');
+  const key = [d.id, (d.breeds || []).join('+'), d.colour || '', d.coat || '', JSON.stringify((d.prog && d.prog.wear) || {})].join('|');
   if (B.key === key && $('tdBuddy')) return;
   B.key = key; $('tdBuddy').innerHTML = buddySVG(d); $('tdBuddy').setAttribute('aria-label', `Pet ${d.name}`);
 }
@@ -3768,7 +3769,7 @@ function checkProgress(d) {
 function cheer(d, [kind, big, title, line]) {
   if (!$('cele').hidden || !$('tour').hidden) return;
   $('celeBud').innerHTML = buddySVG(d).replace('class="dog buddy"', 'class="dog buddy" data-mood="happy"');
-  B.celeKind = kind; $('celeShare').textContent = kind === 'fact' ? 'Collection' : kind === 'treat' || kind === 'pts' ? 'Progress' : kind === 'goal' || kind === 'perfect' || kind === 'week' ? 'This week' : 'Progress';
+  B.celeKind = kind; $('celeShare').textContent = kind === 'find' ? 'Her stash' : kind === 'fact' ? 'Collection' : kind === 'treat' || kind === 'pts' ? 'Progress' : kind === 'goal' || kind === 'perfect' || kind === 'week' ? 'This week' : 'Progress';
   $('celeK').textContent = big; $('celeT').textContent = title; $('celeL').textContent = `“${line}”`;
   $('cele').hidden = false; requestAnimationFrame(() => $('cele').classList.add('in'));
   try { navigator.vibrate && navigator.vibrate([20, 40, 30]); } catch {}
@@ -3778,7 +3779,7 @@ function cheer(d, [kind, big, title, line]) {
 function closeCheer() { $('cele').classList.remove('in'); setTimeout(() => { $('cele').hidden = true; buddyReact('party'); }, calmMotion() ? 0 : 300); }
 $('celeOk').addEventListener('click', closeCheer);
 $('cele').addEventListener('click', e => { if (e.target === $('cele')) closeCheer(); });
-$('celeShare').addEventListener('click', () => { const k = B.celeKind; closeCheer(); setTimeout(() => openOwner(k === 'fact' ? 'facts' : k === 'level' ? 'levels' : k === 'type' ? 'streaks' : k === 'long' ? 'goals' : 'week'), 350); });
+$('celeShare').addEventListener('click', () => { const k = B.celeKind; closeCheer(); setTimeout(() => openOwner(k === 'fact' || k === 'find' ? 'facts' : k === 'level' ? 'levels' : k === 'type' ? 'streaks' : k === 'long' ? 'goals' : 'week'), 350); });
 function renderProgress(d) {
   const lv = levelOf(xpOf(d)), tr = tracksOf(d), pct = lv.to ? Math.round((lv.xp - lv.from) / (lv.to - lv.from) * 100) : 100;
   $('tdStreak').innerHTML = `<button type="button" class="lvrow" data-own><span class="lvn">${lv.n}</span><span class="lvt"><b>${esc(lv.title)}</b><span class="lvbar"><i style="width:${pct}%"></i></span><small>${lv.to ? `${lv.to - lv.xp} points to ${esc(lv.next)}` : 'Top level. Legend.'}</small></span><em>›</em></button>
@@ -4058,7 +4059,7 @@ function checkMonthAndWeek(d) {
 let ownTab = 'week';
 function openOwner(tab) {
   const d = activeDog(); if (!d) return; if (typeof tab === 'string') ownTab = tab;
-  const tabs = [['week', 'Week'], ['goals', 'Goals'], ['streaks', 'Streaks'], ['levels', 'Levels'], ['facts', 'Facts']];
+  const tabs = [['week', 'Week'], ['goals', 'Goals'], ['streaks', 'Streaks'], ['levels', 'Levels'], ['facts', 'Stash']];
   $('ownTabs').innerHTML = tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === ownTab}" data-otab="${k}">${l}</button>`).join('');
   $('ownBody').innerHTML = ownPane(d, ownTab);
   if (!$('ownSheet').classList.contains('on')) openSheetById('ownSheet');
@@ -4094,7 +4095,11 @@ function ownPane(d, tab) {
     <button class="btn wide" data-go="me" data-close style="margin-top:14px">See ${esc(d.name)}'s milestones</button>`;
   }
   const got = prog.facts || [], months = Object.keys(prog.months || {}).sort();
-  return `<p class="small muted" style="margin:4px 0 12px">Open ${esc(d.name)}'s daily treat on Home to collect these. ${got.length} of ${FACTS.length} found.</p>
+  const F = prog.finds || {}, tiers = [['l', 'Legendary'], ['r', 'Rare'], ['u', 'Good'], ['c', 'Common']];
+  return `<div class="wardcta"><span>${BONE}<b>${bonesOf(d)} bones</b><small>Earned by looking after ${esc(d.name)}, and from walk finds.</small></span><button type="button" class="btn dark" data-ward>Wardrobe</button></div>
+  <h3 class="owh">Walk finds · ${Object.keys(F).length} of ${FINDS.length}</h3><p class="small muted" style="margin:-4px 0 10px">${esc(d.name)} brings something back from every walk, up to three a day.</p>
+  <div class="finds">${tiers.map(([t, l]) => FINDS.filter(f => f[0] === t).map(f => F[f[1]] ? `<div class="find r-${t}"><b>${esc(f[1])}</b><small>${l}${F[f[1]] > 1 ? ` · ×${F[f[1]]}` : ''}</small></div>` : `<div class="find locked r-${t}"><b>?</b><small>${l}</small></div>`).join('')).join('')}</div>
+  <h3 class="owh">Facts · ${(prog.facts || []).length} of ${FACTS.length}</h3><p class="small muted" style="margin:-4px 0 12px">Open ${esc(d.name)}'s daily treat on Home to collect these. ${got.length} of ${FACTS.length} found.</p>
   <div class="facts">${FACTS.map((f, i) => got.includes(f[0]) ? `<div class="fact"><span>${i + 1}</span><p>${esc(f[1])}</p></div>` : `<div class="fact locked"><span>${i + 1}</span><p>Not found yet</p></div>`).join('')}</div>
   ${months.length ? `<h3 class="owh">Monthly badges</h3><div class="pickchips">${months.map(k => `<span class="badge">${esc(MONTHS[+k.slice(5) - 1][0])} · ${k.slice(0, 4)}</span>`).join('')}</div>` : ''}`;
 }
@@ -4498,7 +4503,8 @@ const DIRECTORY = [
   ['Progress', [
     ['star', 'Goals and this week', 'Weekly targets, long-term goals, monthly challenge', 'targets challenge km', () => openOwner('week')],
     ['star', 'Streaks and owner type', 'What kind of owner you are', 'streak shield', () => openOwner('streaks')],
-    ['star', 'Fact collection', 'Facts you\'ve found in daily treats', 'facts collection', () => openOwner('facts')],
+    ['star', 'Wardrobe', 'Spend bones on bandanas, hats and glasses for her', 'clothes outfit accessories bones dress up', () => openWard()],
+    ['walk', 'Walk finds and facts', 'Everything she\'s brought back, and facts from treats', 'finds collection stash facts', () => openOwner('facts')],
     ['doc', 'Daily reminder in your calendar', 'A nudge to check in each day', 'notification reminder calendar alarm', () => openOwner('week')],
     ['star', 'Milestones', 'Badges she\'s earned', 'badges achievements', () => { showTab('me'); setTimeout(() => scrollTo2('msGrid'), 200); }]
   ]],
@@ -4556,6 +4562,83 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-setuphide]')) { const d = activeDog(); d.prog = d.prog || { best: {}, seen: {} }; d.prog.setupHidden = 1; Store.saveDog(d).catch(() => {}); renderSetup(d); toast('Hidden. Everything is still in search, top right.'); return; }
   const k = e.target.closest('[data-short]'); if (k) { const a = k.dataset.short; if (a === 'walk') startWalk(); else if (a === 'fc') { renderForecast(); openSheetById('fcSheet'); } else if (a === 'food') $('scanBtn').click(); else if (a === 'bill') goCare('spend', () => openBill()); else if (a === 'more') openDir(); }
 });
+
+
+/* ---------- Bones, wardrobe and walk finds ---------- */
+const MONTH_NOW = new Date().getMonth();
+const WARD = [
+  // [id, slot, name, price, svg, onlyMonth]
+  ['band-red', 'neck', 'Red bandana', 40, '<path d="M70 212 Q130 244 190 212 L134 266 Q130 270 126 266 Z" fill="#d94a4a"/><circle cx="112" cy="232" r="3" fill="#fff" opacity=".85"/><circle cx="148" cy="232" r="3" fill="#fff" opacity=".85"/><circle cx="130" cy="248" r="3" fill="#fff" opacity=".85"/>'],
+  ['band-navy', 'neck', 'Navy bandana', 40, '<path d="M70 212 Q130 244 190 212 L134 266 Q130 270 126 266 Z" fill="#23365e"/><path d="M96 228 l8 4 M120 238 l8 4 M144 234 l8 -4 M128 254 l4 4" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>'],
+  ['band-plaid', 'neck', 'Plaid bandana', 70, '<path d="M70 212 Q130 244 190 212 L134 266 Q130 270 126 266 Z" fill="#2f6b4f"/><path d="M84 222 L172 222 M98 238 L162 238 M112 252 L148 252 M110 218 L128 262 M150 218 L132 262" stroke="#e0b84a" stroke-width="3" opacity=".7"/>'],
+  ['bowtie', 'neck', 'Bow tie', 60, '<path d="M130 228 L100 212 L100 246 Z M130 228 L160 212 L160 246 Z" fill="#1f1b1a"/><circle cx="130" cy="228" r="8" fill="#3a3330"/>'],
+  ['pearls', 'neck', 'Pearls', 120, Array.from({ length: 11 }, (_, i) => { const t = i / 10, x = 72 + t * 116, y = 216 + Math.sin(t * Math.PI) * 26; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5" fill="#f7f3ea" stroke="#d9cfbd" stroke-width="1.5"/>`; }).join('')],
+  ['scarf', 'neck', 'Winter scarf', 80, '<path d="M64 208 Q130 250 196 208 L198 226 Q130 268 62 226 Z" fill="#c9506e"/><path d="M150 232 L158 288 L178 284 L168 226 Z" fill="#c9506e"/><path d="M158 288 l2 8 M166 287 l2 8 M174 285 l2 8" stroke="#c9506e" stroke-width="3" stroke-linecap="round"/><path d="M80 222 Q130 254 182 222" stroke="#f2a15a" stroke-width="4" fill="none" opacity=".8"/>', [10, 11, 0, 1]],
+  ['party', 'head', 'Party hat', 50, '<g transform="rotate(-14 140 60)"><path d="M112 78 L140 8 L168 78 Z" fill="#7c84c8"/><path d="M120 58 L160 58 M128 38 L152 38" stroke="#f2b632" stroke-width="5"/><circle cx="140" cy="8" r="8" fill="#f2b632"/></g>'],
+  ['beanie', 'head', 'Bobble beanie', 70, '<path d="M78 96 C78 40 182 40 182 96 Z" fill="#3f9a8a"/><rect x="72" y="86" width="116" height="18" rx="9" fill="#2f7d72"/><circle cx="130" cy="38" r="12" fill="#f7f3ea"/>'],
+  ['flowers', 'head', 'Flower crown', 90, [[86, 86], [104, 74], [124, 68], [144, 68], [164, 74], [182, 86]].map(([x, y], i) => `<g><circle cx="${x}" cy="${y}" r="10" fill="${['#f2a1b2', '#f7f3ea', '#f2b632', '#c9506e', '#f7f3ea', '#f2a1b2'][i]}"/><circle cx="${x}" cy="${y}" r="3.5" fill="#e0a024"/></g>`).join('') + '<path d="M80 90 Q130 60 188 90" stroke="#4f8a4f" stroke-width="3" fill="none"/>'],
+  ['crown', 'head', 'Tiny crown', 150, '<path d="M100 74 L104 40 L118 58 L130 34 L142 58 L156 40 L160 74 Z" fill="#f2b632" stroke="#d1901c" stroke-width="2"/><circle cx="130" cy="34" r="4" fill="#c9506e"/><circle cx="104" cy="40" r="3.5" fill="#3f9a8a"/><circle cx="156" cy="40" r="3.5" fill="#3f9a8a"/>'],
+  ['santa', 'head', 'Santa hat', 60, '<path d="M84 92 C84 50 120 30 160 34 C190 38 204 64 206 92 Z" fill="#d23c3c"/><path d="M160 34 C190 30 214 52 222 84" stroke="#d23c3c" stroke-width="18" fill="none" stroke-linecap="round"/><circle cx="224" cy="90" r="12" fill="#f7f3ea"/><rect x="76" y="84" width="136" height="20" rx="10" fill="#f7f3ea"/>', [11]],
+  ['bow', 'head', 'Hair bow', 35, '<path d="M164 84 L144 70 L146 98 Z M164 84 L184 70 L182 98 Z" fill="#f2a1b2"/><circle cx="164" cy="84" r="6" fill="#e2457a"/>'],
+  ['shades', 'face', 'Sunglasses', 60, '<rect x="84" y="116" width="40" height="26" rx="10" fill="#1f1b1a" opacity=".92"/><rect x="136" y="116" width="40" height="26" rx="10" fill="#1f1b1a" opacity=".92"/><path d="M124 124 Q130 120 136 124" stroke="#1f1b1a" stroke-width="4" fill="none"/><path d="M90 122 l10 -3" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/><path d="M142 122 l10 -3" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/>'],
+  ['hearts', 'face', 'Heart glasses', 80, '<path d="M104 146 C84 132 86 112 100 114 C104 114 104 118 104 118 C104 118 104 114 108 114 C122 112 124 132 104 146 Z" fill="#e2457a" opacity=".92" transform="translate(-2 -4) scale(1.02)"/><path d="M156 146 C136 132 138 112 152 114 C156 114 156 118 156 118 C156 118 156 114 160 114 C174 112 176 132 156 146 Z" fill="#e2457a" opacity=".92"/><path d="M120 124 Q130 118 140 124" stroke="#e2457a" stroke-width="4" fill="none"/>'],
+  ['monocle', 'face', 'Monocle', 110, '<circle cx="160" cy="128" r="18" fill="#cfe6f2" fill-opacity=".25" stroke="#d1901c" stroke-width="4"/><path d="M174 142 Q190 180 176 214" stroke="#d1901c" stroke-width="2" fill="none"/>']
+];
+const wardById = Object.fromEntries(WARD.map(w => [w[0], w]));
+const wardAvail = w => !w[5] || w[5].includes(MONTH_NOW);
+function bonesOf(d) { const p = d.prog || {}; return Math.max(0, Math.floor(xpOf(d) / 4) + (p.fb || 0) - (p.spent || 0)); }
+function wearSVG(d) { const w = (d && d.prog && d.prog.wear) || {}; return ['neck', 'face', 'head'].map(s => w[s] && wardById[w[s]] ? wardById[w[s]][4] : '').join(''); }
+// one dressed dog, used everywhere she appears
+function dressed(svg, d) { const acc = wearSVG(d); if (!acc) return svg; const i = svg.lastIndexOf('</g>'); return i < 0 ? svg : svg.slice(0, i) + `<g class="wear">${acc}</g>` + svg.slice(i); }
+let wardTab = 'neck', wardPick = null;
+function openWard(tab) {
+  const d = activeDog(); if (!d) return; d.prog = d.prog || { best: {}, seen: {} }; d.prog.own = d.prog.own || []; d.prog.wear = d.prog.wear || {}; if (tab) wardTab = tab; wardPick = null;
+  paintWard(); openSheetById('wardSheet');
+}
+function paintWard() {
+  const d = activeDog(), p = d.prog, b = bonesOf(d);
+  $('wdBones').textContent = b;
+  const preview = { ...d, prog: { ...p, wear: { ...p.wear, ...(wardPick ? { [wardById[wardPick][1]]: wardPick } : {}) } } };
+  $('wdPrev').innerHTML = buddySVG(preview).replace('class="dog buddy"', 'class="dog buddy" data-mood="happy"');
+  $('wdTabs').innerHTML = [['neck', 'Neck'], ['head', 'Head'], ['face', 'Face']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === wardTab}" data-wtab="${k}">${l}</button>`).join('');
+  const items = WARD.filter(w => w[1] === wardTab && (wardAvail(w) || p.own.includes(w[0])));
+  $('wdGrid').innerHTML = items.map(w => { const own = p.own.includes(w[0]), on = p.wear[w[1]] === w[0], seasonal = !!w[5];
+    return `<button type="button" class="wi${on ? ' on' : ''}${wardPick === w[0] ? ' pick' : ''}" data-wi="${w[0]}"><span class="wiv">${buddySVG({ ...d, prog: { wear: { [w[1]]: w[0] } } })}</span><b>${esc(w[2])}</b><small>${on ? 'Wearing' : own ? 'Owned' : `${w[3]} bones`}${seasonal && !own ? ' · this month only' : ''}</small></button>`; }).join('');
+  const w = wardPick && wardById[wardPick], own = w && p.own.includes(w[0]), on = w && p.wear[w[1]] === w[0];
+  $('wdAct').hidden = !w; if (w) { $('wdAct').textContent = on ? 'Take it off' : own ? 'Wear it' : b >= w[3] ? `Buy for ${w[3]} bones` : `Need ${w[3] - b} more bones`; $('wdAct').disabled = !own && b < w[3]; }
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-wtab]'); if (t) { wardTab = t.dataset.wtab; wardPick = null; paintWard(); return; }
+  const i = e.target.closest('[data-wi]'); if (i) { wardPick = wardPick === i.dataset.wi ? null : i.dataset.wi; paintWard(); return; }
+  if (e.target.closest('[data-ward]')) openWard();
+});
+$('wdAct').addEventListener('click', () => {
+  const d = activeDog(), p = d.prog, w = wardById[wardPick]; if (!w) return;
+  const own = p.own.includes(w[0]);
+  if (!own) { if (bonesOf(d) < w[3]) return; p.spent = (p.spent || 0) + w[3]; p.own.push(w[0]); p.wear[w[1]] = w[0]; try { navigator.vibrate && navigator.vibrate([15, 30, 15]); } catch {} toast(pick([`${w[2]}. I look incredible. Obviously.`, `${w[2]}? Bold. I'll allow it.`, `Fashion. Finally someone gets me.`])); }
+  else if (p.wear[w[1]] === w[0]) delete p.wear[w[1]]; else p.wear[w[1]] = w[0];
+  Store.saveDog(d).catch(() => {}); wardPick = null; paintWard(); B.key = ''; renderHome(); renderToday(); $('hAv').dataset.k = '';
+});
+// ---- walk finds: a variable reward for the thing that matters most
+const FINDS = [
+  ['c', 'A stick', 'Perfect weight. Perfect length. Mine.'], ['c', 'A pine cone', 'Crunchy. Mysterious. Not food, apparently.'], ['c', 'A crisp packet', 'Salt and vinegar. I could smell it from the park.'],
+  ['c', 'A leaf', 'One specific leaf. Out of all of them. Trust the process.'], ['c', 'Half a tennis ball', 'Someone else loved this once. Now I do.'], ['c', 'A smell', 'You can\'t see it. It was magnificent.'],
+  ['u', 'A whole tennis ball', 'Fuzzy, round, and only slightly damp. A classic.'], ['u', 'A mysterious sock', 'Not one of yours. Probably. Don\'t ask.'], ['u', 'A pigeon feather', 'The pigeon didn\'t need it as much as I did.'],
+  ['u', 'A lost glove', 'Someone in the park has one cold hand. Not my problem.'], ['u', 'A rope toy', 'Abandoned by a lesser dog. I\'ve adopted it.'],
+  ['r', 'A squirrel\'s respect', 'We made eye contact. It knows what it did.'], ['r', 'Half a sandwich', 'Ham. I got two bites before you noticed. Worth it.'], ['r', 'The postman\'s attention', 'He said "good girl". I\'m choosing to believe he meant it.'],
+  ['l', 'An entire sausage roll', 'Unattended. Flaky. I\'ve never been so happy, and I never will be again.'], ['l', 'The perfect puddle', 'Deep enough to lie in. I did. You\'re welcome.']
+];
+const RAR = { c: ['Common find', 5], u: ['Good find', 12], r: ['Rare find', 30], l: ['Legendary find', 80] };
+function walkFind(d) {
+  d.prog = d.prog || { best: {}, seen: {} }; const today = ymd(Date.now()); d.prog.fd = d.prog.fd || {}; if ((d.prog.fd[today] || 0) >= 3) return;
+  d.prog.fd = { [today]: (d.prog.fd[today] || 0) + 1 };
+  const r = Math.random(), tier = r < .015 ? 'l' : r < .09 ? 'r' : r < .32 ? 'u' : 'c', pool = FINDS.filter(f => f[0] === tier), f = pool[Math.floor(Math.random() * pool.length)];
+  const P = pron(d), line = f[2].replace(/good girl/g, P.subj === 'he' ? 'good boy' : 'good girl');
+  d.prog.finds = d.prog.finds || {}; const first = !d.prog.finds[f[1]]; d.prog.finds[f[1]] = (d.prog.finds[f[1]] || 0) + 1; d.prog.fb = (d.prog.fb || 0) + RAR[tier][1];
+  Store.saveDog(d).catch(() => {}); try { renderToday(); } catch {}
+  if (tier === 'c' && !first) { setTimeout(() => toast(`${d.name} found ${f[1].toLowerCase()}. +${RAR.c[1]} bones`), 1800); return; }
+  setTimeout(() => cheer(d, ['find', `${RAR[tier][0]} · +${RAR[tier][1]} bones`, f[1], line]), 1400);
+}
 
 /* ---------- Log entries: details, edit, delete ---------- */
 const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];
@@ -4634,7 +4717,7 @@ $('lgSave').addEventListener('click', () => {
   if (i >= 0) c.log[i] = x; else { c.log.push(x); c.totals[x.k] = (c.totals[x.k] || 0) + 1; }
   saveCare(d); closeSheets(); renderHome(); renderToday(); if (curView === 'journal') renderJournal();
   if (x.k === 'potty' && (x.blood || x.black || ['runny', 'watery', 'hard'].includes(x.stool))) { toast('Logged. I\'ve added some guidance on Home.', () => { showTab('home'); setTimeout(() => $('hIns').scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }, 'Show me'); }
-  else if (isNew) toast(lines(d).log[x.k]);
+  else if (isNew) { toast(lines(d).log[x.k] || 'Logged.'); if (x.k === 'walk') walkFind(d); }
   checkMilestones(d, 1500);
 });
 $('lgDel').addEventListener('click', () => { closeSheets(); removeLog(logEd.id); });
@@ -4743,7 +4826,7 @@ function stopWalk(save) {
   const x = { id: uidGen(), t: W.t0, k: 'walk', dur: Math.max(1, Math.round(ms / 60000)), dist: W.km ? Math.round(W.km * 100) / 100 : null, route: W.route.length > 1 ? W.route.filter((_, i) => i % step === 0).map(p => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5]) : null };
   snapWx(x); c.log.push(x); c.totals.walk = (c.totals.walk || 0) + 1;
   for (const pt of W.potties) { c.log.push({ id: uidGen(), t: pt, k: 'potty', poo: true }); c.totals.potty = (c.totals.potty || 0) + 1; }
-  saveCare(d); renderHome(); renderToday(); buddyReact('walk'); checkMilestones(d, 1500);
+  saveCare(d); renderHome(); renderToday(); buddyReact('walk'); walkFind(d); checkMilestones(d, 1500);
   const np = W.potties.length; toast(`${x.dur} min${x.dist ? `, ${x.dist} km` : ''}${np ? `, ${np} poo${np > 1 ? 's' : ''}` : ''}. ${np ? 'Tap a poo under Logged today to add its consistency.' : lines(d).log.walk}`, () => openLog(x.id), 'Details');
 }
 $('hWalk').addEventListener('click', startWalk);
