@@ -2006,6 +2006,7 @@ function dueText(t) {
   return `due ${fmtDate(t)}`;
 }
 const ICONS = {
+  water: '<path d="M12 3.5c3.2 4 5.5 7.2 5.5 10.2a5.5 5.5 0 0 1-11 0C6.5 10.7 8.8 7.5 12 3.5z"/><path d="M9.5 14.5a2.6 2.6 0 0 0 2.5 2.6"/>',
   walk: '<circle cx="6.5" cy="10" r="1.7"/><circle cx="10" cy="6.5" r="1.7"/><circle cx="14.5" cy="6.5" r="1.7"/><circle cx="18" cy="10" r="1.7"/><path d="M8 17.5c0-3 1.9-5.5 4.2-5.5s4.3 2.5 4.3 5.5c0 1.6-1.3 2.4-2.9 1.9a4 4 0 0 0-2.8 0C9.3 19.9 8 19.1 8 17.5z"/>',
   meal: '<path d="M3 11h18a9 6.5 0 0 1-18 0z"/><path d="M7.5 20h9M10 7.5c0-1.6 1-2 1-3.5M14 7.5c0-1.6 1-2 1-3.5"/>',
   play: '<circle cx="12" cy="12" r="8"/><path d="M4.8 9c4.5 1.4 9.9 1.4 14.4 0M4.8 15c4.5-1.4 9.9-1.4 14.4 0"/>',
@@ -3004,9 +3005,14 @@ function ringsFor(d, t) {
     + c.log.filter(x => inDay(x) && x.k === 'groom').reduce((m, x) => m + (x.dur || 5), 0)
     + c.trainLog.filter(x => inDay(x) && x.reps).length * 5
     + (S.readings.some(inDay) || S.readings.some(r => r.feedback && r.feedback.at >= s && r.feedback.at < e) ? 5 : 0);
-  const fed = c.log.some(x => x.k === 'meal' && x.t >= s && x.t < e) || c.done.some(x => x.t >= s && x.t < e);
-  const overdue = s === day0(Date.now()) && c.items.some(it => dueOf(it) < s);
-  return { walk: Math.min(1, walks / n.walkGoal), walks, goal: n.walkGoal, bond: Math.min(1, bondMin / BOND_GOAL), bondMin, bondGoal: BOND_GOAL, care: fed && !overdue ? 1 : fed ? 0.5 : 0, overdue };
+  // daily care checklist: every meal, fresh water, any daily medication; nothing on the plan overdue
+  const perDay = n.stage === 'puppy' ? 3 : 2, meals = c.log.filter(x => inDay(x) && x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew').length, water = c.log.some(x => inDay(x) && x.k === 'water');
+  const daily = c.items.filter(it => it.u === 'd'), medsDone = daily.filter(it => it.last && it.last >= s && it.last < e).length;
+  const careParts = [Math.min(1, meals / perDay), water ? 1 : 0, ...daily.map((it, i) => i < medsDone ? 1 : 0)];
+  const overdue = s === day0(Date.now()) && c.items.some(it => it.u !== 'd' && dueOf(it) < s);
+  let careV = careParts.reduce((a, b) => a + b, 0) / careParts.length; if (overdue) careV = Math.min(careV, .75);
+  const careLeft = [meals < perDay ? (meals === 0 ? 'meals' : 'next meal') : '', water ? '' : 'fresh water', medsDone < daily.length ? 'medication' : '', overdue ? 'overdue plan item' : ''].filter(Boolean);
+  return { walk: Math.min(1, walks / n.walkGoal), walks, goal: n.walkGoal, bond: Math.min(1, bondMin / BOND_GOAL), bondMin, bondGoal: BOND_GOAL, care: careV, careLeft, meals, perDay, water, overdue };
 }
 function streakOf(d) {
   d.days = d.days || {}; const today = ymd(Date.now()); let sh = (d.prog && d.prog.shields) || 0;
@@ -3036,7 +3042,7 @@ function renderToday() {
   $('tdRows').innerHTML = [
     ['r1', 'Walks', `${R.walks} of ${R.goal}`, R.walk >= 1 ? 'Done' : 'Tap Walk, or track one live', R.walk >= 1],
     ['r2', 'Bond', R.bond >= 1 ? 'Done' : `${R.bondMin} of ${R.bondGoal} min`, R.bond >= 1 ? 'Bonded. Officially.' : `${R.bondGoal - R.bondMin} more minutes of play, training or brushing`, R.bond >= 1, R.bond >= 1 ? '' : 'data-ag="log:play"'],
-    ['r3', 'Care', R.care >= 1 ? 'Done' : R.overdue ? 'Overdue' : '–', R.care >= 1 ? 'Fed and up to date' : R.overdue ? 'Something on the plan is overdue' : 'Log a meal', R.care >= 1, R.overdue ? 'data-go="care" data-pane="plan"' : '']
+    ['r3', 'Care', R.care >= 1 ? 'Done' : R.overdue ? 'Overdue' : `${Math.round(R.care * 100)}%`, R.care >= 1 ? 'Fed, watered and up to date' : `Still to do: ${R.careLeft.join(', ')}`, R.care >= 1, R.care >= 1 ? '' : R.overdue ? 'data-go="care" data-pane="plan"' : !R.water ? 'data-ag="log:water"' : 'data-ag="log:meal"'],
   ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="tleg ${cls}${ok ? ' ok' : ''}" ${act || ''} title="${esc(sub)}"><i></i><span>${t}</span><b>${esc(v)}</b></${act ? 'button' : 'div'}>`).join('');
   $('tdStreak').innerHTML = ''; $('hTreat').hidden = !treatReady(d); renderGoalsCard(d);
 }
@@ -3407,7 +3413,7 @@ function moodNow(d) {
   if (last && now - last.t < 45 * 60000 && (last.k === 'walk' || last.k === 'play')) return ['happy', 'Thrilled', 'justwalked'];
   if (R.walk >= 1 && R.bond >= 1 && R.care >= 1) return ['happy', 'Content', 'allrings'];
   if (h >= 16 && R.walk < 0.5) return ['grumpy', 'Restless', 'nowalk'];
-  if (h >= 18 && R.care === 0) return ['alert', 'Peckish', 'nofood'];
+  if (h >= 18 && R.meals === 0) return ['alert', 'Peckish', 'nofood'];
   if (h < 9) return ['calm', 'Waking up', 'morning'];
   if (h >= 13 && h < 16) return ['calm', 'Siesta mode', 'afternoon'];
   return ['', 'All good', 'default'];
@@ -4109,6 +4115,7 @@ function agendaFor(d) {
   const slots = perDay === 3 ? [['Breakfast', 7, 11], ['Lunch', 12, 15], ['Dinner', 17, 20]] : [['Breakfast', 7, 11], ['Dinner', 17, 20]];
   slots.forEach(([name, from, to], i) => { const done = meals > i, late = !done && hr >= to; today.push({ id: 'meal' + i, ic: 'meal', t: name, meta: done ? 'Logged' : late ? 'Not logged yet' : hr >= from ? 'Now-ish' : `Around ${hh(t0 + from * 3600000)}`, done, warn: late, act: 'log:meal', due: from }); });
   for (let i = 0; i < goal; i++) { const done = walks > i, nextUp = walks === i; today.push({ id: 'walk' + i, ic: 'walk', t: goal > 1 ? `${['First', 'Second', 'Third', 'Fourth'][i] || 'Another'} walk` : 'Walk', meta: done ? 'Done' : nextUp && wn.v === 'now' ? 'Good time now' : nextUp && wn.v === 'later' ? (wn.win ? `Best ${wn.win}` : 'Later today') : nextUp && wn.v === 'skip' ? 'Keep it short today' : 'Later', done, act: 'log:walk', due: i === 0 ? 9 : 17 }); }
+  { const w = c.log.find(x => x.k === 'water' && x.t >= t0); today.push({ id: 'water', ic: 'water', t: 'Fresh water', meta: w ? `Done ${hh(w.t)}` : 'Wash the bowl, refill with fresh water', done: !!w, act: 'log:water', due: 8, warn: !w && hr >= 14 }); }
   for (const it of c.items) {
     const due = dueOf(it), days = Math.round((day0(due) - t0) / DAY), doneToday = it.last && it.last >= t0;
     if (it.u === 'd') { today.push({ id: 'it-' + it.id, ic: it.kind, t: it.label, meta: doneToday ? 'Done' : 'Due today', done: doneToday, act: 'done:' + it.id, due: 12, warn: !doneToday && hr >= 20 }); continue; }
@@ -4137,6 +4144,13 @@ function agRow(r) {
   return `<li class="ag${r.done ? ' done' : ''}${r.warn ? ' warn' : ''}">${tick ? `<button type="button" class="agtick" data-ag="${esc(r.act)}" ${r.done ? 'disabled' : ''} aria-label="${r.done ? 'Done' : `Mark ${esc(r.t)} done`}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>` : `<span class="agic">${icon(r.ic)}</span>`}
   <button type="button" class="agbody" data-ag="${esc(r.act || '')}" ${r.act && !r.done ? '' : 'tabindex="-1"'}><b>${esc(r.t)}</b><small>${esc(r.meta)}</small>${r.pct != null ? `<span class="gbar"><i style="width:${Math.round(r.pct * 100)}%"></i></span>` : ''}</button></li>`;
 }
+function quickLog(k) {
+  const d = activeDog(); if (!d) return; const c = careOf(d), entry = { id: uidGen(), t: Date.now(), k };
+  c.log.push(entry); c.totals[k] = (c.totals[k] || 0) + 1; saveCare(d); renderHome(); renderToday(); buddyReact(k === 'water' ? 'meal' : k);
+  try { navigator.vibrate && navigator.vibrate(15); } catch {}
+  toast(lines(d).log[k] || pick(['Fresh water. I\'ll still drink from puddles.', 'Clean bowl. Fancy. I\'ll try not to get my ears in it.', 'Water: refreshed. Me: hydrated and smug.']), () => removeLog(entry.id), 'Undo');
+  checkMilestones(d, 1500);
+}
 function renderAgenda(d) {
   const box = $('hUp'); if (!box) return; if (!d) { box.hidden = true; return; }
   const A = agendaFor(d), T = A.top, left = A.today.filter(r => !r.done).length, all = A.today.length;
@@ -4148,6 +4162,7 @@ function renderAgenda(d) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ag]'); if (!b || !b.dataset.ag || b.disabled) return; const a = b.dataset.ag, d = activeDog();
+  if (a === 'log:water') { const li = b.closest('.ag'); li && li.classList.add('ticking'); setTimeout(() => quickLog('water'), calmMotion() ? 0 : 260); return; }
   if (a.startsWith('log:')) { const k = a.slice(4); if (b.classList.contains('agtick')) { const li = b.closest('.ag'); li && li.classList.add('ticking'); try { navigator.vibrate && navigator.vibrate(15); } catch {} setTimeout(() => { const q = document.querySelector(`#qlog [data-log="${k}"]`); q ? q.click() : openLog(null, k); }, calmMotion() ? 0 : 260); } else openLog(null, k); }
   else if (a.startsWith('done:')) { const li = b.closest('.ag'); li && li.classList.add('ticking'); setTimeout(() => { markDone(a.slice(5)); renderHome(); }, calmMotion() ? 0 : 260); }
   else if (a === 'walk') startWalk();
@@ -4444,7 +4459,7 @@ $('inSave').addEventListener('click', () => { const d = activeDog(), r = careOf(
 
 /* ---------- Log entries: details, edit, delete ---------- */
 const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];
-const LOGNAME = { walk: 'Walk', meal: 'Meal', play: 'Play', potty: 'Potty', groom: 'Brush' };
+const LOGNAME = { walk: 'Walk', meal: 'Meal', play: 'Play', potty: 'Potty', groom: 'Brush', water: 'Fresh water' };
 const uidOf = x => x.id || (x.id = uidGen());
 function routeKm(r) { let s = 0; for (let i = 1; i < (r || []).length; i++) s += hav(r[i - 1], r[i]); return s; }
 function hav(a, b) { const R = 6371, dLa = (b[0] - a[0]) * Math.PI / 180, dLo = (b[1] - a[1]) * Math.PI / 180, x = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
@@ -4480,6 +4495,7 @@ function openLog(id, k) {
       <div class="pickchips" style="margin-top:10px"><button type="button" data-fl="blood" aria-pressed="${!!logEd.blood}">Blood</button><button type="button" data-fl="mucus" aria-pressed="${!!logEd.mucus}">Mucus</button><button type="button" data-fl="black" aria-pressed="${!!logEd.black}">Black, tarry</button></div>
       <p class="small muted" style="margin:8px 0 0">Blood, or several runny or watery poos in a day or two, is worth a call to your vet.</p></div>`,
     play: `<label class="field"><span class="small muted fw">Minutes</span><input id="lgDur" type="number" min="1" max="300" inputmode="numeric" value="${logEd.dur || ''}"></label>`,
+    water: '',
     groom: `<label class="field"><span class="small muted fw">Minutes</span><input id="lgDur" type="number" min="1" max="300" inputmode="numeric" value="${logEd.dur || ''}"></label>`
   };
   $('lgFields').innerHTML = F[logEd.k] + `<label class="field"><span class="small muted fw">Note. Optional</span><input id="lgNote" type="text" maxlength="80" value="${esc(logEd.note || '')}"></label>`;
