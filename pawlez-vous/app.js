@@ -3888,16 +3888,33 @@ function masteredOf(d) {
   for (const x of c.trainLog) if (x.reps && x.skill) (by[x.skill] = by[x.skill] || []).push(x);
   return Object.keys(by).filter(k => { const s = by[k].sort((a, b) => a.t - b.t).slice(-2); return s.length === 2 && s.every(x => x.hits / x.reps >= .8); });
 }
+// This week's targets are fixed when the week starts: a floor, or about 10% above your last three weeks, whichever is higher (with a ceiling)
+function weekTargets(d) {
+  const c = careOf(d), n = needsOf(d), ws = weekStart(Date.now()), key = ymd(ws), young = n.stage === 'puppy';
+  d.prog = d.prog || { best: {}, seen: {} }; d.prog.wt = d.prog.wt || {};
+  if (d.prog.wt[key]) return d.prog.wt[key];
+  const past = (f, k) => { const out = []; for (let w = 1; w <= 3; w++) { const a = ws - w * 7 * DAY, b = a + 7 * DAY; out.push(f(a, b)); } return out.reduce((s, x) => s + x, 0) / 3; };
+  const cnt = (arr) => (a, b) => arr.filter(x => x.t >= a && x.t < b).length;
+  const firstUse = Math.min(...c.log.map(x => x.t), Date.now()), history = ws - firstUse >= 14 * DAY;
+  const adapt = (floor, cap, avg) => Math.min(cap, Math.max(floor, history ? Math.round(avg * 1.1) : floor));
+  const T = {
+    play: adapt(n.energy === 'high' ? 6 : n.energy === 'low' ? 4 : 5, 10, past(cnt(c.log.filter(x => x.k === 'play')))),
+    train: adapt(young ? 5 : 4, 10, past(cnt(c.trainLog.filter(x => x.reps)))),
+    bond: adapt(3, 7, past(cnt(S.readings)))
+  };
+  d.prog.wt[key] = T; for (const k of Object.keys(d.prog.wt)) if (fromYmd(k) < ws - 60 * DAY) delete d.prog.wt[k];
+  Store.saveDog(d).catch(() => {}); return T;
+}
 function weeklyGoals(d) {
-  const c = careOf(d), n = needsOf(d), ws = weekStart(Date.now()), inW = x => x.t >= ws, young = n.stage === 'puppy';
+  const c = careOf(d), n = needsOf(d), ws = weekStart(Date.now()), inW = x => x.t >= ws, young = n.stage === 'puppy', WT = weekTargets(d);
   const mins = young ? 0 : n.energy === 'high' ? 90 : n.energy === 'low' ? 40 : 60;
   const walks = c.log.filter(x => x.k === 'walk' && inW(x));
   const G = [
     mins ? { id: 'walk', ic: 'walk', name: 'Walk time', unit: 'min', have: walks.reduce((a, x) => a + (x.dur || 20), 0), goal: mins * 7, why: `About ${mins} minutes a day suits ${n.energyLabel || 'her'} energy level. Walks without a time count as 20 minutes.` }
       : { id: 'walk', ic: 'walk', name: 'Walks', unit: '', have: walks.length, goal: n.walkGoal * 7, why: 'Short, frequent outings suit growing joints.' },
-    { id: 'train', ic: 'train', name: 'Training', unit: '', have: c.trainLog.filter(x => x.reps && inW(x)).length, goal: young ? 5 : 3, why: 'Short sessions a few times a week beat one long one. Use the guided tricks in Care.' },
-    { id: 'play', ic: 'play', name: 'Play', unit: '', have: c.log.filter(x => x.k === 'play' && inW(x)).length, goal: n.energy === 'high' ? 5 : n.energy === 'low' ? 2 : 3, why: 'Play and sniffing games tire the brain as well as the legs.' },
-    { id: 'bond', ic: 'chat', name: 'Check-ins', unit: '', have: S.readings.filter(inW).length, goal: 2, why: 'Filming twice a week builds the picture of how she\'s really feeling.' }
+    { id: 'train', ic: 'train', name: 'Training', unit: '', have: c.trainLog.filter(x => x.reps && inW(x)).length, goal: WT.train, why: 'Short, frequent sessions beat one long one. Use the guided tricks in Care.' },
+    { id: 'play', ic: 'play', name: 'Play', unit: '', have: c.log.filter(x => x.k === 'play' && inW(x)).length, goal: WT.play, why: 'Play and sniffing games tire the brain as well as the legs.' },
+    { id: 'bond', ic: 'chat', name: 'Check-ins', unit: '', have: S.readings.filter(inW).length, goal: WT.bond, why: 'Regular check-ins build the picture of how she\'s really feeling, and make changes easier to spot.' }
   ];
   for (const g of G) { g.pct = Math.min(1, g.have / g.goal); g.done = g.have >= g.goal; g.why = g.why.replace(/\bher\b/g, pron(d).pos === 'his' ? 'his' : 'her').replace(/\bshe\b/g, pron(d).subj); }
   return G;
@@ -4041,7 +4058,7 @@ function ownPane(d, tab) {
   const bar = (p, cls) => `<span class="gbar ${cls || ''}"><i style="width:${Math.round(Math.min(1, p) * 100)}%"></i></span>`;
   if (tab === 'week') {
     const G = weeklyGoals(d), mc = monthChallenge(d), n = G.filter(g => g.done).length, dleft = 7 - Math.floor((day0(Date.now()) - weekStart(Date.now())) / DAY);
-    return `<div class="gbig"><div class="gbring">${miniRing(n / 4, 'big')}<b>${n}<small>/4</small></b></div><div><h3>${n === 4 ? 'Perfect week' : `${4 - n} goal${4 - n === 1 ? '' : 's'} to go`}</h3><p class="small muted">${dleft} day${dleft === 1 ? '' : 's'} left · Perfect weeks earn 100 bonus points. Goals reset on Monday.</p></div></div>
+    return `<div class="gbig"><div class="gbring">${miniRing(n / 4, 'big')}<b>${n}<small>/4</small></b></div><div><h3>${n === 4 ? 'Perfect week' : `${4 - n} goal${4 - n === 1 ? '' : 's'} to go`}</h3><p class="small muted">${dleft} day${dleft === 1 ? '' : 's'} left · Perfect weeks earn 100 bonus points. New goals every Monday, set a little above what you've managed lately.</p></div></div>
     <div class="glist">${G.map(g => `<div class="gitem${g.done ? ' done' : ''}"><i>${icon(g.ic)}</i><div><b>${esc(g.name)}</b><span class="gnum">${fmtN(g.have)} / ${fmtN(g.goal)}${g.unit ? ' ' + g.unit : ''}</span>${bar(g.pct)}<small>${esc(g.why)}</small></div></div>`).join('')}</div>
     <h3 class="owh">${esc(mc.month)} challenge</h3><div class="mcard${mc.done ? ' done' : ''}"><b>${esc(mc.name)}</b><span>${fmtN(mc.have)} of ${mc.goal} ${esc(mc.unit)} · ${mc.done ? 'Badge earned' : `${mc.daysLeft} days left`}</span>${bar(mc.pct, 'warm')}</div>
     <h3 class="owh">Daily reminder</h3><p class="small muted" style="margin:0 0 10px">Add a daily nudge to your calendar, so ${esc(d.name)} reminds you to check in.${prog.ritual != null ? ` Currently set for ${prog.ritual}:00.` : ''}</p>
