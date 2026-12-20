@@ -91,7 +91,8 @@ a{color:var(--pink);font-weight:700}
         <button class="dogchip" id="dogChip" aria-label="Choose dog"><svg viewBox="40 10 180 220" aria-hidden="true"><use href="#dogArt"/></svg><span id="dogChipName">Add your dog</span><svg class="car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 10l5 5 5-5"/></svg></button>
     <div class="icons">
       <span id="ttsSlot" hidden style="width:44px;height:44px;display:inline-block"></span>
-      <button class="ib" id="voiceBtn" aria-pressed="true" aria-label="Speak translations"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5" style="display:none"/></svg></button>
+      <button class="ib" id="dirBtn" aria-label="Search everything"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></button>
+      <button class="ib" id="voiceBtn" hidden aria-pressed="true" aria-label="Speak translations"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5" style="display:none"/></svg></button>
       <button class="ib" id="scanBtn" aria-label="Food check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></button>
       <button class="ib" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
     </div>
@@ -391,6 +392,14 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
     <button class="btn dark" id="hStart" hidden>Add your dog</button>
   </div>
   <div class="card up" id="hUp" hidden></div>
+  <nav class="shorts" id="hShort" aria-label="Shortcuts" hidden>
+    <button type="button" data-short="walk"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></i><span>Walk</span></button>
+    <button type="button" data-short="fc"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg></i><span>Forecast</span></button>
+    <button type="button" data-short="food"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></i><span>Food check</span></button>
+    <button type="button" data-short="bill"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></i><span>Vet bill</span></button>
+    <button type="button" data-short="more"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></i><span>Everything</span></button>
+  </nav>
+  <div class="card setup" id="hSetup" hidden></div>
   <div id="hNote" hidden></div>
   <div class="card" id="hNext" hidden style="display:none"><div class="head"><h3 style="margin:0">Coming up</h3><button class="pill" data-go="care" data-pane="plan">Care plan</button></div><ul class="clist" id="hNextList"></ul></div>
   <div class="card insc" id="hIns" hidden></div>
@@ -813,6 +822,12 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <button class="btn dark wide" id="yrExport" style="margin-top:14px">Export claim PDF</button>
   <button class="btn wide" id="yrMark" style="margin-top:8px" hidden>Mark all as claim sent</button>
 </div>
+<div class="sheet tall" id="dirSheet" role="dialog" aria-label="Search everything">
+  <div class="grab"></div>
+  <div class="shead"><h2>Everything</h2><button class="btn" data-close>Done</button></div>
+  <label class="dirsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="dirQ" type="search" placeholder="Search: licence, insurance, walk…" autocomplete="off" enterkeyhint="search"></label>
+  <div id="dirList"></div>
+</div>
 <div class="sheet" id="fcSheet" role="dialog" aria-label="Walk forecast">
   <div class="grab"></div>
   <div class="shead"><h2>Walks and weather</h2><button class="btn" data-close>Done</button></div>
@@ -910,10 +925,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797763665"></script>
-<script src="breeds.js?v=1797763665"></script>
-<script src="config.js?v=1797763665"></script>
-<script src="app.js?v=1797763665"></script>
+<script src="dsp.js?v=1797764443"></script>
+<script src="breeds.js?v=1797764443"></script>
+<script src="config.js?v=1797764443"></script>
+<script src="app.js?v=1797764443"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1350,6 +1365,21 @@ body.walking .toast{z-index:95;bottom:calc(250px + env(safe-area-inset-bottom,0p
 .tabav{width:26px;height:26px;border-radius:50%;overflow:hidden;display:block;background:var(--soft);box-shadow:0 0 0 1.5px color-mix(in srgb,currentColor 35%,transparent)}
 .tabav img{width:100%;height:100%;object-fit:cover;display:block}.tabav .buddy{width:100%;height:100%}.tabav .buddy .dart{animation:none}
 [aria-selected=true] .tabav{box-shadow:0 0 0 2px currentColor}
+/* ==== discoverability ==== */
+#dirSheet{min-height:86vh}
+.shorts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:2px 0}
+.shorts button{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;padding:6px 0;font-size:12px;font-weight:600;color:var(--ink)}
+.shorts i{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:var(--card);box-shadow:0 1px 0 var(--line),0 6px 16px -10px #0003}.shorts i svg{width:22px;height:22px}
+.supbar{display:flex;align-items:center;gap:10px;margin:2px 0 6px}.supbar .gbar{flex:1;margin:0}.supbar small{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.suplist{list-style:none;margin:0;padding:0}.suprow{display:grid;grid-template-columns:22px 1fr auto;gap:12px;align-items:center;width:100%;padding:10px 0;border-top:1px solid var(--line);background:none;text-align:left}
+.suplist li:first-child .suprow{border-top:0}.supdot{width:20px;height:20px;border-radius:50%;border:2px dashed color-mix(in srgb,var(--ink) 30%,transparent)}
+.suprow b{display:block;font-size:15px;font-weight:600}.suprow small{font-size:13px;color:var(--muted)}.suprow em{font-style:normal;color:var(--muted);font-size:18px}
+.dirsearch{display:flex;align-items:center;gap:8px;padding:0 12px;height:44px;border-radius:14px;background:var(--soft);margin:2px 0 8px;position:sticky;top:0;z-index:2}.dirsearch svg{width:18px;height:18px;color:var(--muted);flex:none}
+.dirsearch input{flex:1;border:0;background:none;font-size:16px;outline:none;color:var(--ink);min-width:0}
+.dirg h4{margin:16px 0 4px;font-size:13px;font-weight:700;color:var(--muted)}
+.dirrow{display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;width:100%;padding:9px 0;border-top:1px solid var(--line);background:none;text-align:left}.dirg h4+.dirrow{border-top:0}
+.dirrow i{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:var(--soft);color:var(--ink)}.dirrow i svg{width:18px;height:18px}
+.dirrow b{display:block;font-size:15px;font-weight:600}.dirrow small{font-size:13px;color:var(--muted)}.dirrow em{font-style:normal;color:var(--muted);font-size:18px}
 /* ==== insurance ==== */
 .insc2 .gsub{margin:0 0 12px}
 .insy{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.insy.four{grid-template-columns:repeat(2,1fr)}

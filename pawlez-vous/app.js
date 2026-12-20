@@ -2341,7 +2341,7 @@ function renderHome() {
   const d = activeDog(); paintChip();
   const h = new Date().getHours(), wx = store.get('wx', null);
   $('hHello').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (() => { const n = wxNow(); return n ? ` · ${Math.round(n.temp)}° ${WMO(n.code)[0].toLowerCase()}` : wx && Date.now() - wx.at < 3 * 3600000 ? ` · ${Math.round(wx.now)}°` : ''; })();
-  if (!d) { $('hLog').hidden = true; $('hIns').hidden = true; $('hUp').hidden = true; $('hProg').hidden = true; }
+  if (!d) { $('hLog').hidden = true; $('hIns').hidden = true; $('hUp').hidden = true; $('hProg').hidden = true; $('hSetup').hidden = true; $('hShort').hidden = true; } else $('hShort').hidden = false;
   for (const id of ['qlog', 'hLast', 'hWeek', 'chal', 'hAlert']) $(id).hidden = !d;
   if (!d) {
     $('hName').textContent = 'Welcome to Pawlez-vous'; $('hAv').innerHTML = ''; $('hAv').hidden = true; $('hHero').classList.remove('photo'); $('hPh').style.backgroundImage = '';
@@ -2360,7 +2360,7 @@ function renderHome() {
   $('hName').textContent = d.name;
   const hm = homeMsg(d); if ($('hSay').dataset.full !== hm.t) typeInto($('hSay'), hm.t); $('hKind').textContent = hm.k; $('hKind').dataset.r = hm.r ? hm.r.id : '';
   const today = c.log.filter(x => x.t >= day0(Date.now()));
-  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
+  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); renderSetup(d); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
   $('qlog').innerHTML = QLOG.map(([k, l]) => { const n = today.filter(x => x.k === k).length; return `<button type="button" data-log="${k}" class="${n ? 'on' : ''}"><i>${icon(k)}${n ? `<em>${n}</em>` : ''}</i><span>${l}</span></button>`; }).join('');
   // one alert at a time, most useful first
   const al = seasonNote(d), m = lowMeds(c), fd = foodDays(c);
@@ -3654,7 +3654,7 @@ function tourCards(d, phase) {
   return [
     { dog: d, m: 'happy', t: `Hi. I'm ${N}. I live here now.`, s: `Tap me whenever you like. I like it. Mostly.` },
     ...(seen ? [] : [{ dog: d, m: 'alert', t: `Film me and I'll tell you what I'm thinking.`, s: `Translate reads posture, face and sounds, using animal-behaviour research. Tell me when I've got it wrong and I get better.` }]),
-    { dog: d, m: 'calm', t: `Log my day. I'll do the worrying.`, s: `Tap Walk, Meal or Potty on Home. I'll connect it with the weather, my food and my readings, and flag anything worth knowing about ${P.obj}. I mean me.`, cta: 'Let\'s go' }
+    { dog: d, m: 'calm', t: `Log my day. I'll do the worrying.`, s: `Tap Walk, Meal or Potty on Home and I'll connect the dots. Everything else, from insurance to the sitter handover, is in search at the top.`, cta: 'Let\'s go' }
   ];
 }
 let tourI = 0, tourPhase = 'hello', tourList = [];
@@ -4456,6 +4456,106 @@ document.addEventListener('click', e => {
   else if (e.target.closest('#insYear')) openYear(Date.now());
 });
 $('inSave').addEventListener('click', () => { const d = activeDog(), r = careOf(d).record; for (const [el, k] of INS_FIELDS) r[k] = $(el).value.trim(); saveCare(d); closeSheets(); renderCare(); });
+
+
+/* ---------- Discoverability: search + directory, setup checklist, shortcuts ---------- */
+function goCare(pane, then) { showTab('care'); setTimeout(() => { setPane(pane); if (then) setTimeout(then, 80); }, 60); }
+const scrollTo2 = id => { const el = $(id); el && el.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth', block: 'center' }); };
+const DIRECTORY = [
+  ['Every day', [
+    ['walk', 'Start a walk', 'Timer, distance and route map', 'gps track live tracker exercise', () => startWalk()],
+    ['sun', 'Walk forecast', 'Best times to walk today and tomorrow', 'weather rain heat cold', () => { renderForecast(); openSheetById('fcSheet'); }],
+    ['meal', 'Check a food', 'Scan a barcode: is it safe, and how much to feed', 'barcode toxic chocolate grapes portions kibble', () => $('scanBtn').click()],
+    ['chat', 'Translate', 'Film her and hear what she\'s thinking', 'video camera reading mood', () => showTab('now')],
+    ['water', 'Log fresh water', 'Washed and refilled the bowl', 'bowl drink', () => quickLog('water')],
+    ['potty', 'Log a poo', 'With consistency, so I can spot problems', 'stool diarrhoea toilet', () => openLog(null, 'potty')],
+    ['star', 'Today\'s treat', 'A daily surprise: facts, points, shields', 'gift reward', () => treatReady(activeDog()) ? openTreat() : toast('Already opened today. Back tomorrow.')]
+  ]],
+  ['Health', [
+    ['health', 'Health log', 'Symptoms, vet visits, anything odd', 'sick vomit limp itch vet visit', () => goCare('health', () => $('hlAdd').click())],
+    ['scale', 'Weight and body shape', 'Weigh-ins and a body-shape check', 'kg fat overweight bcs diet', () => goCare('health', () => $('cWeight').click())],
+    ['doc', 'Microchip and dog licence', 'Numbers, expiry and photos', 'chip licence certificate registration', () => goCare('health', () => $('cRecEdit').click())],
+    ['doc', 'Scan a vet document', 'Vaccination cards, bills, prescriptions, in plain English', 'vaccine card prescription lab report', () => goCare('health', () => $('scanIn').click())],
+    ['doc', 'Vet summary', 'Everything the vet needs, ready to share', 'appointment history', () => goCare('plan', () => $('cVet').click())],
+    ['heart', 'What she needs', 'Exercise, food, coat and mind for her breed and age', 'needs breed life stage puppy senior education', () => goCare('needs')]
+  ]],
+  ['Plan and money', [
+    ['doc', 'Reminders', 'Flea, worming, vaccines, medication', 'care plan schedule due calendar', () => goCare('plan', () => $('cAdd').click())],
+    ['meal', 'Food and reorder', 'Daily amount and when the bag runs out', 'bag kibble reorder portions', () => $('cFood').click()],
+    ['doc', 'Contacts', 'Vet, out-of-hours, groomer, sitter', 'phone numbers emergency', () => goCare('plan', () => $('ctEdit').click())],
+    ['doc', 'Insurance and vet bills', 'Snap receipts, track claims, export a claim PDF', 'claim receipt policy renewal excess', () => goCare('spend', () => scrollTo2('insCard'))],
+    ['doc', 'Spending', 'What she costs you, by month and category', 'money budget', () => goCare('spend')]
+  ]],
+  ['Training', [
+    ['train', 'Guided tricks', 'Step-by-step courses with a clicker and progress', 'sit stay paw recall lessons', () => goCare('train')]
+  ]],
+  ['Share', [
+    ['doc', 'Sitter handover', 'A link with her routine, meds and a daily checklist', 'dog sitter minder holiday kennel share', () => $('cSitter').click()],
+    ['doc', 'Lost-dog poster', 'Print or share in seconds', 'missing lost', () => $('cLost').click()],
+    ['chat', 'Share a thought', 'Turn a translation into an Instagram Story', 'instagram story post photo share card', () => { showTab('journal'); toast('Open any translation and tap Share.'); }],
+    ['star', 'Week recap', 'Her week, ready to share', 'summary weekly', () => { showTab('journal'); }]
+  ]],
+  ['Progress', [
+    ['star', 'Goals and this week', 'Weekly targets, long-term goals, monthly challenge', 'targets challenge km', () => openOwner('week')],
+    ['star', 'Streaks and owner type', 'What kind of owner you are', 'streak shield', () => openOwner('streaks')],
+    ['star', 'Fact collection', 'Facts you\'ve found in daily treats', 'facts collection', () => openOwner('facts')],
+    ['doc', 'Daily reminder in your calendar', 'A nudge to check in each day', 'notification reminder calendar alarm', () => openOwner('week')],
+    ['star', 'Milestones', 'Badges she\'s earned', 'badges achievements', () => { showTab('me'); setTimeout(() => scrollTo2('msGrid'), 200); }]
+  ]],
+  ['Her and the app', [
+    ['heart', 'Who she is', 'Her personality and voice, in her words', 'profile personality voice traits', () => showTab('me')],
+    ['heart', 'Edit her details', 'Photo, breed, colour, traits, birthday', 'photo name breed colour birthday', () => openEditor(activeDog())],
+    ['heart', 'Add another dog', 'Each dog gets its own app', 'second dog multiple', () => openEditor(null)],
+    ['doc', 'Settings', 'Voice, speaking aloud, connection', 'settings voice speak', () => $('setBtn').click()],
+    ...(a2hsOK ? [['doc', 'Add to Home Screen', 'Open it like an app', 'install icon', () => openA2hs()]] : []),
+    ['star', 'Replay the tour', 'The quick intro again', 'help tutorial', () => openTour('hello')]
+  ]]
+];
+function dirRows(q) {
+  const d = activeDog(), P = d ? pron(d) : { pos: 'her' }, norm = s => s.toLowerCase();
+  const fix = s => d ? s.replace(/\bshe\b/g, P.subj).replace(/\bher\b/g, P.pos).replace(/\bHer\b/g, cap(P.pos)) : s;
+  const terms = norm(q || '').split(/\s+/).filter(Boolean);
+  return DIRECTORY.map(([g, items]) => [g, items.filter(([, t, s, k]) => !terms.length || terms.every(w => norm(`${t} ${s} ${k}`).includes(w)))]).filter(([, it]) => it.length)
+    .map(([g, it]) => `<div class="dirg"><h4>${esc(g)}</h4>${it.map(([ic, t, s]) => `<button type="button" class="dirrow" data-dir="${esc(t)}"><i>${icon(ic)}</i><span><b>${esc(fix(t))}</b><small>${esc(fix(s))}</small></span><em>›</em></button>`).join('')}</div>`).join('')
+    || `<p class="muted" style="padding:20px 4px">Nothing called that yet. Try “licence”, “walk” or “insurance”.</p>`;
+}
+function openDir() { $('dirQ').value = ''; $('dirList').innerHTML = dirRows(''); openSheetById('dirSheet'); }
+$('dirBtn').addEventListener('click', openDir);
+$('dirQ').addEventListener('input', () => { $('dirList').innerHTML = dirRows($('dirQ').value); });
+$('dirList').addEventListener('click', e => { const b = e.target.closest('[data-dir]'); if (!b) return; if (b.dataset.dir === 'Scan a vet document') { $('scanIn').click(); closeSheets(); setTimeout(() => goCare('health'), 320); return; } for (const [, items] of DIRECTORY) for (const it of items) if (it[1] === b.dataset.dir) { closeSheets(); setTimeout(it[4], 320); return; } });
+
+// Setup checklist: what makes the app useful for this dog, until it's all done
+function setupItems(d) {
+  const c = careOf(d), r = c.record || {}, ct = c.contacts || {};
+  return [
+    ['photo', 'Add her photo', 'It goes on Home, share cards and the sitter page', !!d.photo && !!(d.photo.img || d.photo.asset), () => openEditor(d)],
+    ['geo', 'Turn on the walk forecast', 'Best times to walk, heat warnings', !!store.get('geo', null), () => { renderForecast(); openSheetById('fcSheet'); }],
+    ['film', 'Film her for the first time', 'Hear what she\'s thinking', S.readings.length > 0, () => showTab('now')],
+    ['food', 'Set up her food', 'Daily amount and reorder reminders', !!(c.food && c.food.gPerDay), () => $('cFood').click()],
+    ['plan', 'Add her care plan', 'Flea, worming and vaccines, reminded on time', c.items.length > 0, () => goCare('plan', () => $('cAdd').click())],
+    ['vet', 'Add your vet', 'One tap to call in an emergency', !!(ct.vet && (ct.vet.p || ct.vet.n)), () => goCare('plan', () => $('ctEdit').click())],
+    ['ids', 'Microchip and licence', 'Numbers and photos, always to hand', !!(r.chip && (r.licNo || r.licType)), () => goCare('health', () => $('cRecEdit').click())],
+    ['ins', 'Insurance', 'Track vet bills and claims', !!(r.insurer || r.insRenew), () => goCare('spend', () => $('insEdit') ? $('insEdit').click() : null)],
+    ['weight', 'Weigh her', 'Food amounts and health checks need it', c.weights.length > 0, () => goCare('health', () => $('cWeight').click())]
+  ].map(([id, t, s, done, act]) => ({ id, t, s, done, act }));
+}
+function renderSetup(d) {
+  const box = $('hSetup'); if (!box) return; if (!d || (d.prog && d.prog.setupHidden)) { box.hidden = true; return; }
+  const P = pron(d), items = setupItems(d), left = items.filter(x => !x.done), n = items.length - left.length;
+  if (!left.length) { box.hidden = true; return; }
+  const fix = s => s.replace(/\bher\b/g, P.pos === 'his' ? (s.startsWith('Weigh') ? 'him' : 'his') : 'her').replace(/\bshe\b/g, P.subj);
+  box.hidden = false; const all = !!box.dataset.all, show = all ? left : left.slice(0, 3);
+  box.innerHTML = `<div class="head"><h3>Finish setting up ${esc(d.name)}</h3><button class="tlink" data-setuphide>Hide</button></div>
+  <div class="supbar"><span class="gbar"><i style="width:${Math.round(n / items.length * 100)}%"></i></span><small>${n} of ${items.length}</small></div>
+  <ul class="suplist">${show.map(x => `<li><button type="button" class="suprow" data-setup="${x.id}"><span class="supdot"></span><span><b>${esc(fix(x.t))}</b><small>${esc(fix(x.s))}</small></span><em>›</em></button></li>`).join('')}</ul>
+  ${left.length > 3 ? `<button type="button" class="tlink" data-setupall style="margin-top:4px">${all ? 'Show less' : `Show all ${left.length}`}</button>` : ''}`;
+}
+document.addEventListener('click', e => {
+  const s = e.target.closest('[data-setup]'); if (s) { const d = activeDog(), it = setupItems(d).find(x => x.id === s.dataset.setup); it && it.act(); return; }
+  if (e.target.closest('[data-setupall]')) { const b = $('hSetup'); b.dataset.all ? delete b.dataset.all : (b.dataset.all = '1'); renderSetup(activeDog()); return; }
+  if (e.target.closest('[data-setuphide]')) { const d = activeDog(); d.prog = d.prog || { best: {}, seen: {} }; d.prog.setupHidden = 1; Store.saveDog(d).catch(() => {}); renderSetup(d); toast('Hidden. Everything is still in search, top right.'); return; }
+  const k = e.target.closest('[data-short]'); if (k) { const a = k.dataset.short; if (a === 'walk') startWalk(); else if (a === 'fc') { renderForecast(); openSheetById('fcSheet'); } else if (a === 'food') $('scanBtn').click(); else if (a === 'bill') goCare('spend', () => openBill()); else if (a === 'more') openDir(); }
+});
 
 /* ---------- Log entries: details, edit, delete ---------- */
 const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];
