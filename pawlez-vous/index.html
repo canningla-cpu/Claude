@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pawlez-vous">
+<meta name="description" content="Pawlez-vous: understand and care for your dog. Speaks dog. Never forgets a walk.">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#fbfaf8">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -394,6 +395,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
   <div class="card up" id="hUp" hidden></div>
   <nav class="shorts" id="hShort" aria-label="Shortcuts" hidden>
     <button type="button" data-short="walk"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></i><span>Walk</span></button>
+    <button type="button" data-short="pack"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8.5" r="2.6"/><circle cx="16.5" cy="7.5" r="2.2"/><path d="M3.5 19c0-3 2-5.2 4.5-5.2S12.5 16 12.5 19"/><path d="M13.5 13.6c.9-.7 1.9-1.1 3-1.1 2.3 0 4 2 4 4.9"/></svg></i><span>Pack</span></button>
     <button type="button" data-short="fc"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg></i><span>Forecast</span></button>
     <button type="button" data-short="food"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></i><span>Food check</span></button>
     <button type="button" data-short="bill"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></i><span>Vet bill</span></button>
@@ -405,6 +407,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
   <div class="card insc" id="hIns" hidden></div>
   <div class="card today" id="hToday"><div class="head"><h3 id="tdTitle">Today</h3><span class="tdhact"><button type="button" class="bones" id="hBones" data-ward aria-label="Wardrobe"></button><button type="button" class="treat" id="hTreat" hidden aria-label="Open today's treat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="9" width="17" height="11.5" rx="2"/><path d="M2.5 9h19M12 9v11.5M12 9C9.5 9 7 7.8 7 5.9 7 4.6 8 3.6 9.3 3.6 11 3.6 12 6 12 9zm0 0c2.5 0 5-1.2 5-3.1 0-1.3-1-2.3-2.3-2.3C13 3.6 12 6 12 9z"/></svg>Treat</button></span></div><div class="tdtop"><div id="tdRings"></div><div class="tdmood"><span class="mchip" id="tdChip"></span><p class="tdsay" id="tdSay" aria-live="polite"></p></div></div><div id="tdRows" class="tlegs"></div><div class="qlog" id="qlog" aria-label="Log something"></div><div class="hlog" id="hLog" hidden></div><div class="streak" id="tdStreak"></div></div>
   <div class="card prog" id="hProg" hidden></div>
+  <div class="card pkcard" id="hPack" hidden></div>
   <div class="card alertc" id="hAlert" hidden></div>
   <button class="card walkcta" hidden id="hWalk"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></i><span><b>Start a walk</b><small>Timer, distance and route map</small></span><em>›</em></button>
   <button class="card hlast" id="hLast" hidden></button>
@@ -828,13 +831,37 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <label class="dirsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="dirQ" type="search" placeholder="Search: licence, insurance, walk…" autocomplete="off" enterkeyhint="search"></label>
   <div id="dirList"></div>
 </div>
+<div class="sheet tall" id="packSheet" role="dialog" aria-label="Your pack">
+  <div class="grab"></div>
+  <div class="shead"><h2>Your pack</h2><button class="btn" data-close>Done</button></div>
+  <div id="pkBody"></div>
+</div>
+<div class="sheet" id="pwSheet" role="dialog" aria-label="Plan a pack walk">
+  <div class="grab"></div>
+  <div class="shead"><h2>Plan a pack walk</h2><button class="btn" data-close>Cancel</button></div>
+  <p class="small muted" style="margin:0 0 12px">You'll get a link to send. Friends don't need the app to open it, add it to their calendar or reply.</p>
+  <label class="fl">When<input type="datetime-local" id="pwWhen"></label>
+  <label class="fl">Where<input id="pwWhere" placeholder="e.g. Marlay Park, main gate" maxlength="80"></label>
+  <label class="fl">Anything else <span class="muted">(optional)</span><input id="pwNote" placeholder="e.g. Coffee after" maxlength="120"></label>
+  <button class="btn dark wide" id="pwSend" style="margin-top:14px">Send invite</button>
+</div>
+<div class="sheet tall" id="pomSheet" role="dialog" aria-label="Photo of the month">
+  <div class="grab"></div>
+  <div class="shead"><h2>Photo of the month</h2><button class="btn" data-close>Done</button></div>
+  <p class="pomt" id="pomTitle"></p><p class="small muted" id="pomSub" style="margin:0 0 12px"></p>
+  <button type="button" class="pomprev" id="pomPrev" aria-label="Choose a photo"></button>
+  <input type="file" id="pomIn" accept="image/*" hidden>
+  <label class="fl">Caption <span class="muted">(optional)</span><input id="pomCap" maxlength="60" placeholder="e.g. Not a single regret"></label>
+  <div class="pkacts" style="margin-top:14px"><button class="btn dark" id="pomSave">Enter</button><button class="btn" id="pomShare">Share it</button></div>
+  <div id="pomPast"></div>
+</div>
 <div class="sheet tall" id="wardSheet" role="dialog" aria-label="Wardrobe">
   <div class="grab"></div>
   <div class="shead"><h2>Wardrobe</h2><span class="bones big"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.2 4.5a2.6 2.6 0 0 0-2.3 3.8 2.6 2.6 0 0 0 .3 5.1c1 .1 1.8-.4 2.3-1.1l5.9 5.9c-.7.5-1.2 1.3-1.1 2.3a2.6 2.6 0 0 0 5.1.3 2.6 2.6 0 0 0 3.8-2.3 2.6 2.6 0 0 0-3.2-2.5l-6-6a2.6 2.6 0 0 0-2.5-3.2 2.6 2.6 0 0 0-2.3-2.3z"/></svg><b id="wdBones">0</b></span></div>
   <div class="wdprev" id="wdPrev"></div>
   <div class="otabs" id="wdTabs" role="tablist"></div>
   <div class="wdgrid" id="wdGrid"></div>
-  <div class="wdbar"><button class="btn dark wide" id="wdAct" hidden>Buy</button><button class="btn wide" data-close style="margin-top:8px">Done</button></div>
+  <div class="wdbar"><button class="btn dark wide" id="wdAct" hidden>Buy</button><div class="wdrow"><button class="btn" id="wdLook">Share her look</button><button class="btn" data-close>Done</button></div></div>
 </div>
 <div class="sheet" id="fcSheet" role="dialog" aria-label="Walk forecast">
   <div class="grab"></div>
@@ -849,10 +876,11 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
 </div>
 <div class="cele" id="cele" hidden role="dialog" aria-modal="true" aria-labelledby="celeT">
   <div class="cecard"><div class="cefx" id="celeFx" aria-hidden="true"></div><div class="cebud" id="celeBud"></div><span class="cek" id="celeK"></span><h2 id="celeT"></h2><p class="vq" id="celeL"></p>
-  <div class="ceact"><button class="btn" id="celeShare">Your record</button><button class="btn dark" id="celeOk">Nice</button></div></div>
+  <div class="ceact"><button class="btn cesend" id="celeSend" aria-label="Share this"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11v8h12v-8"/></svg></button><button class="btn" id="celeShare">Your record</button><button class="btn dark" id="celeOk">Nice</button></div></div>
 </div>
 <div class="sitview" id="sitView" hidden></div>
 <div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-label="Welcome">
+  <div class="tbrand" id="tourBrand" hidden><b>Pawlez-vous</b><span>Understand &amp; care for your dog</span></div>
   <div class="ttrack" id="tourTrack"></div>
   <div class="tfoot"><button class="tskip" id="tourSkip">Skip</button><div class="tdots" id="tourDots"></div><button class="btn dark" id="tourNext">Next</button></div>
 </div>
@@ -886,7 +914,7 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
 </div>
 <div class="gate" id="gate" hidden>
   <div class="box">
-    <h2 style="font-size:26px">Pawlez-vous</h2><p class="small" style="opacity:.7">by LaurCan</p>
+    <h2 style="font-size:26px">Pawlez-vous</h2><p style="margin:2px 0 0;font-weight:600">Understand &amp; care for your dog</p><p class="small" style="opacity:.7;margin-top:2px">by LaurCan</p>
     <p>This app is private. Enter your access code, or ask for one.</p>
     <input id="gateCode" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Access code" aria-label="Access code">
     <button class="btn" id="gateGo">Unlock</button>
@@ -933,10 +961,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797765509"></script>
-<script src="breeds.js?v=1797765509"></script>
-<script src="config.js?v=1797765509"></script>
-<script src="app.js?v=1797765509"></script>
+<script src="dsp.js?v=1797767105"></script>
+<script src="breeds.js?v=1797767105"></script>
+<script src="config.js?v=1797767105"></script>
+<script src="app.js?v=1797767105"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1373,6 +1401,38 @@ body.walking .toast{z-index:95;bottom:calc(250px + env(safe-area-inset-bottom,0p
 .tabav{width:26px;height:26px;border-radius:50%;overflow:hidden;display:block;background:var(--soft);box-shadow:0 0 0 1.5px color-mix(in srgb,currentColor 35%,transparent)}
 .tabav img{width:100%;height:100%;object-fit:cover;display:block}.tabav .buddy{width:100%;height:100%}.tabav .buddy .dart{animation:none}
 [aria-selected=true] .tabav{box-shadow:0 0 0 2px currentColor}
+/* ==== pack ==== */
+.tbrand{position:absolute;top:calc(22px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;z-index:2;pointer-events:none}.tbrand b{display:block;font-family:var(--voice);font-size:24px;font-weight:800;letter-spacing:-.03em}.tbrand span{font-size:14.5px;font-weight:600;opacity:.62}
+.cesend{width:52px;flex:none;padding:0;display:grid;place-items:center}.cesend svg{width:20px;height:20px}
+.wdrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.pkwho{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:18px;background:var(--soft);margin-bottom:12px;font-size:15px;flex-wrap:wrap}.pkwho label{font-weight:600;width:100%}.pkwr{display:flex;gap:8px;width:100%}.pkwr input{flex:1;min-width:0}
+.pkweek{padding:14px 16px;border-radius:20px;background:color-mix(in srgb,var(--pink) 9%,var(--card));display:grid;gap:8px;margin-bottom:12px}.pkweek .ghead b{font-size:16.5px}.pkweek>small{font-size:13px}
+.pkempty p{margin:0 0 12px;font-size:15px;line-height:1.45}
+.pkacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pkhow{margin:10px 0 4px}
+.pkmem,.pkwalks{list-style:none;margin:0;padding:0}
+.pkm{display:flex;align-items:center;gap:6px;padding:10px 0;border-top:1px solid var(--line)}.pkm:first-child{border-top:0}
+.pkav{width:44px;height:44px;border-radius:50%;overflow:hidden;background:var(--soft);flex:none;display:grid;place-items:center;margin-right:-14px;box-shadow:0 0 0 2px var(--card)}.pkav img{width:100%;height:100%;object-fit:cover}.pkav .buddy{width:118%;height:118%;margin-top:6%}
+.pkt{flex:1;min-width:0;margin-left:20px;display:grid}.pkt b{font-size:15.5px;font-weight:600}.pkt small{font-size:13px;color:var(--muted)}
+.pkx{width:36px;height:36px;border-radius:50%;background:var(--soft);font-size:18px;color:var(--muted);flex:none}
+.pkwalks li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.pkwalks li:first-child{border-top:0}
+.pkwd{width:52px;flex:none;text-align:center;padding:8px 0;border-radius:14px;background:color-mix(in srgb,#3f9a8a 14%,var(--card))}.pkwd b{display:block;font-size:15px}.pkwd small{font-size:12px;color:var(--muted)}
+.pkwalks .pkt{margin-left:0}.pkwb{display:flex;gap:14px;flex-wrap:wrap}.pkwb .tlink{font-size:14px;padding:4px 0}.tlink.muted{color:var(--muted)}
+.pomhead{display:flex;justify-content:space-between;align-items:baseline}.pomhead small{color:var(--muted);font-size:13px}
+.pomtheme{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;padding:14px 16px;border-radius:20px;background:color-mix(in srgb,#f2b632 16%,var(--card))}.pomtheme span{font-size:13px;color:var(--muted)}.pomtheme b{font-family:var(--voice);font-size:24px;font-weight:800;letter-spacing:-.02em;grid-row:2}.pomtheme .btn{grid-row:1/3;grid-column:2}
+.pomgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.pome{margin:0;border-radius:20px;overflow:hidden;background:var(--soft);position:relative;display:flex;flex-direction:column}.pome img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.pome figcaption{padding:8px 10px 0;display:grid}.pome figcaption b{font-size:14.5px}.pome figcaption small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pome.lead{box-shadow:0 0 0 3px #f2b632}.pomv{padding:2px 10px 8px;font-size:12.5px;color:var(--muted)}.pomv em{font-style:normal;font-weight:700;color:#b07a12;margin-right:6px}
+.pomvote{margin:0 10px 10px;padding:8px;border-radius:999px;background:var(--card);font-weight:700;font-size:14px}.pomvote.on{background:var(--ink);color:var(--card)}
+.pomt{font-family:var(--voice);font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0 0 4px}
+.pomprev{width:100%;aspect-ratio:1;max-height:360px;border-radius:24px;overflow:hidden;background:var(--soft);display:grid;place-items:center;border:2px dashed var(--line)}.pomprev img{width:100%;height:100%;object-fit:cover}.pomprev span{display:grid;justify-items:center;gap:4px;color:var(--muted)}.pomprev svg{width:34px;height:34px}.pomprev b{color:var(--ink)}
+.pompast{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pompast figure{margin:0}.pompast img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px}.pompast figcaption{font-size:12px;color:var(--muted);margin-top:2px}
+.fl{display:grid;gap:6px;font-size:14px;font-weight:600;margin-top:10px}
+.pkhome{display:flex;align-items:center;width:100%;background:none;text-align:left;gap:4px;padding:0}.pkhome .pkavs{display:flex;padding-right:14px}.pkhome .pkt{margin-left:6px;gap:3px;line-height:1.25}.pkhome .pknext{color:#2f7d72;font-weight:600}.pkhome em{font-style:normal;color:var(--muted);font-size:20px}
+.pwdogs{display:flex;margin:14px 0 10px}.pwdogs span{width:110px;height:120px;margin-right:-26px}.pwdogs .buddy{width:100%;height:100%}
+.pwinfo{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pwinfo span{display:grid;align-content:start;gap:2px}.pwinfo small{font-size:12.5px;color:var(--muted)}.pwinfo b{font-size:17px}.pwinfo a{font-size:14.5px;font-weight:600;color:var(--pink);margin-top:4px}
+.pwnote{margin:14px 0 0!important;padding-top:12px;border-top:1px solid var(--line)}
+.pwbtns{display:grid;gap:8px}
 /* ==== wardrobe and finds ==== */
 .tdhact{display:flex;gap:8px;align-items:center}
 .bones{display:inline-flex;align-items:center;gap:5px;padding:7px 12px 7px 10px;border-radius:999px;background:var(--soft);font-size:14px;font-weight:700;color:var(--ink)}.bones svg{width:16px;height:16px;color:#c79a5b}
@@ -1390,7 +1450,7 @@ body.walking .toast{z-index:95;bottom:calc(250px + env(safe-area-inset-bottom,0p
 .find.locked{opacity:.55}.find.locked b{color:var(--muted)}
 /* ==== discoverability ==== */
 #dirSheet{min-height:86vh}
-.shorts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:2px 0}
+.shorts{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:2px 0}
 .shorts button{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;padding:6px 0;font-size:12px;font-weight:600;color:var(--ink)}
 .shorts i{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:var(--card);box-shadow:0 1px 0 var(--line),0 6px 16px -10px #0003}.shorts i svg{width:22px;height:22px}
 .supbar{display:flex;align-items:center;gap:10px;margin:2px 0 6px}.supbar .gbar{flex:1;margin:0}.supbar small{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}

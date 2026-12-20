@@ -1695,7 +1695,7 @@ document.querySelector('.tabbar').addEventListener('click', e => {
   if (!activeDog() && b.dataset.v !== 'home') return openEditor(null);
   showTab(b.dataset.v);
 });
-addEventListener('hashchange', () => { if (/^#sit=/.test(location.hash)) { openSitterFromHash(); return; } if (!/^#k=/.test(location.hash) && !document.body.classList.contains('sitmode')) showTab(fromHash()); });
+addEventListener('hashchange', () => { if (/^#sit=/.test(location.hash)) { openSitterFromHash(); return; } if (/^#pw=/.test(location.hash)) { location.reload(); return; } if (/^#pack=/.test(location.hash)) { receivePack(location.hash); return; } if (!/^#k=/.test(location.hash) && !document.body.classList.contains('sitmode')) showTab(fromHash()); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); showTab(g.dataset.go); } });
 
 /* ---------- Show the latest reading on the stage ---------- */
@@ -1803,6 +1803,8 @@ $('testerLink').addEventListener('click', async () => {
 /* ---------- Start ---------- */
 async function startApp() {
   if (/^#sit=/.test(location.hash)) { await openSitterFromHash(); return; }
+  if (/^#pw=/.test(location.hash)) { applyTheme(); await openPwFromHash(); return; }
+  const inboundPack = /^#pack=/.test(location.hash) ? location.hash : '';
   applyTheme();
   await applyTesterLink();
   await gate();
@@ -1822,7 +1824,8 @@ async function startApp() {
   try { S.readings = await Store.listReadings(d.id); } catch (e) { toast((e && e.message) || 'Couldn\'t load the diary.'); }
   showLatest(); renderMe(); renderVoices(); natWarm(false);
   checkMilestones(d, 0, true); paintChip();
-  showTab(fromHash());
+  showTab(inboundPack ? 'home' : fromHash());
+  if (inboundPack) receivePack(inboundPack); else setTimeout(() => { try { packAward(); } catch {} }, 2500);
   setTimeout(() => { dailyLine(d); refreshWeather(); }, 1500);
   // profiles written before the dog had a first-person voice are rewritten once
   if (d.profile && d.profile.v !== 2 && S.readings.length) maybeUpdateProfile(true);
@@ -2341,7 +2344,7 @@ function renderHome() {
   const d = activeDog(); paintChip();
   const h = new Date().getHours(), wx = store.get('wx', null);
   $('hHello').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (() => { const n = wxNow(); return n ? ` · ${Math.round(n.temp)}° ${WMO(n.code)[0].toLowerCase()}` : wx && Date.now() - wx.at < 3 * 3600000 ? ` · ${Math.round(wx.now)}°` : ''; })();
-  if (!d) { $('hLog').hidden = true; $('hIns').hidden = true; $('hUp').hidden = true; $('hProg').hidden = true; $('hSetup').hidden = true; $('hShort').hidden = true; } else $('hShort').hidden = false;
+  if (!d) { $('hLog').hidden = true; $('hIns').hidden = true; $('hUp').hidden = true; $('hProg').hidden = true; $('hSetup').hidden = true; $('hShort').hidden = true; $('hPack').hidden = true; } else $('hShort').hidden = false;
   for (const id of ['qlog', 'hLast', 'hWeek', 'chal', 'hAlert']) $(id).hidden = !d;
   if (!d) {
     $('hName').textContent = 'Welcome to Pawlez-vous'; $('hAv').innerHTML = ''; $('hAv').hidden = true; $('hHero').classList.remove('photo'); $('hPh').style.backgroundImage = '';
@@ -2360,7 +2363,7 @@ function renderHome() {
   $('hName').textContent = d.name;
   const hm = homeMsg(d); if ($('hSay').dataset.full !== hm.t) typeInto($('hSay'), hm.t); $('hKind').textContent = hm.k; $('hKind').dataset.r = hm.r ? hm.r.id : '';
   const today = c.log.filter(x => x.t >= day0(Date.now()));
-  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); renderSetup(d); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
+  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); renderSetup(d); renderPackHome(d); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
   $('qlog').innerHTML = QLOG.map(([k, l]) => { const n = today.filter(x => x.k === k).length; return `<button type="button" data-log="${k}" class="${n ? 'on' : ''}"><i>${icon(k)}${n ? `<em>${n}</em>` : ''}</i><span>${l}</span></button>`; }).join('');
   // one alert at a time, most useful first
   const al = seasonNote(d), m = lowMeds(c), fd = foodDays(c);
@@ -3647,8 +3650,8 @@ document.addEventListener('click', e => {
 const INTRO_DOGS = [{ breeds: ['frenchie'], colour: 'fawn' }, { breeds: ['beagle'], colour: 'tricolour' }, { breeds: ['cocker'], colour: 'golden' }];
 function tourCards(d, phase) {
   if (phase === 'intro') return [
-    { dog: INTRO_DOGS[0], m: 'happy', t: 'Your dog has thoughts. Let\'s hear them.', s: 'Film them and Pawlez-vous reads posture, face and sounds, then tells you what they\'re probably thinking, in their own voice.' },
-    { dog: INTRO_DOGS[1], m: 'alert', t: 'Everything about them, in one place.', s: 'Walks, food, poo, health, training and vet care. It connects the dots and tells you when something looks off.' },
+    { dog: INTRO_DOGS[0], m: 'happy', t: 'Speaks dog.', s: 'Film them and Pawlez-vous reads posture, face and sounds, then tells you what they\'re probably thinking, in their own voice.' },
+    { dog: INTRO_DOGS[1], m: 'alert', t: 'Never forgets a walk.', s: 'Or a meal, a poo, a flea treatment or a vet bill. Walks, food, health, training and insurance in one place. It connects the dots and tells you when something looks off.' },
     { dog: INTRO_DOGS[2], m: 'happy', t: 'First things first: who\'s the good dog?', s: 'Name, breed and a photo. About a minute. You can add more dogs later.', cta: 'Add your dog' }
   ];
   const P = pron(d), N = d.name, seen = store.get('introSeen', 0);
@@ -3665,7 +3668,7 @@ function openTour(phase) {
   tourList = tourCards(d, tourPhase);
   $('tourTrack').innerHTML = tourList.map((c, i) => `<section class="tcard" aria-label="${i + 1} of ${tourList.length}"><div class="tbud">${buddySVG(c.dog).replace('class="dog buddy"', `class="dog buddy" data-mood="${c.m}"`)}</div><h2>${esc(c.t)}</h2><p>${esc(c.s)}</p></section>`).join('');
   $('tourDots').innerHTML = tourList.map((_, i) => `<i data-i="${i}"></i>`).join('');
-  $('tour').hidden = false; document.body.classList.add('touring'); tourI = 0; $('tourTrack').scrollLeft = 0; tourPaint();
+  $('tourBrand').hidden = tourPhase !== 'intro'; $('tour').hidden = false; document.body.classList.add('touring'); tourI = 0; $('tourTrack').scrollLeft = 0; tourPaint();
   requestAnimationFrame(() => $('tour').classList.add('in'));
 }
 function tourPaint() {
@@ -4097,7 +4100,7 @@ function ownPane(d, tab) {
   const got = prog.facts || [], months = Object.keys(prog.months || {}).sort();
   const F = prog.finds || {}, tiers = [['l', 'Legendary'], ['r', 'Rare'], ['u', 'Good'], ['c', 'Common']];
   return `<div class="wardcta"><span>${BONE}<b>${bonesOf(d)} bones</b><small>Earned by looking after ${esc(d.name)}, and from walk finds.</small></span><button type="button" class="btn dark" data-ward>Wardrobe</button></div>
-  <h3 class="owh">Walk finds · ${Object.keys(F).length} of ${FINDS.length}</h3><p class="small muted" style="margin:-4px 0 10px">${esc(d.name)} brings something back from every walk, up to three a day.</p>
+  <div class="ghead" style="margin-top:18px"><h3 class="owh" style="margin:0">Walk finds · ${Object.keys(F).length} of ${FINDS.length}</h3>${Object.keys(F).length ? '<button type="button" class="tlink" data-stashcard>Share</button>' : ''}</div><p class="small muted" style="margin:-4px 0 10px">${esc(d.name)} brings something back from every walk, up to three a day.</p>
   <div class="finds">${tiers.map(([t, l]) => FINDS.filter(f => f[0] === t).map(f => F[f[1]] ? `<div class="find r-${t}"><b>${esc(f[1])}</b><small>${l}${F[f[1]] > 1 ? ` · ×${F[f[1]]}` : ''}</small></div>` : `<div class="find locked r-${t}"><b>?</b><small>${l}</small></div>`).join('')).join('')}</div>
   <h3 class="owh">Facts · ${(prog.facts || []).length} of ${FACTS.length}</h3><p class="small muted" style="margin:-4px 0 12px">Open ${esc(d.name)}'s daily treat on Home to collect these. ${got.length} of ${FACTS.length} found.</p>
   <div class="facts">${FACTS.map((f, i) => got.includes(f[0]) ? `<div class="fact"><span>${i + 1}</span><p>${esc(f[1])}</p></div>` : `<div class="fact locked"><span>${i + 1}</span><p>Not found yet</p></div>`).join('')}</div>
@@ -4131,6 +4134,7 @@ function agendaFor(d) {
   const mc = monthChallenge(d); if (0 && !mc.done) later.unshift({ id: 'mc', ic: 'star', t: `${mc.month} challenge: ${mc.name}`, meta: `${fmtN(mc.have)} of ${mc.goal} ${mc.unit} · ${mc.daysLeft} days left`, act: 'own:week', pct: mc.pct, days: mc.daysLeft });
   { const pol = policyOf(d); if (pol && pol.renew) { const py = policyYear(pol, Date.now()), days = Math.round((py.to - t0) / DAY); if (days <= 30) (days <= 7 ? week : later).push({ id: 'insr', ic: 'doc', t: `${pol.insurer || 'Insurance'} renews`, meta: `${fmtDate(py.to, true)}. Claim anything outstanding first, and compare quotes.`, act: 'ins', days }); } }
   { const li = licenceInfo(d); if (li && li.days != null && li.days <= 60) (li.days <= 0 ? today : li.days <= 7 ? week : later).push({ id: 'lic', ic: 'doc', t: 'Renew dog licence', meta: li.days < 0 ? `Expired ${-li.days} day${li.days === -1 ? '' : 's'} ago` : li.days === 0 ? 'Expires today' : `Expires ${fmtDate(li.exp, true)}`, warn: li.days < 0, act: 'lic', days: li.days }); }
+  for (const w of packWalksSoon()) { const days = Math.round((day0(w.t) - t0) / DAY), row = { id: 'pw-' + w.id, ic: 'pack', t: w.mine ? 'Pack walk' : `Pack walk with ${w.host || 'friends'}`, meta: `${days === 0 ? '' : days === 1 ? 'Tomorrow, ' : new Date(w.t).toLocaleDateString(undefined, { weekday: 'long' }) + ', '}${hh(w.t)} · ${w.place}`, act: 'pack', days, due: new Date(w.t).getHours() }; (days <= 0 ? today : week).push(row); }
   if (d.birthday) { const b = new Date(d.birthday), nb = new Date(new Date().getFullYear(), b.getMonth(), b.getDate()); if (nb < new Date(t0)) nb.setFullYear(nb.getFullYear() + 1); const days = Math.round((nb - t0) / DAY); if (days > 0 && days <= 60) later.push({ id: 'bday', ic: 'star', t: `${d.name}'s birthday`, meta: days === 1 ? 'Tomorrow!' : `In ${days} days`, days, act: '' }); }
   later.sort((a, b) => (a.days || 0) - (b.days || 0));
   // the one thing that matters most right now
@@ -4171,6 +4175,7 @@ document.addEventListener('click', e => {
   if (a.startsWith('log:')) { const k = a.slice(4); if (b.classList.contains('agtick')) { const li = b.closest('.ag'); li && li.classList.add('ticking'); try { navigator.vibrate && navigator.vibrate(15); } catch {} setTimeout(() => { const q = document.querySelector(`#qlog [data-log="${k}"]`); q ? q.click() : openLog(null, k); }, calmMotion() ? 0 : 260); } else openLog(null, k); }
   else if (a.startsWith('done:')) { const li = b.closest('.ag'); li && li.classList.add('ticking'); setTimeout(() => { markDone(a.slice(5)); renderHome(); }, calmMotion() ? 0 : 260); }
   else if (a === 'walk') startWalk();
+  else if (a === 'pack') openPack();
   else if (a === 'lic') { $('cRecEdit').click(); }
   else if (a === 'ins') { showTab('care'); setTimeout(() => { const p = document.querySelector('[data-c="spend"]'); p && p.click(); openYear(Date.now()); }, 60); }
   else if (a === 'fc') { renderForecast(); openSheetById('fcSheet'); }
@@ -4494,7 +4499,15 @@ const DIRECTORY = [
   ['Training', [
     ['train', 'Guided tricks', 'Step-by-step courses with a clicker and progress', 'sit stay paw recall lessons', () => goCare('train')]
   ]],
+  ['Pack', [
+    ['pack', 'Your pack', 'Friends\' dogs, their week, and walking together', 'friends community social group share', () => openPack()],
+    ['walk', 'Plan a pack walk', 'Invite friends and their dogs with a link', 'meet up walk together invite friends', () => openPw()],
+    ['photo', 'Photo of the month', 'A monthly theme, shared and voted on by your pack', 'competition contest vote picture', () => openPom()],
+    ['star', 'Wardrobe', 'Spend bones on bandanas, hats and glasses', 'clothes outfit accessories bones dress up', () => openWard()]
+  ]],
   ['Share', [
+    ['star', 'Her look', 'A picture of her in her outfit', 'outfit wardrobe share instagram', () => shareCardOf(lookCard(activeDog()))],
+    ['walk', 'Her walk finds', 'Her stash, as a picture to share', 'finds stash share instagram', () => shareCardOf(stashCard(activeDog()))],
     ['doc', 'Sitter handover', 'A link with her routine, meds and a daily checklist', 'dog sitter minder holiday kennel share', () => $('cSitter').click()],
     ['doc', 'Lost-dog poster', 'Print or share in seconds', 'missing lost', () => $('cLost').click()],
     ['chat', 'Share a thought', 'Turn a translation into an Instagram Story', 'instagram story post photo share card', () => { showTab('journal'); toast('Open any translation and tap Share.'); }],
@@ -4503,7 +4516,6 @@ const DIRECTORY = [
   ['Progress', [
     ['star', 'Goals and this week', 'Weekly targets, long-term goals, monthly challenge', 'targets challenge km', () => openOwner('week')],
     ['star', 'Streaks and owner type', 'What kind of owner you are', 'streak shield', () => openOwner('streaks')],
-    ['star', 'Wardrobe', 'Spend bones on bandanas, hats and glasses for her', 'clothes outfit accessories bones dress up', () => openWard()],
     ['walk', 'Walk finds and facts', 'Everything she\'s brought back, and facts from treats', 'finds collection stash facts', () => openOwner('facts')],
     ['doc', 'Daily reminder in your calendar', 'A nudge to check in each day', 'notification reminder calendar alarm', () => openOwner('week')],
     ['star', 'Milestones', 'Badges she\'s earned', 'badges achievements', () => { showTab('me'); setTimeout(() => scrollTo2('msGrid'), 200); }]
@@ -4560,7 +4572,7 @@ document.addEventListener('click', e => {
   const s = e.target.closest('[data-setup]'); if (s) { const d = activeDog(), it = setupItems(d).find(x => x.id === s.dataset.setup); it && it.act(); return; }
   if (e.target.closest('[data-setupall]')) { const b = $('hSetup'); b.dataset.all ? delete b.dataset.all : (b.dataset.all = '1'); renderSetup(activeDog()); return; }
   if (e.target.closest('[data-setuphide]')) { const d = activeDog(); d.prog = d.prog || { best: {}, seen: {} }; d.prog.setupHidden = 1; Store.saveDog(d).catch(() => {}); renderSetup(d); toast('Hidden. Everything is still in search, top right.'); return; }
-  const k = e.target.closest('[data-short]'); if (k) { const a = k.dataset.short; if (a === 'walk') startWalk(); else if (a === 'fc') { renderForecast(); openSheetById('fcSheet'); } else if (a === 'food') $('scanBtn').click(); else if (a === 'bill') goCare('spend', () => openBill()); else if (a === 'more') openDir(); }
+  const k = e.target.closest('[data-short]'); if (k) { const a = k.dataset.short; if (a === 'walk') startWalk(); else if (a === 'pack') openPack(); else if (a === 'fc') { renderForecast(); openSheetById('fcSheet'); } else if (a === 'food') $('scanBtn').click(); else if (a === 'bill') goCare('spend', () => openBill()); else if (a === 'more') openDir(); }
 });
 
 
@@ -4582,6 +4594,7 @@ const WARD = [
   ['bow', 'head', 'Hair bow', 35, '<path d="M164 84 L144 70 L146 98 Z M164 84 L184 70 L182 98 Z" fill="#f2a1b2"/><circle cx="164" cy="84" r="6" fill="#e2457a"/>'],
   ['shades', 'face', 'Sunglasses', 60, '<rect x="84" y="116" width="40" height="26" rx="10" fill="#1f1b1a" opacity=".92"/><rect x="136" y="116" width="40" height="26" rx="10" fill="#1f1b1a" opacity=".92"/><path d="M124 124 Q130 120 136 124" stroke="#1f1b1a" stroke-width="4" fill="none"/><path d="M90 122 l10 -3" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/><path d="M142 122 l10 -3" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/>'],
   ['hearts', 'face', 'Heart glasses', 80, '<path d="M104 146 C84 132 86 112 100 114 C104 114 104 118 104 118 C104 118 104 114 108 114 C122 112 124 132 104 146 Z" fill="#e2457a" opacity=".92" transform="translate(-2 -4) scale(1.02)"/><path d="M156 146 C136 132 138 112 152 114 C156 114 156 118 156 118 C156 118 156 114 160 114 C174 112 176 132 156 146 Z" fill="#e2457a" opacity=".92"/><path d="M120 124 Q130 118 140 124" stroke="#e2457a" stroke-width="4" fill="none"/>'],
+  ['rosette', 'neck', 'Winner\'s rosette', 0, '<circle cx="130" cy="236" r="22" fill="#f2b632" stroke="#d1901c" stroke-width="3"/><circle cx="130" cy="236" r="13" fill="#e2457a"/><path d="M118 254 L110 284 L122 278 L128 290 L132 256 Z M142 254 L150 284 L138 278 L132 290 L128 256 Z" fill="#e2457a"/><path d="M126 236 l3 3 6 -7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>', 'won'],
   ['monocle', 'face', 'Monocle', 110, '<circle cx="160" cy="128" r="18" fill="#cfe6f2" fill-opacity=".25" stroke="#d1901c" stroke-width="4"/><path d="M174 142 Q190 180 176 214" stroke="#d1901c" stroke-width="2" fill="none"/>']
 ];
 const wardById = Object.fromEntries(WARD.map(w => [w[0], w]));
@@ -4634,11 +4647,246 @@ function walkFind(d) {
   d.prog.fd = { [today]: (d.prog.fd[today] || 0) + 1 };
   const r = Math.random(), tier = r < .015 ? 'l' : r < .09 ? 'r' : r < .32 ? 'u' : 'c', pool = FINDS.filter(f => f[0] === tier), f = pool[Math.floor(Math.random() * pool.length)];
   const P = pron(d), line = f[2].replace(/good girl/g, P.subj === 'he' ? 'good boy' : 'good girl');
+  const pwb = packWalkNow(); if (pwb) { d.prog.fb = (d.prog.fb || 0) + 20; setTimeout(() => toast('Pack walk bonus: +20 bones. We\'re a team now.'), 4200); }
   d.prog.finds = d.prog.finds || {}; const first = !d.prog.finds[f[1]]; d.prog.finds[f[1]] = (d.prog.finds[f[1]] || 0) + 1; d.prog.fb = (d.prog.fb || 0) + RAR[tier][1];
   Store.saveDog(d).catch(() => {}); try { renderToday(); } catch {}
   if (tier === 'c' && !first) { setTimeout(() => toast(`${d.name} found ${f[1].toLowerCase()}. +${RAR.c[1]} bones`), 1800); return; }
   setTimeout(() => cheer(d, ['find', `${RAR[tier][0]} · +${RAR[tier][1]} bones`, f[1], line]), 1400);
 }
+
+
+/* ---------- Pack: friends' dogs, pack walks and photo of the month, shared through links ---------- */
+// There's no server yet, so a pack lives in your group chat: each person posts a link, and tapping it adds or refreshes their dog.
+ICONS.pack = '<circle cx="8" cy="8.5" r="2.6"/><circle cx="16.5" cy="7.5" r="2.2"/><path d="M3.5 19c0-3 2-5.2 4.5-5.2S12.5 16 12.5 19"/><path d="M13.5 13.6c.9-.7 1.9-1.1 3-1.1 2.3 0 4 2 4 4.9"/>';
+ICONS.photo = '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M8.5 6l1.6-2.5h3.8L15.5 6"/><circle cx="12" cy="13" r="3.6"/>';
+const POM_THEMES = ['Cosiest nap', 'Best side-eye', 'Muddiest paws', 'Spring sniffs', 'Zoomies', 'Sun lounger', 'Beach or bust', 'Tongue out', 'Best boop', 'Spookiest look', 'Rainy-day face', 'Festive'];
+const mKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
+const themeOf = mk => POM_THEMES[+mk.slice(5) - 1];
+const monthName = mk => new Date(+mk.slice(0, 4), +mk.slice(5) - 1, 1).toLocaleDateString(undefined, { month: 'long' });
+const linkBase = () => inClaude ? PUBLIC_URL : location.origin + location.pathname;
+function packGet() { const p = store.get('pack', null) || {}; if (!p.me) { p.me = 'm' + Math.random().toString(36).slice(2, 10); store.set('pack', p); } p.members = p.members || {}; p.walks = p.walks || []; p.vote = p.vote || {}; p.votes = p.votes || {}; p.won = p.won || {}; return p; }
+const packSet = p => store.set('pack', p);
+async function shareLink(title, text, url, copied) {
+  if (navigator.share && !inClaude) { try { await navigator.share({ title, text, url }); return; } catch (er) { if (er && er.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast(copied || 'Link copied. Paste it into your group chat.'); } catch { showDocSheet(title, `${text}\n\n${url}`); }
+}
+async function squareThumb(src, s, q) {
+  if (!src) return '';
+  try { const img = await loadImg(src); const cv = document.createElement('canvas'); cv.width = cv.height = s; const m = Math.min(img.naturalWidth, img.naturalHeight); cv.getContext('2d').drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, s, s); return cv.toDataURL('image/jpeg', q); } catch { return ''; }
+}
+const dogLite = d => ({ n: d.name, b: d.breeds, c: d.colour, co: d.coat, sx: pron(d).subj === 'he' ? 'm' : 'f', w: (d.prog && d.prog.wear) || {} });
+// a friend's dog, drawn from what their link carried
+const liteDog = x => ({ id: 'x', name: x.n, breeds: x.b || ['mixed'], colour: x.c, coat: x.co, pronoun: x.sx === 'm' ? 'he' : 'she', prog: { wear: x.w || {} } });
+const andList = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+function walkMinsWeek(d) { const ws = weekStart(Date.now()), w = careOf(d).log.filter(x => x.k === 'walk' && x.t >= ws); return { m: Math.round(w.reduce((a, x) => a + (x.dur || 20), 0)), n: w.length }; }
+async function mySnap() {
+  const p = packGet(), mk = mKey(Date.now()), dogs = [];
+  for (const d of S.dogs) {
+    const wk = walkMinsWeek(d), e = d.prog && d.prog.pom && d.prog.pom[mk], g = weeklyGoals(d).find(x => x.id === 'walk');
+    dogs.push({ ...dogLite(d), ph: await squareThumb(dogPhoto(d), 96, .6), lv: levelOf(xpOf(d)).n, wm: wk.m, wn: wk.n, wg: g && g.unit === 'min' ? g.goal : 300, f: Object.keys((d.prog && d.prog.finds) || {}).length, pom: e ? { cap: e.cap || '', th: e.th } : null });
+  }
+  return { v: 1, id: p.me, who: store.get('packMe', ''), at: Date.now(), ws: ymd(weekStart(Date.now())), mk, dogs, vote: p.vote[mk] || '' };
+}
+async function sendPack(invite) {
+  if (!S.dogs.length) return; if (!store.get('packMe', '')) { openPack(); setTimeout(() => { $('pkWho') && $('pkWho').focus(); }, 400); toast('Add your name first, so the pack knows who you are.'); return; }
+  const s = await mySnap(), url = `${linkBase()}#pack=${await packStay(s)}`, names = andList(s.dogs.map(x => x.n)), many = s.dogs.length > 1;
+  const mins = s.dogs.reduce((a, x) => a + x.wm, 0);
+  const text = invite ? `Join ${names}'s pack on Pawlez-vous. Tap to add ${many ? 'them' : pron(S.dogs[0]).obj}, then send yours back.` : `${names} ${mins ? `walked ${mins} minutes this week` : `${many ? 'are' : 'is'} checking in`}. Tap to update ${many ? 'them' : pron(S.dogs[0]).obj} in your pack.`;
+  await shareLink('Pawlez-vous pack', text, url);
+}
+function packRecord(p, s) { if (s.mk && s.vote) { p.votes[s.mk] = p.votes[s.mk] || {}; p.votes[s.mk][s.id] = s.vote; } }
+async function receivePack(h) {
+  try {
+    const s = await unpackStay(h.slice(6)), p = packGet(); if (!s || !s.id || !Array.isArray(s.dogs)) throw 0;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+    if (s.id === p.me) { toast('That\'s your own link. Send it to your friends.'); return; }
+    const old = p.members[s.id]; if (!old || old.at <= s.at) p.members[s.id] = s; packRecord(p, s); packSet(p);
+    const names = andList(s.dogs.map(x => x.n));
+    setTimeout(() => { openPack(); toast(old ? `${names}${s.dogs.length > 1 ? '\'' : '\'s'} update is in.` : `${names} joined your pack.`); try { navigator.vibrate && navigator.vibrate([15, 30, 15]); } catch {} }, 700);
+  } catch { toast('That pack link looks incomplete. Ask for it to be sent again.'); }
+}
+const agoP = t => { const dd = Math.round((day0(Date.now()) - day0(t)) / DAY); return dd <= 0 ? 'today' : dd === 1 ? 'yesterday' : dd < 7 ? `${dd} days ago` : fmtDate(t, true); };
+function avHTML(x) { return x.ph ? `<img src="${esc(x.ph)}" alt="">` : buddySVG(liteDog(x)); }
+// every entry this month, yours and the pack's; votes come from everyone's latest link
+function pomEntries(p, mk) {
+  const out = [];
+  S.dogs.forEach((d, i) => { const e = d.prog && d.prog.pom && d.prog.pom[mk]; if (e) out.push({ key: `${p.me}:${i}`, mine: true, n: d.name, who: 'You', th: e.th, cap: e.cap || '', dog: dogLite(d) }); });
+  for (const s of Object.values(p.members)) if (s.mk === mk) s.dogs.forEach((x, i) => { if (x.pom) out.push({ key: `${s.id}:${i}`, n: x.n, who: s.who || '', th: x.pom.th, cap: x.pom.cap, dog: x }); });
+  const tally = {}, V = { ...(p.votes[mk] || {}) }; if (p.vote[mk]) V[p.me] = p.vote[mk];
+  for (const k of Object.values(V)) tally[k] = (tally[k] || 0) + 1;
+  const top = Math.max(0, ...out.map(e => tally[e.key] || 0));
+  return out.map(e => ({ ...e, votes: tally[e.key] || 0, lead: top > 0 && (tally[e.key] || 0) === top })).sort((a, b) => b.votes - a.votes);
+}
+// the month after: whoever led gets the rosette
+function packAward() {
+  const p = packGet(), now = new Date(), pm = mKey(new Date(now.getFullYear(), now.getMonth(), 0).getTime());
+  if (p.won[pm] != null) return; const E = pomEntries(p, pm); if (!E.length) { p.won[pm] = ''; packSet(p); return; }
+  const lead = E.filter(e => e.lead), mine = lead.find(e => e.mine); p.won[pm] = mine ? mine.key : (lead[0] ? lead[0].key : ''); packSet(p);
+  if (!mine) return; const d = S.dogs[+mine.key.split(':')[1]]; if (!d) return;
+  d.prog = d.prog || { best: {}, seen: {} }; d.prog.own = d.prog.own || []; d.prog.wear = d.prog.wear || {};
+  if (!d.prog.own.includes('rosette')) d.prog.own.push('rosette'); d.prog.wear.neck = 'rosette'; d.prog.fb = (d.prog.fb || 0) + 50; Store.saveDog(d).catch(() => {});
+  setTimeout(() => cheer(d, ['pom', `${monthName(pm)} photo of the month · +50 bones`, 'Pack winner', 'I won. Obviously. The rosette is going on immediately and staying on forever.']), 1500);
+}
+function openPack() { if (!S.dogs.length) return; packAward(); renderPack(); openSheetById('packSheet'); }
+function renderPack() {
+  const p = packGet(), mk = mKey(Date.now()), wsK = ymd(weekStart(Date.now())), who = store.get('packMe', ''), d = activeDog();
+  const me = { id: p.me, who: who || 'You', at: Date.now(), dogs: S.dogs.map(x => ({ ...dogLite(x), ph: '', wm: walkMinsWeek(x).m, wn: walkMinsWeek(x).n, lv: levelOf(xpOf(x)).n, f: Object.keys((x.prog && x.prog.finds) || {}).length, wg: (weeklyGoals(x).find(g => g.id === 'walk') || {}).goal || 300 })), ws: wsK, mine: true };
+  const others = Object.values(p.members).sort((a, b) => b.at - a.at), all = [me, ...others], n = others.length;
+  const cur = all.filter(s => s.ws === wsK), dogsW = cur.flatMap(s => s.dogs.map(x => ({ ...x, who: s.mine ? 'You' : s.who })));
+  const tot = dogsW.reduce((a, x) => a + (x.wm || 0), 0), goal = dogsW.reduce((a, x) => a + (x.wg || 300), 0), best = [...dogsW].sort((a, b) => (b.wm || 0) - (a.wm || 0))[0];
+  const walks = p.walks.filter(w => w.t > Date.now() - 3 * 3600000).sort((a, b) => a.t - b.t), E = pomEntries(p, mk), myE = d.prog && d.prog.pom && d.prog.pom[mk];
+  const daysLeft = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate();
+  const row = s => `<li class="pkm">${s.dogs.slice(0, 3).map(x => `<span class="pkav">${avHTML(x)}</span>`).join('')}<span class="pkt"><b>${esc(andList(s.dogs.map(x => x.n)))}</b><small>${s.mine ? 'You' : esc(s.who || 'Someone')} · ${s.ws === wsK ? `${s.dogs.reduce((a, x) => a + (x.wm || 0), 0)} min walked this week` : 'No update this week yet'}</small><small>Level ${Math.max(...s.dogs.map(x => x.lv || 1))} · ${s.dogs.reduce((a, x) => a + (x.f || 0), 0)} finds${s.mine ? '' : ` · updated ${agoP(s.at)}`}</small></span>${s.mine ? '' : `<button type="button" class="pkx" data-pkdel="${esc(s.id)}" aria-label="Remove from your pack">×</button>`}</li>`;
+  $('pkBody').innerHTML = `
+  <div class="pkwho">${who ? `<span>You're <b>${esc(who)}</b> in the pack</span><button type="button" class="tlink" data-pkname>Change</button>` : `<label for="pkWho">What should your pack call you?</label><div class="pkwr"><input id="pkWho" placeholder="Your first name" autocomplete="given-name"><button type="button" class="btn dark" data-pksave>Save</button></div>`}</div>
+  ${n ? `<div class="pkweek"><div class="ghead"><b>This week the pack walked ${tot} min</b><small>${Math.round(Math.min(1, tot / Math.max(1, goal)) * 100)}%</small></div><span class="gbar"><i style="width:${Math.round(Math.min(1, tot / Math.max(1, goal)) * 100)}%"></i></span><small class="muted">${best && best.wm ? `Most walked: ${esc(best.n)} (${best.wm} min). ` : ''}The goal adds up everyone's weekly walk time.</small><button type="button" class="tlink" data-pkcard>Share the pack's week</button></div>` : `<div class="pkempty"><p><b>Your pack is just you so far.</b> Add the dogs your friends and family walk with: you'll see their week, plan walks together and vote on photo of the month.</p></div>`}
+  <div class="pkacts"><button type="button" class="btn dark" data-pksend="${n ? 'update' : 'invite'}">${n ? 'Send my update' : 'Invite someone'}</button><button type="button" class="btn" data-pwnew>Plan a pack walk</button></div>
+  <p class="small muted pkhow">Post your link in your group chat. Anyone who taps it gets ${esc(andList(S.dogs.map(x => x.name)))} in their pack. Updates aren't live: tap someone's latest link to refresh them.</p>
+  ${walks.length ? `<h3 class="owh">Pack walks</h3><ul class="pkwalks">${walks.map(w => `<li><span class="pkwd"><b>${esc(new Date(w.t).toLocaleDateString(undefined, { weekday: 'short' }))}</b><small>${esc(hh(w.t))}</small></span><span class="pkt"><b>${esc(w.place || 'Somewhere nice')}</b><small>${w.mine ? `Your walk · ${fmtD(w.t)}` : `${esc(w.host || 'A friend')}'s walk · ${fmtD(w.t)}`}${w.note ? ` · ${esc(w.note)}` : ''}</small><span class="pkwb">${w.mine ? `<button type="button" class="tlink" data-pwsend="${esc(w.id)}">Send again</button>` : ''}<button type="button" class="tlink" data-pwics="${esc(w.id)}">Calendar</button><button type="button" class="tlink" data-pwpic="${esc(w.id)}">Picture</button><button type="button" class="tlink muted" data-pwdel="${esc(w.id)}">Remove</button></span></span></li>`).join('')}</ul>` : ''}
+  <div class="pomhead"><h3 class="owh">Photo of the month</h3><small>${daysLeft ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} left` : 'Last day'}</small></div>
+  <div class="pomtheme"><span>${esc(monthName(mk))}'s theme</span><b>${esc(themeOf(mk))}</b><button type="button" class="btn ${myE ? '' : 'dark'}" data-pom>${myE ? `Change ${esc(d.name)}'s entry` : `Enter ${esc(d.name)}`}</button></div>
+  ${E.length ? `<div class="pomgrid">${E.map(e => `<figure class="pome${e.lead ? ' lead' : ''}"><img src="${esc(e.th)}" alt="${esc(e.n)}"><figcaption><b>${esc(e.n)}</b><small>${e.mine ? 'Yours' : esc(e.who)}${e.cap ? ` · ${esc(e.cap)}` : ''}</small></figcaption><span class="pomv">${e.lead ? '<em>Leading</em>' : ''}${e.votes} vote${e.votes === 1 ? '' : 's'}</span>${e.mine ? '' : `<button type="button" class="pomvote${p.vote[mk] === e.key ? ' on' : ''}" data-vote="${esc(e.key)}">${p.vote[mk] === e.key ? 'Your vote' : 'Vote'}</button>`}</figure>`).join('')}</div><p class="small muted" style="margin:8px 0 0">Your vote goes out with your next update. The winner gets a rosette for the wardrobe.</p>` : `<p class="small muted" style="margin:6px 0 0">No entries yet. Be first, and ask the pack to enter theirs.</p>`}
+  <h3 class="owh">Members</h3><ul class="pkmem">${all.map(row).join('')}</ul>`;
+}
+document.addEventListener('click', async e => {
+  const t = e.target;
+  if (t.closest('[data-pack]')) { openPack(); return; }
+  if (t.closest('[data-pksend]')) { sendPack(t.closest('[data-pksend]').dataset.pksend === 'invite'); return; }
+  if (t.closest('[data-pksave]')) { const v = ($('pkWho').value || '').trim().slice(0, 30); if (!v) { $('pkWho').focus(); return; } store.set('packMe', v); renderPack(); return; }
+  if (t.closest('[data-pkname]')) { store.set('packMe', ''); renderPack(); setTimeout(() => $('pkWho') && $('pkWho').focus(), 50); return; }
+  const del = t.closest('[data-pkdel]'); if (del) { const p = packGet(), s = p.members[del.dataset.pkdel]; if (s && confirm(`Remove ${andList(s.dogs.map(x => x.n))} from your pack? Tapping their link again adds them back.`)) { delete p.members[del.dataset.pkdel]; packSet(p); renderPack(); renderHome(); } return; }
+  const v = t.closest('[data-vote]'); if (v) { const p = packGet(), mk = mKey(Date.now()); p.vote[mk] = p.vote[mk] === v.dataset.vote ? '' : v.dataset.vote; packSet(p); renderPack(); if (p.vote[mk]) { try { navigator.vibrate && navigator.vibrate(12); } catch {} toast('Vote saved. It goes out with your next update.'); } return; }
+  if (t.closest('[data-pom]')) { openPom(); return; }
+  if (t.closest('[data-pkcard]')) { shareCardOf(packWeekCard()); return; }
+  if (t.closest('[data-pwnew]')) { openPw(); return; }
+  const ws = t.closest('[data-pwsend],[data-pwics],[data-pwpic],[data-pwdel]'); if (ws) {
+    const p = packGet(), id = ws.dataset.pwsend || ws.dataset.pwics || ws.dataset.pwpic || ws.dataset.pwdel, w = p.walks.find(x => x.id === id); if (!w) return;
+    if (ws.dataset.pwsend) sendPw(w); else if (ws.dataset.pwics) icsFor(w); else if (ws.dataset.pwpic) shareCardOf(pwCard(w)); else { p.walks = p.walks.filter(x => x.id !== id); packSet(p); renderPack(); renderHome(); }
+  }
+});
+// ---- pack walks
+function openPw() {
+  const t = new Date(Date.now() + 2 * 3600000); t.setMinutes(t.getMinutes() < 30 ? 30 : 60, 0, 0);
+  const loc = new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  $('pwWhen').value = loc; $('pwWhen').min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  $('pwWhere').value = store.get('pwLast', ''); $('pwNote').value = ''; openSheetById('pwSheet');
+}
+$('pwSend').addEventListener('click', async () => {
+  const t = new Date($('pwWhen').value).getTime(), place = $('pwWhere').value.trim().slice(0, 80), note = $('pwNote').value.trim().slice(0, 120);
+  if (!t || isNaN(t)) { $('pwWhen').focus(); return; } if (!place) { $('pwWhere').focus(); toast('Add where you\'re meeting.'); return; }
+  const p = packGet(), w = { id: uidGen(), t, place, note, host: store.get('packMe', ''), dogs: S.dogs.map(dogLite), mine: 1 };
+  p.walks.push(w); p.walks = p.walks.filter(x => x.t > Date.now() - 2 * DAY); packSet(p); store.set('pwLast', place);
+  closeSheets(); renderHome(); await sendPw(w);
+});
+async function sendPw(w) {
+  const { mine, ...W } = w, url = `${linkBase()}#pw=${await packStay(W)}`, names = andList(w.dogs.map(x => x.n));
+  const when = `${day0(w.t) === day0(Date.now()) ? 'today' : day0(w.t) === day0(Date.now()) + DAY ? 'tomorrow' : 'on ' + new Date(w.t).toLocaleDateString(undefined, { weekday: 'long' })} at ${hh(w.t)}`;
+  await shareLink(`Walk with ${names}`, `${names} ${w.dogs.length > 1 ? 'are' : 'is'} going for a walk ${when}, ${w.place}. Come with us?`, url);
+}
+const icsT = t => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const icsE = s => String(s || '').replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
+function icsFor(w) {
+  const names = andList(w.dogs.map(x => x.n));
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pawlez-vous//EN', 'BEGIN:VEVENT', `UID:${w.id}@pawlez-vous`, `DTSTAMP:${icsT(Date.now())}`, `DTSTART:${icsT(w.t)}`, `DTEND:${icsT(w.t + 3600000)}`, `SUMMARY:${icsE(`Walk with ${names}`)}`, `LOCATION:${icsE(w.place)}`, `DESCRIPTION:${icsE(w.note || 'Pack walk, planned in Pawlez-vous')}`, 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:Pack walk in 30 minutes', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'pack-walk.ics'; document.body.appendChild(a); a.click(); a.remove();
+}
+const packWalkNow = () => packGet().walks.some(w => Math.abs(w.t + 30 * 60000 - Date.now()) < 2.5 * 3600000);
+function packWalksSoon() { const now = Date.now(); return packGet().walks.filter(w => w.t > now - 2 * 3600000 && w.t < now + 7 * DAY).sort((a, b) => a.t - b.t); }
+// the invite, as the person who was invited sees it: no app or access code needed
+async function openPwFromHash() {
+  let W; try { W = await unpackStay(location.hash.slice(4)); if (!W || !W.t) throw 0; } catch { document.body.innerHTML = '<p style="font:17px system-ui;padding:40px 24px">This walk invite looks incomplete. Ask for it to be sent again.</p>'; return; }
+  document.body.classList.add('sitmode'); document.title = `Walk with ${andList(W.dogs.map(x => x.n))}`;
+  const x0 = W.dogs[0] || {}, pal = Breeds.colourById[x0.c || 'fawn'] || Breeds.colourById.fawn, names = andList(W.dogs.map(x => x.n)), past = W.t < Date.now() - 2 * 3600000;
+  let hasApp = false; try { hasApp = !inClaude && (JSON.parse(localStorage.getItem('pv:dogs') || '[]') || []).length > 0; } catch {}
+  const lines0 = ['Bring snacks. And your dog. Mostly snacks.', 'Sniffing is better in company. Everyone knows that.', 'I\'ll be the one pulling. You\'ll recognise me.', 'Dress code: muddy. Attendance: compulsory.'];
+  $('sitView').innerHTML = `<header class="shero" style="--st1:${pal.stage[0]};--st2:${pal.stage[1]}">
+    <div class="pwdogs">${W.dogs.slice(0, 3).map(x => `<span>${buddySVG(liteDog(x)).replace('class="dog buddy"', 'class="dog buddy" data-mood="happy"')}</span>`).join('')}</div>
+    <p class="sk">Pack walk${W.host ? ` · from ${esc(W.host)}` : ''}</p><h1>Walk with ${esc(names)}</h1>
+    <p class="shi vq">“${esc(past ? 'This walk already happened. Hope there were sticks.' : lines0[Math.floor(Math.random() * lines0.length)])}”</p></header>
+  <div class="sbody"><section class="scard"><div class="pwinfo"><span><small>When</small><b>${esc(new Date(W.t).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }))}</b><b>${esc(hh(W.t))}</b></span><span><small>Where</small><b>${esc(W.place)}</b><a href="https://maps.apple.com/?q=${encodeURIComponent(W.place)}" target="_blank" rel="noopener">Open in Maps</a></span></div>${W.note ? `<p class="pwnote">${esc(W.note)}</p>` : ''}</section>
+  ${past ? '' : `<div class="pwbtns"><button class="btn dark" id="pwYes">We're coming</button><button class="btn" id="pwCal">Add to calendar</button>${hasApp ? '<button class="btn" id="pwSave">Save in Pawlez-vous</button>' : ''}</div>`}
+  <p class="sfoot">Planned with <a href="${esc(PUBLIC_URL)}">Pawlez-vous</a> · Understand &amp; care for your dog</p></div>`;
+  $('sitView').hidden = false;
+  if (past) return;
+  $('pwCal').onclick = () => icsFor(W);
+  $('pwYes').onclick = async () => { const msg = `Count us in for ${new Date(W.t).toLocaleDateString(undefined, { weekday: 'long' })} at ${hh(W.t)}, ${W.place}.`; if (navigator.share) { try { await navigator.share({ text: msg }); return; } catch (er) { if (er && er.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(msg); toast('Reply copied. Paste it into the chat.'); } catch { location.href = `sms:&body=${encodeURIComponent(msg)}`; } };
+  if ($('pwSave')) $('pwSave').onclick = () => { const p = packGet(); if (!p.walks.some(x => x.id === W.id)) p.walks.push(W); packSet(p); location.replace(location.pathname + location.search); };
+}
+// ---- photo of the month
+let pomNew = null;
+function openPom() {
+  const d = activeDog(), mk = mKey(Date.now()), e = d.prog && d.prog.pom && d.prog.pom[mk]; pomNew = null;
+  $('pomTitle').textContent = `${monthName(mk)}: ${themeOf(mk)}`; $('pomSub').textContent = `Your best photo of ${d.name} for this month's theme. Share it, and enter it in your pack's vote.`;
+  $('pomCap').value = (e && e.cap) || ''; paintPom(e ? (e.img || e.th) : '');
+  const past = Object.entries((d.prog && d.prog.pom) || {}).filter(([k]) => k !== mk).sort((a, b) => b[0].localeCompare(a[0]));
+  $('pomPast').innerHTML = past.length ? `<h3 class="owh">${esc(d.name)}'s photos of the month</h3><div class="pompast">${past.map(([k, x]) => `<figure><img src="${esc(x.th)}" alt=""><figcaption>${esc(monthName(k))}${packGet().won[k] && packGet().won[k].startsWith(packGet().me) ? ' · Winner' : ''}</figcaption></figure>`).join('')}</div>` : '';
+  openSheetById('pomSheet');
+}
+function paintPom(src) { $('pomPrev').innerHTML = src ? `<img src="${esc(src)}" alt="">` : `<span>${icon('photo')}<b>Choose a photo</b><small>Square works best</small></span>`; $('pomSave').disabled = !src; $('pomShare').disabled = !src; }
+$('pomPrev').addEventListener('click', () => $('pomIn').click());
+$('pomIn').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; try { const cv = await fileToCanvas(f, 1080); pomNew = cv.toDataURL('image/jpeg', .82); paintPom(pomNew); } catch { toast('Couldn\'t open that photo.'); } });
+async function savePom() {
+  const d = activeDog(), mk = mKey(Date.now()); d.prog = d.prog || { best: {}, seen: {} }; d.prog.pom = d.prog.pom || {}; const old = d.prog.pom[mk] || {};
+  if (pomNew) { const im = await Store.saveImage(pomNew).catch(() => ({ img: pomNew })); old.img = im.img || pomNew; old.th = await squareThumb(pomNew, 240, .62); S.sessionImg['pom-' + mk] = pomNew; pomNew = null; }
+  old.cap = $('pomCap').value.trim().slice(0, 60); old.t = Date.now(); d.prog.pom[mk] = old;
+  const ks = Object.keys(d.prog.pom).sort(); while (ks.length > 12) delete d.prog.pom[ks.shift()];
+  await Store.saveDog(d).catch(() => {}); return old;
+}
+$('pomSave').addEventListener('click', async () => { $('pomSave').disabled = true; try { await savePom(); renderHome(); openPack(); toast('Entered. Send your update so the pack can vote.', () => sendPack(false), 'Send'); } finally { $('pomSave').disabled = false; } });
+$('pomShare').addEventListener('click', async () => { const e = await savePom(), d = activeDog(), mk = mKey(Date.now()); shareCardOf(pomCard(d, mk, S.sessionImg['pom-' + mk] || e.img || e.th, e.cap)); });
+// ---- Home: one small pack card
+function renderPackHome(d) {
+  const box = $('hPack'); if (!box) return; if (!d) { box.hidden = true; return; }
+  const p = packGet(), ms = Object.values(p.members), w = packWalksSoon()[0], mk = mKey(Date.now()), E = pomEntries(p, mk), mine = E.some(e => e.mine);
+  if (!ms.length && !w && store.get('packHide', 0)) { box.hidden = true; return; }
+  box.hidden = false;
+  if (!ms.length) { box.innerHTML = `<div class="head"><h3>Start a pack</h3><button class="tlink" data-packhide>Hide</button></div><p class="small muted" style="margin:0 0 12px">Add the dogs ${esc(d.name)} walks with. See their week, plan walks together, and vote on photo of the month. This month's theme: ${esc(themeOf(mk))}.</p><div class="pkacts"><button type="button" class="btn dark" data-pksend="invite">Invite someone</button><button type="button" class="btn" data-pack>See the pack</button></div>`; return; }
+  const wsK = ymd(weekStart(Date.now())), cur = [{ ws: wsK, dogs: S.dogs.map(x => ({ wm: walkMinsWeek(x).m })) }, ...ms].filter(s => s.ws === wsK), tot = cur.reduce((a, s) => a + s.dogs.reduce((b, x) => b + (x.wm || 0), 0), 0);
+  const avs = [...S.dogs.map(x => ({ ...dogLite(x), ph: '' })), ...ms.flatMap(s => s.dogs)].slice(0, 6);
+  box.innerHTML = `<button type="button" class="pkhome" data-pack><span class="pkavs">${avs.map(x => `<span class="pkav">${avHTML(x)}</span>`).join('')}</span><span class="pkt"><b>Your pack</b><small>${tot} min walked together this week</small>${w ? `<small class="pknext">Pack walk ${day0(w.t) === day0(Date.now()) ? 'today' : esc(new Date(w.t).toLocaleDateString(undefined, { weekday: 'long' }))} at ${esc(hh(w.t))}</small>` : `<small>Photo of the month: ${esc(themeOf(mk))}${mine ? ' · entered' : ''}</small>`}</span><em>›</em></button>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-packhide]')) { store.set('packHide', 1); renderHome(); } });
+// ---- share cards: one layout for every moment worth showing off
+// on its own an SVG has no page CSS, so the happy face is set here: no sleep z's, no frowns, tongue out
+async function svgImg(svg) { const s = svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/data-mood="[a-z]+"/, '').replace(/(<svg[^>]*>)/, '$1<style>.flat,.brw,.brg,.zz{opacity:0}.tongue{opacity:1}</style>'); const u = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' })); try { return await loadImg(u); } finally { setTimeout(() => URL.revokeObjectURL(u), 2000); } }
+async function makeCard(o) {
+  await voiceFont();
+  const W = 1080, H = 1350, d = o.d, pal = o.pal || palOf(d), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const base = /^#[0-9a-f]{6}$/i.test(pal.stage[0]) ? pal.stage[0] : '#f1dcc3', deep = /^#[0-9a-f]{6}$/i.test(pal.stage[1]) ? pal.stage[1] : '#e2b98d';
+  const bg = g.createLinearGradient(0, 0, W * .4, H); bg.addColorStop(0, mixHex(base, '#ffffff', .35)); bg.addColorStop(1, mixHex(deep, '#ffffff', .08)); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const bl = g.createRadialGradient(W * .5, 420, 0, W * .5, 420, 560); bl.addColorStop(0, 'rgba(255,255,255,.6)'); bl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = bl; g.fillRect(0, 0, W, H);
+  // kicker pill
+  g.font = UF(700, 30); const kw = g.measureText(o.kicker).width + 56; g.fillStyle = 'rgba(255,255,255,.72)'; roundRect(g, (W - kw) / 2, 72, kw, 62, 31); g.fill(); g.fillStyle = '#1b1714'; g.textAlign = 'center'; g.fillText(o.kicker, W / 2, 114);
+  // the picture: a photo, or one to six dressed dogs
+  const top = 170, ph = 640;
+  if (o.photo) { const im = await loadImg(o.photo); const s = 640, x = (W - s) / 2; g.save(); g.shadowColor = 'rgba(60,35,15,.28)'; g.shadowBlur = 50; g.shadowOffsetY = 18; roundRect(g, x, top, s, s, 48); g.fillStyle = '#fff'; g.fill(); g.restore(); g.save(); roundRect(g, x, top, s, s, 48); g.clip(); const m = Math.min(im.naturalWidth, im.naturalHeight); g.drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, x, top, s, s); g.restore(); }
+  else { const svgs = o.svgs.slice(0, 6), n = svgs.length, size = n === 1 ? 600 : n === 2 ? 460 : n <= 4 ? 330 : 280, gap = n === 1 ? 0 : -40, rowN = n <= 3 ? n : Math.ceil(n / 2);
+    for (let i = 0; i < n; i++) { const im = await svgImg(svgs[i]), r = Math.floor(i / rowN), k = i % rowN, inRow = Math.min(rowN, n - r * rowN), rw = inRow * size + (inRow - 1) * gap, x = (W - rw) / 2 + k * (size + gap), rows = Math.ceil(n / rowN), y = top + (ph - rows * size * 1.05) / 2 + r * size * .95; g.save(); g.shadowColor = 'rgba(60,35,15,.18)'; g.shadowBlur = 40; g.shadowOffsetY = 20; g.drawImage(im, x, y, size, size * 250 / 220); g.restore(); } }
+  // words
+  let size = 76; g.font = VF(800, size); let tl = wrapLines(g, o.title, W - 160, 2); while (g.measureText(tl[0] || '').width > W - 160 && size > 50) { size -= 4; g.font = VF(800, size); tl = wrapLines(g, o.title, W - 160, 2); }
+  let y = top + ph + 110; g.fillStyle = '#1b1714'; tl.forEach((l, i) => g.fillText(l, W / 2, y + i * size * 1.05)); y += (tl.length - 1) * size * 1.05 + 30;
+  if (o.sub) { g.font = UF(600, 34); g.fillStyle = 'rgba(27,23,20,.62)'; wrapLines(g, o.sub, W - 200, 2).forEach((l, i) => g.fillText(l, W / 2, y + 40 + i * 44)); y += 60 + 44 * (wrapLines(g, o.sub, W - 200, 2).length - 1); }
+  if (o.quote) { g.font = VF(600, 40); g.fillStyle = '#1b1714'; const ql = wrapLines(g, `“${o.quote}”`, W - 220, 3); ql.forEach((l, i) => g.fillText(l, W / 2, y + 70 + i * 52)); }
+  // wordmark
+  g.font = UF(700, 28); const t1 = 'Pawlez-vous', w1 = g.measureText(t1).width; g.font = UF(500, 28); const t2 = ' · Speaks dog.', w2 = g.measureText(t2).width; const fx = (W - w1 - w2) / 2, fy = H - 64; g.textAlign = 'left';
+  g.font = UF(700, 28); g.fillStyle = 'rgba(27,23,20,.78)'; g.fillText(t1, fx, fy); g.font = UF(500, 28); g.fillStyle = 'rgba(27,23,20,.5)'; g.fillText(t2, fx + w1, fy);
+  return await new Promise(r => c.toBlob(r, 'image/png'));
+}
+const shareCardOf = o => openShareChooser({ name: slug(o.name), title: o.kicker, make: () => makeCard(o) });
+const dressedSVG = (d, mood) => buddySVG(d).replace('class="dog buddy"', `class="dog buddy" data-mood="${mood || 'happy'}"`);
+function packWeekCard() {
+  const p = packGet(), wsK = ymd(weekStart(Date.now())), d = activeDog();
+  const all = [{ dogs: S.dogs.map(x => ({ ...dogLite(x), wm: walkMinsWeek(x).m })), ws: wsK }, ...Object.values(p.members)].filter(s => s.ws === wsK).flatMap(s => s.dogs);
+  const tot = all.reduce((a, x) => a + (x.wm || 0), 0), best = [...all].sort((a, b) => (b.wm || 0) - (a.wm || 0))[0];
+  return { d, name: 'pack-week', kicker: 'Our pack this week', svgs: all.map(x => buddySVG(liteDog(x))), title: `${tot} minutes of walks`, sub: andList(all.map(x => x.n)), quote: best && best.wm ? `${best.n} walked the most. The rest of us were pacing ourselves.` : 'Quiet week. We were saving ourselves.' };
+}
+function pwCard(w) { const x = w.dogs[0] || {}; return { d: liteDog(x), pal: Breeds.colourById[x.c || 'fawn'], name: 'pack-walk', kicker: 'Pack walk', svgs: w.dogs.map(y => buddySVG(liteDog(y))), title: `Walk with ${andList(w.dogs.map(y => y.n))}`, sub: `${new Date(w.t).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}, ${hh(w.t)} · ${w.place}`, quote: 'Bring snacks. And your dog. Mostly snacks.' }; }
+function pomCard(d, mk, photo, cap) { return { d, name: `${d.name}-photo-of-the-month`, kicker: `Photo of the month · ${monthName(mk)}`, photo, title: `${d.name}: ${themeOf(mk)}`, quote: cap || pick(['I know. I know. You can stop staring now.', 'Talent like this can\'t be taught.', 'Vote for me. I\'ve been very good. Mostly.']) }; }
+function lookCard(d) { const w = (d.prog && d.prog.wear) || {}, items = ['head', 'face', 'neck'].map(s => w[s] && wardById[w[s]] && wardById[w[s]][2].toLowerCase().replace('santa', 'Santa')).filter(Boolean); return { d, name: `${d.name}-new-look`, kicker: 'New look', svgs: [dressedSVG(d)], title: items.length ? `${d.name} in ${andList(items.map(x => x.replace(/^(?!a |an )/, 'a ').replace(/^a ([aeiou])/, 'an $1')))}` : `${d.name}, au naturel`, quote: pick(['I look incredible. Obviously.', 'Fashion is my love language. Also snacks.', 'Take the photo. Take it now. Before I eat this.']) }; }
+function stashCard(d) { const F = (d.prog && d.prog.finds) || {}, got = FINDS.filter(f => F[f[1]]), rank = { l: 0, r: 1, u: 2, c: 3 }, best = got.sort((a, b) => rank[a[0]] - rank[b[0]])[0]; return { d, name: `${d.name}-stash`, kicker: 'Walk finds', svgs: [dressedSVG(d)], title: `${d.name}'s stash: ${Object.keys(F).length} of ${FINDS.length}`, sub: best ? `Best find so far: ${best[1].toLowerCase()} (${RAR[best[0]][0].toLowerCase()})` : 'Nothing yet. Give it a walk.', quote: best ? best[2] : 'I\'ll find something. I always find something.' }; }
+$('celeSend').addEventListener('click', () => { const d = activeDog(); closeCheer(); shareCardOf({ d, name: `${d.name}-${B.celeKind || 'moment'}`, kicker: $('celeK').textContent, svgs: [dressedSVG(d)], title: $('celeT').textContent, quote: $('celeL').textContent.replace(/^“|”$/g, '') }); });
+$('wdLook').addEventListener('click', () => shareCardOf(lookCard(activeDog())));
+document.addEventListener('click', e => { if (e.target.closest('[data-stashcard]')) shareCardOf(stashCard(activeDog())); });
 
 /* ---------- Log entries: details, edit, delete ---------- */
 const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];
