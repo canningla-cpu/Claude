@@ -2994,10 +2994,15 @@ document.addEventListener('click', e => {
 function ringsFor(d, t) {
   const c = careOf(d), s = day0(t), e = s + DAY, n = needsOf(d);
   const walks = c.log.filter(x => x.k === 'walk' && x.t >= s && x.t < e).length;
-  const bond = S.readings.some(r => r.t >= s && r.t < e) || c.trainLog.some(x => x.t >= s && x.t < e) || S.readings.some(r => r.feedback && r.feedback.at >= s && r.feedback.at < e);
+  // one-to-one time: play, training and grooming count in minutes; one check-in a day adds 5
+  const inDay = x => x.t >= s && x.t < e, BOND_GOAL = 15;
+  const bondMin = c.log.filter(x => inDay(x) && x.k === 'play').reduce((m, x) => m + (x.dur || 10), 0)
+    + c.log.filter(x => inDay(x) && x.k === 'groom').reduce((m, x) => m + (x.dur || 5), 0)
+    + c.trainLog.filter(x => inDay(x) && x.reps).length * 5
+    + (S.readings.some(inDay) || S.readings.some(r => r.feedback && r.feedback.at >= s && r.feedback.at < e) ? 5 : 0);
   const fed = c.log.some(x => x.k === 'meal' && x.t >= s && x.t < e) || c.done.some(x => x.t >= s && x.t < e);
   const overdue = s === day0(Date.now()) && c.items.some(it => dueOf(it) < s);
-  return { walk: Math.min(1, walks / n.walkGoal), walks, goal: n.walkGoal, bond: bond ? 1 : 0, care: fed && !overdue ? 1 : fed ? 0.5 : 0, overdue };
+  return { walk: Math.min(1, walks / n.walkGoal), walks, goal: n.walkGoal, bond: Math.min(1, bondMin / BOND_GOAL), bondMin, bondGoal: BOND_GOAL, care: fed && !overdue ? 1 : fed ? 0.5 : 0, overdue };
 }
 function streakOf(d) {
   d.days = d.days || {}; const today = ymd(Date.now()); let sh = (d.prog && d.prog.shields) || 0;
@@ -3026,7 +3031,7 @@ function renderToday() {
   $('tdTitle').textContent = `${d.name}'s day`; mountBuddy(d); setMood(d);
   $('tdRows').innerHTML = [
     ['r1', 'Walks', `${R.walks} of ${R.goal}`, R.walk >= 1 ? 'Done' : 'Tap Walk, or track one live', R.walk >= 1],
-    ['r2', 'Bond', R.bond ? 'Done' : '–', R.bond ? 'Bonded. Officially.' : bondHint, R.bond >= 1, R.bond ? '' : (tr ? `data-skill="${tr[0]}"` : 'data-film="1"')],
+    ['r2', 'Bond', R.bond >= 1 ? 'Done' : `${R.bondMin} of ${R.bondGoal} min`, R.bond >= 1 ? 'Bonded. Officially.' : `${R.bondGoal - R.bondMin} more minutes of play, training or brushing`, R.bond >= 1, R.bond >= 1 ? '' : 'data-ag="log:play"'],
     ['r3', 'Care', R.care >= 1 ? 'Done' : R.overdue ? 'Overdue' : '–', R.care >= 1 ? 'Fed and up to date' : R.overdue ? 'Something on the plan is overdue' : 'Log a meal', R.care >= 1, R.overdue ? 'data-go="care" data-pane="plan"' : '']
   ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="tleg ${cls}${ok ? ' ok' : ''}" ${act || ''} title="${esc(sub)}"><i></i><span>${t}</span><b>${esc(v)}</b></${act ? 'button' : 'div'}>`).join('');
   $('tdStreak').innerHTML = ''; $('hTreat').hidden = !treatReady(d); renderGoalsCard(d);
