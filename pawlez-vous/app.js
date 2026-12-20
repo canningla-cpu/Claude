@@ -4130,7 +4130,7 @@ document.addEventListener('click', e => {
   else if (a === 'fc') { renderForecast(); openSheetById('fcSheet'); }
   else if (a === 'film') $('inVideo').click();
   else if (a.startsWith('own:')) openOwner(a.slice(4));
-  else if (a === 'go:training') { showTab('care'); setTimeout(() => { const p = document.querySelector('[data-c="training"]'); p && p.click(); }, 50); }
+  else if (a === 'go:training') { showTab('care'); setTimeout(() => { const p = document.querySelector('#cTabs [data-c="train"]'); p && p.click(); }, 50); }
   else if (a.startsWith('ins:')) { const el = document.querySelector(`#hIns [data-ins="${a.slice(4)}"]`); if (el) { el.classList.add('open'); el.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth', block: 'center' }); } }
 });
 
