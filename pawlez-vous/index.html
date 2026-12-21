@@ -418,7 +418,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
 <div id="viewJournal" hidden>
 <section class="wrap vwrap journal">
   <div class="vhead"><h1>Journal</h1><p id="jSub"></p></div>
-  <div class="card" id="hWeek"><div class="head"><h3 style="margin:0" id="hWeekT">This week</h3><button class="pill" id="hRecapShare">Share</button></div><div class="week7" id="hWeek7"></div><div class="rstats" id="hRecapStats"></div></div>
+  <div class="card" id="hWeek"><div class="head"><h3 style="margin:0" id="hWeekT">This week</h3><button class="pill" id="hRecapShare">Share</button></div><div class="wkbig" id="hWeekBig"></div><div class="week7 bars" id="hWeek7"></div><div class="rstats" id="hRecapStats"></div></div>
   <div class="seg2" id="jFilter"><button data-f="all" aria-pressed="true">All</button><button data-f="walk" aria-pressed="false">Walks</button><button data-f="care" aria-pressed="false">Care</button><button data-f="health" aria-pressed="false">Health</button><button data-f="milestone" aria-pressed="false">Milestones</button></div>
   <div id="jList"></div>
   <button class="btn wide" id="jMore" hidden>Show more</button>
@@ -525,6 +525,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
   <button class="btn a2set" id="a2hsSet" hidden><img class="appicon" src="apple-touch-icon.png" alt=""> Add Pawlez-vous to your Home Screen</button>
   <h3>Voice</h3>
   <div class="switch"><label for="speakOn">Speak translations automatically</label><input type="checkbox" id="speakOn" role="switch" checked></div>
+  <div class="switch"><label for="sfxOn">Sounds when you log and tick things off</label><input type="checkbox" id="sfxOn" role="switch" checked></div>
   <div class="voices" id="voices"></div>
   <p class="small muted" id="voiceNote" style="margin:8px 0 0"></p>
   <button class="btn dark" id="soundTest" style="margin-top:10px">Test sound</button>
@@ -961,10 +962,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797844375"></script>
-<script src="breeds.js?v=1797844375"></script>
-<script src="config.js?v=1797844375"></script>
-<script src="app.js?v=1797844375"></script>
+<script src="dsp.js?v=1797860152"></script>
+<script src="breeds.js?v=1797860152"></script>
+<script src="config.js?v=1797860152"></script>
+<script src="app.js?v=1797860152"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1789,6 +1790,80 @@ a{color:var(--ink)}
 #hHero>.hchips{position:absolute!important;left:24px!important;bottom:24px!important;top:auto!important;right:auto!important;margin:0!important;z-index:3}
 .home .hhero .hmsg{width:62%}
 .home .hhero .hsay{font-size:clamp(23px,6.6vw,27px)!important;line-height:1.08!important;-webkit-line-clamp:6}
+
+/* ---- Journal ---- */
+.wkbig{display:flex;align-items:baseline;gap:8px;margin:2px 0 14px}.wkbig b{font:800 40px/1 var(--voice);letter-spacing:-.04em}.wkbig span{color:var(--muted);font-size:14px;max-width:150px;line-height:1.25}
+.week7.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:auto}
+.week7.bars>div{display:grid;justify-items:center;gap:6px;background:none!important;padding:0!important}
+.week7.bars em{display:block;width:100%;height:96px;border-radius:12px;background:var(--soft);position:relative;overflow:hidden}
+.week7.bars em::before{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--h);min-height:4px;border-radius:12px;background:color-mix(in srgb,var(--r1) 55%,var(--card));transform-origin:bottom}
+.week7.bars .today em::before{background:var(--r1)}
+.week7.bars em small{position:absolute;left:0;right:0;top:6px;text-align:center;font-size:11px;font-weight:700;color:var(--muted);z-index:1}
+.week7.bars i.m{width:6px;height:6px;margin:0}
+.week7.bars span{font-size:12px;font-weight:600;color:var(--muted)}.week7.bars .today span{color:var(--ink);text-decoration:none}
+.rstats{display:flex!important;gap:0;margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.rstats>div{flex:1;background:none!important;padding:0!important;display:grid}.rstats b{font:700 20px var(--voice);letter-spacing:-.03em}.rstats span{font-size:12.5px;color:var(--muted)}
+.jday{display:flex;justify-content:space-between;align-items:baseline;margin:22px 6px 8px!important;font:700 19px var(--voice)!important;letter-spacing:-.03em;color:var(--ink)!important;text-transform:none!important}
+.jday small{font:500 13px/1.2 system-ui,-apple-system,sans-serif;color:var(--muted);letter-spacing:0;text-align:right;max-width:55%}
+.jgroup{background:var(--card);border-radius:var(--radius);padding:2px 16px}
+.jgroup>.jrow{border-top:1px solid var(--line);padding:12px 0!important;gap:12px;align-items:center}.jgroup>.jrow:first-child{border-top:0}
+.jrow>i{width:38px!important;height:38px!important;border-radius:13px!important;flex:none;background:var(--soft)!important;color:var(--ink)}
+.jrow.ic-walk>i{background:color-mix(in srgb,var(--r1) 14%,var(--card))!important;color:color-mix(in srgb,var(--r1) 80%,var(--ink))}
+.jrow.ic-meal>i,.jrow.ic-food>i{background:color-mix(in srgb,#f0a020 16%,var(--card))!important;color:color-mix(in srgb,#f0a020 70%,var(--ink))}
+.jrow.ic-potty>i{background:color-mix(in srgb,#7a9a3a 16%,var(--card))!important;color:color-mix(in srgb,#7a9a3a 75%,var(--ink))}
+.jrow.ic-play>i,.jrow.ic-groom>i,.jrow.ic-train>i{background:color-mix(in srgb,var(--r2) 13%,var(--card))!important;color:color-mix(in srgb,var(--r2) 75%,var(--ink))}
+.jrow.j-health>i,.jrow.j-care>i{background:color-mix(in srgb,var(--r3) 13%,var(--card))!important;color:color-mix(in srgb,var(--r3) 75%,var(--ink))}
+.jrow.j-milestone{margin:8px -8px!important;padding:14px 12px!important;border:0!important;border-radius:20px;background:color-mix(in srgb,var(--pink) 9%,var(--card))}
+.jgroup>.jrow.j-milestone+.jrow{border-top:0}
+.jrow.j-milestone>i{background:var(--card)!important;color:var(--pink)}
+.jrow.j-milestone b{font:700 17px var(--voice);letter-spacing:-.02em}
+.jrow b{font-weight:600;font-size:15.5px}.jrow span{font-size:13.5px;color:var(--muted)}
+.jthought{background:var(--card)!important;border-radius:var(--radius)!important;margin:8px 0}
+.jgroup>.jthought{margin:8px -8px;background:var(--soft)!important}
+/* ---- Care ---- */
+.vhead p,#cSay,#jSub{font-size:16px!important;color:var(--muted)!important;max-width:30ch}
+#cSuggest{flex-wrap:wrap!important;overflow:visible!important}
+.carev .card p,.needs p{line-height:1.5}
+.fdbig,.stockbig,#fdName{font:700 19px var(--voice)!important;letter-spacing:-.02em!important}
+/* ---- Motion: answers to what you did, never decoration ---- */
+@media (prefers-reduced-motion:no-preference){
+  #viewHome:not([hidden])>section,#viewJournal:not([hidden])>section,#viewCare:not([hidden])>section,#viewProfile:not([hidden])>section,#viewNow:not([hidden])>section{animation:vIn .46s cubic-bezier(.2,.8,.2,1) both}
+  .cpane:not([hidden]){animation:vIn .34s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes vIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .btn,.qlog button i,.tleg,.ag,.jrow,.wi,.pome,.pkm,.tabbar button,.ib,.dogchip,.otabs button,.seg2 button,.hnotes>*,.agtick,.pill,.tlink,.lb{transition:transform .2s cubic-bezier(.2,.8,.2,1),background-color .2s,box-shadow .2s}
+  :is(.btn,.tleg,.wi,.pome,.ib,.dogchip,.pill,.otabs button,.seg2 button,.tabbar button):active{transform:scale(.95)}
+  :is(.qlog button,.lb):active i{transform:scale(.9)}
+  :is(.ag,.jrow,.pkm):active{transform:scale(.985)}
+  .pop{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}
+  @keyframes pop{0%{transform:scale(1)}30%{transform:scale(.82)}65%{transform:scale(1.14)}100%{transform:scale(1)}}
+  .ring .fg{animation:ringIn 1s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes ringIn{from{stroke-dasharray:0 200}}
+  .week7.bars em::before{animation:barIn .8s cubic-bezier(.2,.8,.2,1) both}
+  .week7.bars>div:nth-child(2) em::before{animation-delay:.04s}.week7.bars>div:nth-child(3) em::before{animation-delay:.08s}.week7.bars>div:nth-child(4) em::before{animation-delay:.12s}.week7.bars>div:nth-child(5) em::before{animation-delay:.16s}.week7.bars>div:nth-child(6) em::before{animation-delay:.2s}.week7.bars>div:nth-child(7) em::before{animation-delay:.24s}
+  @keyframes barIn{from{transform:scaleY(0)}}
+  .home .hhero .hav{animation:heroDog .9s cubic-bezier(.2,.9,.3,1.15) both}
+  @keyframes heroDog{from{transform:translateY(40px) rotate(-4deg);opacity:0}}
+  .home .hhero .hsay{animation:vIn .6s .12s cubic-bezier(.2,.8,.2,1) both}
+}
+
+#cFoodV{font:700 20px var(--voice)!important;letter-spacing:-.02em!important}
+.jgroup .jrow.ic-walk>i{background:color-mix(in srgb,var(--r1) 14%,var(--card))!important;color:color-mix(in srgb,var(--r1) 80%,var(--ink))}
+.jgroup .jrow.ic-meal>i,.jgroup .jrow.ic-food>i{background:color-mix(in srgb,#f0a020 16%,var(--card))!important;color:color-mix(in srgb,#f0a020 70%,var(--ink))}
+.jgroup .jrow.ic-potty>i{background:color-mix(in srgb,#7a9a3a 16%,var(--card))!important;color:color-mix(in srgb,#7a9a3a 75%,var(--ink))}
+.jgroup .jrow.ic-water>i{background:color-mix(in srgb,#2f8fe0 14%,var(--card))!important;color:color-mix(in srgb,#2f8fe0 80%,var(--ink))}
+.jgroup .jrow.ic-play>i,.jgroup .jrow.ic-groom>i,.jgroup .jrow.ic-train>i{background:color-mix(in srgb,var(--r2) 13%,var(--card))!important;color:color-mix(in srgb,var(--r2) 75%,var(--ink))}
+
+/* ---- her colours, everywhere ---- */
+.btn.dark,#hStrip .agbtns .btn.dark{background:var(--pink)!important;color:var(--accent-ink)!important}
+.tabbar .camtab .cam{background:var(--pink)!important;color:var(--accent-ink)!important}
+.tabbar button[aria-selected=true]{color:var(--pink)!important}
+.ag.done .agtick,.agtick:disabled{background:var(--pink)!important;border-color:var(--pink)!important;color:var(--accent-ink)!important}
+.otabs button[aria-selected=true],.seg2 button[aria-pressed=true]{background:var(--pink)!important;color:var(--accent-ink)!important}
+.home .hhear{background:var(--pink)!important}
+.week7.bars em::before{background:color-mix(in srgb,var(--pink) 35%,var(--card))}.week7.bars .today em::before{background:var(--pink)}
+.tlink{text-decoration-color:color-mix(in srgb,var(--pink) 55%,transparent)}
+.wkbig b,.jday span{color:var(--ink)}
+.top.scrolled{background:color-mix(in srgb,var(--bg) 84%,transparent)!important}
 </style>
 </body>
 </html>

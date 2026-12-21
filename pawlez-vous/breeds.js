@@ -152,6 +152,7 @@
     return o;
   }
   function curls(pts, col) { return pts.map(([x, y]) => `<path d="M${x - 5} ${y} a5 5 0 1 1 10 0" stroke="${col}" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".7"/>`).join(''); }
+  const mixC = (a, c, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); try { const x = p(a), y = p(c); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); } catch { return a; } };
   function dogSVG(art, pal) {
     const H = HEADS[art.head] || HEADS.round;
     const fluffy = /puff|teddy|topknot|shaggy/.test(art.coat);
@@ -166,11 +167,13 @@
     const muzFill = art.mark === 'blackmask' && !pal.dark ? '#4a362c' : (art.mark === 'mask' || art.mark === 'urajiro') ? '#f4f1ec' : pal.muz;
     // ears (fluffy breeds get round pom-pom ears; feathered breeds get wavy fur)
     const spotCol0 = pal.dark ? '#f7f4ef' : '#2b2522';
-    let earShape = `<path d="${eo}" fill="${earFill}"/>`;
+    let earShape = `<path d="${eo}" fill="${earFill}" stroke="${mixC(pal.shade, '#2a1812', pal.dark ? 0 : .25)}" stroke-opacity=".7" stroke-width="2.5" stroke-linejoin="round"/>`;
     if (fluffy) earShape = art.coat === 'puff' ? '' : art.coat === 'shaggy' ? cloud(54, 150, 10, 30, 7, 15, pal.patch || pal.ear) : cloud(60, 140, 12, 26, 7, 14, earFill);
     if (art.mark === 'spots') earShape += `<circle cx="60" cy="120" r="7" fill="${spotCol0}"/><circle cx="72" cy="150" r="6" fill="${spotCol0}"/><circle cx="54" cy="150" r="4" fill="${spotCol0}"/>`;
     if (art.coat === 'feather' && front) earShape += `<path d="M42 150 q6 10 0 20 q6 10 2 22 M52 168 q6 12 2 26" stroke="${pal.shade}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>`;
-    const earG = `<g class="ear">${earShape}${ei ? `<path d="${ei}" fill="${pal.dark ? '#c98b98' : '#f2a1b2'}"/>` : ''}</g>`;
+    const inner = mixC(pal.ear, '#e79a8f', .45);
+    const edge = mixC(pal.shade, '#2a1812', pal.dark ? 0 : .25);
+    const earG = `<g class="ear">${earShape}${ei ? `<path d="${ei}" fill="${pal.dark ? '#8e6a6c' : inner}"/>` : ''}</g>`;
     const ears = `<g class="twitch" style="transform-box:fill-box;transform-origin:50% 100%">${earG}</g><g transform="translate(260 0) scale(-1 1)">${earG}</g>`;
     const ex1 = 130 - H.ex, ex2 = 130 + H.ex;
     let eyesY = H.ey + (art.coat === 'fringe' ? 8 : art.coat === 'shaggy' ? 16 : 0);
@@ -209,16 +212,17 @@
     const droopy = art.extra === 'droopy' ? `<path d="M${ex1 - 12} ${eyesY + 12} q12 8 24 0 M${ex2 - 12} ${eyesY + 12} q12 8 24 0" stroke="#c9506e" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>` : '';
     const er = H.er;
     return `<g id="dogArt">${back}${front ? '' : ears}
-<path d="${H.d}" fill="${art.mark === 'mask' ? (pal.patch || (pal.dark ? pal.fur : pal.ear)) : art.mark === 'hound' && pal.tan ? pal.tan : pal.fur}"/>${pattern}${wrN}${tex}
-<ellipse cx="${ex1 - 14}" cy="168" rx="13" ry="8" fill="#f27a9a" opacity="${pal.dark ? '.22' : '.32'}"/><ellipse cx="${ex2 + 14}" cy="168" rx="13" ry="8" fill="#f27a9a" opacity="${pal.dark ? '.22' : '.32'}"/>
+<defs><radialGradient id="dgLit" cx=".34" cy=".26" r=".75"><stop offset="0" stop-color="#fff" stop-opacity="${pal.dark ? .1 : .2}"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="dgJaw" x1="0" y1="0" x2="0" y2="1"><stop offset=".62" stop-color="#3a1c0c" stop-opacity="0"/><stop offset="1" stop-color="#3a1c0c" stop-opacity="${pal.dark ? .2 : .1}"/></linearGradient></defs>
+<path d="${H.d}" fill="${art.mark === 'mask' ? (pal.patch || (pal.dark ? pal.fur : pal.ear)) : art.mark === 'hound' && pal.tan ? pal.tan : pal.fur}" stroke="${edge}" stroke-opacity=".7" stroke-width="2.5"/>${pattern}${wrN}${tex}<path d="${H.d}" fill="url(#dgJaw)"/><path d="${H.d}" fill="url(#dgLit)"/>
+<ellipse cx="${ex1 - 14}" cy="168" rx="12" ry="7" fill="#e8786a" opacity="${pal.dark ? '.1' : '.16'}"/><ellipse cx="${ex2 + 14}" cy="168" rx="12" ry="7" fill="#e8786a" opacity="${pal.dark ? '.1' : '.16'}"/>
 ${tan}
 <g class="eyes"><g class="blink" style="transform-box:fill-box;transform-origin:50% 50%">
 <circle cx="${ex1}" cy="${eyesY}" r="${er}" fill="${ink}" ${pal.dark ? 'stroke="#6b5a50" stroke-width="2"' : ''}/><circle cx="${ex2}" cy="${eyesY}" r="${er}" fill="${ink}" ${pal.dark ? 'stroke="#6b5a50" stroke-width="2"' : ''}/>
-<circle cx="${ex1 + er * 0.36}" cy="${eyesY - er * 0.36}" r="${(er * 0.32).toFixed(1)}" fill="${eyeHi}"/><circle cx="${ex2 + er * 0.36}" cy="${eyesY - er * 0.36}" r="${(er * 0.32).toFixed(1)}" fill="${eyeHi}"/></g></g>
+<circle cx="${ex1 + er * 0.36}" cy="${eyesY - er * 0.36}" r="${(er * 0.32).toFixed(1)}" fill="${eyeHi}"/><circle cx="${ex2 + er * 0.36}" cy="${eyesY - er * 0.36}" r="${(er * 0.32).toFixed(1)}" fill="${eyeHi}"/><circle cx="${ex1 - er * 0.38}" cy="${eyesY + er * 0.4}" r="${(er * 0.13).toFixed(1)}" fill="${eyeHi}" opacity=".7"/><circle cx="${ex2 - er * 0.38}" cy="${eyesY + er * 0.4}" r="${(er * 0.13).toFixed(1)}" fill="${eyeHi}" opacity=".7"/></g></g>
 ${droopy}${fringe}${bushy}
 <path class="brw" d="M${ex1 - 14} ${eyesY - 18} q10 -10 24 -6 M${ex2 + 14} ${eyesY - 18} q-10 -10 -24 -6" stroke="${line}" stroke-width="4" fill="none" stroke-linecap="round"/>
 <path class="brg" d="M${ex1 - 12} ${eyesY - 24} l22 9 M${ex2 + 12} ${eyesY - 24} l-22 9" stroke="${line}" stroke-width="4" fill="none" stroke-linecap="round"/>${shaggy}
-${jowls}<path d="${mz.m}" fill="${muzFill}"/>
+${jowls}<path d="${mz.m}" fill="${muzFill}" stroke="${edge}" stroke-width="2" stroke-opacity=".55"/>
 ${front ? ears : ''}
 <ellipse cx="130" cy="${mz.ny}" rx="16" ry="10.5" fill="${ink}"/><ellipse cx="124.5" cy="${mz.ny - 4}" rx="4.5" ry="2.2" fill="#fff" opacity=".5"/>
 <path class="tongue" d="M121 ${mz.ty} q9 26 18 0 z" fill="#f27a9a" stroke="#c9506e" stroke-width="1.5"/>
@@ -226,8 +230,8 @@ ${front ? ears : ''}
 <path class="smile" d="M113 ${mz.my + 11} q17 13 34 0" stroke="${ink}" stroke-width="3" fill="none" stroke-linecap="round" style="transition:opacity .3s"/>
 <path class="flat" d="M116 ${mz.my + 16} q14 -3 28 0" stroke="${ink}" stroke-width="3" fill="none" stroke-linecap="round"/>
 ${beard}
-${art.mark === 'swiss' ? '<path d="M100 206 C110 222 150 222 160 206 L150 240 L110 240 Z" fill="#f7f4ef"/>' : ''}<path d="M66 214 q64 30 128 0" stroke="${pal.accent}" stroke-width="11" fill="none" stroke-linecap="round"/>
-<circle cx="130" cy="232" r="9" fill="#ffd26a" stroke="#e0a93a" stroke-width="2"/>
+${art.mark === 'swiss' ? '<path d="M100 206 C110 222 150 222 160 206 L150 240 L110 240 Z" fill="#f7f4ef"/>' : ''}<path d="M68 214 q62 29 124 0" stroke="${pal.accent}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M72 213 q58 25 116 0" stroke="#fff" stroke-opacity=".22" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<circle cx="130" cy="231" r="7.5" fill="#f4c55c" stroke="#c9952c" stroke-width="2"/><circle cx="128" cy="229" r="2" fill="#fff" opacity=".6"/>
 <text class="zz" x="216" y="118">z</text><text class="zz" x="230" y="98" style="font-size:16px">z</text></g>`;
   }
 

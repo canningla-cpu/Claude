@@ -1131,14 +1131,29 @@ function updateIcon() {
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 function palOf(d) { return Breeds.colourById[(d && d.colour) || 'fawn'] || Breeds.colourById.fawn; }
+const COAT_THEME = {
+  fawn: { bg: '#f8eee4', hero: ['#fde2c6', '#f2bb86'], accent: '#a8571f' }, cream: { bg: '#f8f2e8', hero: ['#fdefd9', '#eed09d'], accent: '#946426' },
+  golden: { bg: '#f9f0de', hero: ['#fde9c0', '#f0c066'], accent: '#9a6608' }, red: { bg: '#f8ebe3', hero: ['#fcdac5', '#eca176'], accent: '#a8441a' },
+  white: { bg: '#edf2f7', hero: ['#e8f0fa', '#c2d8f0'], accent: '#33669e' }, black: { bg: '#ecEFF5', hero: ['#e0e6f2', '#a6b4d3'], accent: '#2e3c5c' },
+  chocolate: { bg: '#f5ece7', hero: ['#f3ded2', '#d2a289'], accent: '#753c24' }, grey: { bg: '#ecf0f4', hero: ['#e6edf4', '#b8c8da'], accent: '#43607d' },
+  brindle: { bg: '#f4ede5', hero: ['#f2dfcb', '#d1a77d'], accent: '#774b2a' }, blackwhite: { bg: '#eef0f4', hero: ['#eaeef4', '#c0c7d5'], accent: '#2c3344' },
+  greywhite: { bg: '#edf2f6', hero: ['#e8f0f6', '#c3d3e0'], accent: '#3a6a92' }, tricolour: { bg: '#f6ede6', hero: ['#f5e3d6', '#dcb393'], accent: '#93441d' },
+  blacktan: { bg: '#f5ece4', hero: ['#f3e2d2', '#d5b18b'], accent: '#82451b' }, redwhite: { bg: '#f8ece5', hero: ['#fbe1d1', '#edb594'], accent: '#a24a24' },
+  merle: { bg: '#eeeff6', hero: ['#e7eaf4', '#bec5dc'], accent: '#545a8c' }, sable: { bg: '#f7ede2', hero: ['#f6e0c8', '#dcab75'], accent: '#8a5320' }
+};
 function applyTheme() {
   const d = activeDog();
   setTimeout(updateIcon, 0);
   const pal = palOf(d);
   const root = document.documentElement.style;
-  root.setProperty('--st1', pal.stage[0]); root.setProperty('--st2', pal.stage[1]);
-  // the accent is her coat, deepened until it reads as text; the collar keeps its own colour
-  root.setProperty('--pink', `light-dark(${mixHex(pal.shade, '#1b1410', pal.dark ? .1 : .42)}, ${mixHex(pal.fur, '#ffffff', pal.dark ? .55 : .12)})`);
+  // each coat has its own hand-tuned theme: the page tint, the hero, and one accent for buttons, ticks and tabs
+  const T = COAT_THEME[(d && d.colour) || 'fawn'] || COAT_THEME.fawn;
+  root.setProperty('--st1', T.hero[0]); root.setProperty('--st2', T.hero[1]);
+  root.setProperty('--bg', `light-dark(${T.bg}, ${mixHex(T.accent, '#0d0c0b', .88)})`);
+  root.setProperty('--soft', `light-dark(${mixHex(T.bg, T.accent, .07)}, ${mixHex(T.accent, '#1a1817', .8)})`);
+  root.setProperty('--pink', `light-dark(${T.accent}, ${mixHex(T.accent, '#ffffff', .45)})`);
+  root.setProperty('--accent-ink', T.ink || '#fff');
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = T.hero[0];
   const art = Breeds.artFor(d ? d.breeds : ['frenchie']);
   const mood = $('dog').dataset.mood || 'happy';
   $('dog').innerHTML = Breeds.dogSVG(art, pal);
@@ -2385,13 +2400,15 @@ function renderHome() {
   }
   // the week
   const t0 = day0(Date.now()); let days = 0;
+  const mins = Array.from({ length: 7 }, (_, i) => { const s = t0 - (6 - i) * DAY; return c.log.filter(x => x.k === 'walk' && x.t >= s && x.t < s + DAY).reduce((a, x) => a + (x.dur || 20), 0); }), mMax = Math.max(30, ...mins), mTot = mins.reduce((a, b) => a + b, 0);
+  $('hWeekBig').innerHTML = `<b>${mTot}</b><span>minutes walked in the last 7 days</span>`;
   $('hWeek7').innerHTML = Array.from({ length: 7 }, (_, i) => {
     const s = t0 - (6 - i) * DAY, e = s + DAY;
     const rs = S.readings.filter(x => x.t >= s && x.t < e), walks = c.log.filter(x => x.k === 'walk' && x.t >= s && x.t < e).length;
     if (rs.length || walks) days++;
     const v = rs.length ? rs.reduce((t, x) => t + (+x.valence || 0), 0) / rs.length : null;
     const cls = rs.length ? (v < -0.15 ? 'low' : v < 0.25 ? 'calm' : 'good') : '';
-    return `<div class="${i === 6 ? 'today' : ''}" title="${new Date(s).toLocaleDateString([], { weekday: 'long' })}${walks ? `: ${walks} walk${walks === 1 ? '' : 's'}` : ''}"><i class="m ${cls}"></i><b>${walks || ''}</b><span>${new Date(s).toLocaleDateString([], { weekday: 'narrow' })}</span></div>`;
+    return `<div class="${i === 6 ? 'today' : ''}" title="${new Date(s).toLocaleDateString([], { weekday: 'long' })}${walks ? `: ${walks} walk${walks === 1 ? '' : 's'}, ${mins[i]} min` : ''}"><em style="--h:${Math.round(mins[i] / mMax * 100)}%"><small>${mins[i] || ''}</small></em><i class="m ${cls}"></i><span>${new Date(s).toLocaleDateString([], { weekday: 'narrow' })}</span></div>`;
   }).join('');
   const wk = weekStats(d);
   $('hWeekT').textContent = `${d.name}'s week`;
@@ -2454,7 +2471,7 @@ function journalEntries(d) {
   const LBL = { walk: ['walk', 'walks'], meal: ['meal', 'meals'], play: ['play', 'plays'], potty: ['potty', 'potties'], groom: ['brush', 'brushes'] };
   for (const x of c.log) { const flag = x.k === 'potty' && (x.blood || ['runny', 'watery'].includes(x.stool)); out.push({ t: x.t, k: x.k === 'walk' ? 'walk' : flag ? 'health' : 'care', ic: x.k, text: LOGNAME[x.k] + (x.k === 'potty' && x.poo ? ': poo' : ''), sub: logSummary(x) || 'Routine', logid: uidOf(x), route: x.route }); }
   for (const x of c.done) { const it = c.items.find(i => i.id === x.id); out.push({ t: x.t, k: 'care', ic: it ? it.kind : 'custom', text: `${it ? it.label : 'Care'} done`, sub: 'Care' }); }
-  for (const x of c.trainLog) { const s = SKILLS.find(k => k[0] === x.id); out.push({ t: x.t, k: 'care', ic: 'train', text: x.learned ? `${s ? s[1] : 'Trick'}: learned` : `Practised ${s ? s[1].toLowerCase() : 'training'}${x.reps ? ` · ${Math.round(x.ok / x.reps * 100)}% right` : ''}`, sub: 'Training' }); }
+  for (const x of c.trainLog) { const s = SKILLS.find(k => k[0] === x.id); out.push({ t: x.t, k: 'care', ic: 'train', text: x.learned ? `${s ? s[1] : 'Trick'}: learned` : `Practised ${s ? s[1].toLowerCase() : 'training'}${x.reps && x.ok != null ? ` · ${Math.round(x.ok / x.reps * 100)}% right` : ''}`, sub: 'Training' }); }
   for (const x of c.weights) out.push({ t: x.t, k: 'health', ic: 'scale', text: `Weighed ${x.kg} kg`, sub: 'Weight' });
   for (const x of c.health) out.push({ t: x.t, k: 'health', ic: 'health', text: x.type, sub: x.note || 'Health note', img: x.img });
   for (const x of c.docs) out.push({ t: x.t, k: 'health', ic: 'doc', text: x.title, sub: 'Document', doc: x.id });
@@ -2469,16 +2486,20 @@ function renderJournal() {
   const list = want ? all.filter(e => want.includes(e.k)) : all;
   $('jSub').textContent = `${d.name}'s days: walks, meals, care, health and milestones.`;
   for (const b of $('jFilter').children) b.setAttribute('aria-pressed', String(b.dataset.f === jFilter));
-  let html = '', lastDay = null; const t0 = day0(Date.now());
+  let html = '', lastDay = null; const t0 = day0(Date.now()), cl = careOf(d).log;
+  // each day is one group, headed by what the day added up to
+  const daySum = dd => { const xs = cl.filter(x => x.t >= dd && x.t < dd + DAY), w = xs.filter(x => x.k === 'walk'), m = w.reduce((a, x) => a + (x.dur || 20), 0), f = xs.filter(x => x.k === 'meal').length;
+    return [w.length ? `${w.length} walk${w.length === 1 ? '' : 's'}${m ? `, ${m} min` : ''}` : '', f ? `${f} meal${f === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '); };
   for (const e of list.slice(0, jShown)) {
     const dd = day0(e.t);
-    if (dd !== lastDay) { lastDay = dd; html += `<h4 class="jday">${dd === t0 ? 'Today' : dd === t0 - DAY ? 'Yesterday' : new Date(dd).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</h4>`; }
-    const dt = new Date(e.t), time = dt.getHours() === 12 && dt.getMinutes() === 0 && dt.getSeconds() === 0 ? '' : dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (dd !== lastDay) { if (lastDay !== null) html += '</section>'; lastDay = dd; html += `<h4 class="jday"><span>${dd === t0 ? 'Today' : dd === t0 - DAY ? 'Yesterday' : new Date(dd).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span><small>${esc(daySum(dd))}</small></h4><section class="jgroup">`; }
+    const dt = new Date(e.t), time = dt.getHours() === 12 && dt.getMinutes() === 0 && dt.getSeconds() === 0 ? '' : dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     if (e.k === 'thought') {
       const r = e.r, im = S.sessionImg[r.id] || safeImg(r.img);
       html += `<button class="jthought" data-r="${esc(r.id)}">${im ? `<img src="${esc(im)}" alt="">` : ''}<div><p class="vq">“${esc(r.translation || '')}”</p><span>${esc(r.state_label || '')} · ${time}${r.feedback && r.feedback.rating ? ` · you said ${esc(RATE_TXT[r.feedback.rating])}` : ''}</span></div></button>`;
-    } else html += `<div class="jrow j-${e.k}"${e.doc ? ` data-doc="${esc(e.doc)}"` : ''}${e.go ? ` data-go="${e.go}"` : ''}${e.logid ? ` data-logid="${esc(e.logid)}"` : ''}><i>${icon(e.ic)}</i><div><b>${esc(e.text)}</b><span>${esc(e.sub)}${time ? ` · ${time}` : ''}</span></div>${e.img ? `<img src="${esc(safeImg(e.img))}" alt="">` : e.route ? routeSVG(e.route, 64, 44) : ''}${e.logid ? `<button type="button" class="hlx" data-logdel="${esc(e.logid)}" aria-label="Remove">×</button>` : ''}</div>`;
+    } else html += `<div class="jrow j-${e.k} ic-${e.ic}"${e.doc ? ` data-doc="${esc(e.doc)}"` : ''}${e.go ? ` data-go="${e.go}"` : ''}${e.logid ? ` data-logid="${esc(e.logid)}"` : ''}><i>${icon(e.ic)}</i><div><b>${esc(e.text)}</b><span>${esc(e.sub)}${time ? ` · ${time}` : ''}</span></div>${e.img ? `<img src="${esc(safeImg(e.img))}" alt="">` : e.route ? routeSVG(e.route, 64, 44) : ''}${e.logid ? `<button type="button" class="hlx" data-logdel="${esc(e.logid)}" aria-label="Remove">×</button>` : ''}</div>`;
   }
+  if (lastDay !== null) html += '</section>';
   $('jList').innerHTML = html || `<div class="jempty"><b>A blank page</b><p class="muted">Either nothing's happened, or nobody wrote it down. Log a walk, tick off some care or film ${esc(d.name)}.</p></div>`;
   $('jMore').hidden = list.length <= jShown;
 }
@@ -2509,7 +2530,7 @@ document.addEventListener('click', e => { const g = e.target.closest('[data-pane
 function markDone(id) {
   const d = activeDog(); const c = careOf(d); const it = c.items.find(x => x.id === id); if (!it) return;
   const prev = it.last, prevLeft = it.left, late = Date.now() > dueOf(it) + graceOf(it); it.last = Date.now(); if (it.left != null && it.left > 0) it.left--; c.done.push(late ? { t: it.last, id, late: 1 } : { t: it.last, id });
-  saveCare(d); renderHome(); renderCare(); if (curView === 'journal') renderJournal();
+  saveCare(d); renderHome(); renderCare(); if (curView === 'journal') renderJournal(); sfx('tick');
   toast(lines(d).done(it.label), () => { it.last = prev; it.left = prevLeft; c.done.pop(); saveCare(d); renderHome(); renderCare(); }, 'Undo');
   checkMilestones(d, 1500);
 }
@@ -3481,6 +3502,7 @@ function animBuddy(cls) {
   setTimeout(() => { for (const s of document.querySelectorAll('.buddy')) s.classList.remove(cls); }, 1300);
 }
 function buddyReact(k) {
+  sfx('pop'); haptic(12);
   const d = activeDog(); if (!d || !$('tdBuddy')) return;
   if (k === 'walk') { holdMood('happy', 2600); animBuddy('re-walk'); pawTrail(); }
   else if (k === 'meal') { holdMood('happy', 2200); animBuddy('re-meal'); burst('crumb', 6, { spread: 160, dist: 40 }); }
@@ -3772,6 +3794,7 @@ function checkProgress(d) {
 }
 function cheer(d, [kind, big, title, line]) {
   if (!$('cele').hidden || !$('tour').hidden) return;
+  setTimeout(() => { sfx('chime'); haptic([12, 40, 12]); }, 120);
   $('celeBud').innerHTML = buddySVG(d).replace('class="dog buddy"', 'class="dog buddy" data-mood="happy"');
   B.celeKind = kind; $('celeShare').textContent = kind === 'find' ? 'Her stash' : kind === 'fact' ? 'Collection' : kind === 'treat' || kind === 'pts' ? 'Progress' : kind === 'goal' || kind === 'perfect' || kind === 'week' ? 'This week' : 'Progress';
   $('celeK').textContent = big; $('celeT').textContent = title; $('celeL').textContent = `“${line}”`;
@@ -4908,6 +4931,24 @@ function composeHome() {
   for (const id of [urgent ? 'hAlert' : '', 'hIns', 'hSetup', 'hProg', 'hPack', urgent ? '' : 'hAlert', 'hLast']) if (id && $(id)) N.append($(id));
   const n = [...$('hNotes').children].filter(x => !x.hidden).length; $('hNoteH').hidden = !n; $('hNoteN').textContent = n > 1 ? `${n} · swipe for more` : '';
 }
+
+
+/* ---------- Feel: haptics, sounds and small pops ---------- */
+// iOS Safari has no vibration API; toggling a hidden switch gives a light tick on iOS 18 and later
+const hapEl = (() => { const l = document.createElement('label'); l.setAttribute('aria-hidden', 'true'); l.style.cssText = 'position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; l.append(i); document.body.append(l); return l; })();
+function haptic(p) { try { if (navigator.vibrate) navigator.vibrate(p || 10); else hapEl.click(); } catch {} }
+let AC = null;
+const SFX = { pop: [[740, 0, .07, 1.35]], tick: [[660, 0, .05, 1.2], [990, .055, .09, 1.1]], chime: [[784, 0, .14, 1], [1047, .09, .16, 1], [1319, .18, .3, 1]], coin: [[988, 0, .06, 1], [1319, .06, .16, 1]] };
+function sfx(kind) {
+  if (!store.get('sfx', true)) return;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const t = AC.currentTime;
+    for (const [f, dt, dur, bend] of SFX[kind] || []) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t + dt); o.frequency.exponentialRampToValueAtTime(f * bend, t + dt + dur); g.gain.setValueAtTime(.0001, t + dt); g.gain.exponentialRampToValueAtTime(.07, t + dt + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dt + dur); o.connect(g).connect(AC.destination); o.start(t + dt); o.stop(t + dt + dur + .03); } } catch {}
+}
+const popEl = el => { if (!el) return; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 520); };
+document.addEventListener('click', e => {
+  const q = e.target.closest('.qlog button,[data-done],.agtick,[data-ag^="tick"],[data-vote],.wi,[data-wi]'); if (q) { haptic(8); popEl(q.querySelector('i') || q); }
+}, true);
+$('sfxOn').checked = store.get('sfx', true); $('sfxOn').addEventListener('change', () => { store.set('sfx', $('sfxOn').checked); if ($('sfxOn').checked) sfx('tick'); });
 
 /* ---------- Log entries: details, edit, delete ---------- */
 const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];
