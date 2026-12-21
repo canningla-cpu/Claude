@@ -2384,8 +2384,8 @@ function renderHome() {
   const h = new Date().getHours(), wx = store.get('wx', null);
   { const n = wxNow(), gr = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening', night = h >= 21 || h < 6;
     const ic = n ? (WMO(n.code)[1] === 'sun' && night ? 'moon' : WMO(n.code)[1] === 'part' ? 'part' : WMO(n.code)[1]) : '';
-    $('hHello').innerHTML = `<span>${gr}</span>${n ? `<button type="button" class="wxpill" data-ag="forecast" aria-label="Weather: ${Math.round(n.temp)} degrees, ${esc(WMO(n.code)[0])}">${WXC[ic] || ''}<b>${Math.round(n.temp)}°</b>${esc(WMO(n.code)[0])}</button>` : wx && Date.now() - wx.at < 3 * 3600000 ? `<span class="wxpill"><b>${Math.round(wx.now)}°</b></span>` : ''}`; }
-  if (!d) { $('hLog').hidden = true; $('hIns').hidden = true; $('hUp').hidden = true; $('hProg').hidden = true; $('hSetup').hidden = true; $('hShort').hidden = true; $('hPack').hidden = true; } else $('hShort').hidden = false;
+    $('hHello').innerHTML = `<span>${gr}</span>${n ? `<button type="button" class="wxpill" data-ag="fc" aria-label="Weather: ${Math.round(n.temp)} degrees, ${esc(WMO(n.code)[0])}">${WXC[ic] || ''}<b>${Math.round(n.temp)}°</b>${esc(WMO(n.code)[0])}</button>` : wx && Date.now() - wx.at < 3 * 3600000 ? `<span class="wxpill"><b>${Math.round(wx.now)}°</b></span>` : ''}`; }
+  if (!d) { $('hLog').hidden = true; $('hIns').hidden = true; $('hUp').hidden = true; $('hProg').hidden = true; $('hSetup').hidden = true; $('hShort').hidden = true; $('hPack').hidden = true; $('hFuel').hidden = true; } else $('hShort').hidden = false;
   for (const id of ['qlog', 'hLast', 'hWeek', 'chal', 'hAlert']) $(id).hidden = !d;
   if (!d) {
     $('hName').textContent = 'Welcome to Pawlez-vous'; $('hAv').innerHTML = ''; $('hAv').hidden = true; $('hHero').classList.remove('photo'); $('hPh').style.backgroundImage = '';
@@ -2404,7 +2404,7 @@ function renderHome() {
   $('hName').textContent = d.name;
   const hm = homeMsg(d); if ($('hSay').dataset.full !== hm.t) typeInto($('hSay'), hm.t); $('hKind').textContent = hm.k; $('hKind').dataset.r = hm.r ? hm.r.id : '';
   const today = c.log.filter(x => x.t >= day0(Date.now()));
-  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); renderSetup(d); renderPackHome(d); composeHome(); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
+  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); renderSetup(d); renderPackHome(d); renderFuel(d); composeHome(); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
   $('qlog').innerHTML = QLOG.map(([k, l]) => { const n = today.filter(x => x.k === k).length; return `<button type="button" data-log="${k}" class="${n ? 'on' : ''}"><i>${icon(k)}${n ? `<em>${n}</em>` : ''}</i><span>${l}</span></button>`; }).join('');
   // one alert at a time, most useful first
   const al = seasonNote(d), m = lowMeds(c), fd = foodDays(c);
@@ -2514,7 +2514,7 @@ function renderJournal() {
   let html = '', lastDay = null; const t0 = day0(Date.now()), cl = careOf(d).log;
   // each day is one group, headed by what the day added up to
   const daySum = dd => { const xs = cl.filter(x => x.t >= dd && x.t < dd + DAY), w = xs.filter(x => x.k === 'walk'), m = w.reduce((a, x) => a + (x.dur || 20), 0), f = xs.filter(x => x.k === 'meal').length;
-    return [w.length ? `${w.length} walk${w.length === 1 ? '' : 's'}${m ? `, ${m} min` : ''}` : '', f ? `${f} meal${f === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '); };
+    const en = energyDay(d, dd); return [w.length ? `${w.length} walk${w.length === 1 ? '' : 's'}${m ? `, ${m} min` : ''}` : '', f ? `${f} meal${f === 1 ? '' : 's'}` : '', en.kcal ? `${en.kcal} kcal` : ''].filter(Boolean).join(' · '); };
   for (const e of list.slice(0, jShown)) {
     const dd = day0(e.t);
     if (dd !== lastDay) { if (lastDay !== null) html += '</section>'; lastDay = dd; html += `<h4 class="jday"><span>${dd === t0 ? 'Today' : dd === t0 - DAY ? 'Yesterday' : new Date(dd).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span><small>${esc(daySum(dd))}</small></h4><section class="jgroup">`; }
@@ -2689,7 +2689,7 @@ async function exportIcs(it) {
 $('cFood').addEventListener('click', e => {
   if (e.target.closest('#cReorder')) return;
   const f = careOf(activeDog()).food || {};
-  $('fdName').value = f.name || ''; $('fdKg').value = f.bagKg || ''; $('fdG').value = f.gPerDay || ''; $('fdLink').value = f.link || ''; $('fdOpen').value = ymd(f.opened || Date.now()); $('fdOpen').max = ymd(Date.now());
+  $('fdName').value = f.name || ''; $('fdKg').value = f.bagKg || ''; $('fdG').value = f.gPerDay || ''; $('fdKcal').value = f.kcal100 || ''; $('fdLink').value = f.link || ''; $('fdOpen').value = ymd(f.opened || Date.now()); $('fdOpen').max = ymd(Date.now());
   openSheetById('foodSheet');
 });
 $('fdNew').addEventListener('click', () => { $('fdOpen').value = ymd(Date.now()); toast('Opened date set to today. Tap Save.'); });
@@ -2699,7 +2699,8 @@ $('fdSave').addEventListener('click', () => {
   if (!(kg > 0) || !(g > 0)) { toast(`Add the bag size and how much ${pron(d).subj} eats a day.`); return; }
   const link = $('fdLink').value.trim(); if (link && !httpsOnly(link)) { toast('The shop link should start with https://'); return; }
   const prevF = c.food || {}, nm = $('fdName').value.trim();
-  c.food = { ...prevF, name: nm, bagKg: kg, gPerDay: g, opened: fromYmd($('fdOpen').value) || Date.now(), link };
+  const k100 = parseFloat($('fdKcal').value);
+  c.food = { ...prevF, name: nm, bagKg: kg, gPerDay: g, opened: fromYmd($('fdOpen').value) || Date.now(), link, kcal100: k100 > 0 && k100 < 1000 ? Math.round(k100) : prevF.kcal100 || null };
   if (prevF.name && nm && prevF.name.toLowerCase() !== nm.toLowerCase()) { c.food.switched = Date.now(); c.food.prev = prevF.name; }
   saveCare(d); closeSheets(); renderCare(); renderHome();
 });
@@ -3925,6 +3926,8 @@ function fxDraw(dt, still, t) {
     if (kind === 'fog') { const fg = g.createLinearGradient(0, c.y - 50, 0, c.y + 50); fg.addColorStop(0, 'rgba(235,238,242,0)'); fg.addColorStop(.5, `rgba(235,238,242,${.22 + .08 * Math.sin(t / 3000 + c.s)})`); fg.addColorStop(1, 'rgba(235,238,242,0)'); g.fillStyle = fg; g.fillRect(0, c.y - 50, w, 100); }
     else if (c.img) { g.globalAlpha = kind === 'part' ? .92 : .96; g.drawImage(c.img, c.x, c.y, c.cw, c.ch); g.globalAlpha = 1; }
   }
+  // on a photo, weather lives in the sky band at the top and fades out before it reaches her
+  if ($('hHero').classList.contains('photo') && kind !== 'fog') { g.save(); g.globalCompositeOperation = 'destination-out'; const fm = g.createLinearGradient(0, h * .14, 0, h * .36); fm.addColorStop(0, 'rgba(0,0,0,0)'); fm.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = fm; g.fillRect(0, h * .14, w, h); g.restore(); }
   // rain on the glass
   if (kind === 'rain' || kind === 'drizzle' || kind === 'storm') {
     g.fillStyle = `rgba(30,40,60,${kind === 'drizzle' ? .08 : .16})`; g.fillRect(0, 0, w, h);
@@ -4585,6 +4588,7 @@ const DIRECTORY = [
     ['train', 'Guided tricks', 'Step-by-step courses with a clicker and progress', 'sit stay paw recall lessons', () => goCare('train')]
   ]],
   ['Food', [
+    ['meal', 'Food energy', 'Calories eaten today against her target', 'calories kcal energy diet weight target apple health', () => openEnergy()],
     ['meal', 'Can dogs eat…?', 'Foods to keep away from her, and what\'s fine to share', 'toxic poison safe chocolate grapes onion xylitol can dogs eat human food', () => openFoodSafe()]
   ]],
   ['Pack', [
@@ -4985,7 +4989,7 @@ function composeHome() {
     const strip = mk('div', 'hStrip'), logBox = mk('div', 'hLogBox'), nh = mk('div', 'hNoteH', 'hnoteh'), notes = mk('div', 'hNotes', 'hnotes'), chips = mk('div', '', 'hchips');
     nh.innerHTML = '<h3>For you</h3><small id="hNoteN"></small>';
     chips.append($('hHear'), $('hBones'), $('hTreat')); hero.append(chips);
-    hero.after(strip); strip.after($('hToday')); $('hToday').after($('hUp')); $('hUp').after(logBox); logBox.append($('qlog'), $('hLog')); logBox.after(nh); nh.after(notes);
+    hero.after(strip); strip.after($('hToday')); $('hToday').after($('hFuel')); $('hFuel').after($('hUp')); $('hUp').after(logBox); logBox.append($('qlog'), $('hLog')); logBox.after(nh); nh.after(notes);
     for (const id of ['hAlert', 'hIns', 'hSetup', 'hProg', 'hPack', 'hLast']) if ($(id)) notes.append($(id));
     let tick = 0; addEventListener('scroll', () => { if (tick) return; tick = requestAnimationFrame(() => { tick = 0; document.querySelector('header.top').classList.toggle('scrolled', scrollY > 24); }); }, { passive: true });
   }
@@ -5159,6 +5163,91 @@ function paintFoodSafe() {
 $('fsQ').addEventListener('input', paintFoodSafe);
 document.addEventListener('click', e => { if (e.target.closest('[data-foodsafe]')) openFoodSafe(); });
 
+
+/* ---------- Energy: calories eaten against her daily target, Apple Health style, without a fake "burned" number ---------- */
+// Target: AAHA's resting energy (70 × kg^0.75) times a life-stage factor. Intake: meals from the calories on her food bag,
+// treats when you add them. Over a few weeks her weight trend shows what she really needs, and the target learns from it.
+const ENERGY_SRC = {
+  aaha: ['AAHA 2021 Nutrition and Weight Management Guidelines', 'https://www.aaha.org/globalassets/02-guidelines/2021-nutrition-and-weight-management/resourcepdfs/nutritiongl_box1.pdf'],
+  vary: ['Bermingham et al. 2014, PLOS ONE', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4196927/'],
+  accel: ['University of Minnesota accelerometer study', 'https://experts.umn.edu/en/publications/accelerometer-validity-and-placement-for-detection-of-changes-in-/'],
+  treats: ['AAHA 2021 Nutrition Guidelines', 'https://www.aaha.org/resources/2021-aaha-nutrition-and-weight-management-guidelines/weight-reduction-in-the-obese-pet/']
+};
+const isTreat = x => x.what === 'Treat' || x.what === 'Chew';
+function mealKcal(d, x) {
+  if (x.kcal > 0) return { k: x.kcal, est: false };
+  const f = careOf(d).food; if (!f || !(f.kcal100 > 0) || isTreat(x) || x.what === 'Something else') return null;
+  const perDay = needsOf(d).stage === 'puppy' ? 3 : 2, g = x.g > 0 ? x.g : f.gPerDay > 0 ? f.gPerDay / perDay : null; if (!g) return null;
+  return { k: Math.round(g * f.kcal100 / 100), est: !(x.g > 0) };
+}
+function energyDay(d, t0) {
+  const xs = careOf(d).log.filter(x => x.k === 'meal' && x.t >= t0 && x.t < t0 + DAY); let kcal = 0, treat = 0, unknown = 0, est = false;
+  for (const x of xs) { const m = mealKcal(d, x); if (!m) { unknown++; continue; } kcal += m.k; if (isTreat(x)) treat += m.k; if (m.est) est = true; }
+  return { kcal, treat, unknown, est, n: xs.length };
+}
+// what her weight says she actually needs, once there's enough to go on
+function learnedNeed(d) {
+  const c = careOf(d), now = Date.now(), from = day0(now) - 28 * DAY, ws = c.weights.filter(w => w.t >= from).sort((a, b) => a.t - b.t);
+  if (ws.length < 2 || ws[ws.length - 1].t - ws[0].t < 14 * DAY) return null;
+  const days = []; for (let t = from; t < day0(now); t += DAY) { const e = energyDay(d, t); if (e.n && !e.unknown) days.push(e.kcal); }
+  if (days.length < 16) return null;
+  const avg = Math.round(days.reduce((a, b) => a + b, 0) / days.length / 10) * 10, ch = (ws[ws.length - 1].kg - ws[0].kg) / ws[0].kg;
+  return { avg, ch, state: Math.abs(ch) <= .015 ? 'steady' : ch > 0 ? 'gain' : 'loss', days: days.length };
+}
+function energyTarget(d) {
+  const n = needsOf(d), kr = kcalRange(d, n); if (!kr) return null;
+  const c = careOf(d), b = (c.bcs || []).slice().sort((x, y) => y.t - x.t)[0], L = learnedNeed(d);
+  if (L && L.state === 'steady' && (!b || b.s === 2)) return { lo: L.avg - 30, hi: L.avg + 30, mid: L.avg, how: 'learned', L, kr };
+  if (b && b.s >= 3 && n.stage !== 'puppy') { const plan = c.food && c.food.kcal100 ? feedingPlan(d, c.food.kcal100) : null; if (plan && plan.loseK) return { lo: plan.loseK - 20, hi: plan.loseK + 20, mid: plan.loseK, how: 'lose', kr, plan }; }
+  return { lo: kr[0], hi: kr[1], mid: Math.round((kr[0] + kr[1]) / 2), how: 'formula', kr, L };
+}
+function renderFuel(d) {
+  const box = $('hFuel'); if (!box) return; if (!d) { box.hidden = true; return; }
+  const f = careOf(d).food, T = energyTarget(d), e = energyDay(d, day0(Date.now()));
+  box.hidden = false;
+  if (!f || !(f.kcal100 > 0)) { box.innerHTML = `<button type="button" class="fuelset" data-fuelsetup><b>Track ${esc(d.name)}'s calories</b><span>Add the calories per 100 g from ${pron(d).pos} food bag, or scan it, and I'll count every meal against ${pron(d).pos} daily target.</span><em>Set up</em></button>`; return; }
+  if (!T) { box.innerHTML = `<button type="button" class="fuelset" data-fuelweigh><b>Weigh ${esc(d.name)} to get a calorie target</b><span>The target comes from ${pron(d).pos} weight.</span><em>Add weight</em></button>`; return; }
+  const max = Math.max(T.hi * 1.25, e.kcal), pct = v => Math.min(100, v / max * 100), tr = e.kcal ? Math.round(e.treat / e.kcal * 100) : 0;
+  box.innerHTML = `<button type="button" class="fuel" data-fuel aria-label="Food energy today: ${e.kcal} kilocalories of ${T.lo} to ${T.hi}">
+    <span class="fuelh"><span>Food energy</span><small>${T.how === 'learned' ? 'learned target' : T.how === 'lose' ? 'weight-loss target' : 'target'} ${T.lo}–${T.hi} kcal</small></span>
+    <span class="fuelv"><b>${e.kcal}</b><i>kcal today${e.est ? ' (some estimated)' : ''}${e.unknown ? ` · ${e.unknown} without calories` : ''}</i></span>
+    <span class="fuelbar"><span class="band" style="left:${pct(T.lo)}%;width:${pct(T.hi) - pct(T.lo)}%"></span><span class="fill" style="width:${pct(e.kcal)}%"></span>${e.treat ? `<span class="tr" style="left:${pct(e.kcal - e.treat)}%;width:${pct(e.treat)}%"></span>` : ''}</span>
+    ${e.treat ? `<small class="fueln${tr > 10 ? ' warn' : ''}">Treats ${tr}% of today${tr > 10 ? ' · aim for 10% or less' : ''}</small>` : ''}</button>`;
+}
+function openEnergy() {
+  const d = activeDog(), c = careOf(d), f = c.food || {}, T = energyTarget(d), n = needsOf(d), w = lastWeight(c), P = pron(d);
+  const days = Array.from({ length: 7 }, (_, i) => { const t = day0(Date.now()) - (6 - i) * DAY; return { t, ...energyDay(d, t) }; });
+  const max = Math.max(...days.map(x => x.kcal), T ? T.hi * 1.2 : 100), y = v => 100 - v / max * 100;
+  const wk = days.filter(x => x.n), wkK = wk.reduce((a, x) => a + x.kcal, 0), wkT = wk.reduce((a, x) => a + x.treat, 0), wkTr = wkK ? Math.round(wkT / wkK * 100) : 0;
+  const factor = n.stage === 'puppy' ? '2–3 (growing)' : n.stage === 'senior' ? '1.2–1.4 (senior)' : '1.4–1.6 (adult, typical for a neutered pet)';
+  const L = T && T.L || learnedNeed(d), S = k => `<a href="${ENERGY_SRC[k][1]}" target="_blank" rel="noopener">${ENERGY_SRC[k][0]}</a>`;
+  $('enBody').innerHTML = `
+    ${T ? `<div class="enchart"><div class="enplot"><div class="enband" style="top:${y(T.hi)}%;height:${y(T.lo) - y(T.hi)}%"></div></div>${days.map(x => `<div class="encol${day0(Date.now()) === x.t ? ' today' : ''}"><i style="height:${100 - y(x.kcal)}%"><em style="height:${x.kcal ? x.treat / x.kcal * 100 : 0}%"></em></i><b>${x.kcal || ''}</b><span>${new Date(x.t).toLocaleDateString([], { weekday: 'narrow' })}</span></div>`).join('')}</div>
+    <p class="small muted" style="margin:6px 0 16px">The shaded band is ${esc(d.name)}'s target. The darker top of each bar is treats.</p>` : ''}
+    <div class="enrows">
+      <div><b>${T ? `${T.lo}–${T.hi} kcal` : '—'}</b><span>daily target</span></div>
+      <div><b>${wk.length ? Math.round(wkK / wk.length) : '—'}</b><span>average a day, last 7 days</span></div>
+      <div><b class="${wkTr > 10 ? 'warn' : ''}">${wk.length ? wkTr + '%' : '—'}</b><span>from treats (aim ≤10%)</span></div>
+    </div>
+    <h3 class="owh">How the target works</h3>
+    ${w ? `<p>Resting energy is 70 × weight in kg to the power of 0.75. At ${w.kg} kg that's about ${Math.round(70 * Math.pow(w.kg, .75))} kcal a day. Then a life-stage factor: ${factor}. ${S('aaha')}</p>` : `<p>Add ${P.pos} weight and I'll work it out.</p>`}
+    ${T && T.how === 'lose' ? `<p>Because ${P.pos} last body-shape check was above ideal, the target is set for gentle weight loss: ${T.mid} kcal, based on ${P.pos} ideal weight of about ${T.plan.ideal} kg.</p>` : ''}
+    <p>The formula is a starting point. Dogs of the same weight can need very different amounts, about 40% either way. ${S('vary')}</p>
+    <h3 class="owh">Learning what ${esc(d.name)} really needs</h3>
+    <p>${L ? (L.state === 'steady' ? `Over the last ${L.days} logged days ${P.subj} averaged ${L.avg} kcal and ${P.pos} weight held steady. ${T && T.how === 'learned' ? `That's now ${P.pos} target.` : 'Once a body-shape check says ideal, that becomes the target.'}` : L.state === 'gain' ? `${cap(P.subj)} averaged ${L.avg} kcal a day and gained ${Math.round(L.ch * 1000) / 10}% in weight. ${cap(P.pos)} real need is below that.` : `${cap(P.subj)} averaged ${L.avg} kcal a day and lost ${Math.round(-L.ch * 1000) / 10}% in weight. If that wasn't the plan, ${P.subj} needs more.`) : `Log meals (with grams if you can) and weigh ${P.obj} every couple of weeks. After about a month I'll compare what ${P.subj} ate with what the scales say, and tune the target to ${P.obj}.`}</p>
+    <h3 class="owh">Why there's no "calories burned"</h3>
+    <p>Activity trackers can tell how fast a dog moves, but not how much energy it costs: in one study they couldn't detect the extra effort of walking uphill. A burned number would look precise and be made up, so walks stay in minutes and kilometres. ${S('accel')}</p>
+    <h3 class="owh">${esc(f.name || cap(P.pos) + ' food')}</h3>
+    <p>${f.kcal100 ? `${f.kcal100} kcal per 100 g. A meal logged without grams counts as half ${P.pos} daily amount (${f.gPerDay ? Math.round(f.gPerDay / (n.stage === 'puppy' ? 3 : 2)) + ' g' : 'set grams a day'}).` : 'No calories set yet.'} Treats only count if you add their calories when you log them.</p>
+    <button type="button" class="btn wide" data-fuelsetup>Edit food and calories</button>`;
+  openSheetById('enSheet');
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-fuel]')) { openEnergy(); return; }
+  if (e.target.closest('[data-fuelsetup]')) { closeSheets(); setTimeout(() => $('cFood').click(), 250); return; }
+  if (e.target.closest('[data-fuelweigh]')) { goCare('health'); }
+});
+
 /* ---------- Log entries: details, edit, delete ---------- */
 const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];
 const LOGNAME = { walk: 'Walk', meal: 'Meal', play: 'Play', potty: 'Potty', groom: 'Brush', water: 'Fresh water' };
@@ -5200,7 +5289,7 @@ function openLog(id, k) {
     water: '',
     groom: `<label class="field"><span class="small muted fw">Minutes</span><input id="lgDur" type="number" min="1" max="300" inputmode="numeric" value="${logEd.dur || ''}"></label>`
   };
-  $('lgFields').innerHTML = F[logEd.k] + `<label class="field"><span class="small muted fw">${logEd.k === 'meal' ? 'What was it? Optional' : 'Note. Optional'}</span><input id="lgNote" type="text" maxlength="80" value="${esc(logEd.note || '')}"${logEd.k === 'meal' ? ' placeholder="e.g. chicken kibble, a bit of cheese"' : ''}></label>${logEd.k === 'meal' ? '<button type="button" class="tlink" data-foodsafe style="margin-top:10px">Can dogs eat…?</button>' : ''}`;
+  $('lgFields').innerHTML = F[logEd.k] + `<label class="field"><span class="small muted fw">${logEd.k === 'meal' ? 'What was it? Optional' : 'Note. Optional'}</span><input id="lgNote" type="text" maxlength="80" value="${esc(logEd.note || '')}"${logEd.k === 'meal' ? ' placeholder="e.g. chicken kibble, a bit of cheese"' : ''}></label>${logEd.k === 'meal' ? `<label class="field"><span class="small muted fw">Calories. Optional; main meals work it out from the bag</span><input id="lgKcal" type="number" min="1" max="5000" inputmode="numeric" value="${logEd.kcal || ''}" placeholder="${(() => { const m = mealKcal(activeDog(), { ...logEd, kcal: 0, what: logEd.what || '' }); return m ? m.k : 'e.g. 30'; })()}"></label><button type="button" class="tlink" data-foodsafe style="margin-top:10px">Can dogs eat…?</button>` : ''}`;
   $('lgDel').hidden = !!logEd.isNew;
   openSheetById('logSheet');
 }
@@ -5229,7 +5318,7 @@ $('lgSave').addEventListener('click', () => {
   const num = id => { const el = $(id); const v = el && el.value !== '' ? +el.value : null; return v > 0 ? v : null; };
   if (x.k === 'walk') { x.dur = num('lgDur'); x.dist = num('lgDist') ? Math.round(num('lgDist') * 100) / 100 : null; }
   if (x.k === 'play' || x.k === 'groom') x.dur = num('lgDur');
-  if (x.k === 'meal') { x.g = num('lgG'); x.what = $('lgWhat').value === 'Main meal' ? '' : $('lgWhat').value; }
+  if (x.k === 'meal') { x.g = num('lgG'); x.what = $('lgWhat').value === 'Main meal' ? '' : $('lgWhat').value; x.kcal = num('lgKcal'); }
   x.note = $('lgNote').value.trim();
   const isNew = x.isNew; delete x.isNew; if (x.k === 'walk') snapWx(x);
   const i = c.log.findIndex(e => uidOf(e) === x.id);

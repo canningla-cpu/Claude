@@ -408,6 +408,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
   <div class="card today" id="hToday"><div class="head"><h3 id="tdTitle">Today</h3><span class="tdhact"><button type="button" class="bones" id="hBones" data-ward aria-label="Wardrobe"></button><button type="button" class="treat" id="hTreat" hidden aria-label="Open today's treat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="9" width="17" height="11.5" rx="2"/><path d="M2.5 9h19M12 9v11.5M12 9C9.5 9 7 7.8 7 5.9 7 4.6 8 3.6 9.3 3.6 11 3.6 12 6 12 9zm0 0c2.5 0 5-1.2 5-3.1 0-1.3-1-2.3-2.3-2.3C13 3.6 12 6 12 9z"/></svg>Treat</button></span></div><div class="tdtop"><div id="tdRings"></div><div class="tdmood"><span class="mchip" id="tdChip"></span><p class="tdsay" id="tdSay" aria-live="polite"></p></div></div><div id="tdRows" class="tlegs"></div><div class="qlog" id="qlog" aria-label="Log something"></div><div class="hlog" id="hLog" hidden></div><div class="streak" id="tdStreak"></div></div>
   <div class="card prog" id="hProg" hidden></div>
   <div class="card pkcard" id="hPack" hidden></div>
+  <div class="fuelcard" id="hFuel" hidden></div>
   <div class="card alertc" id="hAlert" hidden></div>
   <button class="card walkcta" hidden id="hWalk"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></i><span><b>Start a walk</b><small>Timer, distance and route map</small></span><em>›</em></button>
   <button class="card hlast" id="hLast" hidden></button>
@@ -641,6 +642,7 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <label class="field"><span class="small muted" style="font-weight:600">Food. Optional</span><input id="fdName" type="text" maxlength="40" placeholder="e.g. Salmon and rice, small breed"></label>
   <div class="row2"><label class="field"><span class="small muted" style="font-weight:600">Bag size (kg)</span><input id="fdKg" type="number" step="0.1" min="0.1" inputmode="decimal"></label>
     <label class="field"><span class="small muted" style="font-weight:600">Grams a day</span><input id="fdG" type="number" step="5" min="5" inputmode="numeric"></label></div>
+  <label class="field"><span class="small muted" style="font-weight:600">Calories per 100 g, from the bag. Optional</span><input id="fdKcal" type="number" step="1" min="1" max="999" inputmode="numeric" placeholder="e.g. 370 (kcal/kg ÷ 10)"></label>
   <label class="field"><span class="small muted" style="font-weight:600">Bag opened</span><input id="fdOpen" type="date"></label>
   <button class="btn" id="fdNew" style="margin-top:10px">Opened a new bag today</button>
   <label class="field"><span class="small muted" style="font-weight:600">Where you buy it. Optional link, for one-tap reorder</span><input id="fdLink" type="url" inputmode="url" placeholder="https://"></label>
@@ -832,6 +834,11 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <label class="dirsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="dirQ" type="search" placeholder="Search: licence, insurance, walk…" autocomplete="off" enterkeyhint="search"></label>
   <div id="dirList"></div>
 </div>
+<div class="sheet tall" id="enSheet" role="dialog" aria-label="Food energy">
+  <div class="grab"></div>
+  <div class="shead"><h2>Food energy</h2><button class="btn" data-close>Done</button></div>
+  <div id="enBody" class="enbody"></div>
+</div>
 <div class="factcard" id="factCard" hidden role="status" aria-live="polite"></div>
 <div class="sheet" id="faSheet" role="alertdialog" aria-label="Food warning">
   <div class="grab"></div>
@@ -976,10 +983,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797861352"></script>
-<script src="breeds.js?v=1797861352"></script>
-<script src="config.js?v=1797861352"></script>
-<script src="app.js?v=1797861352"></script>
+<script src="dsp.js?v=1797862027"></script>
+<script src="breeds.js?v=1797862027"></script>
+<script src="config.js?v=1797862027"></script>
+<script src="app.js?v=1797862027"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1933,6 +1940,45 @@ h1,.vhead h1,.card h3,.owh,.jday,.tleg b,.wkbig b,.rstats b,.hnoteh h3,.pomt,.po
 .rstats>div:nth-child(3){flex:1 1 100%;border-top:1px solid var(--line);padding-top:12px!important}
 .rstats b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
 .rstats>div:nth-child(3) b{font-size:18px;line-height:1.2}
+
+/* ---- food energy ---- */
+.fuel,.fuelset{display:grid;width:100%;text-align:left;background:var(--card);border-radius:22px;padding:14px 16px;gap:8px;color:var(--ink)}
+.fuelh{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;font-weight:600}.fuelh small{font-weight:500;color:var(--muted);font-size:12.5px}
+.fuelv{display:flex;align-items:baseline;gap:8px}.fuelv b{font:800 28px/1 var(--voice);letter-spacing:-.03em}.fuelv i{font-style:normal;font-size:13px;color:var(--muted)}
+.fuelbar{position:relative;height:12px;border-radius:6px;background:var(--soft);overflow:hidden}
+.fuelbar .band{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--r3) 22%,transparent);border-left:2px solid color-mix(in srgb,var(--r3) 60%,transparent);border-right:2px solid color-mix(in srgb,var(--r3) 60%,transparent)}
+.fuelbar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--pink)}
+.fuelbar .tr{position:absolute;top:0;bottom:0;background:var(--collar)}
+.fueln{font-size:12.5px;color:var(--muted)}.fueln.warn,.enrows b.warn{color:#b3261e}
+.fuelset b{font-size:16px}.fuelset span{font-size:13.5px;color:var(--muted);line-height:1.4}.fuelset em{font-style:normal;font-weight:700;color:var(--pink);font-size:14px}
+.enchart{position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:170px;padding-top:6px}
+.enband{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--r3) 14%,transparent);border-top:1.5px dashed color-mix(in srgb,var(--r3) 60%,transparent);border-bottom:1.5px dashed color-mix(in srgb,var(--r3) 60%,transparent);pointer-events:none;margin-bottom:34px}
+.encol{display:grid;grid-template-rows:1fr auto auto;justify-items:center;gap:3px;height:100%;position:relative}
+.encol i{align-self:end;width:100%;border-radius:10px 10px 4px 4px;background:color-mix(in srgb,var(--pink) 40%,var(--card));display:flex;flex-direction:column;overflow:hidden;min-height:2px}
+.encol.today i{background:var(--pink)}.encol i em{display:block;background:var(--collar);width:100%}
+.encol b{font-size:11px;color:var(--muted)}.encol span{font-size:12px;font-weight:600;color:var(--muted)}
+.enplot{position:absolute;left:0;right:0;top:6px;bottom:36px;pointer-events:none}.enplot .enband{margin:0}
+.enrows{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--card);border-radius:20px;padding:14px}
+.enrows div{display:grid}.enrows b{font:700 19px var(--voice);letter-spacing:-.02em}.enrows span{font-size:12px;color:var(--muted);line-height:1.3}
+.enbody p{font-size:15px;line-height:1.5;margin:0 0 10px}.enbody a{color:var(--muted)}
+.enbody .owh{margin:18px 2px 6px}
+
+.factcard{bottom:calc(150px + env(safe-area-inset-bottom,0px))!important}
+.enrows b{font-size:17px!important;white-space:nowrap}
+
+/* ---- one rule for her font: only her quoted words, never labels or buttons ---- */
+.bubble,.bubble .meta,.bubble .meta *,.bubble .acts,.bubble .act,.bubble .small{font-family:var(--ui)!important;font-variation-settings:normal!important;letter-spacing:-.01em!important}
+.bubble .act{font-weight:600!important}.bubble .meta{font-weight:600!important}
+.bubble .say,#lSay{font-family:var(--dog)!important;font-weight:var(--dw)!important;font-variation-settings:"SOFT" var(--dsoft),"WONK" var(--dwonk),"opsz" var(--dopsz)!important;letter-spacing:-.015em!important}
+#hStrip .vq,#hStrip .agtop p,.ag .vq{font-family:var(--voice)!important;font-variation-settings:normal!important;font-weight:700!important;letter-spacing:-.02em!important}
+/* ---- week stats: a plain two-column grid, mood on its own row ---- */
+#hRecapStats.rstats{display:grid!important;grid-template-columns:1fr 1fr!important;gap:12px 10px!important;flex-wrap:nowrap}
+#hRecapStats.rstats>div{position:static!important;border:0!important;border-radius:0!important;padding:0!important;background:none!important;min-width:0}
+#hRecapStats.rstats>div:nth-child(3){grid-column:1/-1;border-top:1px solid var(--line)!important;padding-top:12px!important}
+/* ---- photo hero: greeting stays readable over a bright sky ---- */
+.home .hhero.photo #hHello>span{opacity:1!important;text-shadow:0 1px 10px rgba(0,0,0,.45)}
+
+.jrow.j-milestone span{font-family:var(--ui)!important;font-variation-settings:normal!important;font-weight:400!important;letter-spacing:0!important}
 </style>
 </body>
 </html>
