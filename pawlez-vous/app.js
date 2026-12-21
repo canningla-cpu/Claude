@@ -1137,7 +1137,8 @@ function applyTheme() {
   const pal = palOf(d);
   const root = document.documentElement.style;
   root.setProperty('--st1', pal.stage[0]); root.setProperty('--st2', pal.stage[1]);
-  root.setProperty('--pink', `light-dark(${pal.accent}, color-mix(in srgb, ${pal.accent} 62%, white))`);
+  // the accent is her coat, deepened until it reads as text; the collar keeps its own colour
+  root.setProperty('--pink', `light-dark(${mixHex(pal.shade, '#1b1410', pal.dark ? .1 : .42)}, ${mixHex(pal.fur, '#ffffff', pal.dark ? .55 : .12)})`);
   const art = Breeds.artFor(d ? d.breeds : ['frenchie']);
   const mood = $('dog').dataset.mood || 'happy';
   $('dog').innerHTML = Breeds.dogSVG(art, pal);
@@ -2363,7 +2364,7 @@ function renderHome() {
   $('hName').textContent = d.name;
   const hm = homeMsg(d); if ($('hSay').dataset.full !== hm.t) typeInto($('hSay'), hm.t); $('hKind').textContent = hm.k; $('hKind').dataset.r = hm.r ? hm.r.id : '';
   const today = c.log.filter(x => x.t >= day0(Date.now()));
-  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); renderSetup(d); renderPackHome(d); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
+  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); renderSetup(d); renderPackHome(d); composeHome(); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
   $('qlog').innerHTML = QLOG.map(([k, l]) => { const n = today.filter(x => x.k === k).length; return `<button type="button" data-log="${k}" class="${n ? 'on' : ''}"><i>${icon(k)}${n ? `<em>${n}</em>` : ''}</i><span>${l}</span></button>`; }).join('');
   // one alert at a time, most useful first
   const al = seasonNote(d), m = lowMeds(c), fd = foodDays(c);
@@ -3044,9 +3045,9 @@ function renderToday() {
   $('tdTitle').textContent = `${d.name}'s day`; mountBuddy(d); setMood(d);
   $('tdRows').innerHTML = [
     ['r1', 'Walks', `${R.walks} of ${R.goal}`, R.walk >= 1 ? 'Done' : 'Tap Walk, or track one live', R.walk >= 1],
-    ['r2', 'Bond', R.bond >= 1 ? 'Done' : `${R.bondMin} of ${R.bondGoal} min`, R.bond >= 1 ? 'Bonded. Officially.' : `${R.bondGoal - R.bondMin} more minutes of play, training or brushing`, R.bond >= 1, R.bond >= 1 ? '' : 'data-ag="log:play"'],
+    ['r2', R.bond >= 1 ? 'Bond' : 'Bond, minutes', R.bond >= 1 ? 'Done' : `${R.bondMin} of ${R.bondGoal}`, R.bond >= 1 ? 'Bonded. Officially.' : `${R.bondGoal - R.bondMin} more minutes of play, training or brushing`, R.bond >= 1, R.bond >= 1 ? '' : 'data-ag="log:play"'],
     ['r3', 'Care', R.care >= 1 ? 'Done' : R.overdue ? 'Overdue' : `${Math.round(R.care * 100)}%`, R.care >= 1 ? 'Fed, watered and up to date' : `Still to do: ${R.careLeft.join(', ')}`, R.care >= 1, R.care >= 1 ? '' : R.overdue ? 'data-go="care" data-pane="plan"' : !R.water ? 'data-ag="log:water"' : 'data-ag="log:meal"'],
-  ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="tleg ${cls}${ok ? ' ok' : ''}" ${act || ''} title="${esc(sub)}"><i></i><span>${t}</span><b>${esc(v)}</b></${act ? 'button' : 'div'}>`).join('');
+  ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="tleg ${cls}${ok ? ' ok' : ''}" ${act || ''} title="${esc(sub)}"><i>${ringSVG({ r1: R.walk, r2: R.bond, r3: R.care }[cls], 'mini')}</i><span>${t}</span><b>${esc(v)}</b></${act ? 'button' : 'div'}>`).join('');
   $('tdStreak').innerHTML = ''; $('hTreat').hidden = !treatReady(d); $('hBones').innerHTML = `${BONE}<b>${bonesOf(d)}</b>`; renderGoalsCard(d);
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-film]')) $('inVideo').click(); });
@@ -4887,6 +4888,26 @@ function stashCard(d) { const F = (d.prog && d.prog.finds) || {}, got = FINDS.fi
 $('celeSend').addEventListener('click', () => { const d = activeDog(); closeCheer(); shareCardOf({ d, name: `${d.name}-${B.celeKind || 'moment'}`, kicker: $('celeK').textContent, svgs: [dressedSVG(d)], title: $('celeT').textContent, quote: $('celeL').textContent.replace(/^“|”$/g, '') }); });
 $('wdLook').addEventListener('click', () => shareCardOf(lookCard(activeDog())));
 document.addEventListener('click', e => { if (e.target.closest('[data-stashcard]')) shareCardOf(stashCard(activeDog())); });
+
+
+/* ---------- Home layout: hero, plan, meters, today, quick log, then one note at a time ---------- */
+function composeHome() {
+  const hero = $('hHero'); if (!hero || !$('hUp')) return;
+  if (!$('hStrip')) {
+    const mk = (tag, id, cls) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; return e; };
+    const strip = mk('div', 'hStrip'), logBox = mk('div', 'hLogBox'), nh = mk('div', 'hNoteH', 'hnoteh'), notes = mk('div', 'hNotes', 'hnotes'), chips = mk('div', '', 'hchips');
+    nh.innerHTML = '<h3>For you</h3><small id="hNoteN"></small>';
+    chips.append($('hHear'), $('hBones'), $('hTreat')); hero.append(chips);
+    hero.after(strip); strip.after($('hToday')); $('hToday').after($('hUp')); $('hUp').after(logBox); logBox.append($('qlog'), $('hLog')); logBox.after(nh); nh.after(notes);
+    for (const id of ['hAlert', 'hIns', 'hSetup', 'hProg', 'hPack', 'hLast']) if ($(id)) notes.append($(id));
+    let tick = 0; addEventListener('scroll', () => { if (tick) return; tick = requestAnimationFrame(() => { tick = 0; document.querySelector('header.top').classList.toggle('scrolled', scrollY > 24); }); }, { passive: true });
+  }
+  const top = $('hUp').querySelector('.agtop'); $('hStrip').replaceChildren(...(top ? [top] : []));
+  // what needs doing first, seasonal tips and old thoughts last
+  const N = $('hNotes'), al = $('hAlert'), urgent = al && /\bstock\b/.test(al.className);
+  for (const id of [urgent ? 'hAlert' : '', 'hIns', 'hSetup', 'hProg', 'hPack', urgent ? '' : 'hAlert', 'hLast']) if (id && $(id)) N.append($(id));
+  const n = [...$('hNotes').children].filter(x => !x.hidden).length; $('hNoteH').hidden = !n; $('hNoteN').textContent = n > 1 ? `${n} · swipe for more` : '';
+}
 
 /* ---------- Log entries: details, edit, delete ---------- */
 const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];

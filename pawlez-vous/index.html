@@ -961,10 +961,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797767105"></script>
-<script src="breeds.js?v=1797767105"></script>
-<script src="config.js?v=1797767105"></script>
-<script src="app.js?v=1797767105"></script>
+<script src="dsp.js?v=1797844375"></script>
+<script src="breeds.js?v=1797844375"></script>
+<script src="config.js?v=1797844375"></script>
+<script src="app.js?v=1797844375"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1657,6 +1657,138 @@ body.touring{overflow:hidden}
 .wkbuddy.hop .dart{animation:hop2 .9s ease-out}
 .wkpanel{overflow:visible}
 @media (prefers-reduced-motion:reduce){.buddy .dart,.wkbuddy .dart,.hhero.photo .hph,.hsky,.mchip::before,.mchip.flip{animation:none!important}.bp{display:none}}
+</style>
+<style id="ds27">
+/* ==== 2027 design system: one layer over everything before it ====
+   Quiet structure (iOS inset-grouped, white on light stone), warmth from the dog:
+   her coat colour themes the app, the rings are the only bright colour. */
+:root{
+  --bg:light-dark(#f4f3f1,#0d0c0b);--card:light-dark(#ffffff,#1a1817);--soft:light-dark(#f1efec,#25221f);
+  --ink:light-dark(#161412,#f4f1ee);--muted:light-dark(#7b746d,#a19a93);--line:light-dark(#e7e4e0,#2c2926);
+  --r1:#ff6a2b;--r2:#ef3f7d;--r3:#12a487;--good:#12a487;
+  --radius:26px;--radius-s:18px;
+  --t-title:800 34px/1.05 var(--voice);--t-h:700 21px/1.2 var(--voice);
+}
+body{background:var(--bg);letter-spacing:-.011em}
+/* type: the voice face carries titles, numbers and everything the dog says */
+h1,.ptitle,.vh1{font-family:var(--voice);font-weight:800;letter-spacing:-.035em}
+.card h3,.card .head h3,.owh,.card>h3{font-family:var(--voice)!important;font-weight:700!important;font-size:21px!important;letter-spacing:-.03em!important}
+.vq,.hsay,.tdsay{font-family:var(--voice)}
+/* surfaces: flat white groups, no outlines, no drop shadows */
+.card{background:var(--card)!important;border:0!important;box-shadow:none!important;border-radius:var(--radius)!important}
+.btn{border-radius:999px;font-weight:600;box-shadow:none}
+.btn.dark{background:var(--ink);color:var(--bg)}
+.pill{font-weight:600}
+.tlink{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--ink) 30%,transparent)}
+a{color:var(--ink)}
+.otabs{margin:4px 0 14px;padding:0;gap:4px;flex-wrap:nowrap}
+.otabs button{flex:0 0 auto;padding:9px 14px;background:var(--card);color:var(--ink);font-weight:600}
+.otabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+/* header: floats over the hero, two quiet buttons */
+.top{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.top.scrolled{background:color-mix(in srgb,var(--bg) 80%,transparent)!important;backdrop-filter:blur(20px) saturate(1.6)!important;-webkit-backdrop-filter:blur(20px) saturate(1.6)!important;box-shadow:0 1px 0 var(--line)}
+#scanBtn{display:none!important}
+.ib,.dogchip{background:color-mix(in srgb,var(--card) 70%,transparent)!important;box-shadow:none!important}
+/* tab bar: a proper bar, the camera sits inside it */
+.tabbar{left:0!important;right:0!important;bottom:0!important;max-width:none;border-radius:0!important;height:calc(62px + env(safe-area-inset-bottom,0px))!important;padding:4px 6px env(safe-area-inset-bottom,0px)!important;align-items:start;background:color-mix(in srgb,var(--card) 88%,transparent)!important;backdrop-filter:blur(24px) saturate(1.8)!important;-webkit-backdrop-filter:blur(24px) saturate(1.8)!important;box-shadow:0 -1px 0 var(--line)!important;grid-template-columns:repeat(5,1fr)!important}
+.tabbar button{min-height:54px;font-size:10.5px;font-weight:600;gap:4px}
+.tabbar button[aria-selected=true]::after{display:none}
+.tabbar .camtab .cam{width:46px!important;height:46px!important;margin-top:0!important;box-shadow:none!important;background:var(--ink)!important;color:var(--bg)!important}
+.tabbar .camtab .cam svg{width:22px!important;height:22px!important}
+.tabbar .camtab span{display:none}
+.tabbar .camtab[aria-selected=true] .cam{background:var(--pink)!important;color:#fff!important}
+.vwrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}
+
+/* ---- Home ---- */
+.home{gap:12px!important}
+.home .hhero{margin:calc(-60px - env(safe-area-inset-top,0px) - 6px) -16px 0;border-radius:0 0 38px 38px!important;min-height:calc(400px + env(safe-area-inset-top,0px));padding:calc(env(safe-area-inset-top,0px) + 92px) 24px 26px;display:flex;flex-direction:column;color:#1d140d}
+.home .hhero .htop{display:block;position:static}
+.home .hhero .htop>div{position:relative;z-index:2}
+.home #hHello{display:block;font-size:14.5px;font-weight:600;opacity:.62}
+.home #hName{display:none}
+.home .hhero .hav{position:absolute;right:-34px;bottom:-30px;width:236px;height:262px;border-radius:0;background:none;box-shadow:none!important;overflow:visible;z-index:1}
+.home .hhero .hav .buddy,.home .hhero .hav svg{width:100%;height:100%}
+.home .hhero .hmsg{margin:12px 0 0;padding:0;width:58%;position:relative;z-index:2}
+.home .hhero .hkind{display:none}
+.home .hhero .hsay{font-size:clamp(25px,7.4vw,31px)!important;line-height:1.06!important;font-weight:700;letter-spacing:-.035em;text-shadow:none;-webkit-line-clamp:5;margin:0!important;color:#1d140d}
+.home .hhear{position:absolute;left:24px;bottom:24px;z-index:3;width:auto!important;height:40px!important;padding:0 16px 0 6px;border-radius:999px!important;display:flex!important;gap:8px;align-items:center;background:#1d140d!important;color:#fff!important;font-weight:600;font-size:14.5px;box-shadow:none!important}
+.home .hhear svg{width:28px;height:28px;padding:7px;border-radius:50%;background:rgba(255,255,255,.16)}
+.home .hhear::after{content:"Hear her"}
+.home .hchips{position:absolute;right:16px;top:calc(env(safe-area-inset-top,0px) + 66px);z-index:3;display:flex;gap:6px}
+.home .hchips .bones,.home .hchips .treat{background:rgba(255,255,255,.62)!important;color:#1d140d;border:0;height:34px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:14px;box-shadow:none}
+.home .hchips .treat svg{width:16px;height:16px}
+/* photo hero: the photo is the star, words sit on a scrim */
+.home .hhero.photo{color:#fff}.home .hhero.photo .hsay,.home .hhero.photo #hHello{color:#fff}
+.home .hhero.photo .hmsg{width:100%;margin-top:auto;padding-bottom:52px}
+.home .hhero.photo .hhear{background:rgba(255,255,255,.92)!important;color:#1d140d!important}.home .hhero.photo .hhear svg{background:rgba(0,0,0,.08)}
+/* the one-line plan under the hero */
+#hStrip:empty{display:none}
+#hStrip .agtop{background:none!important;padding:6px 6px 0}
+#hStrip .agk{font-size:13px;color:var(--muted)}
+#hStrip .agtop p{font-size:19px!important;margin-top:4px}
+#hStrip .agtop small{display:block;color:var(--muted);font-size:14px;margin-top:4px}
+#hStrip .agbtns{margin-top:12px}
+/* three meters */
+.home .today.card{background:none!important;padding:0!important}
+.home .today .head,.home .today .tdtop,.home .today .streak{display:none!important}
+.home .tlegs{grid-template-columns:repeat(3,1fr);gap:10px;margin:0}
+.home .tleg{background:var(--card);border-radius:22px;padding:14px 14px 13px;gap:0;display:grid;grid-template-columns:1fr;color:var(--ink)}
+.home .tleg i{width:34px;height:34px;background:none!important;border-radius:0;margin-bottom:10px;position:relative}
+.home .tleg i .ring{position:static;width:34px;height:34px;transform:rotate(-90deg)}
+.home .tleg i .ring circle{stroke-width:5.5}
+.home .tleg i .ring .bg{stroke:color-mix(in srgb,currentColor 16%,transparent)}
+.home .tleg i .ring .fg{stroke:currentColor}
+.home .tleg.ok i::after{content:"";position:absolute;inset:0;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 12.5l3.2 3.2L17 9' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/18px no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 12.5l3.2 3.2L17 9' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/18px no-repeat}
+.home .tleg b{order:1;font:700 21px/1.1 var(--voice);letter-spacing:-.03em;color:var(--ink)}
+.home .tleg span{order:2;font-size:13px;font-weight:500;margin-top:3px;color:var(--muted)}
+.home .tleg.r1 i{color:var(--r1)}.home .tleg.r2 i{color:var(--r2)}.home .tleg.r3 i{color:var(--r3)}
+/* today's list: inset grouped */
+.home .up.card{padding:0!important;overflow:hidden}
+.home .up .agsec,.home .up section{padding:0 18px}
+.home .up h4,.home .up .agh{font:700 19px var(--voice)!important;letter-spacing:-.03em}
+.home .ag{border-top:1px solid var(--line)}
+.agtick{border-width:1.8px!important}
+.ag.done .agtick,.agtick:disabled{background:var(--ink)!important;border-color:var(--ink)!important;color:var(--bg)!important}
+.ag.done b{text-decoration:none!important;color:var(--muted)}
+/* quick log */
+#hLogBox{display:grid;gap:10px}
+.home .qlog i{background:var(--card)!important;box-shadow:none!important;width:60px;height:60px;border-radius:21px}
+.home .qlog button{color:var(--ink);font-weight:500;font-size:12.5px}
+.home .qlog button.on i{background:var(--card)!important;box-shadow:inset 0 0 0 2px var(--ink)!important}
+.home .qlog em{background:var(--ink)!important;color:var(--bg)!important;top:-4px;right:-4px}
+.home .hlog{background:var(--card);border-radius:22px;padding:4px 16px}
+/* notes: one at a time, swipe for the rest */
+.hnotes{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 6px;scrollbar-width:none;scroll-padding:0 16px}
+.hnotes::-webkit-scrollbar{display:none}
+.hnotes>*{flex:0 0 calc(100% - 22px);scroll-snap-align:start;margin:0!important;max-height:none}
+.hnotes>[hidden]{display:none!important}
+.hnotes .alertc,.hnotes .alertc.stock{background:var(--card)!important}
+.hnoteh{display:flex;justify-content:space-between;align-items:baseline;margin:8px 4px -2px}
+.hnoteh h3{font:700 21px var(--voice);letter-spacing:-.03em;margin:0}
+.hnoteh small{color:var(--muted);font-size:13.5px}
+#hShort{display:none!important}
+.home>p.small.muted{margin-top:10px!important;opacity:.7}
+
+/* ---- Journal and lists ---- */
+.hlx{display:none!important}
+.ms li,.ms>li{background:var(--soft)!important;box-shadow:none!important}
+.ms li .ic,.ms li>span:first-child{background:var(--card)!important;color:var(--ink)!important}
+/* page titles on Journal, Care and the dog's tab */
+.vtitle,.ptitle,#viewJournal h1,#viewCare h1{font:800 36px/1.02 var(--voice)!important;letter-spacing:-.04em!important}
+
+/* round two */
+.home .hchips{top:auto!important;right:auto!important;left:24px;bottom:24px;align-items:center}
+.home .hchips .hhear{position:static!important}
+.home .qlog button.on i{box-shadow:none!important;background:color-mix(in srgb,var(--pink) 13%,var(--card))!important}
+.home .qlog em{min-width:18px;height:18px;font-size:11px;top:-3px;right:-3px;box-shadow:0 0 0 2px var(--bg)}
+.home .tleg b{font-size:19px}
+.seg2,.jfilter,.ctabs{background:color-mix(in srgb,var(--bg) 94%,transparent)!important;backdrop-filter:blur(20px)!important;-webkit-backdrop-filter:blur(20px)!important;box-shadow:none!important}
+#hWeek7 i.m:not(.low):not(.calm):not(.good){visibility:hidden}
+#hStrip .agbtns .btn{height:42px}
+
+#hHero>.hchips{position:absolute!important;left:24px!important;bottom:24px!important;top:auto!important;right:auto!important;margin:0!important;z-index:3}
+.home .hhero .hmsg{width:62%}
+.home .hhero .hsay{font-size:clamp(23px,6.6vw,27px)!important;line-height:1.08!important;-webkit-line-clamp:6}
 </style>
 </body>
 </html>
