@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..800,0..100,0..1&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fbfaf8,#0f0d0c);--card:light-dark(#fff,#1a1715);--soft:light-dark(#f3efeb,#231f1c);--ink:light-dark(#1b1714,#f5efe9);--muted:light-dark(#71675f,#a3978d);--line:light-dark(#ebe4de,#2e2825);--pink:light-dark(#e2457a,#ff7da8);--on-pink:light-dark(#fff,#2a0f18);--good:light-dark(#2f8a5f,#7fd8a8);--warn:light-dark(#9a4b12,#ffb27a)}
 :root{--st1:#fbe6cf;--st2:#efc59c}
@@ -962,10 +962,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797860152"></script>
-<script src="breeds.js?v=1797860152"></script>
-<script src="config.js?v=1797860152"></script>
-<script src="app.js?v=1797860152"></script>
+<script src="dsp.js?v=1797860741"></script>
+<script src="breeds.js?v=1797860741"></script>
+<script src="config.js?v=1797860741"></script>
+<script src="app.js?v=1797860741"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1080,7 +1080,7 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
 
 <style>
 /* ---- type: system UI, a voice face for the dog ---- */
-:root{--ui:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;--voice:"Bricolage Grotesque",var(--ui)}
+:root{--ui:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;--voice:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,"Segoe UI",Roboto,sans-serif;--dog:"Fraunces",Georgia,serif}
 body{font-family:var(--ui);font-weight:400;letter-spacing:-.005em}
 h1,h2,h3{font-weight:700;letter-spacing:-.02em}.card h3{font-size:17px}
 .btn{font-weight:600}.pill{font-weight:600}.small{font-weight:400}
@@ -1864,6 +1864,37 @@ a{color:var(--ink)}
 .tlink{text-decoration-color:color-mix(in srgb,var(--pink) 55%,transparent)}
 .wkbig b,.jday span{color:var(--ink)}
 .top.scrolled{background:color-mix(in srgb,var(--bg) 84%,transparent)!important}
+
+/* ---- two voices: the app speaks in SF Pro, the dog speaks in Fraunces ---- */
+:root{--t-title:800 34px/1.05 var(--voice)}
+h1,.vhead h1,.card h3,.owh,.jday,.tleg b,.wkbig b,.rstats b,.hnoteh h3,.pomt,.pomtheme b,.tbrand b,#cFoodV{letter-spacing:-.025em!important}
+.vq,.hsay,.tdsay,.ttxt,.bubble,#celeL,.cele .vq,.jrow.j-milestone span,.jthought .vq,.sitmode .vq,.ag .vq,.hnotes .vq,#trText,.rdq,.quote{font-family:var(--dog)!important;font-variation-settings:"SOFT" 100,"WONK" 0,"opsz" 48;letter-spacing:-.01em!important}
+.home .hhero .hsay{font-weight:620!important;font-variation-settings:"SOFT" 100,"WONK" 1,"opsz" 72;letter-spacing:-.02em!important;line-height:1.1!important}
+.jrow.j-milestone span{font-style:normal;font-size:14.5px}
+
+/* weather you can read at a glance */
+.home #hHello{display:flex!important;align-items:center;gap:8px;flex-wrap:wrap;opacity:1!important}
+.home #hHello>span{opacity:.62}
+.wxpill{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px 0 6px;border-radius:999px;background:rgba(255,255,255,.72);color:#1d140d;font:600 13.5px var(--ui);box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.wxpill svg{width:20px;height:20px}.wxpill b{font-weight:700}
+.home .hhero.photo .wxpill{background:rgba(255,255,255,.88)}
+
+/* ---- breed and coat accents ---- */
+.home .hhero:not(.photo)::before{content:"";position:absolute;inset:0;background-image:var(--coatpat);background-size:240px 240px;pointer-events:none;z-index:0;mask-image:linear-gradient(180deg,transparent 0%,#000 35%,#000 100%);-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 35%,#000 100%)}
+.home .hchips .bones svg{color:var(--collar)!important}
+.home .qlog em,.pomv em{background:var(--collar)!important;color:#fff!important}
+.pome.lead{box-shadow:0 0 0 3px var(--collar)!important}
+.wi.on{border-color:var(--collar)!important}
+.tabbar .tav::after,.tabbar .dot{background:var(--collar)!important}
+.find.r-l{background:linear-gradient(135deg,color-mix(in srgb,var(--collar) 22%,var(--card)),color-mix(in srgb,#f2b632 26%,var(--card)))!important}
+
+/* her lettering: personality-driven axes of Fraunces */
+:root{--dw:600;--dsoft:100;--dwonk:0;--dopsz:48}
+.vq,.hsay,.tdsay,.ttxt,.bubble,#celeL,.cele .vq,.jrow.j-milestone span,.jthought .vq,.sitmode .vq,.ag .vq,.hnotes .vq,#trText,.rdq,.quote{font-weight:var(--dw)!important;font-variation-settings:"SOFT" var(--dsoft),"WONK" var(--dwonk),"opsz" var(--dopsz)!important}
+.home .hhero .hsay{font-weight:calc(var(--dw) + 20)!important;font-variation-settings:"SOFT" var(--dsoft),"WONK" var(--dwonk),"opsz" calc(var(--dopsz) + 20)!important}
+
+/* the canvas draws the real weather now; retire the old decorative glow */
+.home .hhero::after{display:none!important}
 </style>
 </body>
 </html>

@@ -1141,6 +1141,24 @@ const COAT_THEME = {
   blacktan: { bg: '#f5ece4', hero: ['#f3e2d2', '#d5b18b'], accent: '#82451b' }, redwhite: { bg: '#f8ece5', hero: ['#fbe1d1', '#edb594'], accent: '#a24a24' },
   merle: { bg: '#eeeff6', hero: ['#e7eaf4', '#bec5dc'], accent: '#545a8c' }, sable: { bg: '#f7ede2', hero: ['#f6e0c8', '#dcab75'], accent: '#8a5320' }
 };
+// her coat as a texture: brindle stripes, merle and dalmatian spots, two-tone patches, a fine grain for solid coats
+function coatPattern(d) {
+  const pal = palOf(d), art = Breeds.artFor(d ? d.breeds : ['frenchie']); let s = '', R = 7;
+  const rnd = () => (R = (R * 9301 + 49297) % 233280) / 233280;
+  if (pal.stripes) for (let i = 0; i < 9; i++) { const x = i * 30 - 20 + rnd() * 10; s += `<path d="M${x} -10 q${18 + rnd() * 10} 70 ${-4 + rnd() * 8} 130 q${12 + rnd() * 10} 60 ${4 + rnd() * 8} 130" stroke="${pal.stripes}" stroke-width="${3 + rnd() * 4}" fill="none" stroke-linecap="round" opacity=".09" transform="rotate(-18 120 120)"/>`; }
+  else if (pal.spots || art.mark === 'spots') { const c = pal.spots || (pal.dark ? '#f7f4ef' : '#2b2522'); for (let i = 0; i < 14; i++) s += `<ellipse cx="${(rnd() * 240).toFixed(0)}" cy="${(rnd() * 240).toFixed(0)}" rx="${(5 + rnd() * 14).toFixed(0)}" ry="${(4 + rnd() * 11).toFixed(0)}" fill="${c}" opacity=".13"/>`; }
+  else if (pal.blaze || pal.patch || pal.tan) { const c = pal.tan || pal.patch || (pal.dark ? pal.fur : pal.shade); s += `<path d="M-20 170 C40 120 90 210 150 180 S240 150 260 190 L260 260 L-20 260 Z" fill="${c}" opacity=".16"/><path d="M-20 40 C30 10 70 70 120 50" stroke="${c}" stroke-width="14" fill="none" stroke-linecap="round" opacity=".1"/>`; }
+  else for (let i = 0; i < 26; i++) { const x = rnd() * 240, y = rnd() * 240, l = 6 + rnd() * 7; s += `<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${(l / 2).toFixed(0)} -${(l / 3).toFixed(0)} ${l.toFixed(0)} 0" stroke="${pal.shade}" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".2"/>`; }
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">${s}</svg>`)}")`;
+}
+// Her lettering follows the personality you picked. Owners' ratings of dogs fall into broad dimensions (energy, affection,
+// emotional reactivity, intelligence: Gosling & John), and people read rounder letterforms as friendlier and rate them easier to read.
+// So: energy sets the weight, affection the softness, mischief the quirky "wonky" letters, poise the contrast.
+const TYPE_TRAITS = { sassy: [.5, .2, 1, .6], dramatic: [.9, .5, 1, .8], sweet: [.3, 1, 0, .3], goofy: [.9, .8, 1, 0], regal: [.3, .3, 0, 1], bossy: [.8, .2, 0, .5], cheeky: [.7, .6, 1, .2], foodie: [.6, .7, 1, .1], clingy: [.4, 1, 0, .2], chill: [.1, .6, 0, .3], nosy: [.7, .5, 1, .3], grumpy: [.4, .2, 0, .4], brave: [.8, .4, 0, .5], worrier: [.4, .7, 0, .3], chatty: [.9, .7, 1, .2], chic: [.3, .4, 0, 1], dark: [.3, .2, 0, .7] };
+function dogType(d) {
+  const ts = voiceOf(d).traits.map(k => TYPE_TRAITS[k]).filter(Boolean); const v = [0, 1, 2, 3].map(i => ts.length ? ts.reduce((s, x) => s + x[i], 0) / ts.length : [.5, .6, 0, .4][i]);
+  return { w: Math.round(470 + v[0] * 300), soft: Math.round(15 + v[1] * 85), wonk: v[2] >= .5 ? 1 : 0, opsz: Math.round(24 + v[3] * 120) };
+}
 function applyTheme() {
   const d = activeDog();
   setTimeout(updateIcon, 0);
@@ -1153,6 +1171,9 @@ function applyTheme() {
   root.setProperty('--soft', `light-dark(${mixHex(T.bg, T.accent, .07)}, ${mixHex(T.accent, '#1a1817', .8)})`);
   root.setProperty('--pink', `light-dark(${T.accent}, ${mixHex(T.accent, '#ffffff', .45)})`);
   root.setProperty('--accent-ink', T.ink || '#fff');
+  // the collar is her second colour: bones, badges and anything that's been won
+  root.setProperty('--collar', pal.accent); root.setProperty('--coatpat', coatPattern(d));
+  if (d) { const ty = dogType(d); root.setProperty('--dw', ty.w); root.setProperty('--dsoft', ty.soft); root.setProperty('--dwonk', ty.wonk); root.setProperty('--dopsz', ty.opsz); }
   const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = T.hero[0];
   const art = Breeds.artFor(d ? d.breeds : ['frenchie']);
   const mood = $('dog').dataset.mood || 'happy';
@@ -2122,8 +2143,10 @@ function fileToCanvas(file, max, square) {
 /* ---------- share images: one premium, editorial look ---------- */
 let brandIcon = null;
 async function voiceFont() {
-  if (!brandIcon) { try { brandIcon = await loadImg('icon-512.png'); } catch {} } try { await Promise.all([document.fonts.load('700 64px "Bricolage Grotesque"'), document.fonts.load('600 30px "Bricolage Grotesque"')]); } catch {} }
-const VF = (w, px) => `${w} ${px}px "Bricolage Grotesque", -apple-system, system-ui, sans-serif`;
+  if (!brandIcon) { try { brandIcon = await loadImg('icon-512.png'); } catch {} } try { await Promise.all([document.fonts.load('700 64px "Fraunces"'), document.fonts.load('600 30px "Fraunces"')]); } catch {} }
+// the dog's words; titles and numbers on cards use the system face
+const VF = (w, px) => `${w} ${px}px "Fraunces", Georgia, serif`;
+const TF = (w, px) => `${w} ${px}px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif`;
 const UF = (w, px) => `${w} ${px}px -apple-system, "SF Pro Display", system-ui, sans-serif`;
 // A consistent 'house grade' for shared photos: auto-exposure, filmic contrast with lifted blacks,
 // a little warmth and colour, a soft vignette and fine grain (which also hides soft video frames).
@@ -2359,7 +2382,9 @@ function renderMilestones() {
 function renderHome() {
   const d = activeDog(); paintChip();
   const h = new Date().getHours(), wx = store.get('wx', null);
-  $('hHello').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (() => { const n = wxNow(); return n ? ` · ${Math.round(n.temp)}° ${WMO(n.code)[0].toLowerCase()}` : wx && Date.now() - wx.at < 3 * 3600000 ? ` · ${Math.round(wx.now)}°` : ''; })();
+  { const n = wxNow(), gr = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening', night = h >= 21 || h < 6;
+    const ic = n ? (WMO(n.code)[1] === 'sun' && night ? 'moon' : WMO(n.code)[1] === 'part' ? 'part' : WMO(n.code)[1]) : '';
+    $('hHello').innerHTML = `<span>${gr}</span>${n ? `<button type="button" class="wxpill" data-ag="forecast" aria-label="Weather: ${Math.round(n.temp)} degrees, ${esc(WMO(n.code)[0])}">${WXC[ic] || ''}<b>${Math.round(n.temp)}°</b>${esc(WMO(n.code)[0])}</button>` : wx && Date.now() - wx.at < 3 * 3600000 ? `<span class="wxpill"><b>${Math.round(wx.now)}°</b></span>` : ''}`; }
   if (!d) { $('hLog').hidden = true; $('hIns').hidden = true; $('hUp').hidden = true; $('hProg').hidden = true; $('hSetup').hidden = true; $('hShort').hidden = true; $('hPack').hidden = true; } else $('hShort').hidden = false;
   for (const id of ['qlog', 'hLast', 'hWeek', 'chal', 'hAlert']) $(id).hidden = !d;
   if (!d) {
@@ -3815,6 +3840,17 @@ function renderProgress(d) {
 document.addEventListener('click', e => { const o = e.target.closest('[data-own]'); if (o) openOwner(o.dataset.own || 'week'); });
 
 
+// colour weather glyphs: readable at a glance, unlike line icons
+const WXC = {
+  sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#f5a623" stroke-width="2" stroke-linecap="round"><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5"/></g><circle cx="12" cy="12" r="4.6" fill="#ffc53d"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A7.6 7.6 0 0 1 9.4 4.5a7.6 7.6 0 1 0 10.1 10.1z" fill="#f2d27a"/></svg>',
+  part: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="4.4" fill="#ffc53d"/><path d="M9 2.4v1.6M3.4 9h-1.6M4.9 4.9l1.1 1.1M13.1 4.9 12 6" stroke="#f5a623" stroke-width="1.8" stroke-linecap="round"/><path d="M8.5 20h9.3a3.6 3.6 0 0 0 .4-7.2 5.2 5.2 0 0 0-9.9 1.3 3 3 0 0 0 .2 5.9z" fill="#fff" stroke="#c9d3df" stroke-width="1.2"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 19z" fill="#fff" stroke="#aab6c4" stroke-width="1.3"/></svg>',
+  fog: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16M3 13h18M5 17h14" stroke="#9aa6b4" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  rain: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 15z" fill="#fff" stroke="#9aa9bb" stroke-width="1.3"/><path d="M8.5 17.6l-1 2.6M12.5 17.6l-1 2.6M16.5 17.6l-1 2.6" stroke="#3d8bfd" stroke-width="2" stroke-linecap="round"/></svg>',
+  snow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 15z" fill="#fff" stroke="#9aa9bb" stroke-width="1.3"/><g fill="#7cb6ff"><circle cx="8.5" cy="19" r="1.3"/><circle cx="12.5" cy="20.5" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/></g></svg>',
+  storm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 14z" fill="#e9edf2" stroke="#8a97a8" stroke-width="1.3"/><path d="M12.5 14l-2.5 4h3l-2 4" stroke="#f5b400" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
 /* ---------- Living weather on the Home photo, and her note about walks ---------- */
 function wxNow() { const w = store.get('wx2', null); if (!w || !w.hours || Date.now() - w.at > 6 * 3600000) return null; const n = Date.now(); let best = null; for (const h of w.hours) if (h.t <= n && (!best || h.t > best.t)) best = h; return best; }
 function wxKindOf(h) {
@@ -3828,7 +3864,7 @@ function fxSeed() {
   const n = { rain: 140, drizzle: 70, storm: 170, snow: 80, clear: night ? 70 : 26, part: night ? 50 : 18, clouds: 0, fog: 0 }[kind] || 0;
   for (let i = 0; i < n; i++) P.push({ x: R() * w, y: R() * h, z: .4 + R() * .6, s: R() * Math.PI * 2, r: R() });
   FXS.parts = P; FXS.drops = [];
-  FXS.clouds = ['part', 'clouds', 'rain', 'drizzle', 'storm', 'snow', 'fog'].includes(kind) ? Array.from({ length: kind === 'part' ? 3 : 5 }, (_, i) => ({ x: R() * w * 1.4 - w * .2, y: (kind === 'fog' ? .25 + i * .15 : .02 + R() * .3) * h, s: .6 + R() * .9, v: .08 + R() * .14 })) : [];
+  FXS.clouds = ['part', 'clouds', 'rain', 'drizzle', 'storm', 'snow', 'fog'].includes(kind) ? Array.from({ length: kind === 'part' ? 2 : kind === 'fog' ? 5 : 4 }, (_, i) => ({ x: (kind === 'part' ? [.56, .1][i] : [.62, .02, .36, .8][i]) * w, y: (kind === 'fog' ? .25 + i * .15 : [.2, .32, .12, .36][i]) * h, s: (kind === 'part' ? [.9, .6][i] : [1, .75, .6, .85][i]), v: .05 + R() * .07 })) : [];
 }
 function fxStart(kind, night) {
   const cv = $('hFx'); if (!cv) return;
@@ -3841,19 +3877,25 @@ function fxStart(kind, night) {
   FXS.raf = requestAnimationFrame(loop);
 }
 function cloud(g, x, y, s, a) {
-  for (const [dx, dy, r] of [[0, 0, 60], [55, -18, 48], [105, 4, 56], [48, 22, 50]]) { const gr = g.createRadialGradient(x + dx * s, y + dy * s, 0, x + dx * s, y + dy * s, r * s); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x + dx * s, y + dy * s, r * s, 0, 7); g.fill(); }
+  // a proper cartoon cloud: one solid shape from overlapping puffs, a flat base, a gentle shadow underneath
+  const puffs = [[0, 0, 26], [30, -16, 32], [66, -8, 28], [92, 4, 20]], base = 18;
+  const shape = () => { g.beginPath(); for (const [dx, dy, r] of puffs) { g.moveTo(x + (dx + r) * s, y + dy * s); g.arc(x + dx * s, y + dy * s, r * s, 0, 7); } g.rect(x - 4 * s, y, 100 * s, base * s); };
+  g.save(); g.globalAlpha = Math.min(1, a * 3.6); g.translate(0, 6 * s); g.fillStyle = 'rgba(60,70,90,.12)'; shape(); g.fill(); g.restore();
+  g.save(); g.globalAlpha = Math.min(1, a * 3.6); g.fillStyle = '#ffffff'; shape(); g.fill(); g.globalCompositeOperation = 'source-atop'; const sh = g.createLinearGradient(0, y - 40 * s, 0, y + base * s); sh.addColorStop(.55, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(150,165,190,.35)'); g.fillStyle = sh; g.fillRect(x - 40 * s, y - 60 * s, 180 * s, 100 * s); g.restore();
 }
+
 function fxDraw(dt, still, t) {
   const cv = $('hFx'); if (!cv) return; const g = cv.getContext('2d'), { w, h, kind, night } = FXS; t = t || 0;
   g.setTransform(FXS.dpr, 0, 0, FXS.dpr, 0, 0); g.clearRect(0, 0, w, h);
   // sun or moon glow
   if ((kind === 'clear' || kind === 'part') && !night) {
-    const sx = w * .86, sy = h * .12, pulse = 1 + Math.sin(t / 2400) * .06, gr = g.createRadialGradient(sx, sy, 0, sx, sy, w * .55 * pulse);
-    gr.addColorStop(0, 'rgba(255,236,180,.55)'); gr.addColorStop(.25, 'rgba(255,214,140,.22)'); gr.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.save(); g.translate(sx, sy); g.rotate(t / 9000); g.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 7; i++) { g.rotate(Math.PI * 2 / 7); const rg = g.createLinearGradient(0, 0, w * .9, 0); rg.addColorStop(0, 'rgba(255,240,200,.16)'); rg.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = rg; g.beginPath(); g.moveTo(0, 0); g.lineTo(w * .9, -18 - i * 3); g.lineTo(w * .9, 18 + i * 3); g.fill(); }
+    // a real sun: solid disc with crisp rays, turning slowly, set behind the header buttons' row
+    const sx = w * .8, sy = Math.min(150, h * .3), R0 = kind === 'part' ? 24 : 30, pulse = 1 + Math.sin(t / 1800) * .04;
+    const halo = g.createRadialGradient(sx, sy, R0 * .8, sx, sy, R0 * 3.2); halo.addColorStop(0, 'rgba(255,214,90,.45)'); halo.addColorStop(1, 'rgba(255,214,90,0)'); g.fillStyle = halo; g.beginPath(); g.arc(sx, sy, R0 * 3.2, 0, 7); g.fill();
+    g.save(); g.translate(sx, sy); g.rotate(t / 12000); g.strokeStyle = '#ffb92e'; g.lineCap = 'round'; g.lineWidth = 4;
+    for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); const r1 = R0 + 9, r2 = R0 + (i % 2 ? 17 : 23) * pulse; g.beginPath(); g.moveTo(r1, 0); g.lineTo(r2, 0); g.stroke(); }
     g.restore();
-    for (const p of FXS.parts) { p.y -= .15 * p.z * dt; p.x += Math.sin(p.s + t / 2000) * .2 * dt; if (p.y < -4) { p.y = h + 4; p.x = Math.random() * w; } g.fillStyle = `rgba(255,246,220,${.25 + .35 * Math.abs(Math.sin(p.s + t / 900))})`; g.beginPath(); g.arc(p.x, p.y, 1 + p.z * 1.4, 0, 7); g.fill(); }
+    const sg = g.createRadialGradient(sx - R0 * .35, sy - R0 * .35, 0, sx, sy, R0); sg.addColorStop(0, '#ffe27a'); sg.addColorStop(1, '#ffbe2e'); g.fillStyle = sg; g.beginPath(); g.arc(sx, sy, R0, 0, 7); g.fill();
   }
   if ((kind === 'clear' || kind === 'part') && night) {
     const mx = w * .64, my = h * .1, mg = g.createRadialGradient(mx, my, 0, mx, my, 90); mg.addColorStop(0, 'rgba(255,248,225,.5)'); mg.addColorStop(1, 'rgba(255,248,225,0)'); g.fillStyle = mg; g.fillRect(0, 0, w, h);
@@ -3889,6 +3931,8 @@ function fxApply() {
 }
 if ('IntersectionObserver' in window) new IntersectionObserver(es => { for (const e of es) FXS.vis = e.isIntersecting; }).observe($('hHero'));
 addEventListener('resize', () => { if (FXS.kind) { fxSize(); fxSeed(); } });
+// the hero changes height as its words change: keep the canvas matched, or the sun stretches into an egg
+if ('ResizeObserver' in window) { let rw = 0, rh = 0; new ResizeObserver(es => { const r = es[0].contentRect; if (Math.abs(r.width - rw) < 2 && Math.abs(r.height - rh) < 2) return; rw = r.width; rh = r.height; if (FXS.kind) { fxSize(); fxSeed(); if (calmMotion()) fxDraw(0, true); } }).observe($('hHero')); }
 
 function walkNote(d) {
   const P = pron(d), w2 = store.get('wx2', null), hr = new Date().getHours(), R = ringsFor(d, Date.now()), done = R.walks, goal = R.goal, L = wxLimits(d), V = lines(d);
@@ -4887,7 +4931,7 @@ async function makeCard(o) {
   else { const svgs = o.svgs.slice(0, 6), n = svgs.length, size = n === 1 ? 600 : n === 2 ? 460 : n <= 4 ? 330 : 280, gap = n === 1 ? 0 : -40, rowN = n <= 3 ? n : Math.ceil(n / 2);
     for (let i = 0; i < n; i++) { const im = await svgImg(svgs[i]), r = Math.floor(i / rowN), k = i % rowN, inRow = Math.min(rowN, n - r * rowN), rw = inRow * size + (inRow - 1) * gap, x = (W - rw) / 2 + k * (size + gap), rows = Math.ceil(n / rowN), y = top + (ph - rows * size * 1.05) / 2 + r * size * .95; g.save(); g.shadowColor = 'rgba(60,35,15,.18)'; g.shadowBlur = 40; g.shadowOffsetY = 20; g.drawImage(im, x, y, size, size * 250 / 220); g.restore(); } }
   // words
-  let size = 76; g.font = VF(800, size); let tl = wrapLines(g, o.title, W - 160, 2); while (g.measureText(tl[0] || '').width > W - 160 && size > 50) { size -= 4; g.font = VF(800, size); tl = wrapLines(g, o.title, W - 160, 2); }
+  let size = 76; g.font = TF(800, size); let tl = wrapLines(g, o.title, W - 160, 2); while (g.measureText(tl[0] || '').width > W - 160 && size > 50) { size -= 4; g.font = TF(800, size); tl = wrapLines(g, o.title, W - 160, 2); }
   let y = top + ph + 110; g.fillStyle = '#1b1714'; tl.forEach((l, i) => g.fillText(l, W / 2, y + i * size * 1.05)); y += (tl.length - 1) * size * 1.05 + 30;
   if (o.sub) { g.font = UF(600, 34); g.fillStyle = 'rgba(27,23,20,.62)'; wrapLines(g, o.sub, W - 200, 2).forEach((l, i) => g.fillText(l, W / 2, y + 40 + i * 44)); y += 60 + 44 * (wrapLines(g, o.sub, W - 200, 2).length - 1); }
   if (o.quote) { g.font = VF(600, 40); g.fillStyle = '#1b1714'; const ql = wrapLines(g, `“${o.quote}”`, W - 220, 3); ql.forEach((l, i) => g.fillText(l, W / 2, y + 70 + i * 52)); }
