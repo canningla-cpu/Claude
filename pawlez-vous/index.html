@@ -433,6 +433,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
 <section class="wrap vwrap carev">
   <div class="vhead"><h1>Care</h1><p id="cSay"></p></div>
   <input id="scanIn" type="file" accept="image/*" class="vh">
+  <div class="careacts"><button type="button" class="card emerg" data-aid><i>+</i><span><b>Emergency</b><small>First aid and vet numbers</small></span></button><button type="button" class="card askc" data-ask><i>?</i><span><b id="askEntryT">Ask about her</b><small>Health, food, reports</small></span></button></div>
   <div class="seg2 five" id="cTabs"><button data-c="plan" aria-pressed="true">Plan</button><button data-c="needs" aria-pressed="false">Needs</button><button data-c="health" aria-pressed="false">Health</button><button data-c="train" aria-pressed="false">Training</button><button data-c="spend" aria-pressed="false">Spending</button></div>
   <div class="cpane" data-c="needs" hidden>
     <p class="small muted" id="ndSay" style="margin:0 4px"></p>
@@ -457,6 +458,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
     <div class="card"><div class="head"><h3 style="margin:0">Health record</h3><button class="pill" id="cRecEdit">Edit</button></div><dl class="rec" id="cRec"></dl></div>
   </div>
   <div class="cpane" data-c="train" hidden>
+    <div class="card"><div class="head"><h3 style="margin:0">Programmes</h3></div><p class="small muted" style="margin:6px 0 12px">Step-by-step plans for the tricky stuff, built on Dogs Trust, RSPCA and Battersea advice. Check in each day and I'll tell you when to move on.</p><div class="progs" id="cProgs"></div></div>
     <div class="card"><div class="head"><h3 style="margin:0">Training</h3><span class="pill" id="cTrainN"></span></div>
       <p class="small muted" style="margin:6px 0 12px">Guided, reward-based courses. Each trick takes a few days to a few weeks in five-minute sessions; I'll tell you when to move on.</p><div class="skills" id="cSkills"></div>
       <p class="small muted" style="margin:12px 0 0">Reward-based training is linked to less stress and better welfare than punishment-based methods (<a href="https://doi.org/10.1371/journal.pone.0225023">Vieira de Castro et al. 2020</a>).</p></div>
@@ -928,6 +930,28 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <div class="wrnav"><button id="wrPrev" aria-label="Previous"></button><button id="wrNext" aria-label="Next"></button></div>
   <button class="btn wrshare" id="wrShare">Share</button>
 </div>
+
+<div class="sheet" id="pgSheet" role="dialog" aria-label="Training programme">
+  <div class="grab"></div>
+  <div class="shead"><h2 id="pgTitle">Programme</h2><button class="btn" data-close>Done</button></div>
+  <div id="pgBody"></div>
+</div>
+<div class="sheet askchat" id="askSheet" role="dialog" aria-label="Ask">
+  <div class="grab"></div>
+  <div class="shead"><h2 id="askTitle">Ask about her</h2><span style="display:flex;gap:8px"><button class="btn" id="askNew" hidden>New</button><button class="btn" data-close>Done</button></span></div>
+  <div class="askmsgs" id="askMsgs"></div>
+  <div class="askimgs" id="askImgs"></div>
+  <div class="askbar"><label class="askatt" aria-label="Add a photo of a report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><input id="askIn" type="file" accept="image/*" multiple class="vh"></label><textarea id="askQ" rows="1" placeholder="Ask anything about her" maxlength="600"></textarea><button class="btn dark" id="askGo">Ask</button></div>
+  <p class="small muted" style="margin:8px 2px 0">Answers use what you've logged. It's not a vet: in an emergency, call yours.</p>
+</div>
+<div class="sheet" id="aidSheet" role="dialog" aria-label="Emergency and first aid">
+  <div class="grab"></div>
+  <div class="shead"><h2>Emergency</h2><button class="btn" data-close>Done</button></div>
+  <div id="aidCalls"></div>
+  <h3 class="aidh">First aid</h3>
+  <div id="aidList" class="bhlist"></div>
+  <p class="small muted" style="margin:14px 2px 0">First aid buys time; it doesn't replace a vet. If you're not sure, call.</p>
+</div>
 <div class="sheet" id="bhSheet" role="dialog" aria-label="Behaviour guide">
   <div class="grab"></div>
   <div class="shead"><h2 id="bhTitle">Why does she do that?</h2><button class="btn" data-close>Done</button></div>
@@ -1038,10 +1062,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797865821"></script>
-<script src="breeds.js?v=1797865821"></script>
-<script src="config.js?v=1797865821"></script>
-<script src="app.js?v=1797865821"></script>
+<script src="dsp.js?v=1797868188"></script>
+<script src="breeds.js?v=1797868188"></script>
+<script src="config.js?v=1797868188"></script>
+<script src="app.js?v=1797868188"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -2154,6 +2178,67 @@ h1,.vhead h1,.card h3,.owh,.jday,.tleg b,.wkbig b,.rstats b,.hnoteh h3,.pomt,.po
 body.wrapping .scrim{z-index:70}body.wrapping .sheet{z-index:71}
 @keyframes wrin{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.wrslide.in>*{animation:none}.wrbars i.on b{animation:none;width:100%}}
+
+/* care actions */
+.careacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 12px}
+.careacts .card{display:grid;grid-template-columns:38px 1fr;gap:10px;align-items:center;text-align:left;padding:12px;margin:0}
+.careacts i{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font:800 22px var(--ui);font-style:normal}
+.careacts b{display:block;font:700 15px var(--ui)}.careacts small{display:block;color:var(--muted);font-size:12.5px;line-height:1.25}
+.careacts .emerg i{background:#c4352b;color:#fff}.careacts .askc i{background:var(--pink);color:var(--accent-ink,#fff)}
+/* programmes */
+.progs{display:grid;gap:8px}
+.pgcard{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;text-align:left;width:100%;padding:14px;border-radius:16px;background:var(--soft);border:0}
+.pgcard b{font:700 15.5px var(--ui);color:var(--ink)}.pgcard small{grid-column:1;color:var(--muted);font-size:13px}
+.pgcard em{grid-row:1/3;grid-column:2;font:700 12.5px var(--ui);font-style:normal;color:var(--pink)}
+.pgcard .pgbar{grid-column:1/-1;height:5px;border-radius:5px;background:rgba(0,0,0,.06);margin-top:8px;overflow:hidden}.pgcard .pgbar i{display:block;height:100%;background:var(--pink)}
+.pgsub{margin:2px 2px 12px;color:var(--muted);font-size:14.5px}
+.pgstages{display:flex;gap:6px;margin-bottom:12px}
+.pgstages span{flex:1;padding:8px;border-radius:12px;background:var(--soft);font:600 12px/1.25 var(--ui);color:var(--muted)}
+.pgstages span.now{background:var(--ink);color:var(--bg)}.pgstages span.done{color:var(--ink)}
+.pgnow{background:var(--soft);border-radius:18px;padding:16px}
+.pgnow h4{margin:0;font:700 17px var(--ui)}.pgnow .goal{margin:4px 0 12px;color:var(--muted);font-size:14.5px}
+.pgdo{display:grid;gap:8px;margin:0 0 14px;padding:0;list-style:none}
+.pgdo button{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;text-align:left;width:100%;padding:10px 12px;border-radius:14px;background:var(--card);border:0;font:500 14.5px/1.4 var(--ui);color:var(--ink)}
+.pgdo button i{width:22px;height:22px;border-radius:11px;box-shadow:inset 0 0 0 2px var(--line);display:grid;place-items:center;font-style:normal;font-size:13px;color:#fff}
+.pgdo button.on i{background:#2fa36b;box-shadow:none}.pgdo button.on{color:var(--muted)}
+.pgci{font:700 14px var(--ui);margin:0 0 8px}
+.pgrate{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pgrate button{padding:11px 6px;border-radius:12px;background:var(--card);border:0;font:650 14px var(--ui);color:var(--ink)}
+.pgrate button.on{background:var(--ink);color:var(--bg)}
+.pgcount{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--card);font-size:14px}
+.pgcount span{display:flex;align-items:center;gap:10px}.pgcount button{width:34px;height:34px;border-radius:17px;background:var(--soft);border:0;font:700 18px var(--ui);color:var(--ink)}.pgcount b{min-width:22px;text-align:center;font:700 17px var(--ui)}
+.pgdots{display:flex;gap:4px;margin:14px 0 4px}.pgdots i{flex:1;height:22px;border-radius:6px;background:var(--line)}
+.pgdots i.better{background:#2fa36b}.pgdots i.same{background:#e7c46a}.pgdots i.worse{background:#d9744f}
+.pgadv{margin:10px 0 0;font-size:14.5px;line-height:1.45}
+.pgbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}.pgbtns .btn:not(.dark){background:var(--card)!important}
+.pgsec{margin-top:16px}.pgsec h5{margin:0 0 6px;font:700 13px var(--ui);color:var(--pink)}.pgsec ul{margin:0;padding-left:18px}.pgsec li,.pgsec p{font-size:14.5px;line-height:1.45;margin:0 0 6px}
+/* ask */
+.sheet.askchat{height:88vh;display:flex;flex-direction:column}
+.askmsgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:6px 2px 10px}
+.askmsg{max-width:88%;padding:11px 14px;border-radius:18px;font-size:15px;line-height:1.45}
+.askmsg.u{align-self:flex-end;background:var(--ink);color:var(--bg);border-bottom-right-radius:6px}
+.askmsg.a{align-self:flex-start;background:var(--soft);color:var(--ink);border-bottom-left-radius:6px}
+.askmsg.a ul{margin:6px 0;padding-left:18px}.askmsg.a p{margin:0 0 8px}.askmsg.a p:last-child{margin:0}
+.askmsg img{max-width:120px;border-radius:10px;margin:4px 4px 0 0}
+.askurg{background:#c4352b;color:#fff;border-radius:14px;padding:10px 12px;margin:0 0 8px;font:650 14px/1.35 var(--ui)}.askurg a{color:#fff;font-weight:800}
+.asksugg{display:flex;flex-wrap:wrap;gap:6px}.asksugg button{padding:9px 12px;border-radius:999px;background:var(--soft);border:0;font:550 14px var(--ui);color:var(--ink);text-align:left}
+.askhello{font-size:15px;line-height:1.45;color:var(--muted);margin:4px 2px 10px}
+.asktyping{align-self:flex-start;padding:12px 16px;border-radius:18px;background:var(--soft);color:var(--muted);font-size:14px}
+.askimgs{display:flex;gap:6px;overflow-x:auto}.askimgs span{position:relative}.askimgs img{width:56px;height:56px;object-fit:cover;border-radius:10px}.askimgs button{position:absolute;top:-4px;right:-4px;width:20px;height:20px;border-radius:10px;background:var(--ink);color:var(--bg);border:0;font:700 12px/20px var(--ui);padding:0}
+.askbar{display:grid;grid-template-columns:42px 1fr auto;gap:8px;align-items:end;margin-top:8px}
+.askatt{width:42px;height:42px;border-radius:21px;background:var(--soft);display:grid;place-items:center;color:var(--ink)}.askatt svg{width:20px;height:20px}
+.askbar textarea{resize:none;min-height:42px;max-height:120px;border-radius:21px;border:0;background:var(--soft);padding:11px 14px;font:500 16px/1.35 var(--ui);color:var(--ink)}
+.askbar .btn{min-height:42px}
+.inslink{margin-left:auto}
+/* first aid */
+.aidcall{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:13px 14px;border-radius:16px;background:var(--soft);margin-top:8px;text-decoration:none;color:var(--ink)}
+.aidcall b{font:700 15.5px var(--ui)}.aidcall small{grid-column:1;color:var(--muted);font-size:13px}.aidcall em{grid-row:1/3;grid-column:2;font-style:normal;font:700 14px var(--ui);padding:9px 14px;border-radius:999px;background:#c4352b;color:#fff}
+.aidcall.vet em{background:#2fa36b}.aidcall.add em{background:var(--ink);color:var(--bg)}
+.aidh{margin:20px 2px 8px;font:700 17px var(--ui)}
+.aidstep{margin:0 0 10px;padding-left:20px}.aidstep li{font-size:15px;line-height:1.45;margin-bottom:6px}
+.aidno{background:#fde3d6;color:#7d2e12;border-radius:14px;padding:10px 12px;margin-bottom:10px;font-size:14.5px;line-height:1.4}.aidno b{display:block;font-size:13px;margin-bottom:2px}
+.aidsig{display:block;font:500 13px var(--ui);color:var(--muted);margin-top:2px}
+.bhprog{margin:-2px 0 10px}
 </style>
 </body>
 </html>
