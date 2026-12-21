@@ -432,6 +432,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
   <div class="seg2 five" id="cTabs"><button data-c="plan" aria-pressed="true">Plan</button><button data-c="needs" aria-pressed="false">Needs</button><button data-c="health" aria-pressed="false">Health</button><button data-c="train" aria-pressed="false">Training</button><button data-c="spend" aria-pressed="false">Spending</button></div>
   <div class="cpane" data-c="needs" hidden>
     <p class="small muted" id="ndSay" style="margin:0 4px"></p>
+    <button type="button" class="card bhentry" data-bguide><i>?</i><span><b id="bhEntryT">Why does she do that?</b><small>Scraping grass after a poo, zoomies, pulling, other dogs. What's normal and when to call the vet.</small></span><em>›</em></button>
     <div id="ndList" class="ndlist"></div>
   </div>
   <div class="cpane" data-c="plan">
@@ -753,7 +754,7 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
 <div class="sheet" id="shareSheet" role="dialog" aria-label="Share">
   <div class="grab"></div>
   <div class="shead"><h2>Share</h2><button class="btn" data-close>Cancel</button></div>
-  <div class="shpick"><b>Picture</b><div class="shpics" id="shPics"></div></div>
+  <div class="shpick"><b>Picture</b><div class="shpics" id="shPics"></div><p class="small muted" id="shHint" hidden style="margin:6px 2px 0">Transparent image. Save it, then add it as a sticker on your own photo in Instagram.</p></div>
   <button class="shopt ig" id="shIg"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg></i><span><b>Instagram Story</b><small>Tall 9:16 card, sized for Stories</small></span></button>
   <button class="shopt" id="shOther"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11v8h12v-8"/></svg></i><span><b>Messages, WhatsApp and more</b><small>Portrait card for chats and feed posts</small></span></button>
 </div>
@@ -916,6 +917,15 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
 </div>
 
 <input id="alIn" type="file" accept="image/*" multiple class="vh">
+<div class="sheet" id="bhSheet" role="dialog" aria-label="Behaviour guide">
+  <div class="grab"></div>
+  <div class="shead"><h2 id="bhTitle">Why does she do that?</h2><button class="btn" data-close>Done</button></div>
+  <p class="small muted" style="margin:2px 2px 0">Common dog behaviours, what they usually mean, and when to call the vet. Each one links to its source.</p>
+  <input id="bhQ" type="search" class="bhq" placeholder="Scraping grass, zoomies, pulling…" autocomplete="off">
+  <div class="alplaces" id="bhCats"></div>
+  <div id="bhList" class="bhlist"></div>
+  <p class="small muted" style="margin:14px 2px 0">General guidance, not a diagnosis. If something's new, sudden or worrying you, call your vet.</p>
+</div>
 <div class="sheet" id="alSheet" role="dialog" aria-label="Photos">
   <div class="grab"></div>
   <div class="shead"><h2 id="alTitle">Photos</h2><span style="display:flex;gap:8px"><button class="btn dark" data-aladd>Add</button><button class="btn" data-close>Done</button></span></div>
@@ -1017,10 +1027,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797863478"></script>
-<script src="breeds.js?v=1797863478"></script>
-<script src="config.js?v=1797863478"></script>
-<script src="app.js?v=1797863478"></script>
+<script src="dsp.js?v=1797864716"></script>
+<script src="breeds.js?v=1797864716"></script>
+<script src="config.js?v=1797864716"></script>
+<script src="app.js?v=1797864716"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -2055,6 +2065,34 @@ h1,.vhead h1,.card h3,.owh,.jday,.tleg b,.wkbig b,.rstats b,.hnoteh h3,.pomt,.po
 .shpic .shart svg,.shpic .shart img{width:100%;height:100%}.shpic .shdef svg{width:26px;height:26px;color:var(--muted)}
 .shpic small{font:600 11.5px var(--ui);color:var(--muted);max-width:76px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shpic.on img,.shpic.on .shart,.shpic.on .shdef{box-shadow:0 0 0 3px var(--pink)}.shpic.on small{color:var(--ink)}
+
+/* behaviour guide */
+.bhentry{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;margin:10px 0 12px;padding:16px}
+.bhentry i{width:44px;height:44px;border-radius:14px;background:var(--pink);color:var(--accent-ink,#fff);display:grid;place-items:center;font:800 22px var(--ui);font-style:normal}
+.bhentry b{display:block;font:700 17px var(--ui);letter-spacing:-.01em}.bhentry small{display:block;color:var(--muted);font-size:13.5px;line-height:1.35;margin-top:2px}
+.bhentry em{font-style:normal;font-size:24px;color:var(--muted)}
+.bhq{width:100%;margin-top:14px;height:46px;border-radius:14px;border:0;background:var(--soft);padding:0 14px;font:500 16px var(--ui);color:var(--ink)}
+.bhlist{display:grid;gap:8px;margin-top:12px}
+.bhrow{background:var(--soft);border-radius:18px;overflow:hidden}
+.bhrow summary{list-style:none;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:14px 16px;cursor:pointer}
+.bhrow summary::-webkit-details-marker{display:none}
+.bhrow summary b{font:650 15.5px/1.3 var(--ui);color:var(--ink)}
+.bhv{font:700 12px var(--ui);padding:5px 9px;border-radius:999px;white-space:nowrap;font-style:normal}
+.bhv.ok{background:#dff3e8;color:#146b45}.bhv.mostly{background:#e8f0e2;color:#40642b}.bhv.watch{background:#fbeed2;color:#8a5a00}.bhv.vet{background:#fde3d6;color:#a3401b}.bhv.now{background:#c4352b;color:#fff}
+.bhbody{padding:0 16px 16px}
+.bhbody p{margin:0 0 10px;font-size:15px;line-height:1.45;color:var(--ink)}
+.bhdo{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px}.bhdo b{display:block;font:700 13px var(--ui);color:var(--pink);margin-bottom:3px}.bhdo p{margin:0}
+.bhsay{font:500 17px/1.35 var(--dog);font-variation-settings:"SOFT" var(--dsoft,50),"WONK" var(--dwonk,0),"opsz" var(--dopsz,48);font-weight:var(--dw,500);margin:0 0 10px}
+.bhsrc{font-size:12.5px;color:var(--muted)}.bhsrc a{color:var(--muted)}
+.bhrow.breed{box-shadow:inset 0 0 0 2px var(--pink)}
+.bhbreed{display:block;font:700 12px var(--ui);color:var(--pink);margin-top:3px}
+.bhempty{padding:16px;color:var(--muted);font-size:14.5px}
+/* walk share */
+.lgwalkx{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:12px 14px;border-radius:16px;background:var(--soft)}
+.lgwalkx p{margin:0;font-size:14px;line-height:1.35}.lgwalkx b{font-weight:700}.lgwalkx small{display:block;color:var(--muted);font-size:12px}
+.shpic .shclear{background-color:#fff;background-image:linear-gradient(45deg,#e6e1dc 25%,transparent 25%,transparent 75%,#e6e1dc 75%),linear-gradient(45deg,#e6e1dc 25%,transparent 25%,transparent 75%,#e6e1dc 75%);background-size:14px 14px;background-position:0 0,7px 7px}
+.shpic .shroute svg{width:56px;height:56px;color:#fff}.shpic .shroute{background:linear-gradient(160deg,var(--st1,#6b4a33),var(--st2,#2a1d14))}
+.shpic .shgrad{background:linear-gradient(160deg,var(--pink),#2a1d14)}
 </style>
 </body>
 </html>
