@@ -2471,7 +2471,7 @@ $('qlog').addEventListener('click', e => {
   if (qlLong) { qlLong = false; return; }
   if (e.target.closest('em')) return openDayLog(b.dataset.log);
   const c = careOf(d), entry = { id: uidGen(), t: Date.now(), k: b.dataset.log }; if (entry.k === 'walk') snapWx(entry);
-  c.log.push(entry); c.totals[entry.k] = (c.totals[entry.k] || 0) + 1; saveCare(d); homeMsg.away = ''; renderHome(); renderToday(); buddyReact(entry.k); if (entry.k === 'walk') walkFind(d);
+  c.log.push(entry); c.totals[entry.k] = (c.totals[entry.k] || 0) + 1; saveCare(d); homeMsg.away = ''; renderHome(); renderToday(); buddyReact(entry.k); if (entry.k === 'walk') walkFind(d); afterLog(d, entry);
   b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
   toast(lines(d).log[entry.k], () => openLog(entry.id), entry.k === 'walk' || entry.k === 'potty' || entry.k === 'meal' ? 'Add details' : 'Edit');
   checkMilestones(d, 1500);
@@ -3864,7 +3864,9 @@ function fxSeed() {
   const n = { rain: 140, drizzle: 70, storm: 170, snow: 80, clear: night ? 70 : 26, part: night ? 50 : 18, clouds: 0, fog: 0 }[kind] || 0;
   for (let i = 0; i < n; i++) P.push({ x: R() * w, y: R() * h, z: .4 + R() * .6, s: R() * Math.PI * 2, r: R() });
   FXS.parts = P; FXS.drops = [];
-  FXS.clouds = ['part', 'clouds', 'rain', 'drizzle', 'storm', 'snow', 'fog'].includes(kind) ? Array.from({ length: kind === 'part' ? 2 : kind === 'fog' ? 5 : 4 }, (_, i) => ({ x: (kind === 'part' ? [.56, .1][i] : [.62, .02, .36, .8][i]) * w, y: (kind === 'fog' ? .25 + i * .15 : [.2, .32, .12, .36][i]) * h, s: (kind === 'part' ? [.9, .6][i] : [1, .75, .6, .85][i]), v: .05 + R() * .07 })) : [];
+  const heavy = ['rain', 'storm', 'clouds', 'drizzle', 'snow'].includes(kind);
+  FXS.clouds = ['part', 'clouds', 'rain', 'drizzle', 'storm', 'snow', 'fog'].includes(kind) ? Array.from({ length: kind === 'part' ? 2 : kind === 'fog' ? 5 : 4 }, (_, i) => { const sc = kind === 'part' ? [1, .7][i] : [1.15, .85, .7, 1][i], cw = Math.round(260 * sc), ch = Math.round(130 * sc);
+    return { x: (kind === 'part' ? [.5, -.05][i] : [.55, -.1, .28, .78][i]) * w, y: (kind === 'fog' ? .25 + i * .15 : [.06, .2, .0, .24][i]) * h, s: sc, v: .04 + R() * .05, img: kind === 'fog' ? null : cloudSprite(cw * 2, ch * 2, heavy), cw, ch }; }) : [];
 }
 function fxStart(kind, night) {
   const cv = $('hFx'); if (!cv) return;
@@ -3876,12 +3878,19 @@ function fxStart(kind, night) {
   const loop = t => { FXS.raf = requestAnimationFrame(loop); if (!FXS.vis || document.hidden || t - FXS.last < 30) return; const dt = Math.min(3, (t - FXS.last) / 16.7 || 1); FXS.last = t; fxDraw(dt, false, t); };
   FXS.raf = requestAnimationFrame(loop);
 }
-function cloud(g, x, y, s, a) {
-  // a proper cartoon cloud: one solid shape from overlapping puffs, a flat base, a gentle shadow underneath
-  const puffs = [[0, 0, 26], [30, -16, 32], [66, -8, 28], [92, 4, 20]], base = 18;
-  const shape = () => { g.beginPath(); for (const [dx, dy, r] of puffs) { g.moveTo(x + (dx + r) * s, y + dy * s); g.arc(x + dx * s, y + dy * s, r * s, 0, 7); } g.rect(x - 4 * s, y, 100 * s, base * s); };
-  g.save(); g.globalAlpha = Math.min(1, a * 3.6); g.translate(0, 6 * s); g.fillStyle = 'rgba(60,70,90,.12)'; shape(); g.fill(); g.restore();
-  g.save(); g.globalAlpha = Math.min(1, a * 3.6); g.fillStyle = '#ffffff'; shape(); g.fill(); g.globalCompositeOperation = 'source-atop'; const sh = g.createLinearGradient(0, y - 40 * s, 0, y + base * s); sh.addColorStop(.55, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(150,165,190,.35)'); g.fillStyle = sh; g.fillRect(x - 40 * s, y - 60 * s, 180 * s, 100 * s); g.restore();
+function cloudSprite(wd, ht, heavy) {
+  const c = document.createElement('canvas'); c.width = wd; c.height = ht; const g = c.getContext('2d'), R = Math.random;
+  // the body: many soft puffs, piled up in the middle and flattened at the base, like a real cumulus
+  for (let i = 0; i < 110; i++) {
+    const u = .08 + .84 * R(), hump = Math.pow(Math.sin(Math.PI * (u - .08) / .84), .8), x = wd * u, y = ht * (.74 - R() * .52 * hump), r = ht * (.08 + R() * .2) * (.55 + .7 * hump);
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(.55, 'rgba(255,255,255,.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  g.globalCompositeOperation = 'source-atop';
+  // light from above, shadow underneath
+  const sh = g.createLinearGradient(0, ht * .12, 0, ht * .82); sh.addColorStop(0, 'rgba(255,255,255,.5)'); sh.addColorStop(.5, 'rgba(236,240,246,0)'); sh.addColorStop(1, heavy ? 'rgba(78,88,106,.7)' : 'rgba(132,144,166,.5)'); g.fillStyle = sh; g.fillRect(0, 0, wd, ht);
+  // texture: tiny darker and lighter specks so it reads as vapour, not a blur
+  for (let i = 0; i < 1400; i++) { const x = R() * wd, y = R() * ht, r = .6 + R() * 3.4, lt = R() < .4; g.fillStyle = lt ? `rgba(255,255,255,${R() * .18})` : `rgba(${heavy ? '96,106,124' : '150,160,180'},${R() * .1})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  return c;
 }
 
 function fxDraw(dt, still, t) {
@@ -3889,13 +3898,18 @@ function fxDraw(dt, still, t) {
   g.setTransform(FXS.dpr, 0, 0, FXS.dpr, 0, 0); g.clearRect(0, 0, w, h);
   // sun or moon glow
   if ((kind === 'clear' || kind === 'part') && !night) {
-    // a real sun: solid disc with crisp rays, turning slowly, set behind the header buttons' row
-    const sx = w * .8, sy = Math.min(150, h * .3), R0 = kind === 'part' ? 24 : 30, pulse = 1 + Math.sin(t / 1800) * .04;
-    const halo = g.createRadialGradient(sx, sy, R0 * .8, sx, sy, R0 * 3.2); halo.addColorStop(0, 'rgba(255,214,90,.45)'); halo.addColorStop(1, 'rgba(255,214,90,0)'); g.fillStyle = halo; g.beginPath(); g.arc(sx, sy, R0 * 3.2, 0, 7); g.fill();
-    g.save(); g.translate(sx, sy); g.rotate(t / 12000); g.strokeStyle = '#ffb92e'; g.lineCap = 'round'; g.lineWidth = 4;
-    for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); const r1 = R0 + 9, r2 = R0 + (i % 2 ? 17 : 23) * pulse; g.beginPath(); g.moveTo(r1, 0); g.lineTo(r2, 0); g.stroke(); }
+    // photographic sun in the HTC Sense spirit: a hot white core, a wide warm bloom, faint rays and lens-flare ghosts
+    const sx = w * .82, sy = Math.min(140, h * .28), br = 1 + Math.sin(t / 2600) * .03;
+    g.save(); g.globalCompositeOperation = 'screen';
+    const bloom = g.createRadialGradient(sx, sy, 0, sx, sy, w * .75 * br); bloom.addColorStop(0, 'rgba(255,250,232,.95)'); bloom.addColorStop(.04, 'rgba(255,244,214,.85)'); bloom.addColorStop(.12, 'rgba(255,226,168,.38)'); bloom.addColorStop(.35, 'rgba(255,210,150,.12)'); bloom.addColorStop(1, 'rgba(255,210,150,0)'); g.fillStyle = bloom; g.fillRect(0, 0, w, h);
+    g.translate(sx, sy); g.rotate(t / 40000);
+    for (let i = 0; i < 16; i++) { g.rotate(Math.PI * 2 / 16); const len = w * (i % 3 ? .5 : .85), rg = g.createLinearGradient(0, 0, len, 0); rg.addColorStop(0, `rgba(255,246,222,${i % 3 ? .07 : .11})`); rg.addColorStop(1, 'rgba(255,246,222,0)'); g.fillStyle = rg; g.beginPath(); g.moveTo(0, 0); g.lineTo(len, -2 - (i % 4) * 2.5); g.lineTo(len, 2 + (i % 4) * 2.5); g.fill(); }
+    g.setTransform(FXS.dpr, 0, 0, FXS.dpr, 0, 0);
+    // ghosts along the line from the sun through the centre of the frame
+    const cx = w * .5, cy = h * .55, dx = cx - sx, dy = cy - sy;
+    for (const [k, r, col, a2] of [[.45, 10, '180,220,255', .14], [.8, 26, '200,255,210', .08], [1.15, 7, '255,200,150', .18], [1.45, 44, '170,200,255', .06], [1.7, 14, '255,230,180', .1]]) { const x = sx + dx * k, y = sy + dy * k, gg = g.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, `rgba(${col},${a2})`); gg.addColorStop(.75, `rgba(${col},${a2 * .6})`); gg.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gg; g.beginPath(); for (let s = 0; s < 6; s++) { const an = s * Math.PI / 3 + .3; g[s ? 'lineTo' : 'moveTo'](x + Math.cos(an) * r, y + Math.sin(an) * r); } g.closePath(); g.fill(); }
+    const core = g.createRadialGradient(sx, sy, 0, sx, sy, 22); core.addColorStop(0, '#fff'); core.addColorStop(.5, 'rgba(255,253,240,.95)'); core.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = core; g.beginPath(); g.arc(sx, sy, 22, 0, 7); g.fill();
     g.restore();
-    const sg = g.createRadialGradient(sx - R0 * .35, sy - R0 * .35, 0, sx, sy, R0); sg.addColorStop(0, '#ffe27a'); sg.addColorStop(1, '#ffbe2e'); g.fillStyle = sg; g.beginPath(); g.arc(sx, sy, R0, 0, 7); g.fill();
   }
   if ((kind === 'clear' || kind === 'part') && night) {
     const mx = w * .64, my = h * .1, mg = g.createRadialGradient(mx, my, 0, mx, my, 90); mg.addColorStop(0, 'rgba(255,248,225,.5)'); mg.addColorStop(1, 'rgba(255,248,225,0)'); g.fillStyle = mg; g.fillRect(0, 0, w, h);
@@ -3903,11 +3917,13 @@ function fxDraw(dt, still, t) {
     for (const p of FXS.parts) { if (p.y > h * .6) continue; g.fillStyle = `rgba(255,255,255,${.15 + .75 * Math.abs(Math.sin(p.s + t / (700 + p.r * 900)))})`; g.beginPath(); g.arc(p.x, p.y, .5 + p.z, 0, 7); g.fill(); }
     if (!still) { if (!FXS.shoot && Math.random() < .002 * dt) FXS.shoot = { x: Math.random() * w * .6, y: Math.random() * h * .25, l: 0 }; const s = FXS.shoot; if (s) { s.l += 9 * dt; const a = Math.max(0, 1 - s.l / 220); const lg = g.createLinearGradient(s.x + s.l, s.y + s.l * .4, s.x + s.l - 60, s.y + s.l * .4 - 24); lg.addColorStop(0, `rgba(255,255,255,${a})`); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.strokeStyle = lg; g.lineWidth = 1.6; g.beginPath(); g.moveTo(s.x + s.l, s.y + s.l * .4); g.lineTo(s.x + s.l - 60, s.y + s.l * .4 - 24); g.stroke(); if (a <= 0) FXS.shoot = null; } }
   }
+  // overcast and wet skies sit under a soft grey wash, the way a real grey day flattens the light
+  if (['clouds', 'rain', 'drizzle', 'storm', 'snow'].includes(kind)) { const ov = g.createLinearGradient(0, 0, 0, h * .7); ov.addColorStop(0, kind === 'storm' ? 'rgba(70,78,96,.45)' : 'rgba(150,160,176,.32)'); ov.addColorStop(1, 'rgba(150,160,176,0)'); g.fillStyle = ov; g.fillRect(0, 0, w, h); }
   // drifting clouds and fog bands
   for (const c of FXS.clouds) {
-    c.x += c.v * dt; if (c.x > w + 40) c.x = -200 * c.s;
+    c.x += c.v * dt; if (c.x > w + 40) c.x = -(c.cw || 200 * c.s);
     if (kind === 'fog') { const fg = g.createLinearGradient(0, c.y - 50, 0, c.y + 50); fg.addColorStop(0, 'rgba(235,238,242,0)'); fg.addColorStop(.5, `rgba(235,238,242,${.22 + .08 * Math.sin(t / 3000 + c.s)})`); fg.addColorStop(1, 'rgba(235,238,242,0)'); g.fillStyle = fg; g.fillRect(0, c.y - 50, w, 100); }
-    else cloud(g, c.x, c.y, c.s, kind === 'part' ? .2 : kind === 'clouds' ? .26 : .18);
+    else if (c.img) { g.globalAlpha = kind === 'part' ? .92 : .96; g.drawImage(c.img, c.x, c.y, c.cw, c.ch); g.globalAlpha = 1; }
   }
   // rain on the glass
   if (kind === 'rain' || kind === 'drizzle' || kind === 'storm') {
@@ -4225,6 +4241,7 @@ function quickLog(k) {
   const d = activeDog(); if (!d) return; const c = careOf(d), entry = { id: uidGen(), t: Date.now(), k };
   c.log.push(entry); c.totals[k] = (c.totals[k] || 0) + 1; saveCare(d); renderHome(); renderToday(); buddyReact(k === 'water' ? 'meal' : k);
   try { navigator.vibrate && navigator.vibrate(15); } catch {}
+  afterLog(d, entry);
   toast(lines(d).log[k] || pick(['Fresh water. I\'ll still drink from puddles.', 'Clean bowl. Fancy. I\'ll try not to get my ears in it.', 'Water: refreshed. Me: hydrated and smug.']), () => removeLog(entry.id), 'Undo');
   checkMilestones(d, 1500);
 }
@@ -4566,6 +4583,9 @@ const DIRECTORY = [
   ]],
   ['Training', [
     ['train', 'Guided tricks', 'Step-by-step courses with a clicker and progress', 'sit stay paw recall lessons', () => goCare('train')]
+  ]],
+  ['Food', [
+    ['meal', 'Can dogs eat…?', 'Foods to keep away from her, and what\'s fine to share', 'toxic poison safe chocolate grapes onion xylitol can dogs eat human food', () => openFoodSafe()]
   ]],
   ['Pack', [
     ['pack', 'Your pack', 'Friends\' dogs, their week, and walking together', 'friends community social group share', () => openPack()],
@@ -4994,6 +5014,151 @@ document.addEventListener('click', e => {
 }, true);
 $('sfxOn').checked = store.get('sfx', true); $('sfxOn').addEventListener('change', () => { store.set('sfx', $('sfxOn').checked); if ($('sfxOn').checked) sfx('tick'); });
 
+
+/* ---------- Why it matters: a sourced fact after each thing you log, plus food checks ---------- */
+const FSRC = {
+  tiira: ['Tiira & Lohi 2015, PLOS ONE', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4631323/'],
+  lofgren: ['Lofgren et al. 2014, Applied Animal Behaviour Science', 'https://pure.sruc.ac.uk/en/publications/management-and-personality-in-labrador-retriever-dogs/'],
+  hakanen: ['Hakanen et al. 2020, Scientific Reports', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7426946/'],
+  puurunen: ['Puurunen et al. 2020, Scientific Reports', 'https://doi.org/10.1038/s41598-020-60546-w'],
+  westgarth: ['Westgarth et al. 2015, BMC Veterinary Research', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4435921/'],
+  warren: ['Warren et al. 2011, British Journal of Nutrition', 'https://www.cambridge.org/core/product/54F91A02B10FB87B5B15E33BE90E5F66/core-reader'],
+  dogstrust: ['Dogs Trust', 'https://www.dogstrust.org.uk/dog-advice/training/unwanted-behaviours/escaping-and-running-away'],
+  akcrun: ['American Kennel Club', 'https://www.akc.org/expert-advice/training/why-do-dogs-run-away/'],
+  jensen: ['Jensen et al. 2026, Royal Society Open Science', 'https://liu.se/en/news-item/lek-ger-starkare-relation-med-hunden'],
+  rooney: ['Rooney & Bradshaw 2003, Journal of Applied Animal Welfare Science', 'https://pubmed.ncbi.nlm.nih.gov/12909524/'],
+  bray: ['Bray et al. 2022, GeroScience (Dog Aging Project)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9213604/'],
+  cornell: ['Cornell Riney Canine Health Center', 'https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-topics/gastric-dilatation-volvulus-gdv-or-bloat'],
+  puzzle: ['German & Kashani, puzzle feeder study', 'https://www.vin.com/doc/?id=5328507'],
+  kennel: ['Study of military working dogs (thesis)', 'https://core.ac.uk/download/33134237.pdf'],
+  aaha: ['AAHA 2021 Nutrition Guidelines', 'https://www.aaha.org/globalassets/02-guidelines/2021-nutrition-and-weight-management/resourcepdfs/nutritiongl_box1.pdf'],
+  bermingham: ['Bermingham et al. 2014, PLOS ONE', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4196927/'],
+  taste: ['American Kennel Club', 'https://www.akc.org/expert-advice/nutrition/accounting-taste-probing-mysteries-dogs-find-delicious/'],
+  eulabel: ['EU Regulation 767/2009 (WikiVet)', 'https://en.wikivet.net/EU_Pet_Food_Labels'],
+  moist: ['WikiVet: legal definitions of pet food', 'https://en.wikivet.net/Legal_Definitions_of_Pet_Food'],
+  aspca: ['ASPCA Animal Poison Control', 'https://www.aspca.org/pet-care/aspca-poison-control/people-foods-avoid-feeding-your-pets'],
+  aspcasafe: ['ASPCA Animal Poison Control', 'https://www.aspcapro.org/sites/default/files/apcc-food-magnet.pdf'],
+  avma: ['American Veterinary Medical Association', 'https://www.avma.org/public/PetCare/Pages/foods-to-avoid.aspx'],
+  humane: ['Humane World for Animals', 'https://www.humaneworld.org/resources/foods-can-be-poisonous-pets'],
+  agria: ['Agria Vet Guide', 'https://agriavetguide.kb.kundo.se/guide/fluid-requirements-dog-and-cat'],
+  purinah: ['Purina', 'https://www.purina.com/articles/dog/puppy/health/puppy-dehydration'],
+  castro: ['Vieira de Castro et al. 2020, PLOS ONE', 'https://doi.org/10.1371/journal.pone.0225023'],
+  aahatreat: ['AAHA 2021 Nutrition Guidelines', 'https://www.aaha.org/resources/2021-aaha-nutrition-and-weight-management-guidelines/weight-reduction-in-the-obese-pet/']
+};
+const kgOf = d => { const w = careOf(d).weights.slice().sort((a, b) => b.t - a.t)[0]; return w ? w.kg : null; };
+// [kind, text (string or function of the dog), source]
+const WHY = [
+  ['walk', d => `In a Finnish study of 3,264 dogs, the ones with separation anxiety (the chewing, howling and pacing when left alone) and noise fears had less daily exercise. ${d.name}'s walks count.`, 'tiira'],
+  ['walk', 'Labradors that got less daily exercise were rated more excitable and more fearful than Labradors that got more, in a survey of nearly 2,000 dogs.', 'lofgren'],
+  ['walk', 'Across 9,600 dogs, the ones that did the most activities with their owners, walks included, were the least fearful of fireworks, thunder and new situations.', 'hakanen'],
+  ['walk', 'Inactivity was one of the factors linked with fear of strangers and other dogs, in a study of about 6,000 pet dogs.', 'puurunen'],
+  ['walk', 'Dogs that walked more steps each day had leaner bodies, in a pedometer study of pet dogs. The walk is the cheapest weight plan there is.', 'warren'],
+  ['walk', 'Bored, under-exercised dogs go looking for fun elsewhere. Dogs Trust lists meeting exercise needs as one of the ways to stop a dog escaping.', 'dogstrust'],
+  ['walk', 'For dogs that bolt, vets suggest walks, scent work and food puzzles to keep boredom at bay, alongside a secure harness.', 'akcrun'],
+  ['walk', 'In one UK study, dogs in multi-dog homes were much less likely to get a daily walk. Every dog needs their own outing, even if they share a garden.', 'westgarth'],
+  ['walk', d => /bloat|dane|bernard|weimaraner|setter|doberman|gsd|rottweiler|standard|newfoundland|akita|greyhound|lurcher|boxer|gsp|vizsla/.test((d.breeds || []).join(' ')) ? `Deep-chested breeds like ${d.name}'s are prone to bloat. Cornell advises against exercising soon after eating, so leave a gap between dinner and the zoomies.` : 'Big meals followed by hard exercise raise the risk of bloat in deep-chested dogs, so vets suggest a gap between eating and running.', 'cornell'],
+  ['play', 'Owners who added a little extra play every day for four weeks felt closer to their dogs, and the dogs started more interactions. Extra training didn\'t have the same effect.', 'jensen'],
+  ['play', 'How dogs play reflects their relationship with you. Games with lots of body contact may be linked with how attached a dog is.', 'rooney'],
+  ['play', 'Dogs that did more activities with their owners were the least fearful of new things, in a study of 9,600 Finnish dogs. Play counts as an activity.', 'hakanen'],
+  ['meal', d => { const kg = kgOf(d); if (!kg) return 'Resting energy for a dog is 70 × weight in kg to the power of 0.75. Most pet dogs need 1.2 to 1.8 times that each day, depending on life stage and activity.'; const r = Math.round(70 * Math.pow(kg, .75)); return `At ${kg} kg, ${d.name} burns about ${r} kcal a day just resting (70 × kg^0.75). Most pet dogs need 1.2 to 1.8 times that: roughly ${Math.round(r * 1.2)}–${Math.round(r * 1.8)} kcal.`; }, 'aaha'],
+  ['meal', 'Two dogs of the same weight can need very different amounts of food: one review found energy needs varied by about 40% either way. The scale and her waistline are the real judges.', 'bermingham'],
+  ['meal', 'In the Dog Aging Project, dogs fed once a day had lower odds of several health problems than dogs fed more often. It\'s an association, not proof, so talk to your vet before changing anything.', 'bray'],
+  ['meal', d => /dane|bernard|weimaraner|setter|doberman|gsd|rottweiler|standard|newfoundland|akita|boxer|gsp|vizsla/.test((d.breeds || []).join(' ')) ? `For deep-chested breeds like ${d.name}'s, one big meal a day and eating fast are both listed as bloat risks. Two smaller meals are the safer pattern.` : 'Eating too fast is a risk factor for bloat in large, deep-chested dogs. A slow feeder or puzzle helps the speed-eaters.', 'cornell'],
+  ['meal', 'One puzzle feeder made dogs take almost 20 times longer to finish their food. Slower eating may help stop overeating.', 'puzzle'],
+  ['meal', 'In a study of military working dogs in kennels, a predictable routine was one of the factors that mattered most for welfare. Meals at the same times help.', 'kennel'],
+  ['meal', 'Dogs have about 1,700 taste buds; you have about 9,000. They make up for it with their nose.', 'taste'],
+  ['meal', 'Dogs have taste buds at the tip of the tongue just for water, so to them water probably isn\'t tasteless.', 'taste'],
+  ['meal', 'In the EU, a food labelled "complete" must meet all of a dog\'s needs on its own. "Complementary" (most treats and toppers) needs feeding alongside a complete food.', 'eulabel'],
+  ['meal', 'Dry food is 14% water or less, so kibble-fed dogs need to drink more than dogs on wet food.', 'moist'],
+  ['treat', 'Treats should be no more than about 10% of a day\'s calories, or they start to unbalance a complete diet.', 'aahatreat'],
+  ['treat', 'Reward-based training is linked with less stress and better welfare than training with punishment. Treats are a training tool, not just a snack.', 'castro'],
+  ['treat', 'Carrots, apples, blueberries, bananas, strawberries, broccoli and cauliflower are all fine to share in small, plain, cut-up pieces.', 'aspcasafe'],
+  ['treat', 'Dogs don\'t make much lactase, the enzyme that digests milk, so dairy can cause diarrhoea. Cheese is fine as a small treat for most.', 'aspca'],
+  ['treat', 'Fatty and fried scraps can cause vomiting, diarrhoea and even pancreatitis. Plain is best.', 'avma'],
+  ['treat', 'Some peanut butters contain xylitol, a sweetener that\'s dangerous to dogs. Check the label before you share.', 'aspcasafe'],
+  ['water', d => { const kg = kgOf(d); return kg ? `A healthy dog drinks roughly 50–70 ml per kg a day. For ${d.name} at ${kg} kg, that's about ${Math.round(kg * 50 / 50) * 50}–${Math.round(kg * 70 / 50) * 50} ml, more on hot days and dry food.` : 'A healthy dog drinks roughly 50–70 ml per kg of body weight a day, more on hot days and dry food.'; }, 'agria'],
+  ['water', 'Dogs on wet food usually drink less than dogs on kibble, because their food is already mostly water.', 'purinah'],
+  ['water', 'If a dog stops drinking for more than a day, call the vet, sooner for very young or old dogs.', 'agria'],
+  ['water', 'Dogs taste water: they have taste buds for it at the tip of the tongue, the bit that curls to scoop it up.', 'taste']
+];
+// foods people log: what's fine in moderation, and what isn't
+const FOOD_OK = [
+  [/\bcarrot/i, 'Carrots are on the ASPCA\'s safe-to-share list: crunchy, low in calories, best cut into pieces.', 'aspcasafe'],
+  [/\bapple/i, 'Apple is fine in small pieces. Take out the core and seeds first.', 'humane'],
+  [/\bbanana/i, 'Banana is on the ASPCA\'s safe list. It\'s sugary, so a few slices, not the whole thing.', 'aspcasafe'],
+  [/blueberr/i, 'Blueberries are a safe, bite-sized treat, and small enough to use for training.', 'aspcasafe'],
+  [/strawberr/i, 'Strawberries are on the ASPCA\'s safe list: plain, cut up, in moderation.', 'aspcasafe'],
+  [/broccoli|cauliflower/i, 'Broccoli and cauliflower are safe in small, plain pieces. Too much can cause wind.', 'aspcasafe'],
+  [/\bcheese/i, 'Cheese is fine as a small treat. Dogs make little lactase, so too much dairy can upset their stomach.', 'aspca'],
+  [/popcorn/i, 'Plain popcorn is fine. Skip the salt and butter.', 'aspcasafe'],
+  [/peanut ?butter/i, 'Peanut butter is a favourite, but check the label for xylitol, a sweetener that\'s dangerous to dogs.', 'aspcasafe'],
+  [/\b(milk|yogh?urt|ice ?cream)/i, 'Dairy can cause diarrhoea: dogs don\'t make much lactase, the enzyme that digests milk.', 'aspca'],
+  [/\b(ham|bacon|sausage|crisps?|chips?|salami|pizza|chips|fries|takeaway|gravy)/i, 'Fatty and salty foods can cause vomiting, diarrhoea and even pancreatitis. Small amounts, rarely, or not at all.', 'avma'],
+  [/\b(kibble|dry food|biscuit)/i, 'Dry food is 14% water or less, so make sure the water bowl is full.', 'moist'],
+  [/\b(wet food|pouch|tin|can|pate|pâté)/i, 'Wet food is mostly water, so dogs on it often drink less. That\'s normal.', 'purinah']
+];
+const FOOD_BAD = [
+  [/chocolate|cocoa|brownie/i, 'Chocolate', 'Chocolate contains theobromine and caffeine, which are toxic to dogs. The darker it is, the more dangerous: baking chocolate and cocoa powder are worst, white chocolate the least.', 'aspca'],
+  [/\b(grapes?|raisins?|sultanas?|currants?|mince ?pie|christmas pudding|christmas cake|fruit ?cake|hot cross)/i, 'Grapes or raisins', 'Grapes, raisins, sultanas and currants can cause kidney failure in dogs, and the amount that\'s dangerous varies from dog to dog. Christmas pudding, mince pies and fruit cake contain them.', 'aspca'],
+  [/xylitol|sugar[- ]?free|chewing gum|\bgum\b/i, 'Xylitol', 'Xylitol, a sweetener in sugar-free gum, sweets and some peanut butters, is dangerous to dogs even in small amounts.', 'avma'],
+  [/\b(onions?|garlic|chives?|leeks?|shallots?|stuffing)/i, 'Onion or garlic', 'Onions, garlic and chives can damage red blood cells. Larger amounts are the worry, including in stuffing and gravies.', 'aspca'],
+  [/macadamia/i, 'Macadamia nuts', 'Macadamia nuts can cause weakness, vomiting, tremors and overheating in dogs, usually within 12 hours.', 'aspca'],
+  [/\b(alcohol|beer|wine|cider|vodka|gin|whisk(e)?y|prosecco|baileys)/i, 'Alcohol', 'Alcohol can cause vomiting, poor coordination and worse in dogs, even in small amounts.', 'aspca'],
+  [/\b(coffee|espresso|caffeine|tea\b|energy drink)/i, 'Caffeine', 'Coffee, tea and energy drinks contain caffeine, which is toxic to dogs in the same way as chocolate.', 'aspca'],
+  [/\b(raw dough|bread dough|yeast dough|pizza dough)/i, 'Raw dough', 'Raw yeast dough can expand in the stomach and produce alcohol as it ferments.', 'aspca'],
+  [/avocado/i, 'Avocado', 'The AVMA lists avocado among foods to keep away from pets.', 'avma'],
+  [/\b(cherry|peach|plum|apricot) (pit|stone)s?|\bpits?\b|\bstones?\b/i, 'Fruit stones', 'Cherry, peach and apricot stones are on the list of things to keep away from dogs.', 'humane'],
+  [/mou?ldy|compost/i, 'Mouldy food', 'Mouldy food is on the list of things that can poison pets.', 'humane']
+];
+let factLast = 0;
+function nextWhy(kind, d) {
+  const pool = WHY.map((f, i) => [f, i]).filter(([f]) => f[0] === kind); if (!pool.length) return null;
+  const seen = store.get('whySeen', {}), s = new Set(seen[kind] || []); let left = pool.filter(([, i]) => !s.has(i)); if (!left.length) { left = pool; s.clear(); }
+  const [f, i] = left[Math.floor(Math.random() * left.length)]; s.add(i); seen[kind] = [...s]; store.set('whySeen', seen);
+  return { text: typeof f[1] === 'function' ? f[1](d) : f[1], src: f[2] };
+}
+function showFact(label, text, src, delay) {
+  setTimeout(() => {
+    const el = $('factCard'), S2 = FSRC[src] || ['', ''];
+    el.innerHTML = `<span class="fck">${esc(label)}</span><p>${esc(text)}</p>${S2[1] ? `<a href="${esc(S2[1])}" target="_blank" rel="noopener">${esc(S2[0])}</a>` : ''}<button type="button" class="fcx" aria-label="Close">×</button>`;
+    el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+    clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('in'); setTimeout(() => { el.hidden = true; }, 350); }, 11000);
+  }, delay || 1600);
+}
+$('factCard').addEventListener('click', e => { if (e.target.closest('.fcx')) { const el = $('factCard'); clearTimeout(el._t); el.classList.remove('in'); setTimeout(() => { el.hidden = true; }, 300); } });
+// after any log: a food warning beats everything, then a food-specific fact, then a "why it matters"
+function afterLog(d, x) {
+  if (!d || !x) return;
+  const txt = `${x.what || ''} ${x.note || ''}`;
+  if (x.k === 'meal' && txt.trim()) { const bad = FOOD_BAD.find(([re]) => re.test(txt)); if (bad) { setTimeout(() => foodAlert(d, bad), 500); return; }
+    const ok = FOOD_OK.find(([re]) => re.test(txt)); if (ok) { showFact('Food fact', ok[1], ok[2] || 'aspcasafe'); factLast = Date.now(); return; } }
+  if (Date.now() - factLast < 60000) return;
+  const kind = x.k === 'meal' && /treat|chew/i.test(x.what || '') ? 'treat' : x.k, f = nextWhy(kind, d); if (!f) return;
+  factLast = Date.now(); showFact(kind === 'meal' || kind === 'treat' ? 'Food fact' : 'Why it matters', f.text, f.src);
+}
+function foodAlert(d, [, name, why, src]) {
+  const c = careOf(d), vet = c.contacts && (c.contacts.emerg || c.contacts.vet), tel = vet && (vet.p || '').replace(/[^\d+]/g, '');
+  $('faTitle').textContent = `${name}: not safe for dogs`;
+  $('faBody').innerHTML = `<p>${esc(why)}</p><p><b>If ${esc(d.name)} has eaten some,</b> note roughly how much and when, and call your vet or out-of-hours vet now, even if ${pron(d).subj} seems fine. Don't try to make ${pron(d).obj} sick unless a vet tells you to.</p><p class="small muted">Source: <a href="${esc(FSRC[src][1])}" target="_blank" rel="noopener">${esc(FSRC[src][0])}</a></p>`;
+  $('faCall').hidden = !tel; if (tel) { $('faCall').href = `tel:${tel}`; $('faCall').textContent = `Call ${vet.n || 'the vet'}`; }
+  openSheetById('faSheet'); try { haptic([20, 60, 20]); } catch {}
+}
+// the reference: can dogs eat...?
+function openFoodSafe(q) {
+  $('fsQ').value = q || ''; paintFoodSafe(); openSheetById('fsfSheet');
+}
+const SAFE_LIST = [['Carrots', 'crunchy, low calorie'], ['Apples', 'core and seeds out'], ['Blueberries', 'good training size'], ['Bananas', 'a few slices; sugary'], ['Strawberries', 'cut up'], ['Broccoli', 'small amounts'], ['Cauliflower', 'small amounts'], ['Cheese', 'small bits; dairy can upset some'], ['Plain popcorn', 'no salt or butter'], ['Peanut butter', 'only xylitol-free']];
+const BAD_LIST = [['Chocolate', 'theobromine and caffeine; darker is worse', 'aspca'], ['Grapes, raisins, sultanas', 'can cause kidney failure', 'aspca'], ['Xylitol', 'sugar-free gum and sweets, some peanut butters', 'avma'], ['Onions, garlic, chives', 'damage red blood cells', 'aspca'], ['Macadamia nuts', 'weakness, tremors, overheating', 'aspca'], ['Alcohol', 'vomiting, poor coordination', 'aspca'], ['Coffee, tea, energy drinks', 'caffeine', 'aspca'], ['Raw yeast dough', 'expands and ferments', 'aspca'], ['Avocado', 'on the AVMA\'s list', 'avma'], ['Fatty and fried food', 'vomiting, pancreatitis', 'avma'], ['Salty snacks', 'crisps, pretzels, salted popcorn', 'aspca'], ['Fruit stones and pits', 'cherry, peach, apricot', 'humane'], ['Mouldy food', 'can contain toxins', 'humane']];
+function paintFoodSafe() {
+  const q = ($('fsQ').value || '').trim().toLowerCase(), m = s => !q || s.toLowerCase().includes(q);
+  const bad = BAD_LIST.filter(([n, w]) => m(n + ' ' + w)), ok = SAFE_LIST.filter(([n, w]) => m(n + ' ' + w));
+  $('fsList').innerHTML = (bad.length ? `<h3 class="owh">Keep away</h3><ul class="fsl bad">${bad.map(([n, w, s]) => `<li><b>${esc(n)}</b><span>${esc(w)}</span><a href="${esc(FSRC[s][1])}" target="_blank" rel="noopener" aria-label="Source">${esc(FSRC[s][0].split(' ')[0])}</a></li>`).join('')}</ul>` : '') +
+    (ok.length ? `<h3 class="owh">Fine in small, plain pieces</h3><ul class="fsl ok">${ok.map(([n, w]) => `<li><b>${esc(n)}</b><span>${esc(w)}</span></li>`).join('')}</ul><p class="small muted">Safe-to-share list from the <a href="${FSRC.aspcasafe[1]}" target="_blank" rel="noopener">ASPCA</a>. Treats should stay under about 10% of her daily calories.</p>` : '') +
+    (!bad.length && !ok.length ? `<p class="muted">Not on either list. If you're unsure, leave it out and ask your vet.</p>` : '');
+}
+$('fsQ').addEventListener('input', paintFoodSafe);
+document.addEventListener('click', e => { if (e.target.closest('[data-foodsafe]')) openFoodSafe(); });
+
 /* ---------- Log entries: details, edit, delete ---------- */
 const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];
 const LOGNAME = { walk: 'Walk', meal: 'Meal', play: 'Play', potty: 'Potty', groom: 'Brush', water: 'Fresh water' };
@@ -5035,7 +5200,7 @@ function openLog(id, k) {
     water: '',
     groom: `<label class="field"><span class="small muted fw">Minutes</span><input id="lgDur" type="number" min="1" max="300" inputmode="numeric" value="${logEd.dur || ''}"></label>`
   };
-  $('lgFields').innerHTML = F[logEd.k] + `<label class="field"><span class="small muted fw">Note. Optional</span><input id="lgNote" type="text" maxlength="80" value="${esc(logEd.note || '')}"></label>`;
+  $('lgFields').innerHTML = F[logEd.k] + `<label class="field"><span class="small muted fw">${logEd.k === 'meal' ? 'What was it? Optional' : 'Note. Optional'}</span><input id="lgNote" type="text" maxlength="80" value="${esc(logEd.note || '')}"${logEd.k === 'meal' ? ' placeholder="e.g. chicken kibble, a bit of cheese"' : ''}></label>${logEd.k === 'meal' ? '<button type="button" class="tlink" data-foodsafe style="margin-top:10px">Can dogs eat…?</button>' : ''}`;
   $('lgDel').hidden = !!logEd.isNew;
   openSheetById('logSheet');
 }
@@ -5071,7 +5236,7 @@ $('lgSave').addEventListener('click', () => {
   if (i >= 0) c.log[i] = x; else { c.log.push(x); c.totals[x.k] = (c.totals[x.k] || 0) + 1; }
   saveCare(d); closeSheets(); renderHome(); renderToday(); if (curView === 'journal') renderJournal();
   if (x.k === 'potty' && (x.blood || x.black || ['runny', 'watery', 'hard'].includes(x.stool))) { toast('Logged. I\'ve added some guidance on Home.', () => { showTab('home'); setTimeout(() => $('hIns').scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }, 'Show me'); }
-  else if (isNew) { toast(lines(d).log[x.k] || 'Logged.'); if (x.k === 'walk') walkFind(d); }
+  else if (isNew) { toast(lines(d).log[x.k] || 'Logged.'); if (x.k === 'walk') walkFind(d); afterLog(d, x); }
   checkMilestones(d, 1500);
 });
 $('lgDel').addEventListener('click', () => { closeSheets(); removeLog(logEd.id); });
@@ -5180,7 +5345,7 @@ function stopWalk(save) {
   const x = { id: uidGen(), t: W.t0, k: 'walk', dur: Math.max(1, Math.round(ms / 60000)), dist: W.km ? Math.round(W.km * 100) / 100 : null, route: W.route.length > 1 ? W.route.filter((_, i) => i % step === 0).map(p => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5]) : null };
   snapWx(x); c.log.push(x); c.totals.walk = (c.totals.walk || 0) + 1;
   for (const pt of W.potties) { c.log.push({ id: uidGen(), t: pt, k: 'potty', poo: true }); c.totals.potty = (c.totals.potty || 0) + 1; }
-  saveCare(d); renderHome(); renderToday(); buddyReact('walk'); walkFind(d); checkMilestones(d, 1500);
+  saveCare(d); renderHome(); renderToday(); buddyReact('walk'); walkFind(d); afterLog(d, { k: 'walk' }); checkMilestones(d, 1500);
   const np = W.potties.length; toast(`${x.dur} min${x.dist ? `, ${x.dist} km` : ''}${np ? `, ${np} poo${np > 1 ? 's' : ''}` : ''}. ${np ? 'Tap a poo under Logged today to add its consistency.' : lines(d).log.walk}`, () => openLog(x.id), 'Details');
 }
 $('hWalk').addEventListener('click', startWalk);
