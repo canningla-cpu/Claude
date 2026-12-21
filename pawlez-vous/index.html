@@ -255,7 +255,7 @@ details.ev summary::after{content:"+";font-size:22px;color:var(--muted)}details.
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:12px"><span class="big" id="stateLabel"></span><span class="pill" id="intensity"></span></div>
         <p class="lead" id="feeling"></p>
         <div class="emo" id="emotions"></div>
-        <div class="facts">
+        <div class="facts tfacts">
           <div class="fact"><span>What she wants</span><p id="wants"></p></div>
           <div class="fact"><span>What she needs from you</span><p id="needs"></p></div>
           <div class="fact"><span>Probably next</span><p id="next"></p></div>
@@ -646,6 +646,12 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <label class="field"><span class="small muted" style="font-weight:600">Bag opened</span><input id="fdOpen" type="date"></label>
   <button class="btn" id="fdNew" style="margin-top:10px">Opened a new bag today</button>
   <label class="field"><span class="small muted" style="font-weight:600">Where you buy it. Optional link, for one-tap reorder</span><input id="fdLink" type="url" inputmode="url" placeholder="https://"></label>
+  <div class="fdknow">
+    <b>Good to know</b>
+    <p><strong>Stick to one main food.</strong> Swapping between foods, even good ones, keeps the gut adjusting: in one UK study, a recent change of diet came with 3.5 times the odds of diarrhoea. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7132454/" target="_blank" rel="noopener">Stavisky et al. 2011</a></p>
+    <p><strong>Switch over a week.</strong> A little new food mixed in for three days, half and half by day 4, three quarters by day 6, all new by day 7 or 8. If you change the food name here, I'll walk you through it day by day. <a href="https://www.royalcanin.com/ca/dogs/health-and-wellbeing/a-guide-to-changing-your-dogs-food" target="_blank" rel="noopener">Royal Canin</a></p>
+    <p><strong>Go easy on leftovers.</strong> Dogs given table scraps every month were more likely to be obese, and fatty human food is linked with pancreatitis. If you share, keep it small and plain and take it out of dinner. <a href="https://gla.ac.uk/news/archiveofnews/2010/july/headline_164795_en.html" target="_blank" rel="noopener">University of Glasgow</a> · <button type="button" class="tlink" data-foodsafe>Can dogs eat…?</button></p>
+  </div>
   <p class="small muted" style="margin:10px 0 0">The daily amount is on the pack, or ask your vet. Include treats if they're a big part of the day.</p>
   <button class="btn dark wide" id="fdSave" style="margin-top:14px">Save</button>
 </div>
@@ -983,10 +989,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797862027"></script>
-<script src="breeds.js?v=1797862027"></script>
-<script src="config.js?v=1797862027"></script>
-<script src="app.js?v=1797862027"></script>
+<script src="dsp.js?v=1797862405"></script>
+<script src="breeds.js?v=1797862405"></script>
+<script src="config.js?v=1797862405"></script>
+<script src="app.js?v=1797862405"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1979,6 +1985,15 @@ h1,.vhead h1,.card h3,.owh,.jday,.tleg b,.wkbig b,.rstats b,.hnoteh h3,.pomt,.po
 .home .hhero.photo #hHello>span{opacity:1!important;text-shadow:0 1px 10px rgba(0,0,0,.45)}
 
 .jrow.j-milestone span{font-family:var(--ui)!important;font-variation-settings:normal!important;font-weight:400!important;letter-spacing:0!important}
+
+.fdknow{margin-top:18px;padding:16px;border-radius:20px;background:var(--soft)}
+.fdknow b{display:block;font:700 17px var(--voice);letter-spacing:-.02em;margin-bottom:8px}
+.fdknow p{font-size:14px;line-height:1.45;margin:0 0 10px;color:var(--ink)}.fdknow p:last-child{margin:0}
+.fdknow a{color:var(--muted);font-size:12.5px}.fdknow .tlink{font-size:13px}
+
+.tfacts{gap:8px}.tfacts .fact{display:block;padding:14px 16px}
+.tfacts .fact span{display:block;font:700 13px var(--ui);color:var(--pink);margin:0 0 4px}
+.tfacts .fact p{font:600 16px/1.4 var(--ui);color:var(--ink)}
 </style>
 </body>
 </html>

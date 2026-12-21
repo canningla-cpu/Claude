@@ -2592,7 +2592,7 @@ function renderCare() {
   // food and spend
   const fd = foodDays(c), f = c.food;
   $('cFoodV').textContent = fd == null ? 'Set up food' : `${Math.max(0, fd)} days left`;
-  $('cFoodS').textContent = fd == null ? 'I\'ll warn you before the bag runs out.' : `${f.name ? f.name + ' · ' : ''}${f.gPerDay} g a day · runs out around ${fmtDate(Date.now() + Math.max(0, fd) * DAY)}`;
+  { const sw = foodSwitch(d); $('cFoodS').textContent = (fd == null ? 'I\'ll warn you before the bag runs out.' : `${f.name ? f.name + ' · ' : ''}${f.gPerDay} g a day · runs out around ${fmtDate(Date.now() + Math.max(0, fd) * DAY)}`) + (sw ? ` · Switching from ${sw.from}: day ${sw.day}, about ${sw.pct}% new food today.` : ''); }
   $('cFood').classList.toggle('alert', fd != null && fd <= 5);
   $('cFoodBar').style.width = fd == null || !f ? '0%' : Math.max(0, Math.min(100, fd * f.gPerDay / (f.bagKg * 1000) * 100)) + '%';
   const link = f && httpsOnly(f.link); $('cReorder').hidden = !link; if (link) $('cReorder').href = link;
@@ -4221,6 +4221,7 @@ function agendaFor(d) {
   const mc = monthChallenge(d); if (0 && !mc.done) later.unshift({ id: 'mc', ic: 'star', t: `${mc.month} challenge: ${mc.name}`, meta: `${fmtN(mc.have)} of ${mc.goal} ${mc.unit} · ${mc.daysLeft} days left`, act: 'own:week', pct: mc.pct, days: mc.daysLeft });
   { const pol = policyOf(d); if (pol && pol.renew) { const py = policyYear(pol, Date.now()), days = Math.round((py.to - t0) / DAY); if (days <= 30) (days <= 7 ? week : later).push({ id: 'insr', ic: 'doc', t: `${pol.insurer || 'Insurance'} renews`, meta: `${fmtDate(py.to, true)}. Claim anything outstanding first, and compare quotes.`, act: 'ins', days }); } }
   { const li = licenceInfo(d); if (li && li.days != null && li.days <= 60) (li.days <= 0 ? today : li.days <= 7 ? week : later).push({ id: 'lic', ic: 'doc', t: 'Renew dog licence', meta: li.days < 0 ? `Expired ${-li.days} day${li.days === -1 ? '' : 's'} ago` : li.days === 0 ? 'Expires today' : `Expires ${fmtDate(li.exp, true)}`, warn: li.days < 0, act: 'lic', days: li.days }); }
+  { const sw = foodSwitch(d); if (sw && sw.pct < 100) today.push({ id: 'fsw', ic: 'meal', t: `Food switch, day ${sw.day} of 7`, meta: `Mix in about ${sw.pct}% ${sw.to || 'new food'}, ${100 - sw.pct}% ${sw.from || 'old food'}`, act: 'fuelinfo', days: 0, due: 8 }); }
   for (const w of packWalksSoon()) { const days = Math.round((day0(w.t) - t0) / DAY), row = { id: 'pw-' + w.id, ic: 'pack', t: w.mine ? 'Pack walk' : `Pack walk with ${w.host || 'friends'}`, meta: `${days === 0 ? '' : days === 1 ? 'Tomorrow, ' : new Date(w.t).toLocaleDateString(undefined, { weekday: 'long' }) + ', '}${hh(w.t)} · ${w.place}`, act: 'pack', days, due: new Date(w.t).getHours() }; (days <= 0 ? today : week).push(row); }
   if (d.birthday) { const b = new Date(d.birthday), nb = new Date(new Date().getFullYear(), b.getMonth(), b.getDate()); if (nb < new Date(t0)) nb.setFullYear(nb.getFullYear() + 1); const days = Math.round((nb - t0) / DAY); if (days > 0 && days <= 60) later.push({ id: 'bday', ic: 'star', t: `${d.name}'s birthday`, meta: days === 1 ? 'Tomorrow!' : `In ${days} days`, days, act: '' }); }
   later.sort((a, b) => (a.days || 0) - (b.days || 0));
@@ -4264,6 +4265,7 @@ document.addEventListener('click', e => {
   else if (a.startsWith('done:')) { const li = b.closest('.ag'); li && li.classList.add('ticking'); setTimeout(() => { markDone(a.slice(5)); renderHome(); }, calmMotion() ? 0 : 260); }
   else if (a === 'walk') startWalk();
   else if (a === 'pack') openPack();
+  else if (a === 'fuelinfo') showFact('Switching food', 'Over about a week: a little new food mixed in for three days, half and half by day 4, three quarters by day 6, all new by day 7 or 8. Go slower if her poo gets soft.', 'switch', 50);
   else if (a === 'lic') { $('cRecEdit').click(); }
   else if (a === 'ins') { showTab('care'); setTimeout(() => { const p = document.querySelector('[data-c="spend"]'); p && p.click(); openYear(Date.now()); }, 60); }
   else if (a === 'fc') { renderForecast(); openSheetById('fcSheet'); }
@@ -5047,6 +5049,11 @@ const FSRC = {
   agria: ['Agria Vet Guide', 'https://agriavetguide.kb.kundo.se/guide/fluid-requirements-dog-and-cat'],
   purinah: ['Purina', 'https://www.purina.com/articles/dog/puppy/health/puppy-dehydration'],
   castro: ['Vieira de Castro et al. 2020, PLOS ONE', 'https://doi.org/10.1371/journal.pone.0225023'],
+  stavisky: ['Stavisky et al. 2011, Preventive Veterinary Medicine', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7132454/'],
+  rvc: ['Royal Veterinary College VetCompass, 2025', 'https://www.rvc.ac.uk/vetcompass/news/new-rvc-study-gets-to-the-bottom-of-what-causes-doggy-diarrhoea'],
+  courcier: ['Courcier et al. 2010, University of Glasgow', 'https://gla.ac.uk/news/archiveofnews/2010/july/headline_164795_en.html'],
+  switch: ['Royal Canin feeding guide', 'https://www.royalcanin.com/ca/dogs/health-and-wellbeing/a-guide-to-changing-your-dogs-food'],
+  msu: ['Mississippi State University College of Veterinary Medicine', 'https://extension.msstate.edu/node/17336'],
   aahatreat: ['AAHA 2021 Nutrition Guidelines', 'https://www.aaha.org/resources/2021-aaha-nutrition-and-weight-management-guidelines/weight-reduction-in-the-obese-pet/']
 };
 const kgOf = d => { const w = careOf(d).weights.slice().sort((a, b) => b.t - a.t)[0]; return w ? w.kg : null; };
@@ -5070,6 +5077,13 @@ const WHY = [
   ['meal', d => /dane|bernard|weimaraner|setter|doberman|gsd|rottweiler|standard|newfoundland|akita|boxer|gsp|vizsla/.test((d.breeds || []).join(' ')) ? `For deep-chested breeds like ${d.name}'s, one big meal a day and eating fast are both listed as bloat risks. Two smaller meals are the safer pattern.` : 'Eating too fast is a risk factor for bloat in large, deep-chested dogs. A slow feeder or puzzle helps the speed-eaters.', 'cornell'],
   ['meal', 'One puzzle feeder made dogs take almost 20 times longer to finish their food. Slower eating may help stop overeating.', 'puzzle'],
   ['meal', 'In a study of military working dogs in kennels, a predictable routine was one of the factors that mattered most for welfare. Meals at the same times help.', 'kennel'],
+  ['meal', 'In a UK study, dogs whose diet had recently changed had 3.5 times the odds of diarrhoea. Variety feels kind; a steady main food is kinder to the gut.', 'stavisky'],
+  ['meal', 'About 1 in 12 UK dogs needs the vet for sudden diarrhoea each year. Scavenging and sudden changes of food are among the most common causes.', 'rvc'],
+  ['meal', 'Changing food? Do it over about a week: a little new food mixed in, half and half by day 4, three quarters by day 6, all new by day 7 or 8.', 'switch'],
+  ['meal', 'Swapping between foods, even good ones, keeps the gut adjusting and makes it hard to tell which food caused an upset tummy. One main food makes problems easier to spot.', 'stavisky'],
+  ['meal', 'Dogs fed home-cooked diets had 4 times the odds of diarrhoea in the same UK study. Home cooking needs a vet nutritionist\'s recipe to be complete.', 'stavisky'],
+  ['meal', 'Dogs given scraps from the table every month were more likely to be obese, in a University of Glasgow study.', 'courcier'],
+  ['meal', 'Leftovers are usually fattier and saltier than dog food. Vets see pancreatitis in dogs fed high-fat human food, and the extra calories add up fast.', 'msu'],
   ['meal', 'Dogs have about 1,700 taste buds; you have about 9,000. They make up for it with their nose.', 'taste'],
   ['meal', 'Dogs have taste buds at the tip of the tongue just for water, so to them water probably isn\'t tasteless.', 'taste'],
   ['meal', 'In the EU, a food labelled "complete" must meet all of a dog\'s needs on its own. "Complementary" (most treats and toppers) needs feeding alongside a complete food.', 'eulabel'],
@@ -5079,6 +5093,7 @@ const WHY = [
   ['treat', 'Carrots, apples, blueberries, bananas, strawberries, broccoli and cauliflower are all fine to share in small, plain, cut-up pieces.', 'aspcasafe'],
   ['treat', 'Dogs don\'t make much lactase, the enzyme that digests milk, so dairy can cause diarrhoea. Cheese is fine as a small treat for most.', 'aspca'],
   ['treat', 'Fatty and fried scraps can cause vomiting, diarrhoea and even pancreatitis. Plain is best.', 'avma'],
+  ['treat', 'Scraps from the table every month were linked with obesity in a Glasgow study. If you share, take it out of her dinner.', 'courcier'],
   ['treat', 'Some peanut butters contain xylitol, a sweetener that\'s dangerous to dogs. Check the label before you share.', 'aspcasafe'],
   ['water', d => { const kg = kgOf(d); return kg ? `A healthy dog drinks roughly 50–70 ml per kg a day. For ${d.name} at ${kg} kg, that's about ${Math.round(kg * 50 / 50) * 50}–${Math.round(kg * 70 / 50) * 50} ml, more on hot days and dry food.` : 'A healthy dog drinks roughly 50–70 ml per kg of body weight a day, more on hot days and dry food.'; }, 'agria'],
   ['water', 'Dogs on wet food usually drink less than dogs on kibble, because their food is already mostly water.', 'purinah'],
@@ -5096,6 +5111,7 @@ const FOOD_OK = [
   [/\bcheese/i, 'Cheese is fine as a small treat. Dogs make little lactase, so too much dairy can upset their stomach.', 'aspca'],
   [/popcorn/i, 'Plain popcorn is fine. Skip the salt and butter.', 'aspcasafe'],
   [/peanut ?butter/i, 'Peanut butter is a favourite, but check the label for xylitol, a sweetener that\'s dangerous to dogs.', 'aspcasafe'],
+  [/leftover|scraps?\b|table food|our dinner|roast|sunday dinner|takeaway/i, 'Leftovers count: dogs given table scraps every month were more likely to be obese, and fatty human food is linked with pancreatitis. Small, plain and taken out of her dinner.', 'courcier'],
   [/\b(milk|yogh?urt|ice ?cream)/i, 'Dairy can cause diarrhoea: dogs don\'t make much lactase, the enzyme that digests milk.', 'aspca'],
   [/\b(ham|bacon|sausage|crisps?|chips?|salami|pizza|chips|fries|takeaway|gravy)/i, 'Fatty and salty foods can cause vomiting, diarrhoea and even pancreatitis. Small amounts, rarely, or not at all.', 'avma'],
   [/\b(kibble|dry food|biscuit)/i, 'Dry food is 14% water or less, so make sure the water bowl is full.', 'moist'],
@@ -5201,6 +5217,8 @@ function energyTarget(d) {
   if (b && b.s >= 3 && n.stage !== 'puppy') { const plan = c.food && c.food.kcal100 ? feedingPlan(d, c.food.kcal100) : null; if (plan && plan.loseK) return { lo: plan.loseK - 20, hi: plan.loseK + 20, mid: plan.loseK, how: 'lose', kr, plan }; }
   return { lo: kr[0], hi: kr[1], mid: Math.round((kr[0] + kr[1]) / 2), how: 'formula', kr, L };
 }
+// a food switch, day by day: 25% new for three days, half and half, then three quarters, then all new
+function foodSwitch(d) { const f = careOf(d).food; if (!f || !f.switched) return null; const day = Math.floor((day0(Date.now()) - day0(f.switched)) / DAY) + 1; if (day > 8) return null; const pct = day <= 3 ? 25 : day <= 5 ? 50 : day <= 7 ? 75 : 100; return { day, pct, from: f.prev, to: f.name }; }
 function renderFuel(d) {
   const box = $('hFuel'); if (!box) return; if (!d) { box.hidden = true; return; }
   const f = careOf(d).food, T = energyTarget(d), e = energyDay(d, day0(Date.now()));
