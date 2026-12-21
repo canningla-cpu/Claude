@@ -405,7 +405,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
   <div id="hNote" hidden></div>
   <div class="card" id="hNext" hidden style="display:none"><div class="head"><h3 style="margin:0">Coming up</h3><button class="pill" data-go="care" data-pane="plan">Care plan</button></div><ul class="clist" id="hNextList"></ul></div>
   <div class="card insc" id="hIns" hidden></div>
-  <div class="card today" id="hToday"><div class="head"><h3 id="tdTitle">Today</h3><span class="tdhact"><button type="button" class="bones" id="hBones" data-ward aria-label="Wardrobe"></button><button type="button" class="treat" id="hTreat" hidden aria-label="Open today's treat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="9" width="17" height="11.5" rx="2"/><path d="M2.5 9h19M12 9v11.5M12 9C9.5 9 7 7.8 7 5.9 7 4.6 8 3.6 9.3 3.6 11 3.6 12 6 12 9zm0 0c2.5 0 5-1.2 5-3.1 0-1.3-1-2.3-2.3-2.3C13 3.6 12 6 12 9z"/></svg>Treat</button></span></div><div class="tdtop"><div id="tdRings"></div><div class="tdmood"><span class="mchip" id="tdChip"></span><p class="tdsay" id="tdSay" aria-live="polite"></p></div></div><div id="tdRows" class="tlegs"></div><div class="qlog" id="qlog" aria-label="Log something"></div><div class="hlog" id="hLog" hidden></div><div class="streak" id="tdStreak"></div></div>
+  <div class="card today" id="hToday"><div class="head"><h3 id="tdTitle">Today</h3><span class="tdhact"><button type="button" class="bones" id="hBones" data-ward aria-label="Wardrobe"></button><button type="button" class="treat snap" id="hSnap" aria-label="Add photos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button type="button" class="treat" id="hTreat" hidden aria-label="Open today's treat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="9" width="17" height="11.5" rx="2"/><path d="M2.5 9h19M12 9v11.5M12 9C9.5 9 7 7.8 7 5.9 7 4.6 8 3.6 9.3 3.6 11 3.6 12 6 12 9zm0 0c2.5 0 5-1.2 5-3.1 0-1.3-1-2.3-2.3-2.3C13 3.6 12 6 12 9z"/></svg>Treat</button></span></div><div class="tdtop"><div id="tdRings"></div><div class="tdmood"><span class="mchip" id="tdChip"></span><p class="tdsay" id="tdSay" aria-live="polite"></p></div></div><div id="tdRows" class="tlegs"></div><div class="qlog" id="qlog" aria-label="Log something"></div><div class="hlog" id="hLog" hidden></div><div class="streak" id="tdStreak"></div></div>
   <div class="card prog" id="hProg" hidden></div>
   <div class="card pkcard" id="hPack" hidden></div>
   <div class="fuelcard" id="hFuel" hidden></div>
@@ -472,6 +472,7 @@ details.how summary::after{content:"+";font-size:24px;color:var(--muted)}details
   <div class="card mehero full"><div id="meAv"></div><div><h2 id="meName">Your dog</h2><div class="arch" id="meArch"></div><div class="small" id="meBreed" style="opacity:.75"></div><div class="small" id="meAge" style="opacity:.75"></div>
     <div hidden><div class="lvl"><span id="lvlName"></span><span id="lvlXp"></span></div><div class="xp"><b id="xpBar"></b></div><div class="week" id="week"></div></div></div>
     <div class="stats"><div><b id="stClips">0</b><span id="stClipsL">thoughts</span></div><div><b id="stWeek">0</b><span>milestones</span></div><div><b id="stAgree">–</b><span>you agreed</span></div></div></div>
+  <div class="card full alcard"><div class="head"><h3 style="margin:0">Photos</h3><span class="alhd"><small class="muted" id="meAlN"></small><button class="pill" data-aladd>Add</button></span></div><div class="algrid sm" id="meAlGrid"></div></div>
   <div class="card full voicecard"><div class="head"><h3 style="margin:0">My voice</h3><button class="pill" id="vcEdit">Edit</button></div><div class="vchips" id="vcChips"></div><p class="vline vq" id="vcLine"></p></div>
   <div class="card full"><div class="head"><h3 style="margin:0" id="whoTitle">Who I am</h3><button class="pill" id="profRefresh">Update</button></div><div id="portrait" class="vqsoft" style="margin-top:10px"></div><p class="small muted" id="profAge" style="margin:8px 0 0"></p></div>
   <div class="card full"><h3 style="margin:0 0 10px">My lists</h3>
@@ -752,6 +753,7 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
 <div class="sheet" id="shareSheet" role="dialog" aria-label="Share">
   <div class="grab"></div>
   <div class="shead"><h2>Share</h2><button class="btn" data-close>Cancel</button></div>
+  <div class="shpick"><b>Picture</b><div class="shpics" id="shPics"></div></div>
   <button class="shopt ig" id="shIg"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg></i><span><b>Instagram Story</b><small>Tall 9:16 card, sized for Stories</small></span></button>
   <button class="shopt" id="shOther"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11v8h12v-8"/></svg></i><span><b>Messages, WhatsApp and more</b><small>Portrait card for chats and feed posts</small></span></button>
 </div>
@@ -912,6 +914,32 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   <div class="ttrack" id="tourTrack"></div>
   <div class="tfoot"><button class="tskip" id="tourSkip">Skip</button><div class="tdots" id="tourDots"></div><button class="btn dark" id="tourNext">Next</button></div>
 </div>
+
+<input id="alIn" type="file" accept="image/*" multiple class="vh">
+<div class="sheet" id="alSheet" role="dialog" aria-label="Photos">
+  <div class="grab"></div>
+  <div class="shead"><h2 id="alTitle">Photos</h2><span style="display:flex;gap:8px"><button class="btn dark" data-aladd>Add</button><button class="btn" data-close>Done</button></span></div>
+  <div class="alplaces" id="alPlaces"></div>
+  <div class="algrid" id="alGrid"></div>
+</div>
+<div class="sheet" id="apSheet" role="dialog" aria-label="Add photos">
+  <div class="grab"></div>
+  <div class="shead"><h2 id="apTitle">Add photos</h2><button class="btn" data-close>Cancel</button></div>
+  <div class="apprev" id="apPrev"></div>
+  <label class="field"><span class="small muted" style="font-weight:600">Where was this?</span><input id="apPlace" type="text" maxlength="40" autocomplete="off" placeholder="The beach, Gran's garden, Marlay Park…"></label>
+  <div class="apchips" id="apChips"></div>
+  <label class="field"><span class="small muted" style="font-weight:600">Caption. Optional</span><input id="apCap" type="text" maxlength="80" autocomplete="off"></label>
+  <button class="btn dark wide" id="apSave" style="margin-top:16px;width:100%">Save</button>
+</div>
+<div class="sheet" id="pvSheet" role="dialog" aria-label="Photo">
+  <div class="grab"></div>
+  <div class="shead"><h2 id="pvTitle">Photo</h2><button class="btn" data-close>Done</button></div>
+  <div class="pvimg"><img id="pvImg" alt=""></div>
+  <p class="small muted" id="pvMeta" style="margin:10px 2px 0"></p>
+  <label class="field"><span class="small muted" style="font-weight:600">Where was this?</span><input id="pvPlace" type="text" maxlength="40" autocomplete="off"></label>
+  <label class="field"><span class="small muted" style="font-weight:600">Caption</span><input id="pvCap" type="text" maxlength="80" autocomplete="off"></label>
+  <div class="pvbtns"><button class="btn dark" id="pvCard">Share as a card</button><button class="btn" id="pvRaw">Share the photo</button><button class="btn" id="pvMain">Use as main photo</button><button class="btn danger" id="pvDel">Delete</button></div>
+</div>
 <div class="walkview" id="walkView" hidden role="dialog" aria-label="Walk">
   <div class="wkmap" id="wkMap"></div>
   <div class="wktop"><button class="pill" id="wkCancel">Cancel</button><span class="pill" id="wkGps">Finding you…</span></div>
@@ -919,7 +947,7 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
     <div class="wkbuddy" id="wkBuddy" aria-hidden="true"></div>
     <p class="wksay" id="wkSay" aria-live="polite"></p>
     <div class="wkstats"><div><b id="wkTime">0:00</b><span>time</span></div><div><b id="wkDist">0.00</b><span>km</span></div><div><b id="wkPace">–</b><span>min/km</span></div></div>
-    <div class="wkbtns"><button class="btn" id="wkPoo">Poo stop</button><button class="btn" id="wkPause">Pause</button><button class="btn dark" id="wkEnd">Finish</button></div>
+    <div class="wkbtns"><label class="btn wkcam" aria-label="Take a photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><em id="wkCamN" hidden></em><input id="wkCam" type="file" accept="image/*" capture="environment" class="vh"></label><button class="btn" id="wkPoo">Poo stop</button><button class="btn" id="wkPause">Pause</button><button class="btn dark" id="wkEnd">Finish</button></div>
     <p class="small muted" style="margin:10px 0 0;text-align:center">Keep this screen open: iPhone pauses location when the screen locks.</p>
   </div>
 </div>
@@ -989,10 +1017,10 @@ select.sel{width:100%;font:16px inherit;font-family:inherit;min-height:48px;bord
   </div>
 </div>
 
-<script src="dsp.js?v=1797862405"></script>
-<script src="breeds.js?v=1797862405"></script>
-<script src="config.js?v=1797862405"></script>
-<script src="app.js?v=1797862405"></script>
+<script src="dsp.js?v=1797863478"></script>
+<script src="breeds.js?v=1797863478"></script>
+<script src="config.js?v=1797863478"></script>
+<script src="app.js?v=1797863478"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>
 /* ---- app shell: header and floating tab bar ---- */
@@ -1994,6 +2022,39 @@ h1,.vhead h1,.card h3,.owh,.jday,.tleg b,.wkbig b,.rstats b,.hnoteh h3,.pomt,.po
 .tfacts{gap:8px}.tfacts .fact{display:block;padding:14px 16px}
 .tfacts .fact span{display:block;font:700 13px var(--ui);color:var(--pink);margin:0 0 4px}
 .tfacts .fact p{font:600 16px/1.4 var(--ui);color:var(--ink)}
+
+/* photos */
+.home .hchips .snap{padding:0 10px!important}.home .hchips .snap svg{width:18px;height:18px}
+.alhd{display:flex;align-items:center;gap:10px}
+.algrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:12px;border-radius:18px;overflow:hidden}
+.algrid.sm{margin-top:10px}
+.altile{position:relative;aspect-ratio:1;padding:0;border:0;background:var(--soft);overflow:hidden;display:block}
+.altile img{width:100%;height:100%;object-fit:cover;display:block}
+.altile span{position:absolute;left:6px;right:6px;bottom:6px;font:600 11.5px/1.2 var(--ui);color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.altile.more{display:grid;place-items:center;font:700 15px var(--ui);color:var(--ink)}
+.alempty{grid-column:1/-1;display:grid;gap:8px;justify-items:start;padding:16px;background:var(--soft);border-radius:18px}
+.alempty b{font:700 16px var(--ui)}.alempty span{font-size:14px;line-height:1.4;color:var(--muted)}
+.alplaces,.apchips{display:flex;gap:6px;overflow-x:auto;margin-top:12px;scrollbar-width:none;padding-bottom:2px}
+.alplaces::-webkit-scrollbar,.apchips::-webkit-scrollbar,.shpics::-webkit-scrollbar,.apprev::-webkit-scrollbar{display:none}
+.alplaces button,.apchips button{flex:none;height:34px;padding:0 14px;border-radius:999px;background:var(--soft);font:600 14px var(--ui);color:var(--ink);border:0}
+.alplaces button em{font-style:normal;color:var(--muted);margin-left:4px}
+.alplaces button.on,.apchips button.on{background:var(--ink);color:var(--bg)}.alplaces button.on em{color:inherit;opacity:.7}
+.apprev{display:flex;gap:6px;overflow-x:auto;margin-top:8px}
+.apprev img{flex:none;width:88px;height:88px;object-fit:cover;border-radius:14px}
+.pvimg{border-radius:20px;overflow:hidden;background:var(--soft);margin-top:6px;max-height:56vh;display:grid;place-items:center}
+.pvimg img{max-width:100%;max-height:56vh;display:block}
+.pvbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}.pvbtns .dark{grid-column:1/-1}
+.btn.danger{color:#c4352b}
+.walkview .wkbtns{display:grid!important;grid-template-columns:54px repeat(3,minmax(0,1fr))!important;gap:8px!important}.walkview .wkbtns .btn{min-width:0;padding-left:8px;padding-right:8px;white-space:nowrap}
+.wkcam{position:relative;display:inline-flex;align-items:center;justify-content:center;padding:0 14px!important}.wkcam svg{width:20px;height:20px}
+.wkcam em{position:absolute;top:-6px;right:-6px;display:block;text-align:center;padding:0 5px;box-sizing:border-box;min-width:20px;height:20px;border-radius:10px;background:var(--pink);color:var(--accent-ink,#fff);font:700 12px/20px var(--ui);font-style:normal}
+.shpick{margin-top:6px}.shpick>b{display:block;font:700 15px var(--ui);margin:0 2px 8px}
+.shpics{display:flex;gap:8px;overflow-x:auto;padding:3px 2px 4px}
+.shpic{flex:none;width:76px;padding:0;border:0;background:none;display:grid;gap:5px;justify-items:center;cursor:pointer;position:relative}
+.shpic img,.shpic .shart,.shpic .shdef{width:72px;height:72px;border-radius:16px;object-fit:cover;background:var(--soft);display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 2px transparent;transition:box-shadow .15s}
+.shpic .shart svg,.shpic .shart img{width:100%;height:100%}.shpic .shdef svg{width:26px;height:26px;color:var(--muted)}
+.shpic small{font:600 11.5px var(--ui);color:var(--muted);max-width:76px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shpic.on img,.shpic.on .shart,.shpic.on .shdef{box-shadow:0 0 0 3px var(--pink)}.shpic.on small{color:var(--ink)}
 </style>
 </body>
 </html>

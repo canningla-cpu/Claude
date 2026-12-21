@@ -1570,7 +1570,7 @@ function renderMe() {
   const P = pron(d); const g = game(S.readings, d); const pal = palOf(d);
   const latestImg = S.readings.map(r => S.sessionImg[r.id] || safeImg(r.img)).find(Boolean);
   $('meAv').innerHTML = latestImg ? `<img class="av" src="${esc(latestImg)}" alt="">` : `<svg class="av" viewBox="40 10 180 220" aria-hidden="true" style="background:${pal.stage[0]}">${Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', '')}</svg>`;
-  $('meName').textContent = d.name;
+  $('meName').textContent = d.name; renderMeAlbum(d);
   $('meArch').textContent = d.profile && d.profile.archetype ? d.profile.archetype : (S.readings.length < 3 ? 'Still sizing you up' : '');
   $('meBreed').textContent = `${breedLine(d)} · ${(Breeds.colourById[d.colour] || {}).n || ''}`;
   $('lvlName').textContent = `Level ${g.level.i + 1}: ${cap(g.level.name)}`;
@@ -1669,12 +1669,12 @@ const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.cros
 async function makeShareCard(tall) {
   const r = lastResult; if (!r) throw new Error('no reading');
   const d = activeDog() || {};
-  const photo = $('stage').classList.contains('photo') ? $('stageImg').src : dogPhoto(d);
+  const photo = sharePic === 'art' ? '' : sharePic || ($('stage').classList.contains('photo') ? $('stageImg').src : dogPhoto(d));
   return quoteCard(d, r.translation, (r.state_label || '').toLowerCase(), photo, tall);
 }
 async function shareReading() {
   const d = activeDog() || {};
-  openShareChooser({ make: makeShareCard, story: () => makeShareCard(true), name: `${slug(d.name)}-pawlez-vous`, title: 'Pawlez-vous' });
+  openShareChooser({ make: makeShareCard, story: () => makeShareCard(true), name: `${slug(d.name)}-pawlez-vous`, title: 'Pawlez-vous', def: $('stage').classList.contains('photo') ? $('stageImg').src : dogPhoto(d) });
 }
 $('shareBtn').addEventListener('click', shareReading);
 $('shareClose').addEventListener('click', () => { $('shareView').hidden = true; });
@@ -2256,7 +2256,7 @@ async function toStory(blob, d) {
   return await new Promise(r => c.toBlob(r, 'image/png'));
 }
 let sharePending = null;
-function openShareChooser(o) { sharePending = o; openSheetById('shareSheet'); }
+function openShareChooser(o) { sharePending = o; sharePic = null; paintSharePics(o); openSheetById('shareSheet'); }
 async function runShare(story) {
   const o = sharePending; if (!o) return; const d = activeDog();
   const b1 = $('shIg'), b2 = $('shOther'); b1.disabled = b2.disabled = true;
@@ -2448,10 +2448,11 @@ function weekStats(d) {
   const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
   return { thoughts: rs.length, walks: c.log.filter(x => x.k === 'walk' && x.t >= s).length, top: top ? top[0] : '', best: rs.slice().sort((a, b) => (b.valence || 0) - (a.valence || 0))[0], ms: Object.values(d.ms || {}).filter(t => t >= s).length };
 }
+const recapPhoto = (d, best) => (best && (S.sessionImg[best.id] || safeImg(best.img))) || dogPhoto(d);
 async function recapCard(d) {
   await voiceFont(); const wk = weekStats(d), L = lines(d);
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-  const best = wk.best; const src = (best && (S.sessionImg[best.id] || safeImg(best.img))) || dogPhoto(d);
+  const best = wk.best; const src = sharePic === 'art' ? '' : sharePic || recapPhoto(d, best);
   await drawHero(g, d, 0, 0, W, 760, src);
   const pal = palOf(d); g.fillStyle = '#fbfaf8'; g.fillRect(0, 760, W, H - 760);
   const fade = g.createLinearGradient(0, 560, 0, 760); fade.addColorStop(0, 'rgba(251,250,248,0)'); fade.addColorStop(1, 'rgba(251,250,248,1)'); g.fillStyle = fade; g.fillRect(0, 560, W, 200);
@@ -2465,7 +2466,7 @@ async function recapCard(d) {
   g.save(); g.translate(18, 0); wordmark(g, 82, H - 58, false); g.restore();
   return await new Promise(r => cv.toBlob(r, 'image/png'));
 }
-$('hRecapShare').addEventListener('click', () => { const d = activeDog(); openShareChooser({ make: () => recapCard(d), name: `${slug(d.name)}-week`, title: `${d.name}'s week` }); });
+$('hRecapShare').addEventListener('click', () => { const d = activeDog(); openShareChooser({ make: () => recapCard(d), name: `${slug(d.name)}-week`, title: `${d.name}'s week`, def: recapPhoto(d, weekStats(d).best) }); });
 $('qlog').addEventListener('click', e => {
   const b = e.target.closest('[data-log]'); const d = activeDog(); if (!b || !d) return;
   if (qlLong) { qlLong = false; return; }
@@ -2903,13 +2904,14 @@ $('vetShare').addEventListener('click', async () => {
   if (inClaude) { const dl = await claudeUse('downloads').catch(() => null); if (dl) { try { await dl.save({ filename: `${title}.txt`.replace(/[^\w .-]/g, ''), data: text }); return; } catch (e) { if (e && e.code === 'declined') return; } } }
   try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into a message or email.'); } catch { toast('Press and hold the text to copy it.'); }
 });
+const lostPhoto = d => dogPhoto(d) || (S.readings[0] && (S.sessionImg[S.readings[0].id] || safeImg(S.readings[0].img))) || '';
 async function lostPoster(d) {
   await voiceFont(); const c = careOf(d), r = c.record;
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#d4313a'; g.font = UF(800, 40); g.fillText('MISSING DOG', 72, 110);
   g.fillStyle = '#1b1714'; g.font = VF(800, 104); g.fillText(`Have you seen ${d.name}?`.length > 18 ? d.name : `Have you seen ${d.name}?`, 72, 220);
-  g.save(); roundRect(g, 72, 270, W - 144, 640, 40); g.clip(); await drawHero(g, d, 72, 270, W - 144, 640, dogPhoto(d) || (S.readings[0] && (S.sessionImg[S.readings[0].id] || safeImg(S.readings[0].img)))); g.restore();
+  g.save(); roundRect(g, 72, 270, W - 144, 640, 40); g.clip(); await drawHero(g, d, 72, 270, W - 144, 640, sharePic === 'art' ? '' : sharePic || lostPhoto(d)); g.restore();
   g.fillStyle = '#1b1714'; g.font = UF(600, 38); g.fillText(`${breedLine(d)} · ${(Breeds.colourById[d.colour] || {}).n || ''} · ${pron(d).subj === 'he' ? 'male' : 'female'}`, 72, 980);
   g.font = UF(500, 34); g.fillStyle = '#4a413b';
   const facts = [r.chip ? `Microchipped: ${r.chip}` : 'Microchipped: ask a vet to scan', `Please don't chase ${pron(d).obj}. Call straight away.`];
@@ -2922,7 +2924,7 @@ async function lostPoster(d) {
 $('cLost').addEventListener('click', async () => {
   const d = activeDog(); const r = careOf(d).record;
   if (!r.ownerPhone) { toast('Add your phone number in the health record first, so people can reach you.', () => $('cRecEdit').click(), 'Add it'); return; }
-  openShareChooser({ make: () => lostPoster(d), name: `${slug(d.name)}-missing`, title: `Missing: ${d.name}` });
+  openShareChooser({ make: () => lostPoster(d), name: `${slug(d.name)}-missing`, title: `Missing: ${d.name}`, def: lostPhoto(d) });
 });
 
 /* training: short, reward-based steps ({s}/{o}/{p} = she/her/her) */
@@ -4600,6 +4602,7 @@ const DIRECTORY = [
     ['star', 'Wardrobe', 'Spend bones on bandanas, hats and glasses', 'clothes outfit accessories bones dress up', () => openWard()]
   ]],
   ['Share', [
+    ['photo', 'Her photos', 'An album of her, tagged by where you were', 'album pictures gallery camera places locations', () => openAlbum()],
     ['star', 'Her look', 'A picture of her in her outfit', 'outfit wardrobe share instagram', () => shareCardOf(lookCard(activeDog()))],
     ['walk', 'Her walk finds', 'Her stash, as a picture to share', 'finds stash share instagram', () => shareCardOf(stashCard(activeDog()))],
     ['doc', 'Sitter handover', 'A link with her routine, meds and a daily checklist', 'dog sitter minder holiday kennel share', () => $('cSitter').click()],
@@ -4944,6 +4947,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-packhide]'
 // on its own an SVG has no page CSS, so the happy face is set here: no sleep z's, no frowns, tongue out
 async function svgImg(svg) { const s = svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/data-mood="[a-z]+"/, '').replace(/(<svg[^>]*>)/, '$1<style>.flat,.brw,.brg,.zz{opacity:0}.tongue{opacity:1}</style>'); const u = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' })); try { return await loadImg(u); } finally { setTimeout(() => URL.revokeObjectURL(u), 2000); } }
 async function makeCard(o) {
+  if (sharePic === 'art') o = { ...o, photo: null, svgs: o.svgs || [dressedSVG(o.d)] }; else if (sharePic) o = { ...o, photo: sharePic };
   await voiceFont();
   const W = 1080, H = 1350, d = o.d, pal = o.pal || palOf(d), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const base = /^#[0-9a-f]{6}$/i.test(pal.stage[0]) ? pal.stage[0] : '#f1dcc3', deep = /^#[0-9a-f]{6}$/i.test(pal.stage[1]) ? pal.stage[1] : '#e2b98d';
@@ -4966,7 +4970,7 @@ async function makeCard(o) {
   g.font = UF(700, 28); g.fillStyle = 'rgba(27,23,20,.78)'; g.fillText(t1, fx, fy); g.font = UF(500, 28); g.fillStyle = 'rgba(27,23,20,.5)'; g.fillText(t2, fx + w1, fy);
   return await new Promise(r => c.toBlob(r, 'image/png'));
 }
-const shareCardOf = o => openShareChooser({ name: slug(o.name), title: o.kicker, make: () => makeCard(o) });
+const shareCardOf = o => openShareChooser({ name: slug(o.name), title: o.kicker, make: () => makeCard(o), def: o.photo || '' });
 const dressedSVG = (d, mood) => buddySVG(d).replace('class="dog buddy"', `class="dog buddy" data-mood="${mood || 'happy'}"`);
 function packWeekCard() {
   const p = packGet(), wsK = ymd(weekStart(Date.now())), d = activeDog();
@@ -4990,7 +4994,7 @@ function composeHome() {
     const mk = (tag, id, cls) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; return e; };
     const strip = mk('div', 'hStrip'), logBox = mk('div', 'hLogBox'), nh = mk('div', 'hNoteH', 'hnoteh'), notes = mk('div', 'hNotes', 'hnotes'), chips = mk('div', '', 'hchips');
     nh.innerHTML = '<h3>For you</h3><small id="hNoteN"></small>';
-    chips.append($('hHear'), $('hBones'), $('hTreat')); hero.append(chips);
+    chips.append($('hHear'), $('hBones'), $('hSnap'), $('hTreat')); hero.append(chips);
     hero.after(strip); strip.after($('hToday')); $('hToday').after($('hFuel')); $('hFuel').after($('hUp')); $('hUp').after(logBox); logBox.append($('qlog'), $('hLog')); logBox.after(nh); nh.after(notes);
     for (const id of ['hAlert', 'hIns', 'hSetup', 'hProg', 'hPack', 'hLast']) if ($(id)) notes.append($(id));
     let tick = 0; addEventListener('scroll', () => { if (tick) return; tick = requestAnimationFrame(() => { tick = 0; document.querySelector('header.top').classList.toggle('scrolled', scrollY > 24); }); }, { passive: true });
@@ -5459,6 +5463,9 @@ $('hWalk').addEventListener('click', startWalk);
 $('wkPause').addEventListener('click', () => { if (!W.on) return; if (W.paused) { W.pausedMs += Date.now() - W.pauseAt; W.paused = false; $('wkPause').textContent = 'Pause'; $('wkBuddy').classList.add('trot'); $('wkBuddy').firstElementChild.dataset.mood = 'happy'; typeInto($('wkSay'), 'And we\'re off again.'); } else { W.paused = true; W.pauseAt = Date.now(); $('wkPause').textContent = 'Resume'; $('wkBuddy').classList.remove('trot'); $('wkBuddy').firstElementChild.dataset.mood = 'calm'; typeInto($('wkSay'), 'Paused. I\'ll just stare at this blade of grass, then.'); } wPaint(); });
 $('wkEnd').addEventListener('click', () => stopWalk(true));
 $('wkCancel').addEventListener('click', () => { if (W.km > 0.05 || Date.now() - W.t0 > 120000) { if (!confirm('Discard this walk?')) return; } stopWalk(false); });
+$('wkCam').addEventListener('change', async e => { const fs = [...(e.target.files || [])]; e.target.value = ''; if (!fs.length) return; const d = activeDog(), last = W.route[W.route.length - 1];
+  const n = await addPics(d, fs, { place: 'On a walk', walk: 1, ll: last ? [Math.round(last[0] * 1e4) / 1e4, Math.round(last[1] * 1e4) / 1e4] : null });
+  if (n.length) { W.pics = (W.pics || 0) + n.length; $('wkCamN').textContent = W.pics; $('wkCamN').hidden = false; haptic(12); typeInto($('wkSay'), pick(['Get my good side. That\'s all of them.', 'Saved to my portfolio.', 'Candid. Totally candid.'])); } else toast('Couldn\'t save that photo. Try again.'); });
 function pooBtn() { const n = W.potties.length; $('wkPoo').innerHTML = n ? `Poo stop <em>${n}</em>` : 'Poo stop'; }
 $('wkPoo').addEventListener('click', () => {
   W.potties.push(Date.now()); pooBtn(); wkHop(); $('wkBuddy').firstElementChild && ($('wkBuddy').firstElementChild.dataset.mood = 'alert', setTimeout(() => $('wkBuddy').firstElementChild && ($('wkBuddy').firstElementChild.dataset.mood = 'happy'), 1500)); const b = $('wkPoo'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
@@ -5471,4 +5478,129 @@ $('wkPoo').addEventListener('click', () => {
 /* ---------- Start ---------- */
 renderVoices();
 startApp();
+
+
+/* ---------- Photos: an album per dog, tagged by where you were ---------- */
+// full photos live in this browser's IndexedDB (localStorage is too small for pictures); in Claude they go to the file store
+const PicDB = (() => { let p = null; const open = () => p || (p = new Promise((res, rej) => { try { const r = indexedDB.open('pv-photos', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (er) { rej(er); } }));
+  const run = async (m, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('img', m), q = fn(t.objectStore('img')); t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = () => rej(t.error); }); };
+  return { put: (k, v) => run('readwrite', s => s.put(v, k)), get: k => run('readonly', s => s.get(k)), del: k => run('readwrite', s => s.delete(k)) }; })();
+const PICS = {};
+let persistAsked = false;
+// Safari can clear a site's storage after 7 days unused; Home Screen apps are exempt, and asking to persist helps
+async function askPersist() { if (persistAsked) return; persistAsked = true; try { if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch {} }
+const albumOf = d => (d.album = d.album || []);
+const atPlace = (d, p) => p ? `${d.name} ${/^on /i.test(p) ? p.replace(/^On/, 'on') : 'at ' + p.replace(/^The /, 'the ')}` : d.name;
+async function picSrc(p, full) {
+  const c = PICS[p.id] || {}, k = full ? 'full' : 'th'; if (c[k]) return c[k];
+  const u = safeImg(full ? p.img : p.th); if (u) { PICS[p.id] = { ...c, [k]: u }; return u; }
+  try { const v = await PicDB.get(p.id); if (v) { PICS[p.id] = v; return v[k] || ''; } } catch {}
+  return '';
+}
+async function addPics(d, files, meta) {
+  const out = [];
+  for (const f of files.slice(0, 30)) {
+    try {
+      const cv = await fileToCanvas(f, 1600), full = cv.toDataURL('image/jpeg', .82), th = await squareThumb(full, 360, .72);
+      const p = { id: uidGen(), t: Math.min(Date.now(), f.lastModified || Date.now()), place: (meta.place || '').trim().slice(0, 40), cap: (meta.cap || '').trim().slice(0, 80) };
+      if (meta.ll) p.ll = meta.ll; if (meta.walk) p.walk = 1;
+      let kept = false;
+      if (Store.mode === 'db') { const A = await Store.saveImage(full), B = await Store.saveImage(th); if (A.img && B.img) { p.img = A.img; p.th = B.img; kept = true; } }
+      if (!kept) await PicDB.put(p.id, { full, th });
+      PICS[p.id] = { full, th }; albumOf(d).push(p); out.push(p);
+    } catch {}
+  }
+  albumOf(d).sort((x, y) => y.t - x.t);
+  if (out.length) { await Store.saveDog(d).catch(() => {}); askPersist(); if (!$('viewMe').hidden) renderMeAlbum(d); }
+  return out;
+}
+async function fillThumbs(root, A) { for (const im of root.querySelectorAll('img[data-picth]')) { const p = A.find(x => x.id === im.dataset.picth); if (p) { const s = await picSrc(p); if (s) im.src = s; } } }
+const picTile = p => `<button type="button" class="altile" data-pic="${esc(p.id)}" aria-label="${esc(p.place || 'Photo')}"><img alt="" data-picth="${esc(p.id)}">${p.place ? `<span>${esc(p.place)}</span>` : ''}</button>`;
+function renderMeAlbum(d) {
+  const box = $('meAlGrid'); if (!box || !d) return; const A = albumOf(d), np = new Set(A.map(p => p.place).filter(Boolean)).size;
+  $('meAlN').textContent = A.length ? `${A.length} photo${A.length > 1 ? 's' : ''}${np ? ` · ${np} place${np > 1 ? 's' : ''}` : ''}` : '';
+  box.innerHTML = A.length ? A.slice(0, A.length > 6 ? 5 : 6).map(picTile).join('') + (A.length > 6 ? `<button type="button" class="altile more" data-alopen>All ${A.length}</button>` : '') : `<div class="alempty"><span>Photos of ${esc(d.name)}, tagged by where you were: the beach, the park, Gran's garden. Use them on share cards.</span><button class="btn dark" data-aladd>Add photos</button></div>`;
+  fillThumbs(box, A);
+}
+let alFilter = '';
+function openAlbum() { const d = activeDog(); if (!d) return; alFilter = ''; $('alTitle').textContent = `${d.name}'s photos`; paintAlbum(); openSheetById('alSheet'); }
+function paintAlbum() {
+  const d = activeDog(), A = albumOf(d), cnt = {}; for (const p of A) if (p.place) cnt[p.place] = (cnt[p.place] || 0) + 1;
+  const places = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x]);
+  $('alPlaces').innerHTML = places.length ? [['', 'All', A.length], ...places.map(x => [x, x, cnt[x]])].map(([v, l, n]) => `<button type="button" class="${alFilter === v ? 'on' : ''}" data-alf="${esc(v)}">${esc(l)}<em>${n}</em></button>`).join('') : '';
+  const L = A.filter(p => !alFilter || p.place === alFilter);
+  $('alGrid').innerHTML = L.length ? L.map(picTile).join('') : `<div class="alempty"><b>No photos yet</b><span>Add some from your phone, or tap the camera while you're out on a walk. Say where you were and they're grouped by place.</span><button class="btn dark" data-aladd>Add photos</button></div>`;
+  fillThumbs($('alGrid'), A);
+}
+// adding: pick photos, then say where
+let apFiles = [];
+function placeIdeas(d) {
+  const s = [], add = x => { x = (x || '').trim(); if (x && !s.some(y => y.toLowerCase() === x.toLowerCase())) s.push(x); };
+  albumOf(d).forEach(p => add(p.place)); const g = store.get('geo', null); if (g && g.place) add(g.place);
+  try { packGet().walks.forEach(w => add(w.place)); } catch {}
+  ['Home', 'The park', 'The beach', 'The woods', 'On holiday'].forEach(add); return s.slice(0, 10);
+}
+function openAddPics(files) {
+  const d = activeDog(); if (!d || !files.length) return; apFiles = files.slice(0, 30);
+  $('apTitle').textContent = apFiles.length > 1 ? `Add ${apFiles.length} photos` : 'Add a photo';
+  for (const im of $('apPrev').querySelectorAll('img')) URL.revokeObjectURL(im.src);
+  $('apPrev').innerHTML = apFiles.slice(0, 12).map(f => `<img alt="" src="${URL.createObjectURL(f)}">`).join('');
+  $('apPlace').value = ''; $('apCap').value = ''; paintPlaceIdeas(d); openSheetById('apSheet');
+}
+function paintPlaceIdeas(d) { const v = $('apPlace').value.trim().toLowerCase(); $('apChips').innerHTML = placeIdeas(d).map(x => `<button type="button" class="${x.toLowerCase() === v ? 'on' : ''}" data-apc="${esc(x)}">${esc(x)}</button>`).join(''); }
+$('apPlace').addEventListener('input', () => paintPlaceIdeas(activeDog()));
+$('alIn').addEventListener('change', e => { const fs = [...(e.target.files || [])]; e.target.value = ''; openAddPics(fs); });
+$('hSnap').addEventListener('click', () => $('alIn').click());
+$('apSave').addEventListener('click', async () => {
+  const d = activeDog(), b = $('apSave'); b.disabled = true; b.textContent = 'Saving…';
+  try { const n = await addPics(d, apFiles, { place: $('apPlace').value, cap: $('apCap').value }); closeSheets(); haptic(12);
+    if (!n.length) { toast('Couldn\'t save those photos. Try again.'); return; }
+    toast(`${n.length} photo${n.length > 1 ? 's' : ''} saved${n[0].place ? ` under ${n[0].place}` : ''}.`, () => openAlbum(), 'See photos'); }
+  finally { b.disabled = false; b.textContent = 'Save'; }
+});
+// one photo: rename the place, share it, or make it her main photo
+let pvCur = null;
+async function openPic(id) {
+  const d = activeDog(), p = albumOf(d).find(x => x.id === id); if (!p) return; pvCur = p;
+  $('pvTitle').textContent = p.place || 'Photo'; $('pvImg').src = await picSrc(p) || '';
+  $('pvMeta').textContent = `${new Date(p.t).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${p.walk ? ' · taken on a walk' : ''}`;
+  $('pvPlace').value = p.place || ''; $('pvCap').value = p.cap || ''; openSheetById('pvSheet');
+  const f = await picSrc(p, true); if (pvCur === p && f) $('pvImg').src = f;
+}
+function savePv() { const d = activeDog(), p = pvCur; if (!p) return; p.place = $('pvPlace').value.trim().slice(0, 40); p.cap = $('pvCap').value.trim().slice(0, 80); $('pvTitle').textContent = p.place || 'Photo'; Store.saveDog(d).catch(() => {}); renderMeAlbum(d); }
+$('pvPlace').addEventListener('change', savePv); $('pvCap').addEventListener('change', savePv);
+const PHOTO_LINES = ['Candid. Totally candid. I definitely didn\'t pose.', 'Every side is my good side. Check.', 'I was promised a treat for this. Still waiting.', 'Location tagged so my fans know where to find me.', 'Yes, I always look this good. It\'s exhausting.'];
+const photoCard = (d, p, src) => ({ d, name: `${d.name}-${p.place || 'photo'}`, kicker: p.walk ? 'On a walk' : p.place ? 'Out and about' : fmtDate(p.t, true), photo: src, title: p.cap || atPlace(d, p.place), sub: p.cap && p.place ? `${p.place} · ${fmtDate(p.t, true)}` : p.place ? fmtDate(p.t, true) : '', quote: pick(PHOTO_LINES) });
+$('pvCard').addEventListener('click', async () => { savePv(); const d = activeDog(), p = pvCur; const src = await picSrc(p, true); shareCardOf(photoCard(d, p, src)); });
+$('pvRaw').addEventListener('click', async () => { const d = activeDog(), p = pvCur; try { const blob = await (await fetch(await picSrc(p, true))).blob(); await shareImage(blob, `${slug(atPlace(d, p.place))}.jpg`, atPlace(d, p.place)); } catch { toast('Couldn\'t open that photo. Try again.'); } });
+$('pvMain').addEventListener('click', async () => { const d = activeDog(), p = pvCur; const sq = await squareThumb(await picSrc(p, true), 600, .86); if (!sq) return; try { const im = await Store.saveImage(sq); d.photo = { img: im.img || '', asset: im.asset || '' }; S.sessionImg['photo-' + d.id] = sq; await Store.saveDog(d); closeSheets(); renderHome(); renderMe(); toast(`That's ${d.name}'s main photo now.`); } catch { toast('That didn\'t save. Try again.'); } });
+$('pvDel').addEventListener('click', async () => { const d = activeDog(), p = pvCur; if (!p || !confirm('Delete this photo from Pawlez-vous? It stays in your phone\'s Photos if it came from there.')) return; d.album = albumOf(d).filter(x => x.id !== p.id); delete PICS[p.id]; PicDB.del(p.id).catch(() => {}); await Store.saveDog(d).catch(() => {}); pvCur = null; renderMeAlbum(d); if ($('alSheet')) { paintAlbum(); openSheetById('alSheet'); } else closeSheets(); });
+document.addEventListener('click', e => {
+  const t = e.target; if (!t.closest) return;
+  if (t.closest('[data-aladd]')) { $('alIn').click(); return; }
+  if (t.closest('[data-alopen]')) { openAlbum(); return; }
+  const f = t.closest('[data-alf]'); if (f) { alFilter = f.dataset.alf; paintAlbum(); return; }
+  const c = t.closest('[data-apc]'); if (c) { $('apPlace').value = c.dataset.apc; paintPlaceIdeas(activeDog()); return; }
+  const q = t.closest('[data-pic]'); if (q) { openPic(q.dataset.pic); return; }
+});
+// the share sheet: choose which picture goes on the card
+let sharePic = null;
+function paintSharePics(o) {
+  const d = activeDog(), box = $('shPics'); if (!box) return; box.parentElement.hidden = !d; if (!d) return;
+  const A = albumOf(d).slice(0, 40), main = dogPhoto(d), def = o.def || '';
+  const tiles = [`<button type="button" class="shpic on" data-shp="">${def ? `<img src="${esc(def)}" alt="">` : `<span class="shart">${dressedSVG(d)}</span>`}<small>${def ? 'As is' : 'Illustration'}</small></button>`];
+  if (def) tiles.push(`<button type="button" class="shpic" data-shp="art"><span class="shart">${dressedSVG(d)}</span><small>Illustration</small></button>`);
+  if (main && main !== def) tiles.push(`<button type="button" class="shpic" data-shp="main"><img src="${esc(main)}" alt=""><small>Main photo</small></button>`);
+  for (const p of A) tiles.push(`<button type="button" class="shpic" data-shp="p:${esc(p.id)}"><img alt="" data-picth="${esc(p.id)}"><small>${esc(p.place || fmtDate(p.t))}</small></button>`);
+  tiles.push(`<label class="shpic" data-shadd><span class="shdef">${icon('photo')}</span><small>From phone</small><input type="file" accept="image/*" id="shIn" class="vh"></label>`);
+  box.innerHTML = tiles.join(''); box.scrollLeft = 0; fillThumbs(box, A);
+  $('shIn').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; try { sharePic = (await fileToCanvas(f, 1600)).toDataURL('image/jpeg', .85); const l = box.querySelector('[data-shadd]'); l.querySelector('.shdef').outerHTML = `<img class="shdef" src="${sharePic}" alt="">`; shSel(l); } catch { toast('Couldn\'t open that photo.'); } });
+}
+function shSel(el) { for (const x of $('shPics').children) x.classList.toggle('on', x === el); }
+$('shPics').addEventListener('click', async e => {
+  const b = e.target.closest('[data-shp]'); if (!b) return; const d = activeDog(), v = b.dataset.shp; shSel(b);
+  if (!v) sharePic = null; else if (v === 'art') sharePic = 'art'; else if (v === 'main') sharePic = dogPhoto(d);
+  else { const p = albumOf(d).find(x => x.id === v.slice(2)); sharePic = p ? (await picSrc(p, true)) || null : null; }
+});
+
 }
