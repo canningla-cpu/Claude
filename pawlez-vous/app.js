@@ -159,7 +159,7 @@ LINES.dark = { idle: 'Film me. I\'ll tell you what I\'m really thinking. You may
 const lines = d => LINES[VGROUP[voiceOf(d).traits[0]]] || LINES.sweet;
 const dogName = () => (activeDog() && activeDog().name) || '';
 let openSheetId = null;
-function openSheetById(id) { if (openSheetId && openSheetId !== id) $(openSheetId).classList.remove('on'); openSheetId = id; $(id).classList.add('on'); $('scrim').classList.add('on'); }
+function openSheetById(id) { if (isPageSheet(id)) return sheetAsPage(id); if (openSheetId && openSheetId !== id) $(openSheetId).classList.remove('on'); openSheetId = id; $(id).classList.add('on'); $('scrim').classList.add('on'); }
 function closeSheets() { for (const el of document.querySelectorAll('.sheet.on')) el.classList.remove('on'); $('scrim').classList.remove('on'); openSheetId = null; }
 for (const b of document.querySelectorAll('.sheet [data-close]')) b.addEventListener('click', closeSheets);
 const openSheet = () => openSheetById('sheet');
@@ -1569,8 +1569,9 @@ function renderMe() {
   }
   const P = pron(d); const g = game(S.readings, d); const pal = palOf(d);
   const latestImg = S.readings.map(r => S.sessionImg[r.id] || safeImg(r.img)).find(Boolean);
-  $('meAv').innerHTML = latestImg ? `<img class="av" src="${esc(latestImg)}" alt="">` : `<svg class="av" viewBox="40 10 180 220" aria-hidden="true" style="background:${pal.stage[0]}">${Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', '')}</svg>`;
-  $('meName').textContent = d.name; renderMeAlbum(d);
+  const avImg = dogPhoto(d) || latestImg;
+  $('meAv').innerHTML = avImg ? `<img class="av" src="${esc(avImg)}" alt="">` : `<svg class="av" viewBox="40 10 180 220" aria-hidden="true" style="background:${pal.stage[0]}">${Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', '')}</svg>`;
+  $('meName').textContent = d.name; renderMeAlbum(d); try { renderWrapJ(d); renderGoalsCard(d); renderPackHome(d); } catch {}
   $('meArch').textContent = d.profile && d.profile.archetype ? d.profile.archetype : (S.readings.length < 3 ? 'Still sizing you up' : '');
   $('meBreed').textContent = `${breedLine(d)} · ${(Breeds.colourById[d.colour] || {}).n || ''}`;
   $('lvlName').textContent = `Level ${g.level.i + 1}: ${cap(g.level.name)}`;
@@ -1615,7 +1616,7 @@ function renderMe() {
   const counts = {}; for (const r of S.readings) { counts['m:' + r.state] = (counts['m:' + r.state] || 0) + 1; counts['s:' + r.situation] = (counts['s:' + r.situation] || 0) + 1; }
   const moodLeft = Object.keys(MOODS_C).length - g.moods.size;
   $('moodGrid').innerHTML = Object.entries(MOODS_C).filter(([k]) => g.moods.has(k)).map(([k, l]) => `<div class="tile got">${l}<small>× ${counts['m:' + k]}</small></div>`).join('') + (moodLeft ? `<div class="tile lock">+${moodLeft}<small>to discover</small></div>` : '');
-  $('moodCount').textContent = `${g.moods.size} / ${Object.keys(MOODS_C).length}`;
+  $('moodCount').textContent = `${g.moods.size} / ${Object.keys(MOODS_C).length}`; $('moodGrid').closest('.card').hidden = !g.moods.size;
   const sitLeft = Object.keys(SITS).filter(k => !g.sits.has(k) && !(k === g.challenge && !g.challengeDoneToday)).length;
   $('sitGrid').innerHTML = Object.entries(SITS).filter(([k]) => g.sits.has(k) || (k === g.challenge && !g.challengeDoneToday)).map(([k, l]) => `<div class="tile ${g.sits.has(k) ? 'got' : 'lock'}${k === g.challenge && !g.challengeDoneToday ? ' today' : ''}">${l}<small>${g.sits.has(k) ? `× ${counts['s:' + k]}` : k === g.challenge ? 'Today\'s challenge' : 'Not yet'}</small></div>`).join('') + (sitLeft ? `<div class="tile lock">+${sitLeft}<small>to discover</small></div>` : '');
   $('sitCount').textContent = `${g.sits.size} / ${Object.keys(SITS).length}`;
@@ -1708,12 +1709,14 @@ $('stage').addEventListener('pointerdown', e => lookAt(e.clientX, e.clientY));
 $('stage').addEventListener('pointerleave', () => { const eyes = $('dog').querySelector('.eyes'); if (eyes) eyes.style.translate = ''; });
 
 /* ---------- Tabs ---------- */
-const VIEWS = { home: 'viewHome', journal: 'viewJournal', now: 'viewNow', care: 'viewCare', me: 'viewMe' };
-const HASHES = { home: '', journal: '#journal', now: '#reading', care: '#care', me: '#profile' };
-const fromHash = () => ({ '#journal': 'journal', '#reading': 'now', '#translate': 'now', '#care': 'care', '#profile': 'me' })[location.hash] || 'home';
+const VIEWS = { home: 'viewHome', now: 'viewNow', care: 'viewCare', learn: 'viewLearn', me: 'viewMe' };
+const HASHES = { home: '', now: '#reading', care: '#health', learn: '#learn', me: '#profile' };
+const fromHash = () => ({ '#journal': 'journal', '#reading': 'now', '#translate': 'now', '#care': 'care', '#health': 'care', '#learn': 'learn', '#profile': 'me' })[location.hash] || 'home';
 let curView = 'home';
 function showTab(v) {
-  if (v === true) v = 'me'; if (v === false) v = 'now'; if (!VIEWS[v]) v = 'home';
+  if (v === true) v = 'me'; if (v === false) v = 'now';
+  if (v === 'journal') { showTab('me'); openJournal(); return; }
+  if (!VIEWS[v]) v = 'home'; popAll(true);
   const changed = v !== curView; if (v === 'now' && changed) backTo = curView; curView = v;
   const swap = () => { for (const [k, id] of Object.entries(VIEWS)) $(id).hidden = k !== v; };
   if (changed && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(swap); else swap();
@@ -1721,8 +1724,8 @@ function showTab(v) {
   if (v === 'me') { $('tabMe').classList.remove('new'); renderMe(); renderVoiceCard(); renderLists(); renderMilestones(); }
   if (v === 'home') { renderHome(); renderToday(); }
   if (v === 'care') { renderCare(); renderNeeds(); }
-  if (v === 'journal') renderJournal();
-  if (v === 'now') renderTrList();
+  if (v === 'learn') { renderLesson(); renderCare(); }
+  if (v === 'now') { renderTrList(); if (!lastResult) { const ph = activeDog() && dogPhoto(activeDog()); if (ph) { $('stageImg').src = ph; $('stage').classList.add('photo'); } } }
   if (v === 'now') $('rdWhen').textContent = lastResult && currentRec ? new Date(currentRec.t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   if ((location.hash || '') !== HASHES[v] && !/^#k=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + HASHES[v]);
   if (changed) window.scrollTo({ top: 0 });
@@ -1730,6 +1733,7 @@ function showTab(v) {
 document.querySelector('.tabbar').addEventListener('click', e => {
   const b = e.target.closest('[data-v]'); if (!b) return;
   if (!activeDog() && b.dataset.v !== 'home') return openEditor(null);
+  if (b.dataset.v === curView && PG.length) { popAll(); return; }
   showTab(b.dataset.v);
 });
 addEventListener('hashchange', () => { if (/^#sit=/.test(location.hash)) { openSitterFromHash(); return; } if (/^#pw=/.test(location.hash)) { location.reload(); return; } if (/^#pack=/.test(location.hash)) { receivePack(location.hash); return; } if (!/^#k=/.test(location.hash) && !document.body.classList.contains('sitmode')) showTab(fromHash()); });
@@ -2376,7 +2380,7 @@ function renderMilestones() {
   $('stWeek').textContent = got.length;
   $('msCount').textContent = `${got.length} of ${MILESTONES.length}`;
   $('msGrid').innerHTML = got.map(m => `<li class="got"><i>${icon('star')}</i><div><b>${esc(m[1])}</b><p>“${esc(m[3])}”</p><span>${fmtDate(d.ms[m[0]], true)}</span></div></li>`).join('') +
-    next.map(m => `<li><i>${icon('star')}</i><div><b>${esc(m[1])}</b><p class="muted">Not yet. No pressure. Some pressure.</p></div></li>`).join('');
+    next.map((m, i) => `<li><i>${icon('star')}</i><div><b>${esc(m[1])}</b><p class="muted">${i === 0 ? 'Not yet. No pressure. Some pressure.' : 'Not yet'}</p></div></li>`).join('');
 }
 
 /* ---------- Home ---------- */
@@ -2551,8 +2555,13 @@ $('rdBack').addEventListener('click', () => showTab(backTo || 'home'));
 
 /* ---------- Care ---------- */
 let cPane = 'plan';
-function setPane(p) { cPane = p; for (const b of $('cTabs').children) b.setAttribute('aria-pressed', String(b.dataset.c === p)); for (const el of document.querySelectorAll('.cpane')) el.hidden = el.dataset.c !== p; }
-$('cTabs').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { setPane(b.dataset.c); window.scrollTo({ top: 0 }); } });
+const PANE_T = { plan: 'Reminders', needs: 'Food and needs', health: 'Log and records', contacts: 'Vet and sharing', spend: 'Insurance and costs' };
+function setPane(p) {
+  if (p === 'train') { showTab('learn'); return; }
+  const el = document.querySelector(`.cpane[data-c="${p}"]`); if (!el) return; cPane = p;
+  if (curView !== 'care') showTab('care'); popAll(true);
+  pushPage({ title: PANE_T[p] || 'Health', nodes: [el], back: 'Health' }); renderCare(); if (p === 'needs') renderNeeds();
+}
 document.addEventListener('click', e => { const g = e.target.closest('[data-pane]'); if (g) setTimeout(() => setPane(g.dataset.pane), 0); });
 function markDone(id) {
   const d = activeDog(); const c = careOf(d); const it = c.items.find(x => x.id === id); if (!it) return;
@@ -2569,8 +2578,8 @@ function renderCare() {
   try { renderProgs(); const d0 = activeDog(); if (d0 && $('askEntryT')) $('askEntryT').textContent = `Ask about ${d0.name}`; } catch {}
   const d = activeDog(); if (!d) return;
   const c = careOf(d), L = lines(d), P = pron(d);
-  $('cSay').textContent = `What ${d.name} needs, and everything you've planned for ${pron(d).obj}.`;
-  setPane(cPane);
+  $('cSay').textContent = `Everything about ${d.name}'s health, food and care.`; renderBrowse(d); renderNormal(d);
+  if ($('learnSay')) $('learnSay').textContent = `Understand ${d.name}, and teach ${pron(d).obj} a thing or two.`;
   // plan
   const items = sortedItems(c);
   $('cList').innerHTML = items.map(itemRow).join('') || `<li class="none"><div><b>Start ${esc(d.name)}'s care plan</b><span class="due">Tap a common one below, or scan a vaccination card and I'll fill it in.</span></div></li>`;
@@ -2590,7 +2599,8 @@ function renderCare() {
   $('cDocsN').textContent = c.docs.length ? `${c.docs.length} saved` : 'None yet';
   const rc = c.record;
   const rows = [['Conditions and allergies', rc.conditions], ['Medication', rc.meds], ['Microchip', rc.chip], ['Dog licence', rc.licNo || rc.licType ? [rc.licType, rc.licNo, rc.licType !== 'Lifetime' && rc.licExp ? `expires ${fmtDate(fromYmd(rc.licExp), true)}` : ''].filter(Boolean).join(' · ') : ''], ['Insurance', [rc.insurer, rc.policy].filter(Boolean).join(' · ')], ['Born', d.birthday ? `${fmtDate(d.birthday, true)} (${ageText(d)})` : '']];
-  $('cRec').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd class="${v ? '' : 'muted'}">${v ? esc(v) : 'Not added'}</dd></div>`).join('') + ((rc.licImg || rc.chipImg) ? `<div class="recdocs">${rc.licImg ? `<button type="button" class="recdoc" data-recimg="lic"><img src="${esc(safeImg(rc.licImg))}" alt="">Dog licence</button>` : ''}${rc.chipImg ? `<button type="button" class="recdoc" data-recimg="chip"><img src="${esc(safeImg(rc.chipImg))}" alt="">Microchip certificate</button>` : ''}</div>` : '');
+  const filled = rows.filter(([, v]) => v), missing = rows.filter(([, v]) => !v).map(([k]) => k.toLowerCase());
+  $('cRec').innerHTML = filled.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('') + (missing.length ? `<p class="recmiss">${filled.length ? 'Not added yet: ' : 'Add '}${esc(missing.slice(0, 4).join(', '))}${missing.length > 4 ? ' and more' : ''}. Tap Edit.</p>` : '') + ((rc.licImg || rc.chipImg) ? `<div class="recdocs">${rc.licImg ? `<button type="button" class="recdoc" data-recimg="lic"><img src="${esc(safeImg(rc.licImg))}" alt="">Dog licence</button>` : ''}${rc.chipImg ? `<button type="button" class="recdoc" data-recimg="chip"><img src="${esc(safeImg(rc.chipImg))}" alt="">Microchip certificate</button>` : ''}</div>` : '');
   $('cDocs').innerHTML = c.docs.slice().sort((a, b) => b.t - a.t).slice(0, 6).map(x => `<li data-doc="${esc(x.id)}"><i class="ic">${icon('doc')}</i><div><b>${esc(x.title)}</b><span class="due">${esc(fmtDate(x.t))} · ${esc(x.type || 'Document')}</span></div></li>`).join('');
   // food and spend
   const fd = foodDays(c), f = c.food;
@@ -2602,7 +2612,7 @@ function renderCare() {
   renderSpending(d);
   // training
   const doneN = SKILLS.filter(s => (c.train[s[0]] || {}).done).length;
-  $('cTrainN').textContent = `${doneN} of ${SKILLS.length} learned`;
+  $('cTrainN').textContent = doneN ? `${doneN} of ${SKILLS.length} learned` : ''; $('cTrainN').hidden = !doneN;
   $('cSkills').innerHTML = SKILLS.map(([id, name, steps]) => {
     const t = c.train[id] || {}; const st = t.done ? steps.length : (t.step || 0);
     return `<button type="button" data-skill="${id}" class="${t.done ? 'learned' : t.sessions ? 'started' : ''}"><b>${esc(name)}</b><span>${t.done ? 'Learned' : t.sessions ? `Step ${st + 1} of ${steps.length}` : 'Not started'}</span><i>${steps.map((_, i) => `<u class="${i < st ? 'on' : ''}"></u>`).join('')}</i></button>`;
@@ -3067,7 +3077,8 @@ function ringsFor(d, t) {
   const overdue = s === day0(Date.now()) && c.items.some(it => it.u !== 'd' && dueOf(it) < s);
   let careV = careParts.reduce((a, b) => a + b, 0) / careParts.length; if (overdue) careV = Math.min(careV, .75);
   const careLeft = [meals < perDay ? (meals === 0 ? 'meals' : 'next meal') : '', water ? '' : 'fresh water', medsDone < daily.length ? 'medication' : '', overdue ? 'overdue plan item' : ''].filter(Boolean);
-  return { walk: Math.min(1, walks / n.walkGoal), walks, goal: n.walkGoal, bond: Math.min(1, bondMin / BOND_GOAL), bondMin, bondGoal: BOND_GOAL, care: careV, careLeft, meals, perDay, water, overdue };
+  const careDone = Math.min(meals, perDay) + (water ? 1 : 0) + Math.min(medsDone, daily.length), careTotal = perDay + 1 + daily.length;
+  return { walk: Math.min(1, walks / n.walkGoal), walks, goal: n.walkGoal, bond: Math.min(1, bondMin / BOND_GOAL), bondMin, bondGoal: BOND_GOAL, care: careV, careLeft, careDone, careTotal, meals, perDay, water, overdue };
 }
 function streakOf(d) {
   d.days = d.days || {}; const today = ymd(Date.now()); let sh = (d.prog && d.prog.shields) || 0;
@@ -3095,9 +3106,9 @@ function renderToday() {
   $('tdRingSvgs').innerHTML = ringSVG(R.walk, 'r1') + ringSVG(R.bond, 'r2') + ringSVG(R.care, 'r3');
   $('tdTitle').textContent = `${d.name}'s day`; mountBuddy(d); setMood(d);
   $('tdRows').innerHTML = [
-    ['r1', 'Walks', `${R.walks} of ${R.goal}`, R.walk >= 1 ? 'Done' : 'Tap Walk, or track one live', R.walk >= 1],
-    ['r2', R.bond >= 1 ? 'Bond' : 'Bond, minutes', R.bond >= 1 ? 'Done' : `${R.bondMin} of ${R.bondGoal}`, R.bond >= 1 ? 'Bonded. Officially.' : `${R.bondGoal - R.bondMin} more minutes of play, training or brushing`, R.bond >= 1, R.bond >= 1 ? '' : 'data-ag="log:play"'],
-    ['r3', 'Care', R.care >= 1 ? 'Done' : R.overdue ? 'Overdue' : `${Math.round(R.care * 100)}%`, R.care >= 1 ? 'Fed, watered and up to date' : `Still to do: ${R.careLeft.join(', ')}`, R.care >= 1, R.care >= 1 ? '' : R.overdue ? 'data-go="care" data-pane="plan"' : !R.water ? 'data-ag="log:water"' : 'data-ag="log:meal"'],
+    ['r1', 'Walks', `${R.walks}/${R.goal}`, R.walk >= 1 ? 'Done' : 'Tap Walk, or track one live', R.walk >= 1],
+    ['r2', 'Bond', `${Math.min(R.bondMin, R.bondGoal)}/${R.bondGoal} min`, R.bond >= 1 ? 'Bonded. Officially.' : `${R.bondGoal - R.bondMin} more minutes of play, training or brushing`, R.bond >= 1, R.bond >= 1 ? '' : 'data-ag="log:play"'],
+    ['r3', 'Care', R.overdue && R.care < 1 ? 'Overdue' : `${R.careDone}/${R.careTotal} tasks`, R.care >= 1 ? 'Fed, watered and up to date' : `Still to do: ${R.careLeft.join(', ')}`, R.care >= 1, R.care >= 1 ? '' : R.overdue ? 'data-go="care" data-pane="plan"' : !R.water ? 'data-ag="log:water"' : 'data-ag="log:meal"'],
   ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="tleg ${cls}${ok ? ' ok' : ''}" ${act || ''} title="${esc(sub)}"><i>${ringSVG({ r1: R.walk, r2: R.bond, r3: R.care }[cls], 'mini')}</i><span>${t}</span><b>${esc(v)}</b></${act ? 'button' : 'div'}>`).join('');
   $('tdStreak').innerHTML = ''; $('hTreat').hidden = !treatReady(d); $('hBones').innerHTML = `${BONE}<b>${bonesOf(d)}</b>`; renderGoalsCard(d);
 }
@@ -3963,18 +3974,18 @@ if ('ResizeObserver' in window) { let rw = 0, rh = 0; new ResizeObserver(es => {
 function walkNote(d) {
   const P = pron(d), w2 = store.get('wx2', null), hr = new Date().getHours(), R = ringsFor(d, Date.now()), done = R.walks, goal = R.goal, L = wxLimits(d), V = lines(d);
   if (!w2 || !w2.hours || Date.now() - w2.at > 6 * 3600000) return { v: 'set', t: 'Tell me where we are and I\'ll tell you when to walk me. Bossily.', s: 'Set your location' };
-  const now = wxNow(), r = now ? rateHour(d, now) : null, lab = now ? WMO(now.code)[0].toLowerCase() : '', temp = now ? Math.round(now.feels != null ? now.feels : now.temp) : null;
+  const now = wxNow(), r = now ? rateHour(d, now) : null, lab = now ? WMO(now.code)[0].toLowerCase() : '', temp = now ? Math.round(now.feels != null ? now.feels : now.temp) : null, tf = now && now.feels != null && Math.round(now.feels) !== Math.round(now.temp) ? `feels like ${temp}` : `${temp}`;
   const end = day0(Date.now()) + 21 * 3600000, later = bestWindow(d, w2.hours, Date.now() + 3600000, end), tmrw = bestWindow(d, w2.hours, day0(Date.now()) + DAY + 6 * 3600000, day0(Date.now()) + DAY + 21 * 3600000);
   const win = x => x ? (x.end > x.start ? `${hh(x.start)}–${hh(x.end + 3600000)}` : `around ${hh(x.start)}`) : '';
   const soon = w2.hours.filter(x => x.t > Date.now() && x.t < Date.now() + 3 * 3600000), turns = soon.find(x => rateHour(d, x).s <= 1 && (x.pp >= 60 || x.rain >= 1));
   const tally = done === 0 ? 'No walks yet today.' : done >= goal ? `${done} walk${done > 1 ? 's' : ''} done.` : `${done} of ${goal} walks so far.`;
   if (hr >= 21 || hr < 6) return { v: 'night', t: done >= goal ? `${tally} I'm off duty. Tomorrow's best: ${win(tmrw) || 'morning'}.` : `Too late now, I'm in my pyjamas. First thing tomorrow, ${win(tmrw) || 'morning'}. ${done < goal ? 'You owe me.' : ''}`.trim(), s: tally };
-  if (done >= goal) return { v: 'done', t: r && r.s >= 3 && hr < 19 ? `${tally} But it's ${temp}° and ${lab}. A bonus sniff would not be refused.` : `${tally} I'm retiring to the sofa. Wake me for dinner.`, s: `${temp}° · ${lab}` };
-  if (r && r.s >= 2) return { v: 'now', t: turns ? `Now. It's ${lab} and ${temp}°, but ${WMO(turns.code)[0].toLowerCase()} from ${hh(turns.t)}. Grab the lead.` : `Walk me now. ${temp}°, ${lab}. ${done ? 'One more would be lovely.' : 'I\'ve been very patient.'}${now && !now.day ? ' Bring a light.' : ''}`, s: `${tally} ${temp}° · ${lab}` };
+  if (done >= goal) return { v: 'done', t: r && r.s >= 3 && hr < 19 ? `${tally} But it's ${tf}° and ${lab}. A bonus sniff would not be refused.` : `${tally} I'm retiring to the sofa. Wake me for dinner.`, s: `${cap(tf)}° · ${lab}` };
+  if (r && r.s >= 2) return { v: 'now', t: turns ? `Now. It's ${lab} and ${tf}°, but ${WMO(turns.code)[0].toLowerCase()} from ${hh(turns.t)}. Grab the lead.` : `Walk me now. ${cap(tf)}°, ${lab}. ${done ? 'One more would be lovely.' : 'I\'ve been very patient.'}${now && !now.day ? ' Bring a light.' : ''}`, s: tally };
   const why = r && r.why[0] ? r.why[0].replace(/^\d+°: /, '') : lab;
-  if (later && later.s >= 2) return { v: 'later', win: win(later), t: `Not now: ${why}. ${(s => s.charAt(0).toUpperCase() + s.slice(1))(win(later))} looks better. Quick loo trip till then.`, s: `${tally} ${temp}° · ${lab}` };
-  if (L.brachy && temp >= L.warm) return { v: 'skip', t: `Too hot for my face today. Short loo trips in the shade, then I'm lying on the tiles.`, s: `${tally} ${temp}°` };
-  return { v: 'skip', t: V.wxBad || `It's grim all day. Quick loo trips only.`, s: `${tally} ${temp}° · ${lab}` };
+  if (later && later.s >= 2) return { v: 'later', win: win(later), t: `Not now: ${why}. ${(s => s.charAt(0).toUpperCase() + s.slice(1))(win(later))} looks better. Quick loo trip till then.`, s: tally };
+  if (L.brachy && temp >= L.warm) return { v: 'skip', t: `Too hot for my face today. Short loo trips in the shade, then I'm lying on the tiles.`, s: tally };
+  return { v: 'skip', t: V.wxBad || `It's grim all day. Quick loo trips only.`, s: tally };
 }
 function renderNote(d) {
   const el = $('hNote'); if (!el) return; if (!d) { el.hidden = true; return; }
@@ -4280,7 +4291,7 @@ document.addEventListener('click', e => {
   else if (a === 'fc') { renderForecast(); openSheetById('fcSheet'); }
   else if (a === 'film') $('inVideo').click();
   else if (a.startsWith('own:')) openOwner(a.slice(4));
-  else if (a === 'go:training') { showTab('care'); setTimeout(() => { const p = document.querySelector('#cTabs [data-c="train"]'); p && p.click(); }, 50); }
+  else if (a === 'go:training') showTab('learn');
   else if (a.startsWith('ins:')) { const el = document.querySelector(`#hIns [data-ins="${a.slice(4)}"]`); if (el) { el.classList.add('open'); el.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth', block: 'center' }); } }
 });
 
@@ -4471,7 +4482,7 @@ function renderInsurance(d) {
   const renewIn = pol && pol.renew ? Math.round((py.to - day0(Date.now())) / DAY) : null;
   box.innerHTML = `<div class="head"><h3>Insurance</h3><button class="tlink" id="insEdit">${pol ? 'Policy' : 'Add policy'}</button></div>
   ${pol ? `<p class="gsub">${esc(pol.insurer || 'Your insurer')}${pol.policy ? ` · ${esc(pol.policy)}` : ''}${renewIn != null ? ` · renews ${fmtDate(py.to, true)}${renewIn <= 30 ? ` (${renewIn} days)` : ''}` : ''}</p>` : `<p class="gsub">Snap vet receipts as you go. At claim time, everything for the policy year is in one PDF.</p>`}
-  <div class="insy"><div><b>${money(Y.total, 2)}</b><span>vet bills ${pol && pol.renew ? 'this policy year' : 'this year'}</span></div><div class="${Y.to ? 'hot' : ''}"><b>${money(Y.to, 2)}</b><span>still to claim</span></div><div><b>${money(Y.paidBack, 2)}</b><span>paid back</span></div></div>
+  ${Y.total || Y.paidBack ? `<div class="insy"><div><b>${money(Y.total, 2)}</b><span>vet bills ${pol && pol.renew ? 'this policy year' : 'this year'}</span></div><div class="${Y.to ? 'hot' : ''}"><b>${money(Y.to, 2)}</b><span>still to claim</span></div><div><b>${money(Y.paidBack, 2)}</b><span>paid back</span></div></div>` : ''}
   ${pol && pol.limit ? `<div class="inslim"><span>${money(Y.total, 0)} of ${money(pol.limit, 0)} annual limit used</span><span class="gbar"><i style="width:${Math.min(100, Math.round(Y.total / pol.limit * 100))}%"></i></span></div>` : ''}
   <div class="insbtns"><button class="btn dark" id="billAdd">Add a vet bill</button><button class="btn" id="insYear"${vetBills(d).length ? '' : ' disabled'}>Bills and export</button></div>`;
 }
@@ -5007,21 +5018,90 @@ function composeHome() {
   const hero = $('hHero'); if (!hero || !$('hUp')) return;
   if (!$('hStrip')) {
     const mk = (tag, id, cls) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; return e; };
-    const strip = mk('div', 'hStrip'), logBox = mk('div', 'hLogBox'), nh = mk('div', 'hNoteH', 'hnoteh'), notes = mk('div', 'hNotes', 'hnotes'), chips = mk('div', '', 'hchips');
-    nh.innerHTML = '<h3>For you</h3><small id="hNoteN"></small>';
+    const strip = mk('div', 'hStrip'), logBox = mk('div', 'hLogBox'), hi = mk('div', 'hHi', 'hhi'), chips = mk('div', '', 'hchips');
     chips.append($('hHear'), $('hBones'), $('hSnap'), $('hTreat')); hero.append(chips);
-    hero.after(strip); strip.after($('hToday')); $('hToday').after($('hFuel')); $('hFuel').after($('hUp')); $('hUp').after(logBox); logBox.append($('qlog'), $('hLog')); logBox.after(nh); nh.after(notes);
-    for (const id of ['hAlert', 'hIns', 'hWrapN', 'hLesson', 'hSetup', 'hProg', 'hPack', 'hLast']) if ($(id)) notes.append($(id));
+    // what you do most (log, today's list) comes straight after her
+    hero.after(logBox); logBox.append($('qlog'), $('hLog')); logBox.after(strip); strip.after($('hUp')); $('hUp').after($('hToday')); $('hToday').after($('hFuel')); $('hFuel').after(hi);
+    for (const id of ['hAlert', 'hSetup', 'hWrapN', 'hTeaser']) if ($(id)) hi.append($(id));
+    if ($('hLast')) $('hLast').classList.add('hiout');
     let tick = 0; addEventListener('scroll', () => { if (tick) return; tick = requestAnimationFrame(() => { tick = 0; document.querySelector('header.top').classList.toggle('scrolled', scrollY > 24); }); }, { passive: true });
   }
   const top = $('hUp').querySelector('.agtop'); $('hStrip').replaceChildren(...(top ? [top] : []));
-  // what needs doing first, seasonal tips and old thoughts last
-  const N = $('hNotes'), al = $('hAlert'), urgent = al && /\bstock\b/.test(al.className);
-  for (const id of [urgent ? 'hAlert' : '', 'hIns', 'hWrapN', 'hLesson', 'hSetup', 'hProg', 'hPack', urgent ? '' : 'hAlert', 'hLast']) if (id && $(id)) N.append($(id));
-  const n = [...$('hNotes').children].filter(x => !x.hidden).length; $('hNoteH').hidden = !n; $('hNoteN').textContent = n > 1 ? `${n} · swipe for more` : '';
+  // the hero steps back once she's settled in
+  const d = activeDog(), first = d ? Math.min(Date.now(), ...careOf(d).log.map(x => x.t)) : Date.now(); hero.classList.toggle('compact', !!d && Date.now() - first > 7 * DAY);
+  // one highlight, picked by priority: a stock-out, setup, Wrapped in December, something noticed, a seasonal alert, today's lesson
+  renderTeaser(d);
+  const al = $('hAlert'), urgent = al && !al.hidden && /\bstock\b/.test(al.className);
+  const order = [urgent ? 'hAlert' : '', 'hSetup', 'hWrapN', 'hTeaser:warn', urgent ? '' : 'hAlert', 'hTeaser'].filter(Boolean);
+  let shown = ''; for (const k of order) { const [id, lv] = k.split(':'), el = $(id); if (!el || el.hidden || shown) continue; if (lv && el.dataset.lvl !== lv) continue; shown = id; }
+  for (const id of ['hAlert', 'hSetup', 'hWrapN', 'hTeaser']) if ($(id)) $(id).classList.toggle('hiout', id !== shown);
 }
+function renderTeaser(d) {
+  let t = $('hTeaser'); if (!t) { t = document.createElement('button'); t.type = 'button'; t.id = 'hTeaser'; t.className = 'card navrow teaser'; ($('hHi') || document.body).append(t); }
+  if (!d) { t.hidden = true; return; }
+  const ins = insightsFor(d), warn = ins.find(o => o.lvl === 'warn'), L = lesState(), lesDone = L.today && L.today.day === ymd(Date.now()) && L.today.pick != null;
+  const ic = k => `<i>${icon(k)}</i>`;
+  if (warn || ins.length) { const o = warn || ins[0]; t.dataset.lvl = warn ? 'warn' : 'info'; t.dataset.to = 'care'; t.innerHTML = `${ic(o.ic || 'health')}<span><b>${esc(o.title)}</b><small>${ins.length > 1 ? `${ins.length} things noticed · ` : ''}See it in Health</small></span><em>›</em>`; t.hidden = false; return; }
+  if (!lesDone) { t.dataset.lvl = 'info'; t.dataset.to = 'learn'; t.innerHTML = `${ic('train')}<span><b>Today's dog lesson</b><small>One quick question${L.streak ? ` · ${L.streak}-day streak` : ''}</small></span><em>›</em>`; t.hidden = false; return; }
+  t.hidden = true;
+}
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#hTeaser'); if (t) showTab(t.dataset.to || 'care'); });
 
+/* ---------- Pages: drill-down screens you can swipe back from, like iOS ---------- */
+const PG = [];
+const TAB_T = { home: 'Today', care: 'Health', now: 'Translate', learn: 'Learn', me: 'Annie' };
+function pushPage({ title, nodes = [], back, titleNode, acts = [], onPop }) {
+  const el = document.createElement('section'); el.className = 'npage'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title || '');
+  const prev = PG.length ? PG[PG.length - 1].title : (curView === 'me' && activeDog() ? activeDog().name : TAB_T[curView] || 'Back');
+  el.innerHTML = `<header class="npbar"><button type="button" class="npback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span></span></button><div class="nptitle"></div><span class="npact"></span></header><div class="npbody"></div>`;
+  const ttl = title || (titleNode && titleNode.textContent) || ''; const bl = (back || prev).length + ttl.length > 28 ? 'Back' : (back || prev);
+  el.querySelector('.npback span').textContent = bl; el.querySelector('.npback').setAttribute('aria-label', `Back to ${back || prev}`);
+  const moved = [], move = (n, into) => { const ph = document.createComment('pg'); n.parentNode.insertBefore(ph, n); moved.push({ n, ph, hidden: n.hidden }); n.hidden = false; into.append(n); };
+  if (titleNode) move(titleNode, el.querySelector('.nptitle')); else el.querySelector('.nptitle').textContent = title || '';
+  for (const n of acts) move(n, el.querySelector('.npact'));
+  for (const n of nodes) move(n, el.querySelector('.npbody'));
+  document.body.append(el); document.body.classList.add('paged');
+  const rec = { el, moved, onPop, title: title || (titleNode && titleNode.textContent) || '' }; PG.push(rec);
+  el.querySelector('.npback').addEventListener('click', () => popPage());
+  if (calmMotion()) el.classList.add('in'); else requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+  // swipe from the left edge to go back
+  let sx = null, dx = 0; el.addEventListener('touchstart', e => { const x = e.touches[0].clientX; if (x < 28) { sx = x; dx = 0; el.style.transition = 'none'; } }, { passive: true });
+  el.addEventListener('touchmove', e => { if (sx == null) return; dx = Math.max(0, e.touches[0].clientX - sx); el.style.transform = `translateX(${dx}px)`; }, { passive: true });
+  el.addEventListener('touchend', () => { if (sx == null) return; sx = null; el.style.transition = ''; el.style.transform = ''; if (dx > innerWidth * .3) popPage(); });
+  haptic(4); return rec;
+}
+function popPage(instant) {
+  const rec = PG.pop(); if (!rec) return; let gone = false;
+  const done = () => { if (gone) return; gone = true; for (const m of rec.moved.reverse()) { m.ph.parentNode.insertBefore(m.n, m.ph); m.ph.remove(); m.n.hidden = m.hidden; } rec.el.remove(); if (!PG.length) document.body.classList.remove('paged'); };
+  try { rec.onPop && rec.onPop(); } catch {}
+  if (instant || calmMotion()) done(); else { rec.el.classList.remove('in'); rec.el.addEventListener('transitionend', done, { once: true }); setTimeout(done, 450); }
+}
+function popAll(instant) { while (PG.length) popPage(instant); }
+// browse screens that used to slide up as sheets now push in as pages
+function isPageSheet(id) { return ['bhSheet', 'pgSheet', 'alSheet', 'aidSheet', 'fsfSheet', 'enSheet'].includes(id); }
+function sheetAsPage(id) {
+  closeSheets(); const at = PG.findIndex(r => r.sheet === id); if (at >= 0) { while (PG.length - 1 > at) popPage(true); return; }
+  const sh = $(id), h2 = sh.querySelector('.shead h2'), acts = [...sh.querySelectorAll('.shead button:not([data-close])')];
+  const nodes = [...sh.children].filter(c => !c.classList.contains('grab') && !c.classList.contains('shead'));
+  const rec = pushPage({ title: h2 ? h2.textContent : '', titleNode: h2, nodes, acts }); rec.sheet = id; rec.el.classList.add('pg-' + id);
+}
+function openJournal() { const s = document.querySelector('#viewJournal .journal'); if (!s) return; pushPage({ title: 'Journal', nodes: [s] }); renderJournal(); }
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-journal]')) { if (curView !== 'me') showTab('me'); openJournal(); } });
 
+/* ---------- Health: a short summary, then browse by category ---------- */
+function renderBrowse(d) {
+  const box = $('cBrowse'); if (!box || !d) return; const c = careOf(d), P = pron(d);
+  const next = sortedItems(c)[0], w = lastWeight(c), ct = c.contacts || {}, notes = (c.health || []).filter(x => Date.now() - x.t < 30 * DAY).length;
+  let month = 0; try { month = (c.spend || []).filter(x => x.t >= new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime()).reduce((s, x) => s + (+x.amt || 0), 0); } catch {}
+  const rows = [
+    ['plan', 'vacc', 'Reminders', next ? `${next.it.label} due ${fmtDate(next.due, true)}` : 'Vaccines, flea, worming, medication'],
+    ['needs', 'meal', 'Food and daily needs', c.food && c.food.name ? `${c.food.name}${c.food.gPerDay ? `, ${c.food.gPerDay} g a day` : ''}` : 'Food, exercise, grooming, life stage'],
+    ['health', 'health', 'Health log and records', `${w ? `${w.kg} kg` : 'Weight, notes'}${notes ? ` · ${notes} note${notes > 1 ? 's' : ''} this month` : ''}`],
+    ['contacts', 'phone', 'Vet and sharing', ct.vet && ct.vet.n ? `${ct.vet.n} · vet summary, sitter link` : 'Add your vet · vet summary, sitter link'],
+    ['spend', 'money', 'Insurance and costs', month ? `${money(month, 0)} this month` : 'Vet bills, claims, spending']
+  ];
+  box.innerHTML = rows.map(([p, ic, t, s]) => `<button type="button" class="brow" data-pane="${p}"><i>${icon(ic)}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span><em>›</em></button>`).join('');
+}
 /* ---------- Feel: haptics, sounds and small pops ---------- */
 // iOS Safari has no vibration API; toggling a hidden switch gives a light tick on iOS 18 and later
 const hapEl = (() => { const l = document.createElement('label'); l.setAttribute('aria-hidden', 'true'); l.style.cssText = 'position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; l.append(i); document.body.append(l); return l; })();
@@ -5786,9 +5866,12 @@ function renderNormal(d) {
   const box = $('jNormal'); if (!box) return; const N = normalFor(d), P = pron(d);
   if (!N.rows.length) { const have = N.base + N.rec, pct = Math.min(100, Math.round(have / 18 * 100));
     box.innerHTML = `<div class="head"><h3 style="margin:0">Normal for ${esc(d.name)}</h3></div><p class="nrmwait">I'm learning what's normal for ${esc(d.name)}: ${P.pos} usual walks, meals, poos and moods. After about three weeks of logging I'll tell you when this week looks different from ${P.pos} own usual, not just from a rule book.</p><div class="nrmbar"><b style="width:${pct}%"></b></div><p class="nrmfoot">${have} of 18 days logged</p>`; return; }
-  box.innerHTML = `<div class="head"><h3 style="margin:0">Normal for ${esc(d.name)}</h3><small>This week vs ${P.pos} usual</small></div>` + N.rows.map(r => { const v = x => r.u === '%' ? `${Math.round(x)}%` : `${fmtNr(x, r.u)}${r.u ? ' ' + r.u : ''}`;
+  const rowH = r => { const v = x => r.u === '%' ? `${Math.round(x)}%` : `${fmtNr(x, r.u)}${r.u ? ' ' + r.u : ''}`;
     const tag = !r.moved ? ['', 'Steady'] : r.concern ? [r.way, r.way === 'up' ? 'Higher' : 'Lower'] : ['better', r.way === 'up' ? 'Higher' : 'Lower'];
-    return `<div class="nrmrow"><b>${esc(r.l)}</b><small>${v(r.r)}${r.u === '%' ? '' : ' a day'} this week · usually ${v(r.m)}</small><em class="${tag[0]}">${tag[1]}</em></div>`; }).join('') + `<p class="nrmfoot">Only days you logged something count. Changes are flagged when they're clearly outside ${P.pos} usual range, not every wobble.</p>`;
+    return `<div class="nrmrow"><b>${esc(r.l)}</b><small>${v(r.r)}${r.u === '%' ? '' : ' a day'} this week · usually ${v(r.m)}</small><em class="${tag[0]}">${tag[1]}</em></div>`; };
+  const moved = N.rows.filter(r => r.moved), steady = N.rows.filter(r => !r.moved);
+  box.innerHTML = `<div class="head"><h3 style="margin:0">Normal for ${esc(d.name)}</h3><small>This week vs ${P.pos} usual</small></div>` + moved.map(rowH).join('') +
+    (steady.length ? `<details class="nrmmore"${moved.length ? '' : ''}><summary>${moved.length ? `${steady.length} more, all steady` : `Everything's steady: ${esc(steady.slice(0, 3).map(r => r.l.toLowerCase()).join(', '))}${steady.length > 3 ? ' and more' : ''}`}</summary>${steady.map(rowH).join('')}</details>` : '') + `<p class="nrmfoot">Only days you logged something count. Changes are flagged when they're clearly outside ${P.pos} usual range, not every wobble.</p>`;
 }
 
 /* ---------- Daily dog lesson: one question a day, from the behaviour guide ---------- */
@@ -5810,7 +5893,7 @@ function renderLesson() {
   const s = lesState(), T = lesToday(), l = LESSONS.find(x => x.id === T.id); if (!l) { box.hidden = true; return; }
   const opts = [l.a, ...l.w], live = s.last === ymd(Date.now()) || s.last === ymd(Date.now() - DAY), streak = live ? s.streak : 0;
   box.hidden = false;
-  const head = `<div class="head"><h3 style="margin:0">Today's dog lesson</h3><small>${streak ? `${streak}-day streak` : `${s.n} done`}</small></div>`;
+  const head = `<div class="head"><h3 style="margin:0">Today's dog lesson</h3><small>${streak ? `${streak}-day streak` : s.n ? `${s.n} done` : ''}</small></div>`;
   if (T.pick == null) { box.innerHTML = head + `<p class="lesq">${esc(lesFill(l.q, d))}</p><div class="lesopts">${T.order.map(i => `<button type="button" data-les="${i}">${esc(lesFill(opts[i], d))}</button>`).join('')}</div>`; return; }
   const b = BHV.find(x => x.id === l.id), ok = T.pick === 0;
   box.innerHTML = head + `<p class="lesq">${esc(lesFill(l.q, d))}</p><div class="lesopts">${T.order.map(i => `<button type="button" disabled class="${i === 0 ? 'right' : i === T.pick ? 'wrong' : ''}">${esc(lesFill(opts[i], d))}</button>`).join('')}</div>
@@ -5940,14 +6023,14 @@ function paintProg() {
   if (!st) { $('pgBody').innerHTML = `<p class="pgsub">${F(p.sub)}. ${p.st.length} stages, a few minutes a day. Most dogs take a few days to a couple of weeks per stage.</p><div class="pgstages">${p.st.map((s, i) => `<span>${i + 1}. ${F(s.t)}</span>`).join('')}</div><button class="btn dark wide" id="pgStart" style="width:100%">Start with ${esc(d.name)}</button>${extra}`; $('pgStart').onclick = () => { const c = careOf(d); c.progs = c.progs || {}; c.progs[p.id] = { stage: 0, start: Date.now(), days: {} }; saveCare(d); paintProg(); renderProgs(); renderHome(); }; return; }
   if (st.done) { $('pgBody').innerHTML = `<p class="pgsub">Finished on ${fmtDate(st.done, true)}. Keep the habits going; a quick refresher now and then helps.</p><button class="btn" id="pgAgain">Start again</button>${extra}`; $('pgAgain').onclick = () => { st.done = null; st.stage = 0; saveCare(d); paintProg(); renderProgs(); }; return; }
   const S = p.st[st.stage], day = st.days[today] || {}, R = progReady(p, st), last = p.st.length - 1;
-  const dots = []; for (let i = 13; i >= 0; i--) { const k = ymd(Date.now() - i * DAY), v = st.days[k]; dots.push(`<i class="${v && v.r ? v.r : ''}" title="${k}"></i>`); }
+  const dots = []; for (let i = 13; i >= 0; i--) { const k = ymd(Date.now() - i * DAY), v = st.days[k]; dots.push(`<i class="${v && v.r ? v.r : ''}" role="img" aria-label="${k}: ${v && v.r ? ({ better: 'better', same: 'same', worse: 'harder' })[v.r] : 'no check-in'}"></i>`); }
   const adv = R.ready ? `${esc(d.name)}'s doing well on this stage. ${st.stage < last ? 'Ready for the next one when you are.' : 'That\'s the last stage: mark it done when you\'re happy.'}` : R.stuck ? 'A few harder days. That\'s normal. Make it easier: shorter sessions, fewer distractions, bigger rewards, or go back a stage for a bit.' : `Move on when: ${F(S.next)}`;
   $('pgBody').innerHTML = `<div class="pgstages">${p.st.map((s, i) => `<span class="${i < st.stage ? 'done' : i === st.stage ? 'now' : ''}">${i + 1}. ${F(s.t)}</span>`).join('')}</div>
     <div class="pgnow"><h4>${F(S.t)}</h4><p class="goal">${F(S.goal)}</p>
       <ul class="pgdo">${S.do.map((x, i) => `<li><button type="button" class="${(day.done || []).includes(i) ? 'on' : ''}" data-pgdo="${i}"><i>${(day.done || []).includes(i) ? '✓' : ''}</i><span>${F(x)}</span></button></li>`).join('')}</ul>
       <p class="pgci">How did today go?</p><div class="pgrate">${[['better', 'Better'], ['same', 'Same'], ['worse', 'Harder']].map(([k, l]) => `<button type="button" class="${day.r === k ? 'on' : ''}" data-pgr="${k}">${l}</button>`).join('')}</div>
       <div class="pgcount"><span>${esc(p.track)}</span><span><button type="button" data-pgn="-1" aria-label="Less">−</button><b>${day.n || 0}</b><button type="button" data-pgn="1" aria-label="More">+</button></span></div>
-      <div class="pgdots">${dots.join('')}</div><p class="small muted" style="margin:0">Last 14 days</p>
+      <div class="pgdots">${dots.join('')}</div><p class="small muted" style="margin:0">Last 14 days: <span class="lg better">better</span> <span class="lg same">same</span> <span class="lg worse">harder</span></p>
       <p class="pgadv">${adv}</p>
       <div class="pgbtns">${st.stage < last ? `<button type="button" class="btn ${R.ready ? 'dark' : ''}" data-pgmove="1">Next stage</button>` : `<button type="button" class="btn ${R.ready ? 'dark' : ''}" data-pgmove="done">${esc(pron(d).Subj)}'s got it</button>`}${st.stage > 0 ? `<button type="button" class="btn" data-pgmove="-1">Back a stage</button>` : ''}<button type="button" class="tlink" data-pgmove="stop" style="margin-left:auto">Stop</button></div>
     </div>${extra}`;
@@ -5955,7 +6038,7 @@ function paintProg() {
 document.addEventListener('click', e => {
   const t = e.target; if (!t.closest) return;
   const o = t.closest('[data-prog]'); if (o) { closeSheets(); setTimeout(() => openProg(o.dataset.prog), 60); return; }
-  if (!pgOpen || !t.closest('#pgSheet')) return; const d = activeDog(), st = progState(d, pgOpen), today = ymd(Date.now()); if (!st) return;
+  if (!pgOpen || !t.closest('#pgBody')) return; const d = activeDog(), st = progState(d, pgOpen), today = ymd(Date.now()); if (!st) return;
   const day = st.days[today] = st.days[today] || { stage: st.stage }; day.stage = st.stage;
   const x = t.closest('[data-pgdo]'); if (x) { const i = +x.dataset.pgdo; day.done = day.done || []; day.done = day.done.includes(i) ? day.done.filter(j => j !== i) : [...day.done, i]; haptic(8); saveCare(d); paintProg(); return; }
   const r = t.closest('[data-pgr]'); if (r) { const first = !day.r; day.r = r.dataset.pgr; if (first) { d.prog = d.prog || { best: {}, seen: {} }; d.prog.fb = (d.prog.fb || 0) + 3; } haptic(10); saveCare(d); paintProg(); renderHome(); return; }
