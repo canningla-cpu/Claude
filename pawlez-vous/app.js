@@ -2027,6 +2027,7 @@ let careSaveT = null;
 function saveCare(d) {
   const c = careOf(d); const cut = Date.now() - 60 * DAY;
   const old = c.log.filter(x => x.t <= cut && x.k === 'walk'); if (old.length) { c.arch = c.arch || { km: 0, min: 0, walks: 0 }; for (const x of old) { c.arch.km += x.dist || 0; c.arch.min += x.dur || 0; c.arch.walks++; } }
+  rollMonths(c, c.log.filter(x => x.t <= cut));
   c.log = c.log.filter(x => x.t > cut); c.done = c.done.slice(-300); c.weights = c.weights.slice(-120); c.trainLog = c.trainLog.slice(-300); c.health = c.health.slice(-200); c.spend = c.spend.slice(-500); c.docs = c.docs.slice(-60);
   clearTimeout(careSaveT); careSaveT = setTimeout(() => Store.saveDog(d).catch(() => toast('That didn\'t save. The internet had a little moment. Try again.')), 300);
 }
@@ -2404,7 +2405,7 @@ function renderHome() {
   $('hName').textContent = d.name;
   const hm = homeMsg(d); if ($('hSay').dataset.full !== hm.t) typeInto($('hSay'), hm.t); $('hKind').textContent = hm.k; $('hKind').dataset.r = hm.r ? hm.r.id : '';
   const today = c.log.filter(x => x.t >= day0(Date.now()));
-  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); renderSetup(d); renderPackHome(d); renderFuel(d); composeHome(); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
+  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); renderSetup(d); renderPackHome(d); renderFuel(d); renderLesson(); renderWrapNote(d); composeHome(); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
   $('qlog').innerHTML = QLOG.map(([k, l]) => { const n = today.filter(x => x.k === k).length; return `<button type="button" data-log="${k}" class="${n ? 'on' : ''}"><i>${icon(k)}${n ? `<em>${n}</em>` : ''}</i><span>${l}</span></button>`; }).join('');
   // one alert at a time, most useful first
   const al = seasonNote(d), m = lowMeds(c), fd = foodDays(c);
@@ -2510,7 +2511,7 @@ function renderJournal() {
   const d = activeDog(); if (!d) return;
   const all = journalEntries(d), want = { all: null, walk: ['walk'], care: ['care'], health: ['health'], milestone: ['milestone'] }[jFilter];
   const list = want ? all.filter(e => want.includes(e.k)) : all;
-  $('jSub').textContent = `${d.name}'s days: walks, meals, care, health and milestones.`;
+  $('jSub').textContent = `${d.name}'s days: walks, meals, care, health and milestones.`; renderNormal(d); renderWrapJ(d);
   for (const b of $('jFilter').children) b.setAttribute('aria-pressed', String(b.dataset.f === jFilter));
   let html = '', lastDay = null; const t0 = day0(Date.now()), cl = careOf(d).log;
   // each day is one group, headed by what the day added up to
@@ -3581,7 +3582,8 @@ const SRC = {
   aaha: ['AAHA weight management guidelines', 'https://www.aaha.org/aaha-guidelines/weight-management/'],
   bvna: ['BVNA Veterinary Nursing Journal 2022, on WSAVA guidance', 'https://vnj.bvna.org.uk/volume-38-july-2022/0150847001656508635/p29'],
   govlic: ['gov.ie: dog licences', 'https://www.gov.ie/en/service/1059161009-dog-licence'],
-  wsava: ['WSAVA global nutrition guidelines', 'https://wsava.org/global-guidelines/global-nutrition-guidelines/']
+  wsava: ['WSAVA global nutrition guidelines', 'https://wsava.org/global-guidelines/global-nutrition-guidelines/'],
+  akcOff: ['AKC: subtle signs your dog may need a vet', 'https://www.akc.org/articles/5-surprising-signs-your-pet-might-need-to-see-a-vet']
 };
 const LVL = { urgent: 0, warn: 1, info: 2, good: 3 };
 function wxAt(t) {
@@ -3669,6 +3671,8 @@ function insightsFor(d) {
   // ---- dog licence ----
   { const li = licenceInfo(d); if (li && li.days != null && li.days < 0) add({ id: 'licence', lvl: 'info', ic: 'doc', title: 'Dog licence has expired', sum: IRL ? 'Every dog in Ireland needs a licence: €20 a year or €140 for life, at licences.ie or any post office.' : 'Renew it with your local council or licensing body.', what: IRL ? 'Dog wardens check licences, and having no licence can mean an on-the-spot fine.' : '', todo: IRL ? ['Renew online at licences.ie, or at any post office.', 'A lifetime licence costs the same as 7 years of annual ones.'] : ['Renew with your local licensing body.'], vet: '', src: IRL ? ['govlic'] : [] });
   else if (IRL && !careOf(d).record.licNo && !careOf(d).record.licType && (careOf(d).totals.walk || 0) > 10) add({ id: 'nolicence', lvl: 'info', ic: 'doc', title: 'Add her dog licence'.replace('her', P.pos), sum: `Keep the number here so you, and anyone minding ${N}, always have it.`, what: 'Every dog in Ireland over four months old needs a licence: €20 a year or €140 for the dog\'s lifetime.', todo: ['Find the licence number on the licence An Post sent you.', 'Add it under Health record in Care.'], vet: '', src: ['govlic'], act: ['Add licence', 'lic'] }); }
+  // ---- against her own normal ----
+  { let walkFlag = out.some(o => o.id === 'lowwalk'); for (const f of normalFlags(d)) { const isWalk = ['base-walks', 'base-walkMin', 'base-km'].includes(f.id); if (isWalk && walkFlag) continue; if (isWalk) walkFlag = true; add(f); } }
   // ---- good news, only when nothing else is going on ----
   const ideal = recent('potty', 5 * DAY, x => x.poo && x.stool);
   if (!out.length && ideal.length >= 4 && ideal.every(x => x.stool === 'ideal')) add({ id: 'goodpoo', lvl: 'good', ic: 'potty', title: 'Ideal poos all week', sum: 'Boring is beautiful. Gut looks happy.', what: '', todo: [], vet: '', src: [] });
@@ -4604,6 +4608,9 @@ const DIRECTORY = [
   ['Share', [
     ['walk', 'Share a walk', 'Her route, distance and calories, as a picture to share', 'strava walk route map share instagram distance calories', () => { const d = activeDog(), w = careOf(d).log.filter(x => x.k === 'walk').sort((p, q) => q.t - p.t)[0]; if (w) shareWalk(d, w); else toast('Go for a walk first. Tap Walk on Home and I\'ll track the route.'); }],
     ['chat', 'Why does she do that?', 'Common dog behaviours, what they mean, when to call the vet', 'behaviour behavior habits weird normal meaning why does my dog guide body language', () => openBehav()],
+    ['star', 'Wrapped', 'Her year in walks, photos, moods and milestones', 'wrapped year review recap annual spotify', () => openWrap()],
+    ['star', 'Today\'s dog lesson', 'One quick question a day about how dogs think', 'quiz lesson learn daily streak duolingo body language', () => { showTab('home'); setTimeout(() => { const l = $('hLesson'); if (l && !l.hidden) { l.scrollIntoView({ block: 'center', inline: 'center' }); } }, 300); }],
+    ['health', 'Normal for her', 'This week against her own usual', 'baseline normal usual change pattern trend different', () => { showTab('journal'); setTimeout(() => $('jNormal').scrollIntoView({ block: 'start' }), 300); }],
     ['photo', 'Her photos', 'An album of her, tagged by where you were', 'album pictures gallery camera places locations', () => openAlbum()],
     ['star', 'Her look', 'A picture of her in her outfit', 'outfit wardrobe share instagram', () => shareCardOf(lookCard(activeDog()))],
     ['walk', 'Her walk finds', 'Her stash, as a picture to share', 'finds stash share instagram', () => shareCardOf(stashCard(activeDog()))],
@@ -4998,13 +5005,13 @@ function composeHome() {
     nh.innerHTML = '<h3>For you</h3><small id="hNoteN"></small>';
     chips.append($('hHear'), $('hBones'), $('hSnap'), $('hTreat')); hero.append(chips);
     hero.after(strip); strip.after($('hToday')); $('hToday').after($('hFuel')); $('hFuel').after($('hUp')); $('hUp').after(logBox); logBox.append($('qlog'), $('hLog')); logBox.after(nh); nh.after(notes);
-    for (const id of ['hAlert', 'hIns', 'hSetup', 'hProg', 'hPack', 'hLast']) if ($(id)) notes.append($(id));
+    for (const id of ['hAlert', 'hIns', 'hWrapN', 'hLesson', 'hSetup', 'hProg', 'hPack', 'hLast']) if ($(id)) notes.append($(id));
     let tick = 0; addEventListener('scroll', () => { if (tick) return; tick = requestAnimationFrame(() => { tick = 0; document.querySelector('header.top').classList.toggle('scrolled', scrollY > 24); }); }, { passive: true });
   }
   const top = $('hUp').querySelector('.agtop'); $('hStrip').replaceChildren(...(top ? [top] : []));
   // what needs doing first, seasonal tips and old thoughts last
   const N = $('hNotes'), al = $('hAlert'), urgent = al && /\bstock\b/.test(al.className);
-  for (const id of [urgent ? 'hAlert' : '', 'hIns', 'hSetup', 'hProg', 'hPack', urgent ? '' : 'hAlert', 'hLast']) if (id && $(id)) N.append($(id));
+  for (const id of [urgent ? 'hAlert' : '', 'hIns', 'hWrapN', 'hLesson', 'hSetup', 'hProg', 'hPack', urgent ? '' : 'hAlert', 'hLast']) if (id && $(id)) N.append($(id));
   const n = [...$('hNotes').children].filter(x => !x.hidden).length; $('hNoteH').hidden = !n; $('hNoteN').textContent = n > 1 ? `${n} · swipe for more` : '';
 }
 
@@ -5709,5 +5716,195 @@ function paintBehav(openId) {
 }
 $('bhQ').addEventListener('input', () => paintBehav());
 document.addEventListener('click', e => { const t = e.target; if (!t.closest) return; if (t.closest('[data-bguide]')) { openBehav(); return; } const c = t.closest('[data-bhc]'); if (c) { bhCat = c.dataset.bhc; paintBehav(); } });
+
+
+/* ---------- Normal for her: this week against her own last five weeks ---------- */
+const NRM = [
+  // key, label, unit, value per day from that day's entries, when to include, direction that's a concern
+  ['walks', 'Walks', '', E => E.filter(x => x.k === 'walk').length, 'down'],
+  ['walkMin', 'Walking time', 'min', E => E.filter(x => x.k === 'walk').reduce((s, x) => s + (x.dur || 0), 0), 'down'],
+  ['km', 'Distance walked', 'km', E => E.filter(x => x.k === 'walk').reduce((s, x) => s + (x.dist || 0), 0), 'down'],
+  ['play', 'Play', 'min', E => E.filter(x => x.k === 'play').reduce((s, x) => s + (x.dur || 0), 0), 'down'],
+  ['food', 'Main meals', 'g', E => E.filter(x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew').reduce((s, x) => s + (x.g || 0), 0), 'both'],
+  ['treats', 'Treats', '', E => E.filter(x => x.k === 'meal' && x.what === 'Treat').length, 'up'],
+  ['poos', 'Poos', '', E => E.filter(x => x.k === 'potty' && x.poo).length, 'both'],
+  ['pees', 'Pees', '', E => E.filter(x => x.k === 'potty' && x.pee).length, 'both']
+];
+const NRM_MIN = { walks: .5, walkMin: 10, km: .5, play: 5, food: 25, treats: 1, poos: .5, pees: .7 };
+const meanOf = v => v.reduce((s, x) => s + x, 0) / (v.length || 1), sdevOf = v => { const m = meanOf(v); return Math.sqrt(meanOf(v.map(x => (x - m) ** 2))); };
+const fmtNr = (v, u) => u === 'km' ? v.toFixed(1) : u === 'g' ? String(Math.round(v / 5) * 5) : v >= 10 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toString();
+function normalFor(d) {
+  const c = careOf(d), t0 = day0(Date.now()), byDay = {};
+  for (const x of c.log) { if (x.t >= t0 || x.t < t0 - 42 * DAY) continue; (byDay[ymd(x.t)] = byDay[ymd(x.t)] || []).push(x); }
+  // only days with something logged count, so a forgotten day doesn't read as a quiet one
+  const days = Object.keys(byDay), base = days.filter(k => new Date(k).getTime() < t0 - 7 * DAY - 12 * 3600e3), rec = days.filter(k => new Date(k).getTime() >= t0 - 7 * DAY - 12 * 3600e3);
+  const out = { base: base.length, rec: rec.length, rows: [] };
+  if (base.length < 14 || rec.length < 4) return out;
+  const usedIn = (k, f) => days.filter(dk => f(byDay[dk]) > 0).length;
+  for (const [k, l, u, f, dir] of NRM) {
+    const B = base.map(dk => f(byDay[dk])), R = rec.map(dk => f(byDay[dk])), on = B.filter(v => v > 0).length;
+    if (k === 'km' && c.log.filter(x => x.k === 'walk' && x.dist).length < c.log.filter(x => x.k === 'walk').length * .5) continue;
+    if (k === 'walkMin' && c.log.filter(x => x.k === 'walk' && x.dur).length < c.log.filter(x => x.k === 'walk').length * .5) continue;
+    if (['play', 'food', 'pees'].includes(k) ? on < base.length * .5 : ['treats'].includes(k) ? on < 5 : on < base.length * .3) continue;
+    const m = meanOf(B), s = sdevOf(B), r = meanOf(R), se = Math.max(s / Math.sqrt(R.length), m * .05, .05), z = (r - m) / se, rel = m ? (r - m) / m : 0;
+    const moved = Math.abs(rel) >= .3 && Math.abs(z) >= 2 && Math.abs(r - m) >= NRM_MIN[k];
+    const way = r > m ? 'up' : 'down', concern = moved && (dir === 'both' || dir === way);
+    out.rows.push({ k, l, u, m, r, rel, moved, way, concern });
+  }
+  // poo quality and mood are shares, not counts
+  const sc = (lo, hi) => c.log.filter(x => x.k === 'potty' && x.poo && x.stool && x.t >= lo && x.t < hi);
+  { const B = sc(t0 - 42 * DAY, t0 - 7 * DAY), R = sc(t0 - 7 * DAY, t0); if (B.length >= 8 && R.length >= 3) { const bad = v => v.filter(x => x.stool !== 'ideal').length / v.length, m = bad(B), r = bad(R), moved = r - m >= .25 && r >= .4; out.rows.push({ k: 'stool', l: 'Less-than-ideal poos', u: '%', m: m * 100, r: r * 100, rel: r - m, moved, way: r > m ? 'up' : 'down', concern: moved }); } }
+  { const UN = ['anxious', 'fearful', 'appeasing', 'uncomfortable', 'frustrated', 'warning'], rs = S.readings.filter(x => x.dogId ? x.dogId === d.id : true), B = rs.filter(x => x.t >= t0 - 42 * DAY && x.t < t0 - 7 * DAY), R = rs.filter(x => x.t >= t0 - 7 * DAY);
+    if (B.length >= 8 && R.length >= 3) { const sh = v => v.filter(x => UN.includes(x.state)).length / v.length, m = sh(B), r = sh(R), moved = r - m >= .25 && r >= .4; out.rows.push({ k: 'mood', l: 'Uneasy readings', u: '%', m: m * 100, r: r * 100, rel: r - m, moved, way: r > m ? 'up' : 'down', concern: moved }); } }
+  return out;
+}
+const NRM_TXT = {
+  walks: ['Walking less than usual', 'Bad weather or a busy week? If {she} seems less keen, stiff or tired, mention it to your vet.'],
+  walkMin: ['Shorter walks than usual', 'Bad weather or a busy week? If {she} seems less keen, stiff or tired, mention it to your vet.'],
+  km: ['Covering less ground than usual', 'If {she}\'s slowing down or lagging behind, that can be pain or tiredness worth a vet check.'],
+  play: ['Playing less than usual', 'Less interest in play can be boredom, weather or feeling under the weather. Watch for other changes.'],
+  food: ['Eating a different amount', 'A change in appetite is one of the earliest signs that something\'s up. If {she}\'s eating less for more than a day or two, call your vet.'],
+  treats: ['More treats than usual', 'Treats should stay under about 10% of the day\'s food.'],
+  poos: ['Pooing a different amount', 'A change in how often {she} goes can follow a food change, scavenging or stress. Look at the consistency too.'],
+  pees: ['Peeing a different amount', 'Peeing a lot more can go with drinking more, which is worth a vet check if it carries on.'],
+  stool: ['More soft or runny poos than usual', 'Usually food, scavenging or stress. Blood, or several runny poos in a day or two, is worth a call to your vet.'],
+  mood: ['More uneasy readings than usual', 'Look for what\'s changed in {her} routine. Unease that comes with other changes can meanOf discomfort.']
+};
+function normalFlags(d) {
+  const N = normalFor(d), P = pron(d), fill = s => s.replace(/\{she\}/g, P.subj).replace(/\{her\}/g, P.obj);
+  return N.rows.filter(r => r.concern).map(r => ({ id: 'base-' + r.k, lvl: (r.k === 'food' && r.way === 'down') || r.k === 'stool' ? 'warn' : 'info', ic: { walks: 'walk', walkMin: 'walk', km: 'walk', play: 'play', food: 'meal', treats: 'meal', poos: 'potty', pees: 'potty', stool: 'potty', mood: 'health' }[r.k],
+    title: fill(NRM_TXT[r.k][0]).replace('usual', `usual for ${d.name}`), sum: `${r.u === '%' ? `${Math.round(r.r)}%` : `${fmtNr(r.r, r.u)}${r.u ? ' ' + r.u : ''} a day`} this week, against ${P.pos} usual ${r.u === '%' ? `${Math.round(r.m)}%` : fmtNr(r.m, r.u) + (r.u ? ' ' + r.u : '')}.`,
+    what: `Compared with ${d.name}'s own last five weeks, not a general rule, and only on days you logged something. ${fill(NRM_TXT[r.k][1])}`, todo: ['Keep logging this week so the picture is clear.', 'Note anything else that\'s different: energy, appetite, sleep, mood.'], vet: '', src: ['akcOff'] }));
+}
+function renderNormal(d) {
+  const box = $('jNormal'); if (!box) return; const N = normalFor(d), P = pron(d);
+  if (!N.rows.length) { const have = N.base + N.rec, pct = Math.min(100, Math.round(have / 18 * 100));
+    box.innerHTML = `<div class="head"><h3 style="margin:0">Normal for ${esc(d.name)}</h3></div><p class="nrmwait">I'm learning what's normal for ${esc(d.name)}: ${P.pos} usual walks, meals, poos and moods. After about three weeks of logging I'll tell you when this week looks different from ${P.pos} own usual, not just from a rule book.</p><div class="nrmbar"><b style="width:${pct}%"></b></div><p class="nrmfoot">${have} of 18 days logged</p>`; return; }
+  box.innerHTML = `<div class="head"><h3 style="margin:0">Normal for ${esc(d.name)}</h3><small>This week vs ${P.pos} usual</small></div>` + N.rows.map(r => { const v = x => r.u === '%' ? `${Math.round(x)}%` : `${fmtNr(x, r.u)}${r.u ? ' ' + r.u : ''}`;
+    const tag = !r.moved ? ['', 'Steady'] : r.concern ? [r.way, r.way === 'up' ? 'Higher' : 'Lower'] : ['better', r.way === 'up' ? 'Higher' : 'Lower'];
+    return `<div class="nrmrow"><b>${esc(r.l)}</b><small>${v(r.r)}${r.u === '%' ? '' : ' a day'} this week · usually ${v(r.m)}</small><em class="${tag[0]}">${tag[1]}</em></div>`; }).join('') + `<p class="nrmfoot">Only days you logged something count. Changes are flagged when they're clearly outside ${P.pos} usual range, not every wobble.</p>`;
+}
+
+/* ---------- Daily dog lesson: one question a day, from the behaviour guide ---------- */
+const LESSONS = [{"id": "kick", "q": "{name} scrapes the grass with {pos} back legs after a poo. What's {she} doing?", "a": "Spreading {pos} scent from glands in {pos} paws", "w": ["Trying to cover the poo, like a cat", "Cleaning mud off {pos} feet"]}, {"id": "bow", "q": "Another dog drops {pos} front end down with {pos} bum in the air. What does it mean?", "a": "An invitation to play", "w": ["A warning to back off", "{Subj}'s stretching a sore back"]}, {"id": "lick", "q": "{name} licks {pos} lips and yawns while you hug {her}. {Subj}'s not hungry or tired. What's likely going on?", "a": "{Subj}'s a bit uncomfortable with the hug", "w": ["{Subj}'s about to fall asleep", "{Subj} wants a treat"]}, {"id": "whale", "q": "{name} goes still, stares hard, and the whites of {pos} eyes show. What should you do?", "a": "Stop and give {her} space", "w": ["Keep going so {she} gets used to it", "Tell {her} off for being rude"]}, {"id": "growl", "q": "{name} growls when someone reaches for {pos} chew. What's the best response?", "a": "Work out why, and give space. Don't punish the growl", "w": ["Tell {her} off so {she} learns not to growl", "Ignore it; growls never matter"]}, {"id": "wag", "q": "A dog's tail is wagging high and stiffly, and its body is rigid. What does that tell you?", "a": "The dog is tense. Give it space", "w": ["The dog is happy to see you", "The dog is tired"]}, {"id": "zoom", "q": "{name} suddenly races around the house after a bath. Is it a problem?", "a": "No. Zoomies are normal; just keep {her} off slippery floors", "w": ["Yes. {Subj} needs to see a vet", "Yes. It means {she}'s angry about the bath"]}, {"id": "poo", "q": "{name} eats another dog's poo. Roughly how common is frequent poo-eating?", "a": "About 1 in 6 dogs", "w": ["About 1 in 100 dogs", "Almost every dog"]}, {"id": "grass", "q": "{name} eats grass on walks. What does research suggest?", "a": "It's common and usually not because {she}'s ill", "w": ["{Subj} always does it to make {her}self sick", "It means {she} needs more fibre"]}, {"id": "scoot", "q": "{name} drags {pos} bum along the carpet. What's the most likely reason?", "a": "Something's itchy or sore back there, often the anal glands", "w": ["{Subj}'s marking {pos} territory", "It's a way of saying sorry"]}, {"id": "circle", "q": "Dogs often turn in circles before they poo. In one study, which way did they prefer to face on calm days?", "a": "North–south", "w": ["East–west", "Towards their owner"]}, {"id": "bum", "q": "Why do dogs sniff each other's bums when they meet?", "a": "It's how they say hello and pick up information", "w": ["It's a sign one dog is dominant", "They're checking for fleas"]}, {"id": "playfight", "q": "Two dogs are wrestling and growling. Which sign best tells you it's still play?", "a": "They take turns being on top or chasing", "w": ["One dog keeps trying to get away", "Both bodies are stiff and still"]}, {"id": "rollplay", "q": "In play, a bigger dog rolls onto its back for a smaller one. Why?", "a": "To keep the game fair for the smaller dog", "w": ["Because it's scared of the smaller dog", "Because it's tired"]}, {"id": "curve", "q": "Which is the more polite way for a dog to approach another dog?", "a": "In a curve, with a sniff of the ground", "w": ["Straight on, head up, staring", "At a run, to say hello quickly"]}, {"id": "mount", "q": "{name} humps a visitor's leg. What's the most likely reason?", "a": "Excitement or stress", "w": ["{Subj}'s trying to dominate them", "{Subj}'s too hot"]}, {"id": "pull", "q": "Why do most dogs pull on the lead?", "a": "Pulling has worked before: it gets them there faster", "w": ["They're trying to be the leader", "The lead is too long"]}, {"id": "lunge", "q": "{name} barks and lunges at dogs on the lead. What usually helps most?", "a": "Create distance early and keep the lead loose", "w": ["Pull {her} back hard each time", "Walk straight past at close range so {she} gets used to it"]}, {"id": "frustrated", "q": "{name} loves dogs off the lead but barks and spins at them on the lead. Why might that be?", "a": "Frustration at not being able to say hello", "w": ["{Subj}'s secretly scared of all dogs", "{Subj}'s bored of walks"]}, {"id": "sniff", "q": "A two-week study gave dogs sniffing games. What happened?", "a": "They became more 'optimistic' in a test", "w": ["They pulled more on the lead", "Nothing changed"]}, {"id": "roll", "q": "Why do dogs roll in fox poo?", "a": "Nobody knows for sure", "w": ["To cool down", "Because they're ill"]}, {"id": "tail", "q": "When does tail chasing become something to ask your vet about?", "a": "When it's frequent or hard to interrupt", "w": ["Any time it happens", "Never; it's always play"]}, {"id": "paws", "q": "{name} licks {pos} paws now and then after walks. Is it a worry?", "a": "Usually not. Constant licking or red, sore paws is", "w": ["Yes, always see a vet", "Yes, it means {she}'s hungry"]}, {"id": "noise", "q": "About how many dogs showed fear of fireworks in one large study?", "a": "About half", "w": ["About 1 in 20", "Almost none"]}, {"id": "revsneeze", "q": "{name} makes loud snorting gasps, like a sneeze backwards, then is fine. What is it?", "a": "A reverse sneeze, nearly always harmless", "w": ["A heart attack", "Hiccups"]}, {"id": "snore", "q": "A flat-faced dog snores and breathes noisily while awake and resting. Is that normal for the breed?", "a": "No. It's a sign of a narrowed airway worth telling the vet", "w": ["Yes, all flat-faced dogs sound like that", "Only if {she}'s overweight"]}, {"id": "pant", "q": "{name} is panting while resting in a cool room. What should you think?", "a": "It's worth a vet check, as it can meanOf pain or illness", "w": ["{Subj}'s just happy", "{Subj} needs a walk"]}, {"id": "head", "q": "A dog presses its head into a wall or corner for no reason. What should you do?", "a": "Call the vet straight away", "w": ["Give it a cuddle; it wants attention", "Nothing; dogs do this when sleepy"]}, {"id": "ladder", "q": "{name} turns {pos} head away and suddenly sniffs the floor as a stranger leans over {her}. What does it mean?", "a": "{Subj}'s politely saying 'this is a bit much'", "w": ["{Subj}'s found a crumb", "{Subj}'s being rude"]}, {"id": "scav", "q": "Scavenging on walks is one of the most common suspected causes of what?", "a": "Sudden diarrhoea", "w": ["Ear infections", "Itchy skin"]}];
+
+const lesFill = (s, d) => { const P = pron(d); return s.replace(/\{name\}/g, d.name).replace(/\{she\}/g, P.subj).replace(/\{Subj\}/g, P.Subj).replace(/\{her\}/g, P.obj).replace(/\{pos\}/g, P.pos); };
+function lesState() { return store.get('lesson', { seen: {}, streak: 0, last: '', best: 0, n: 0, right: 0 }); }
+function lesToday() {
+  const s = lesState(), today = ymd(Date.now());
+  if (s.today && s.today.day === today) return s.today;
+  // wrong answers come back after three days; otherwise the next one not seen yet
+  const due = LESSONS.filter(l => s.seen[l.id] && !s.seen[l.id].ok && Date.now() - s.seen[l.id].t > 3 * DAY), fresh = LESSONS.filter(l => !s.seen[l.id]);
+  const pool = due.length ? due : fresh.length ? fresh : LESSONS.slice().sort((x, y) => (s.seen[x.id].t || 0) - (s.seen[y.id].t || 0));
+  const l = pool[0], seed = (today.split('-').join('') * 7) % 3, opts = [l.a, ...l.w]; const order = [[0, 1, 2], [1, 0, 2], [2, 1, 0]][seed];
+  s.today = { day: today, id: l.id, order, pick: null }; store.set('lesson', s); return s.today;
+}
+function renderLesson() {
+  const box = $('hLesson'), d = activeDog(); if (!box) return; if (!d) { box.hidden = true; return; }
+  const s = lesState(), T = lesToday(), l = LESSONS.find(x => x.id === T.id); if (!l) { box.hidden = true; return; }
+  const opts = [l.a, ...l.w], live = s.last === ymd(Date.now()) || s.last === ymd(Date.now() - DAY), streak = live ? s.streak : 0;
+  box.hidden = false;
+  const head = `<div class="head"><h3 style="margin:0">Today's dog lesson</h3><small>${streak ? `${streak}-day streak` : `${s.n} done`}</small></div>`;
+  if (T.pick == null) { box.innerHTML = head + `<p class="lesq">${esc(lesFill(l.q, d))}</p><div class="lesopts">${T.order.map(i => `<button type="button" data-les="${i}">${esc(lesFill(opts[i], d))}</button>`).join('')}</div>`; return; }
+  const b = BHV.find(x => x.id === l.id), ok = T.pick === 0;
+  box.innerHTML = head + `<p class="lesq">${esc(lesFill(l.q, d))}</p><div class="lesopts">${T.order.map(i => `<button type="button" disabled class="${i === 0 ? 'right' : i === T.pick ? 'wrong' : ''}">${esc(lesFill(opts[i], d))}</button>`).join('')}</div>
+    <div class="lesres"><b>${ok ? pick(['Spot on.', 'Correct. Annie\'s impressed.'.replace('Annie', esc(d.name)), 'Nailed it.']) : 'Not quite.'}${ok ? ' +5 bones' : ' +2 bones for trying'}</b>${b ? esc(bhFill(b.m, d)) : ''}</div>
+    <div class="lesacts"><button type="button" class="btn" data-lesmore="${esc(l.id)}">Read more</button><span class="small muted" style="align-self:center">Next lesson tomorrow</span></div>`;
+}
+document.addEventListener('click', e => {
+  const t = e.target; if (!t.closest) return;
+  const o = t.closest('[data-les]'); if (o) { const d = activeDog(), s = lesState(), T = lesToday(); if (T.pick != null) return; const i = +o.dataset.les, ok = i === 0, today = ymd(Date.now());
+    T.pick = i; s.today = T; s.seen[T.id] = { t: Date.now(), ok }; s.n = (s.n || 0) + 1; if (ok) s.right = (s.right || 0) + 1;
+    if (s.last !== today) { s.streak = s.last === ymd(Date.now() - DAY) ? (s.streak || 0) + 1 : 1; s.last = today; s.best = Math.max(s.best || 0, s.streak); }
+    store.set('lesson', s); d.prog = d.prog || { best: {}, seen: {} }; d.prog.fb = (d.prog.fb || 0) + (ok ? 5 : 2); Store.saveDog(d).catch(() => {});
+    haptic(ok ? 14 : [8, 40, 8]); sfx(ok ? 'chime' : 'tick'); renderLesson(); return; }
+  const m = t.closest('[data-lesmore]'); if (m) { openBehav(m.dataset.lesmore); return; }
+});
+
+/* ---------- Wrapped: her year, Spotify-style ---------- */
+// totals for months that have dropped out of the 60-day log
+function rollMonths(c, old) {
+  if (!old.length) return; c.mon = c.mon || {};
+  for (const x of old) { const k = ymd(x.t).slice(0, 7), M = c.mon[k] || (c.mon[k] = { w: 0, km: 0, min: 0, poo: 0, meal: 0, play: 0, pd: [0, 0, 0, 0], lw: null });
+    if (x.k === 'walk') { M.w++; M.km += x.dist || 0; M.min += x.dur || 0; const h = new Date(x.t).getHours(); M.pd[h < 12 ? 0 : h < 17 ? 1 : h < 21 ? 2 : 3]++; if (x.dist && (!M.lw || x.dist > M.lw.km)) M.lw = { km: x.dist, min: x.dur || 0, t: x.t }; }
+    else if (x.k === 'potty' && x.poo) M.poo++; else if (x.k === 'meal') M.meal++; else if (x.k === 'play') M.play += x.dur || 0; }
+}
+function wrapYear() { const n = new Date(); return n.getMonth() === 0 && n.getDate() <= 14 ? n.getFullYear() - 1 : n.getFullYear(); }
+function wrapData(d, Y) {
+  const c = careOf(d), y = String(Y), M = {};
+  for (const [k, v] of Object.entries(c.mon || {})) if (k.startsWith(y)) M[k] = JSON.parse(JSON.stringify(v));
+  rollMonthsInto(M, c.log.filter(x => new Date(x.t).getFullYear() === Y));
+  const months = Object.entries(M), sum = f => months.reduce((s, [, v]) => s + f(v), 0);
+  const W = { Y, walks: sum(v => v.w), km: sum(v => v.km), min: sum(v => v.min), poo: sum(v => v.poo), meal: sum(v => v.meal), play: sum(v => v.play), pd: [0, 1, 2, 3].map(i => sum(v => v.pd[i])) };
+  W.topMonth = months.slice().sort((a, b) => b[1].w - a[1].w)[0]; W.lw = months.map(([, v]) => v.lw).filter(Boolean).sort((a, b) => b.km - a.km)[0] || null;
+  const A = albumOf(d).filter(p => new Date(p.t).getFullYear() === Y), pl = {}; for (const p of A) if (p.place) pl[p.place] = (pl[p.place] || 0) + 1;
+  W.photos = A.length; W.places = Object.entries(pl).sort((a, b) => b[1] - a[1]).slice(0, 3); W.bestPhoto = A[0] || null;
+  const rs = S.readings.filter(r => new Date(r.t).getFullYear() === Y), st = {}; for (const r of rs) if (r.state_label) { const k = r.state_label.toLowerCase(); st[k] = (st[k] || 0) + 1; }
+  W.reads = rs.length; W.topMoods = Object.entries(st).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const ms = d.ms || {}; W.ms = Object.values(ms).filter(t => new Date(t).getFullYear() === Y).length;
+  W.finds = Object.keys((d.prog && d.prog.finds) || {}).length; W.les = lesState().right || 0;
+  return W;
+}
+function rollMonthsInto(M, list) { const c = { mon: M }; rollMonths(c, list); }
+const PD = ['morning', 'afternoon', 'evening', 'night'];
+function wrapSlides(d) {
+  const W = wrapData(d, wrapYear()), P = pron(d), N = esc(d.name), S2 = [], hrs = Math.round(W.min / 60), art = `<div class="dogart">${dressedSVG(d)}</div>`;
+  S2.push(`${art}<p class="k">${W.Y}</p><p class="t">${N}, wrapped.</p><p class="say">“Put together by me. Obviously.”</p>`);
+  if (W.walks) S2.push(`<p class="k">This year ${N} went on</p><p class="big">${W.walks}</p><p class="bigl">walks${W.km >= 1 ? `, ${W.km.toFixed(W.km < 100 ? 1 : 0)} km` : ''}</p><p class="p">${hrs ? `That's ${hrs} hours out together.` : ''}${W.km >= 42.2 ? ` Or ${(W.km / 42.195).toFixed(1)} marathons, on legs this size.` : ''}</p><p class="say">“${W.km >= 300 ? 'I am basically an athlete now.' : 'Every lamppost, personally inspected.'}”</p>`);
+  if (W.walks >= 5) { const i = W.pd.indexOf(Math.max(...W.pd)), tm = W.topMonth; S2.push(`<p class="k">${N} is a</p><p class="t">${cap(PD[i])} dog</p><p class="p">${Math.round(W.pd[i] / W.walks * 100)}% of ${P.pos} walks were in the ${PD[i]}.${tm ? ` Busiest month: ${new Date(tm[0] + '-01').toLocaleDateString(undefined, { month: 'long' })}, with ${tm[1].w} walks.` : ''}${W.lw ? ` Longest walk: ${W.lw.km.toFixed(1)} km on ${fmtDate(W.lw.t)}.` : ''}</p><p class="say">“${i === 0 ? 'Early bird gets the best smells.' : i === 3 ? 'Night patrol. Someone has to.' : 'I like to ease into the day.'}”</p>`); }
+  if (W.photos) { const ph = W.bestPhoto && PICS[W.bestPhoto.id] && PICS[W.bestPhoto.id].th; S2.push(`${ph ? `<img class="photo" src="${esc(ph)}" alt="">` : ''}<p class="k">You took</p><p class="big">${W.photos}</p><p class="bigl">photo${W.photos > 1 ? 's' : ''} of ${N}</p>${W.places.length ? `<ul class="list">${W.places.map(([p, n]) => `<li>${esc(p)}<span>${n}</span></li>`).join('')}</ul>` : ''}<p class="say">“The camera loves me. Can't blame it.”</p>`); }
+  if (W.poo) S2.push(`<p class="k">Logged with great care</p><p class="big">${W.poo}</p><p class="bigl">poos</p><p class="say">“Each one a masterpiece. You're welcome.”</p>`);
+  if (W.reads) S2.push(`<p class="k">You asked what ${N} was thinking</p><p class="big">${W.reads}</p><p class="bigl">time${W.reads > 1 ? 's' : ''}</p>${W.topMoods.length ? `<ul class="list">${W.topMoods.map(([m, n]) => `<li>${esc(cap(m))}<span>${n}</span></li>`).join('')}</ul>` : ''}<p class="say">“Still not telling you everything.”</p>`);
+  if (d.profile && d.profile.archetype) S2.push(`${art}<p class="k">After all that, ${N} is</p><p class="t">${esc(d.profile.archetype)}</p><p class="p">${W.ms ? `${W.ms} milestone${W.ms > 1 ? 's' : ''} this year. ` : ''}${W.finds ? `${W.finds} walk finds in the stash.` : ''}</p>`);
+  const pl = (n, o, m) => +n === 1 ? o : m, g = [[W.walks, pl(W.walks, 'walk', 'walks')], [W.km >= 1 ? W.km.toFixed(0) : 0, 'km'], [W.photos, pl(W.photos, 'photo', 'photos')], [W.poo, pl(W.poo, 'poo', 'poos')], [W.reads, pl(W.reads, 'thought read', 'thoughts read')], [W.les, pl(W.les, 'lesson right', 'lessons right')]].filter(x => +x[0]);
+  S2.push(`<p class="k">${N}'s ${W.Y}</p><p class="t">Same again next year?</p><div class="grid">${g.slice(0, 6).map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div><p class="say">“Same time next year. Bring snacks.”</p>`);
+  return { S: S2, W };
+}
+let WR = null;
+function openWrap() {
+  const d = activeDog(); if (!d) return; const { S: S2, W } = wrapSlides(d); if (S2.length < 3) { toast(`Not enough logged yet this year. Keep walking ${d.name} and I'll build ${pron(d).pos} Wrapped.`); return; }
+  const pal = palOf(d), acc = /^#[0-9a-f]{6}$/i.test(pal.accent) ? pal.accent : '#ef7a3b', st = /^#[0-9a-f]{6}$/i.test(pal.stage[1]) ? pal.stage[1] : '#b98a5e';
+  WR = { d, S: S2, W, i: 0, bg: [`linear-gradient(160deg, ${mixHex(acc, '#140e0a', .25)}, #140e0a)`, `linear-gradient(200deg, ${mixHex(st, '#1a120d', .45)}, #120c09)`, `radial-gradient(120% 90% at 20% 10%, ${acc}, #1a120d 70%)`, `linear-gradient(170deg, #1a120d, ${mixHex(acc, '#1a120d', .5)})`] };
+  $('wrBars').innerHTML = S2.map(() => '<i><b></b></i>').join(''); $('wrapView').hidden = false; document.body.style.overflow = 'hidden'; document.body.classList.add('wrapping'); showWrap(0);
+}
+function showWrap(i) {
+  if (!WR) return; if (i < 0) i = 0; if (i >= WR.S.length) { closeWrap(); return; } WR.i = i;
+  const el = $('wrSlide'); el.classList.remove('in'); el.innerHTML = WR.S[i]; void el.offsetWidth; el.classList.add('in');
+  $('wrapView').style.background = WR.bg[i % WR.bg.length];
+  [...$('wrBars').children].forEach((b, k) => { b.className = k < i ? 'done' : k === i ? 'on' : ''; const n = b.firstChild; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; });
+  clearTimeout(WR.tm); if (!calmMotion()) WR.tm = setTimeout(() => showWrap(WR.i + 1), 7000); haptic(6);
+  $('wrShare').textContent = i === WR.S.length - 1 ? 'Share my year' : 'Share';
+}
+function closeWrap() { if (WR) clearTimeout(WR.tm); WR = null; $('wrapView').hidden = true; document.body.style.overflow = ''; document.body.classList.remove('wrapping'); }
+$('wrClose').addEventListener('click', closeWrap);
+$('wrNext').addEventListener('click', () => WR && showWrap(WR.i + 1));
+$('wrPrev').addEventListener('click', () => WR && showWrap(WR.i - 1));
+for (const ev of ['pointerdown', 'pointerup', 'pointercancel']) $('wrapView').addEventListener(ev, e => { if (!WR || e.target.closest('button:not(#wrNext):not(#wrPrev)')) return; if (ev === 'pointerdown') { $('wrapView').classList.add('paused'); clearTimeout(WR.tm); } else { $('wrapView').classList.remove('paused'); if (!calmMotion()) WR.tm = setTimeout(() => showWrap(WR.i + 1), 4000); } });
+document.addEventListener('keydown', e => { if (!WR) return; if (e.key === 'Escape') closeWrap(); if (e.key === 'ArrowRight') showWrap(WR.i + 1); if (e.key === 'ArrowLeft') showWrap(WR.i - 1); });
+$('wrShare').addEventListener('click', () => { if (!WR) return; const d = WR.d; clearTimeout(WR.tm); openShareChooser({ make: () => wrapCard(d, false), story: () => wrapCard(d, true), name: `${slug(d.name)}-wrapped-${WR.W.Y}`, title: `${d.name}'s ${WR.W.Y}`, def: '' }); });
+async function wrapCard(d, tall) {
+  await voiceFont(); const W = wrapData(d, wrapYear()), pal = palOf(d), acc = /^#[0-9a-f]{6}$/i.test(pal.accent) ? pal.accent : '#ef7a3b';
+  const w = 1080, h = tall ? 1920 : 1350, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, w * .4, h); bg.addColorStop(0, mixHex(acc, '#140e0a', .2)); bg.addColorStop(1, '#140e0a'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  const glow = g.createRadialGradient(w * .8, h * .15, 0, w * .8, h * .15, 700); glow.addColorStop(0, 'rgba(255,255,255,.18)'); glow.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = glow; g.fillRect(0, 0, w, h);
+  const top = tall ? 200 : 90; let y = top;
+  const ph = sharePic && sharePic !== 'art' && sharePic !== 'clear' ? sharePic : '';
+  if (ph) { try { const im = await loadImg(ph), s = tall ? 520 : 400, m = Math.min(im.naturalWidth, im.naturalHeight); g.save(); roundRect(g, 72, y, s, s, 48); g.clip(); g.drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, 72, y, s, s); g.restore(); y += s + 60; } catch {} }
+  else { try { const im = await svgImg(dressedSVG(d)), s = tall ? 460 : 340; g.drawImage(im, 40, y - 20, s, s * 250 / 220); y += s * 250 / 220 + 10; } catch {} }
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.font = TF(700, 36); g.fillText(`${W.Y} WRAPPED`.replace('WRAPPED', 'wrapped'), 72, y); y += 90;
+  g.fillStyle = '#fff'; g.font = TF(850, 96); g.fillText(`${d.name}'s year`, 72, y); y += 70;
+  const st = [[W.walks, 'walks'], [W.km >= 1 ? W.km.toFixed(0) : 0, 'km'], [W.photos, 'photos'], [W.poo, 'poos'], [W.reads, 'thoughts read'], [W.ms, 'milestones']].filter(x => +x[0]).slice(0, 6);
+  st.forEach(([v, l], i) => { const cx = 72 + (i % 2) * 470, cy = y + 40 + Math.floor(i / 2) * 170; g.fillStyle = '#fff'; g.font = TF(850, 92); g.fillText(String(v), cx, cy + 90); g.fillStyle = 'rgba(255,255,255,.7)'; g.font = TF(600, 32); g.fillText(l, cx, cy + 135); });
+  y += 40 + Math.ceil(st.length / 2) * 170 + 60;
+  if (y < h - 200) { g.fillStyle = '#fff'; g.font = VF(600, 44); g.fillText('“Same time next year. Bring snacks.”', 72, y); }
+  g.font = UF(700, 30); g.fillStyle = '#fff'; g.fillText('Pawlez-vous', 72, h - 70); const ww = g.measureText('Pawlez-vous').width; g.font = UF(500, 30); g.fillStyle = 'rgba(255,255,255,.65)'; g.fillText(' · Speaks dog.', 72 + ww, h - 70);
+  return await new Promise(r => cv.toBlob(r, 'image/png'));
+}
+function wrapReady(d) { const W = wrapData(d, wrapYear()); return W.walks >= 10 || (W.walks + W.photos + W.reads) >= 20; }
+function renderWrapJ(d) { const b = $('jWrap'); if (!b) return; const ok = wrapReady(d), dec = new Date().getMonth() === 11 || (new Date().getMonth() === 0 && new Date().getDate() <= 14); b.hidden = !ok;
+  if (ok) b.innerHTML = `<span><b>${esc(d.name)}'s ${wrapYear()}${dec ? ', wrapped' : ' so far'}</b><small>${dec ? 'Walks, photos, moods and milestones. Ready to share.' : 'Peek now. The full Wrapped lands in December.'}</small></span><em>›</em>`; }
+function renderWrapNote(d) { const b = $('hWrapN'); if (!b) return; const dec = new Date().getMonth() === 11 || (new Date().getMonth() === 0 && new Date().getDate() <= 14), seen = store.get('wrapSeen', '') === d.id + wrapYear();
+  b.hidden = !d || !dec || seen || !wrapReady(d); if (!b.hidden) b.innerHTML = `<button type="button" class="wrapnote" data-wrap style="all:unset;display:block;width:100%;cursor:pointer"><b>${esc(d.name)}'s ${wrapYear()} is wrapped</b><small>Tap to see ${pron(d).pos} year in walks, photos and moods.</small></button>`; }
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-wrap]')) { const d = activeDog(); store.set('wrapSeen', d.id + wrapYear()); openWrap(); renderWrapNote(d); composeHome(); } });
 
 }
