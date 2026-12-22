@@ -1,5 +1,10 @@
 /* Pawlez-vous app logic */
 {
+/* ---------- The drawn dog, as a line drawing: same breeds, coats and outfits, dark fill, warm outline ---------- */
+{ const base = Breeds.dogSVG, hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mx = (a, b, t) => { try { const A = hex(a), B2 = hex(b); return '#' + A.map((v, i) => Math.round(v + (B2[i] - v) * t).toString(16).padStart(2, '0')).join(''); } catch { return b; } };
+  for (const c of Object.values(Breeds.colourById)) { c.stage = ['#262c2a', '#121513']; c.accent = '#f0b266'; }
+  Breeds.dogSVG = (art, pal) => { const D = '#171c19', f = (c, t) => c ? mx(c, D, t) : c, soft = '#3b423d', p = { ...pal, fur: f(pal.fur, .84), shade: '#e6d9bd', ear: f(pal.ear, .78), muz: f(pal.muz, .74), dark: true }; for (const k of ['tan', 'blaze', 'patch', 'stripes', 'spots']) if (pal[k]) p[k] = soft;
+    return base(art, p).replace(/#f7f4ef|#f4f1ec|#f6eee2|#ebe8e3/g, soft).replace(/#8e6a6c/g, '#2c342f').replace(/fill="#fff"/g, `fill="${p.fur}"`).replace(/#2a1812/g, '#fff3dd').replace(/#6b5a50/g, '#171c19').replace(/#f27a9a/g, '#f0b266').replace(/#c9506e/g, '#d9934a').replace(/fill="#e8786a"/g, 'fill="none"').replace(/#d23c69|#e2457a/g, '#f0b266'); }; }
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = {
@@ -16,7 +21,7 @@ const ttsP = claudeUse('tts').then(async t => {
   tts = t; renderVoices();
   if (t && t.soundButton) {
     try {
-      const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
+      const dark = true;
       $('ttsSlot').hidden = false;
       hostBtn = await t.soundButton($('ttsSlot'), { tone: dark ? 'dark' : 'light' });
       if (hostBtn) {
@@ -371,7 +376,7 @@ function unlockSpeech() {
   primeAudio(); unlockAudioCtx(); natWarm(true);
   try { if (!tts && synth && speakOn()) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } } catch {}
 }
-for (const el of document.querySelectorAll('#filmBtn, .upl')) el.addEventListener('pointerdown', unlockSpeech);
+for (const el of document.querySelectorAll('#filmBtn, .lib, #acts label')) el.addEventListener('pointerdown', unlockSpeech);
 diag(inClaude ? 'waiting to see whether Claude\'s voices are available here…' : natOK ? 'using free natural voices that run on this phone.' : 'using this phone\'s voices.');
 if (!natOK) ttsP.then(t => diag(t ? 'Claude\'s voices are available. Tap Play to test.' : (synth ? 'Claude\'s voices aren\'t offered in this view, so the iPhone\'s own voices are used.' : 'no voices are available in this view.')));
 $('rateBtn').addEventListener('click', () => {
@@ -769,8 +774,9 @@ OUTPUT only JSON, no fences. Keep to the word limits; be concrete, no filler.
 "sound":{"summary":"<=15 words","means":"<=15 words"},
 "alternatives":[{"state_label":"...","why":"<=15 words"}],
 "care_note":"",
+"marks":[{"label":"Ears soft","x":0.42,"y":0.18}],
 "basis":["2-5 ids from: mendl2010, bremhorst2019, bremhorst2021, pedretti2022, marx2021, donohue2024, piloerection, quaranta2007, siniscalchi2013, reid2007, gahwiler2020, blackwell2013, doring2009, jacobs2018, harris2014, custance2012, nagasawa2015, burn2017, sleep, yin2004, molnar2008, pongracz2005, farago2010, farago2017, taylor2009, morton1977, beerda1998, byosiere2016, kaminski2017, albuquerque2018, horowitz2009, leaver2008, hobkirk2024, eretova2025, ferres2022, abzaliev2024, boas"]}
-emotions: 2-4, shares sum to 100, strongest first. key_clues: exactly 3. body_map: every VISIBLE region from that list, in that order; list the rest in not_visible. One alternative. "sound" is null for a photo.`;
+marks: 2-3 of the body cues you relied on, placed on the MIDDLE still frame (for a photo, on the photo): label is 2 words at most, like 'Ears soft' or 'Lips tight'; x and y are fractions of that image's width and height, measured from its top left, at the exact spot. Leave out any you can't place. emotions: 2-4, shares sum to 100, strongest first. key_clues: exactly 3. body_map: every VISIBLE region from that list, in that order; list the rest in not_visible. One alternative. "sound" is null for a photo.`;
 
 function buildPrompt(meta) {
   const d = activeDog() || {};
@@ -857,6 +863,7 @@ function normalise(r) {
     mixed: str(r.mixed_signals), focus: str(r.attending_to), next: str(r.likely_next),
     sound: r.sound && typeof r.sound === 'object' ? { summary: str(r.sound.summary), means: str(r.sound.means) } : null,
     alternatives: Array.isArray(r.alternatives) ? r.alternatives.slice(0, 1).map(a => ({ state_label: str(a.state_label), why: str(a.why) })) : [],
+    marks: (Array.isArray(r.marks) ? r.marks : []).slice(0, 3).map(m => ({ label: str(m && m.label).split(/\s+/).slice(0, 3).join(' ').slice(0, 22), x: clamp(m && m.x, 0, 1, -1), y: clamp(m && m.y, 0, 1, -1) })).filter(m => m.label && m.x > 0 && m.y > 0),
     care_note: str(r.care_note), situation: str(r.situation),
     ownerCheck: r.owner_check && typeof r.owner_check === 'object' ? { verdict: str(r.owner_check.verdict), why: str(r.owner_check.why) } : null,
     basis: Array.isArray(r.basis) ? r.basis.filter(b => REFS[b]).slice(0, 6) : []
@@ -868,15 +875,16 @@ const MOOD = { affectionate: 'happy', playful: 'happy', excited: 'happy', 'happy
 const STR = { strong: 3, moderate: 2, weak: 1 };
 let lastResult = null;
 function renderStage(r, img) {
-  const s = $('stage');
+  const s = $('stage'); s.classList.remove('idle'); $('trHint').hidden = true; $('trFilm').hidden = true;
   $('dog').dataset.mood = MOOD[r.state] || 'calm';
-  if (img) { $('stageImg').src = img; s.classList.add('photo'); } else s.classList.remove('photo');
-  const say = $('say'); say.textContent = r.translation; say.classList.remove('new'); void say.offsetWidth; say.classList.add('new');
-  $('mLabel').textContent = r.state_label;
-  $('mConf').textContent = `· ${r.confidence}% sure`;
+  const same = img && TR.src === img; if (img) { if (!same) $('stageImg').src = img; s.classList.add('photo'); } else s.classList.remove('photo');
+  const say = $('say'); say.textContent = r.translation; say.dataset.full = r.translation; fitHead(say, 45, 26); say.classList.remove('new'); void say.offsetWidth; say.classList.add('new');
+  $('mLabel').textContent = r.state_label; $('mConf').textContent = `${r.confidence}% sure`; trConf(r);
   $('care').hidden = !r.care_note; $('care').textContent = r.care_note;
-  $('acts').hidden = false;
-  if (typeof placeA2hs === 'function') placeA2hs();
+  $('acts').hidden = false; $('sayT').textContent = `Hear ${pron(activeDog()).obj} say it`;
+  // the outline may already be there from while she was being read; otherwise it draws itself in when it's ready
+  if (same) { TR.marks = r.marks || []; TR.anim = 1; requestAnimationFrame(layTranslate); } else trStage(img, r.marks, r.ol);
+  paintHead(); if (typeof placeA2hs === 'function') placeA2hs();
 }
 function renderWhy(r, extra) {
   const n = extra.name;
@@ -908,10 +916,10 @@ function renderWhy(r, extra) {
 }
 
 /* ---------- Processing UI ---------- */
-function procStart() { $('stage').classList.add('busy'); $('procThumbs').innerHTML = ''; procStep('Watching…', 8); stopSpeaking(); }
-function procStep(txt, pct) { $('procTxt').textContent = txt; $('procBar').style.width = pct + '%'; }
+function procStart() { $('stage').classList.add('busy'); $('stage').classList.remove('idle'); $('acts').hidden = true; $('trFilm').hidden = true; $('trHint').hidden = true; $('trConf').innerHTML = ''; $('trMarks').innerHTML = ''; TR.pct = 4; window.scrollTo(0, 0); $('procThumbs').innerHTML = ''; procStep('Watching…', 8); stopSpeaking(); }
+function procStep(txt, pct) { $('procTxt').textContent = txt; $('procBar').style.width = pct + '%'; TR.pct = Math.max(TR.pct, pct); trProgress(); }
 function procThumb(src) { const t = $('procThumbs'); if (!$('stage').classList.contains('busy') || t.children.length >= 4) return; const i = new Image(); i.src = src; i.alt = ''; t.appendChild(i); }
-function procEnd() { $('stage').classList.remove('busy'); $('procTime').textContent = ''; }
+function procEnd() { $('stage').classList.remove('busy'); $('procTime').textContent = ''; if (!lastResult) trIdle(); }
 
 /* ---------- Full reading ---------- */
 let busy = false, current = null;
@@ -940,6 +948,7 @@ async function fullReading(getMedia, getAudio, kind, opts = {}) {
     procStep(name ? `Watching ${name} like a hawk. A hawk who loves dogs…` : 'Watching closely…', 32);
     const media = await getMedia(Math.max(1, Math.min(6, maxImg - (hasSound ? 1 : 0))));
     drawSpec(audio);
+    { const th = media.frames.map(f => f.thumb), hr = th[Math.floor((th.length - 1) / 2)]; if (hr) { $('stageImg').src = hr; $('stage').classList.add('photo'); trStage(hr); } }
     const specBlob = hasSound ? await canvasBlob($('spec'), 'image/png') : null;
     procStep('Reading head to tail…', 55);
     const QUIPS = ['Decoding the side-eye…', 'Interrogating the tail…', 'Checking whether that was a sigh or a judgement…', 'Asking the big question: is this about food?', 'Reading the ears. They have a lot to say…', 'Analysing the snoot…', 'Consulting 15,000 years of dog history…', 'Weighing the mixed signals…', 'Comparing notes with the research…', 'Pretending this is easy…'];
@@ -1160,35 +1169,14 @@ function dogType(d) {
   return { w: Math.round(470 + v[0] * 300), soft: Math.round(15 + v[1] * 85), wonk: v[2] >= .5 ? 1 : 0, opsz: Math.round(24 + v[3] * 120) };
 }
 function applyTheme() {
-  const d = activeDog();
-  setTimeout(updateIcon, 0);
-  const pal = palOf(d);
-  const root = document.documentElement.style;
-  // each coat has its own hand-tuned theme: the page tint, the hero, and one accent for buttons, ticks and tabs
-  const T = COAT_THEME[(d && d.colour) || 'fawn'] || COAT_THEME.fawn;
-  root.setProperty('--st1', T.hero[0]); root.setProperty('--st2', T.hero[1]);
-  root.setProperty('--bg', `light-dark(${T.bg}, ${mixHex(T.accent, '#0d0c0b', .88)})`);
-  root.setProperty('--soft', `light-dark(${mixHex(T.bg, T.accent, .07)}, ${mixHex(T.accent, '#1a1817', .8)})`);
-  root.setProperty('--pink', `light-dark(${T.accent}, ${mixHex(T.accent, '#ffffff', .45)})`);
-  root.setProperty('--accent-ink', T.ink || '#fff');
-  // the collar is her second colour: bones, badges and anything that's been won
-  root.setProperty('--collar', pal.accent); root.setProperty('--coatpat', coatPattern(d));
-  if (d) { const ty = dogType(d); root.setProperty('--dw', ty.w); root.setProperty('--dsoft', ty.soft); root.setProperty('--dwonk', ty.wonk); root.setProperty('--dopsz', ty.opsz); }
-  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = T.hero[0];
-  const art = Breeds.artFor(d ? d.breeds : ['frenchie']);
-  const mood = $('dog').dataset.mood || 'happy';
-  $('dog').innerHTML = Breeds.dogSVG(art, pal);
-  $('dog').dataset.mood = mood;
-  const n = d ? d.name : '';
-  $('dogChipName').textContent = n || 'Add your dog';
-  $('filmTxt').textContent = n ? `Film ${n}` : 'Film your dog';
-  const P = pron(d);
-  $('whoTitle').textContent = 'Who I am';
-  $('tellsTitle').textContent = `${cap(P.pos)} tells`;
-  $('ovTitle').textContent = `How you see ${P.obj}`;
-  $('accTitle').textContent = `How well I know ${P.obj}`;
-  $('traitNote').textContent = `Bars: what the clips show (50 = a typical dog). Dark line: how you see ${P.obj}.`;
-  if (!lastResult) $('say').textContent = lines(activeDog()).idle;
+  const d = activeDog(), pal = palOf(d), root = document.documentElement.style;
+  root.setProperty('--collar', '#f0b266');
+  const art = Breeds.artFor(d ? d.breeds : ['frenchie']), mood = $('dog').dataset.mood || 'happy'; $('dog').innerHTML = Breeds.dogSVG(art, pal); $('dog').dataset.mood = mood;
+  const n = d ? d.name : ''; $('dogChipName').textContent = n || 'Pawlez-vous'; document.body.classList.toggle('manydogs', S.dogs.length > 1);
+  $('filmTxt').textContent = n ? `Film ${n}` : 'Film your dog'; const P = pron(d);
+  $('whoTitle').textContent = 'Who I am'; $('tellsTitle').textContent = `${cap(P.pos)} tells`; $('ovTitle').textContent = `How you see ${P.obj}`; $('accTitle').textContent = `How well I know ${P.obj}`;
+  $('traitNote').textContent = `Bars show the clips, where 50 is a typical dog. The line is how you see ${P.obj}.`;
+  if (!lastResult) $('say').textContent = lines(d).idle;
 }
 
 /* ---------- Dog picker and editor ---------- */
@@ -1236,7 +1224,7 @@ function openEditor(dog, jump) {
   openSheetById('dogEdit');
   if (dog && jump) setTimeout(() => { const s = document.querySelector(`#dogEdit .estep[data-s="${jump}"]`); if (s) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 350);
 }
-let edStep = 1, edPhoto;
+let edStep = 1, edPhoto, edFull = '';
 function edGo(n) {
   edStep = n; const wiz = $('dogEdit').classList.contains('wizard');
   for (const s of document.querySelectorAll('#dogEdit .estep')) s.classList.toggle('on', +s.dataset.s === n);
@@ -1254,7 +1242,7 @@ $('deNext').addEventListener('click', () => {
 $('deBack').addEventListener('click', () => edGo(Math.max(1, edStep - 1)));
 $('deFaceIn').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { edPhoto = (await fileToCanvas(f, 600, true)).toDataURL('image/jpeg', 0.86); $('deFaceImg').src = edPhoto; $('deFaceImg').hidden = false; $('deFaceTxt').textContent = 'Change photo'; } catch (er) { toast(er.message); }
+  try { edPhoto = (await fileToCanvas(f, 600, true)).toDataURL('image/jpeg', 0.86); $('deFaceImg').src = edPhoto; $('deFaceImg').hidden = false; $('deFaceTxt').textContent = 'Change photo'; try { edFull = (await fileToCanvas(f, 1400)).toDataURL('image/jpeg', .88); } catch { edFull = ''; } } catch (er) { toast(er.message); }
 });
 for (const id of ['deBreed1', 'deBreed2', 'deColour', 'dePron']) $(id).addEventListener('change', edPreview);
 function voicePreview() {
@@ -1295,7 +1283,7 @@ $('deSave').addEventListener('click', async () => {
   else { dog = { id: uidGen(), created: Date.now(), ownerView: null, profile: null, ...d }; S.dogs.push(dog); }
   const first = S.dogs.length === 1 && !editing;
   closeSheets();
-  if (edPhoto) { try { const im = await Store.saveImage(edPhoto); dog.photo = { img: im.img || '', asset: im.asset || '' }; S.sessionImg['photo-' + dog.id] = edPhoto; } catch {} }
+  if (edPhoto) { try { const im = await Store.saveImage(edPhoto); dog.photo = { img: im.img || '', asset: im.asset || '' }; S.sessionImg['photo-' + dog.id] = edPhoto; dog.heroK = ''; if (edFull) { try { await PicDB.put('hero-' + dog.id, { full: edFull }); dog.heroK = uidGen(); } catch {} edFull = ''; } delete dog.ol; } catch {} }
   try { await Store.saveDog(dog); } catch { toast('Couldn\'t save the dog just now. Try again in a moment.'); }
   if (first) await importLegacy(dog);
   if (!editing || S.settings.activeDog !== dog.id) await switchDog(dog.id); else { applyTheme(); renderMe(); renderHome(); }
@@ -1306,7 +1294,7 @@ $('deSave').addEventListener('click', async () => {
 });
 async function switchDog(id) {
   S.settings.activeDog = id; saveSettings(); closeSheets();
-  lastResult = null; $('stage').classList.remove('photo'); $('whyBody').hidden = true; $('whyEmpty').hidden = false; $('care').hidden = true;
+  lastResult = null; TR.o = null; TR.src = ''; $('stage').classList.remove('photo'); $('whyBody').hidden = true; $('whyEmpty').hidden = false; $('care').hidden = true;
   $('mLabel').textContent = 'Ready when you are'; $('mConf').textContent = ''; $('acts').hidden = true;
   applyTheme();
   S.readings = [];
@@ -1327,6 +1315,12 @@ async function importLegacy(dog) {
 }
 
 /* ---------- Saving a reading and celebrating ---------- */
+// once her outline has been traced on this photo, keep it with the reading (about 1 KB) so it never has to be traced again
+async function keepLine(d, rec, hero) {
+  for (let i = 0; i < 40 && !(TR.src === hero && TR.o); i++) await new Promise(r => setTimeout(r, 1000));
+  if (TR.src !== hero || !TR.o || !TR.o.line || rec.ol) return; const o = TR.o, q = v => Math.round(v); rec.ol = { w: o.w, h: o.h, box: o.box.map(q), t: o.t, line: resamp(o.line, 120).map(p => [q(p[0]), q(p[1])]) };
+  try { await Store.putReading(d.id, rec); } catch {}
+}
 async function recordReading(r, extra, hero, opts) {
   const d = activeDog();
   if (!d) { toast('Add your dog to keep a diary and build a profile.'); return; }
@@ -1342,6 +1336,7 @@ async function recordReading(r, extra, hero, opts) {
     care_note: r.care_note, sound: r.sound, basis: r.basis, alternatives: r.alternatives, counts: extra.audio ? extra.audio.counts : (prev ? prev.counts || null : null),
     challenge: prev ? prev.challenge : (r.situation && r.situation === challengeFor(new Date(t), S.readings) ? r.situation : ''),
     feedback: prev ? prev.feedback : null, reread: prev ? { from: prev.state_label, at: Date.now() } : null, ownerCheck: opts.owner && r.ownerCheck ? r.ownerCheck : (prev ? prev.ownerCheck || null : null),
+    marks: r.marks || (prev ? prev.marks || [] : []), ol: prev ? prev.ol || null : null,
     img: prev ? prev.img : '', asset: prev ? (prev.asset || '') : ''
   };
   S.sessionImg[rec.id] = hero;
@@ -1355,6 +1350,7 @@ async function recordReading(r, extra, hero, opts) {
   try {
     if (!rec.img) { const im = await Store.saveImage(await shrink(hero, 640)); rec.img = im.img; rec.asset = im.asset || ''; }
     await Store.putReading(d.id, rec);
+    keepLine(d, rec, hero);
   } catch (e) { toast((e && e.code === 'quota_exceeded') ? 'Your saved space is full, so this reading wasn\'t kept.' : 'This reading couldn\'t be saved. It\'s still on screen.'); }
   maybeUpdateProfile();
 }
@@ -1572,8 +1568,9 @@ function renderMe() {
   const avImg = dogPhoto(d) || latestImg;
   $('meAv').innerHTML = avImg ? `<img class="av" src="${esc(avImg)}" alt="">` : `<svg class="av" viewBox="40 10 180 220" aria-hidden="true" style="background:${pal.stage[0]}">${Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', '')}</svg>`;
   $('meName').textContent = d.name; renderMeAlbum(d); try { renderWrapJ(d); renderGoalsCard(d); renderPackHome(d); } catch {}
+  paintMeHero(d);
   $('meArch').textContent = d.profile && d.profile.archetype ? d.profile.archetype : (S.readings.length < 3 ? 'Still sizing you up' : '');
-  $('meBreed').textContent = `${breedLine(d)} · ${(Breeds.colourById[d.colour] || {}).n || ''}`;
+  $('meBreed').textContent = [breedLine(d), ((Breeds.colourById[d.colour] || {}).n || '').toLowerCase()].filter(Boolean).join(', ') + '.';
   $('lvlName').textContent = `Level ${g.level.i + 1}: ${cap(g.level.name)}`;
   $('lvlXp').textContent = g.level.next ? `${g.xp} / ${g.level.next} bond` : `${g.xp} bond`;
   $('xpBar').style.width = (g.level.next ? Math.round((g.xp - g.level.base) / (g.level.next - g.level.base) * 100) : 100) + '%';
@@ -1719,13 +1716,14 @@ function showTab(v) {
   if (!VIEWS[v]) v = 'home'; popAll(true);
   const changed = v !== curView; if (v === 'now' && changed) backTo = curView; curView = v;
   const swap = () => { for (const [k, id] of Object.entries(VIEWS)) $(id).hidden = k !== v; };
-  if (changed && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(swap); else swap();
+  const settle = () => { paintHead(); const d = activeDog(); if (v === 'home' && d) paintToday(d); if (v === 'care') paintCareHero(d); if (v === 'learn') paintSignal(); if (v === 'me') paintMeHero(d); if (v === 'now') { if (!lastResult && !busy) trIdle(); else layTranslate(); } };
+  if (changed && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const vt = document.startViewTransition(swap); vt.updateCallbackDone.then(settle, settle); vt.finished.catch(() => {}); vt.ready.catch(() => {}); } else { swap(); settle(); }
   for (const b of document.querySelectorAll('.tabbar [data-v]')) b.setAttribute('aria-selected', String(b.dataset.v === v));
   if (v === 'me') { $('tabMe').classList.remove('new'); renderMe(); renderVoiceCard(); renderLists(); renderMilestones(); }
   if (v === 'home') { renderHome(); renderToday(); }
   if (v === 'care') { renderCare(); renderNeeds(); }
   if (v === 'learn') { renderLesson(); renderCare(); }
-  if (v === 'now') { renderTrList(); if (!lastResult) { const ph = activeDog() && dogPhoto(activeDog()); if (ph) { $('stageImg').src = ph; $('stage').classList.add('photo'); } } }
+  if (v === 'now') renderTrList();
   if (v === 'now') $('rdWhen').textContent = lastResult && currentRec ? new Date(currentRec.t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   if ((location.hash || '') !== HASHES[v] && !/^#k=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + HASHES[v]);
   if (changed) window.scrollTo({ top: 0 });
@@ -1734,6 +1732,8 @@ document.querySelector('.tabbar').addEventListener('click', e => {
   const b = e.target.closest('[data-v]'); if (!b) return;
   if (!activeDog() && b.dataset.v !== 'home') return openEditor(null);
   if (b.dataset.v === curView && PG.length) { popAll(); return; }
+  // tapping the middle button again films her
+  if (b.dataset.v === 'now' && curView === 'now' && !busy) { unlockSpeech(); if (scrollY > 80) window.scrollTo({ top: 0, behavior: 'smooth' }); else $('inVideo').click(); return; }
   showTab(b.dataset.v);
 });
 addEventListener('hashchange', () => { if (/^#sit=/.test(location.hash)) { openSitterFromHash(); return; } if (/^#pw=/.test(location.hash)) { location.reload(); return; } if (/^#pack=/.test(location.hash)) { receivePack(location.hash); return; } if (!/^#k=/.test(location.hash) && !document.body.classList.contains('sitmode')) showTab(fromHash()); });
@@ -1743,7 +1743,7 @@ document.addEventListener('click', e => { const g = e.target.closest('[data-go]'
 function showLatest(rec) {
   const r = rec || S.readings[0];
   if (!r || !r.translation) return;
-  const view = { state: r.state || 'calm', state_label: r.state_label || '', confidence: r.confidence || 0, translation: r.translation, care_note: r.care_note || '', headline: r.feeling || '', emotions: r.emotions || [], intensity: r.intensity || '', wants: r.wants || '', needs: r.needs || '', next: r.next || '', focus: r.focus || '', context: r.context || '', mixed: r.mixed || '', clues: r.clues || [], body: r.body || [], sound: r.sound || null, alternatives: r.alternatives || [], basis: (r.basis || []).filter(b => REFS[b]), secondary: r.secondary || '' };
+  const view = { marks: r.marks || [], ol: r.ol || null, alternatives: r.alternatives || [], state: r.state || 'calm', state_label: r.state_label || '', confidence: r.confidence || 0, translation: r.translation, care_note: r.care_note || '', headline: r.feeling || '', emotions: r.emotions || [], intensity: r.intensity || '', wants: r.wants || '', needs: r.needs || '', next: r.next || '', focus: r.focus || '', context: r.context || '', mixed: r.mixed || '', clues: r.clues || [], body: r.body || [], sound: r.sound || null, alternatives: r.alternatives || [], basis: (r.basis || []).filter(b => REFS[b]), secondary: r.secondary || '' };
   lastResult = view;
   renderStage(view, S.sessionImg[r.id] || safeImg(r.img) || null);
   if (!r.legacy) { renderWhy(view, { name: dogName(), kind: r.kind, audio: r.counts ? { counts: r.counts } : null, thumbs: [], t: r.t }); drawSpec(null); $('specDur').textContent = 'sound print is only kept for the latest clip'; }
@@ -1760,7 +1760,7 @@ async function gate() {
   const saved = store.get('access', '');
   if (saved && ACCESS_HASHES.includes(saved) && (!SERVER || store.get('accessCode', ''))) return true;
   $('gate').hidden = false; document.body.style.overflow = 'hidden';
-  $('gateAddr').textContent = OWNER_MAIL;
+  $('gateAddr').textContent = OWNER_MAIL; for (const ms of [0, 150, 700]) setTimeout(paintGate, ms); addEventListener('resize', paintGate); if ('ResizeObserver' in window) { const ro = new ResizeObserver(() => paintGate()); ro.observe($('gateHero')); ro.observe($('gate').querySelector('.box')); }
   const mail = () => { $('gateMail').href = `mailto:${OWNER_MAIL}?subject=${encodeURIComponent('Pawlez-vous access request')}&body=${encodeURIComponent(`Hi, I'd like access to Pawlez-vous.\n\nName: ${$('gateName').value.trim()}\n${$('gateWhy').value.trim()}`)}`; };
   mail(); $('gateName').addEventListener('input', mail); $('gateWhy').addEventListener('input', mail);
   let fails = 0, lockUntil = 0;
@@ -1781,7 +1781,7 @@ async function gate() {
     $('gatePaste').addEventListener('click', async () => {
       let t = '';
       try { t = await navigator.clipboard.readText(); } catch { $('gateMsg').textContent = 'Couldn\'t read the clipboard. Paste the link into the box above instead.'; return; }
-      if (!(await trySetup(t))) $('gateMsg').textContent = 'No setup link found. Copy the link you were sent, then tap Paste setup again.';
+      if (!(await trySetup(t))) $('gateMsg').textContent = 'No setup link found. Copy the link you were sent, then tap Paste link again.';
     });
     $('gateGo').addEventListener('click', async () => { if (!(await trySetup($('gateCode').value))) go(); });
     $('gateCode').addEventListener('keydown', async e => { if (e.key === 'Enter' && !(await trySetup($('gateCode').value))) go(); });
@@ -2147,12 +2147,6 @@ function fileToCanvas(file, max, square) {
 
 /* ---------- share images: one premium, editorial look ---------- */
 let brandIcon = null;
-async function voiceFont() {
-  if (!brandIcon) { try { brandIcon = await loadImg('icon-512.png'); } catch {} } try { await Promise.all([document.fonts.load('700 64px "Fraunces"'), document.fonts.load('600 30px "Fraunces"')]); } catch {} }
-// the dog's words; titles and numbers on cards use the system face
-const VF = (w, px) => `${w} ${px}px "Fraunces", Georgia, serif`;
-const TF = (w, px) => `${w} ${px}px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif`;
-const UF = (w, px) => `${w} ${px}px -apple-system, "SF Pro Display", system-ui, sans-serif`;
 // A consistent 'house grade' for shared photos: auto-exposure, filmic contrast with lifted blacks,
 // a little warmth and colour, a soft vignette and fine grain (which also hides soft video frames).
 function gradePhoto(g, x, y, w, h) {
@@ -2185,19 +2179,6 @@ function gradePhoto(g, x, y, w, h) {
   }
   g.putImageData(img, x, y);
 }
-async function drawHero(g, d, x, y, w, h, src) {
-  const pal = palOf(d);
-  const bg = g.createLinearGradient(x, y, x + w, y + h); bg.addColorStop(0, pal.stage[0]); bg.addColorStop(1, pal.stage[1]); g.fillStyle = bg; g.fillRect(x, y, w, h);
-  if (src) { try { const im = await loadImg(src); const sc = Math.max(w / im.width, h / im.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, x + (w - im.width * sc) / 2, y + (h - im.height * sc) / 2, im.width * sc, im.height * sc); gradePhoto(g, x, y, w, h); return true; } catch {} }
-  const art = Breeds.dogSVG(Breeds.artFor(d.breeds || []), pal).replace(/<text class="zz"[^>]*>z<\/text>/g, '').replace(/<path class="flat"[^>]*\/>/, '');
-  try { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 250" width="780" height="750">${art}</svg>`)); const s = Math.min(w, h) * 0.8; g.drawImage(im, x + (w - s) / 2, y + (h - s * 0.96) / 2 - h * 0.08, s, s * 0.96); } catch {}
-  return false;
-}
-function wordmark(g, x, y, light) {
-  if (brandIcon) { g.save(); roundRect(g, x, y - 36, 46, 46, 11); g.clip(); g.drawImage(brandIcon, x, y - 36, 46, 46); g.restore(); x += 60; }
-  g.font = UF(700, 30); g.fillStyle = light ? 'rgba(255,255,255,.92)' : 'rgba(27,23,20,.85)'; g.fillText('Pawlez-vous', x, y);
-  const w = g.measureText('Pawlez-vous').width; g.font = UF(500, 30); g.fillStyle = light ? 'rgba(255,255,255,.6)' : 'rgba(27,23,20,.5)'; g.fillText(' by LaurCan', x + w, y);
-}
 async function shareImage(blob, name, title) {
   if (inClaude) {
     const dl = await claudeUse('downloads').catch(() => null);
@@ -2211,55 +2192,50 @@ async function shareImage(blob, name, title) {
 const slug = s => String(s || 'my-dog').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Translation card: her photo framed like a print on her coat colour, her words in the app's speech bubble.
 function mixHex(h1, h2, t) { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(h1), B = p(h2); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; }
+/* ---------- Share cards: her, the line, and very little else ---------- */
+const VF = (w, px) => `${w >= 800 ? 400 : 300} ${px}px "Bricolage Grotesque", "Geist", system-ui, sans-serif`;
+const TF = (w, px) => `${w >= 800 ? 400 : w >= 700 ? 500 : 400} ${px}px "Geist", -apple-system, system-ui, sans-serif`;
+const UF = TF;
+async function voiceFont() { try { await Promise.all([document.fonts.load('300 64px "Bricolage Grotesque"'), document.fonts.load('400 30px "Geist"'), document.fonts.load('300 64px "Geist"')]); } catch {} }
+const NF = px => `300 ${px}px "Geist", system-ui, sans-serif`;
+function cvGround(g, W, H) { const r = g.createRadialGradient(W / 2, H * .32, 0, W / 2, H * .32, H * .72); r.addColorStop(0, '#2b2f2d'); r.addColorStop(.5, '#171a18'); r.addColorStop(1, '#0b0d0b'); g.fillStyle = r; g.fillRect(0, 0, W, H); }
+function cvShade(g, W, H, a = .45) { const s = g.createLinearGradient(0, H * a, 0, H); s.addColorStop(0, 'rgba(13,16,13,0)'); s.addColorStop(.45, 'rgba(13,16,13,.72)'); s.addColorStop(1, 'rgba(13,16,13,.96)'); g.fillStyle = s; g.fillRect(0, 0, W, H); const t = g.createLinearGradient(0, 0, 0, H * .2); t.addColorStop(0, 'rgba(10,14,16,.5)'); t.addColorStop(1, 'rgba(10,14,16,0)'); g.fillStyle = t; g.fillRect(0, 0, W, H * .2); }
+function cvLine(g, P, tone, w) { const [a, b, gl] = LT[tone || 'amber'], xs = P.map(p => p[0]), ys = P.map(p => p[1]), gr = g.createLinearGradient(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)); gr.addColorStop(0, a); gr.addColorStop(1, b); g.save(); g.lineCap = g.lineJoin = 'round'; const go = () => { g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); }; g.strokeStyle = gl; g.globalAlpha = .5; g.lineWidth = w * 2.200; g.shadowColor = gl; g.shadowBlur = w * 7; go(); go(); g.globalAlpha = 1; g.shadowBlur = 0; g.strokeStyle = gr; g.lineWidth = w; go(); g.restore(); }
+function cvMark(g, x, y, s, col, w = 1.700) { g.save(); g.translate(x, y); g.scale(s / 24, s / 24); g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(MARK)); g.restore(); }
+function wordmark(g, x, y, light) { const dk = light === false; cvMark(g, x - 4, y - 32, 46, dk ? '#171a13' : '#fff', 1.700); g.textAlign = 'left'; g.font = TF(500, 30); g.fillStyle = dk ? '#171a13' : 'rgba(255,255,255,.92)'; g.fillText('Pawlez-vous', x + 56, y); const w = g.measureText('Pawlez-vous').width; g.font = TF(400, 30); g.fillStyle = dk ? 'rgba(23,26,19,.6)' : 'rgba(255,255,255,.6)'; g.fillText('by LaurCan', x + 56 + w + 14, y); }
+function cvText(g, txt, x, y, W2, size, min, maxL, lh, font, col) { let s = size, ls; do { g.font = font(s); if ('letterSpacing' in g) g.letterSpacing = font === fV ? `${(-s * .022).toFixed(1)}px` : '0px'; ls = wrapLines(g, txt, W2, 12); if (ls.length <= maxL && ls.every(l => g.measureText(l).width <= W2 + 4)) break; s -= 4; } while (s > min); ls = ls.slice(0, maxL); if (ls.length > 1 && font === fV) { let lo = W2 * .5, hi = W2; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2, q = wrapLines(g, txt, m, 12); if (q.length <= ls.length && q.every(l => g.measureText(l).width <= m + 4)) hi = m; else lo = m; } ls = wrapLines(g, txt, hi, 12).slice(0, maxL); } return { s, ls, h: ls.length * s * lh, draw: yy => { g.font = font(s); if ('letterSpacing' in g) g.letterSpacing = font === fV ? `${(-s * .022).toFixed(1)}px` : '0px'; g.fillStyle = col || '#fff'; ls.forEach((l, i) => g.fillText(l, x, yy + s * .82 + i * s * lh)); if ('letterSpacing' in g) g.letterSpacing = '0px'; } }; }
+const fV = s => VF(300, s), fU = s => TF(400, s);
+// a picture filling the card, with her kept in frame and the line round her when it can be traced
+async function cvPhoto(g, d, src, W, H, area, noLine) {
+  const im = await loadImg(src); let o = TR.o && TR.src === src && !TR.sil ? TR.o : d && d.ol && !d.ol.no && !d.ol.hd && src === dogPhoto(d) ? d.ol : null;
+  if (!o && !noLine) { try { const r = await withTimeout(olFromImage(src, 700), 15000, 'x'); o = r && r.o; } catch {} }
+  const iw = im.naturalWidth, ih = im.naturalHeight, b = o ? [o.box[0] / o.w, o.box[1] / o.h, o.box[2] / o.w, o.box[3] / o.h] : [.25, .2, .75, .8], s = Math.max(W / iw, area / ih), pw = iw * s, ph = ih * s, l = Math.min(0, Math.max(W - pw, W / 2 - (b[0] + b[2]) / 2 * pw)), t = Math.min(0, Math.max(area - ph, H * .16 - b[1] * ph));
+  g.fillStyle = '#0d100d'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.save(); g.beginPath(); g.rect(0, 0, W, Math.min(H, t + ph)); g.clip(); g.drawImage(im, l, t, pw, ph); g.restore(); try { gradePhoto(g, 0, 0, W, Math.min(H, Math.round(t + ph))); } catch {}
+  const f = g.createLinearGradient(0, Math.min(H, t + ph) - 260, 0, Math.min(H, t + ph)); f.addColorStop(0, 'rgba(13,16,13,0)'); f.addColorStop(1, '#0d100d'); g.fillStyle = f; g.fillRect(0, Math.min(H, t + ph) - 260, W, 262);
+  if (o) { const k = pw / o.w; cvLine(g, o.line.map(p => [p[0] * k + l, p[1] * k + t]), 'amber', 7); }
+}
+async function cvHer(g, d, W, top, bot, scene, tone) { let o = await olFor(d); if (!o) return; if (o.photoOnly) o = await olArt(d); const P = olPlace(o, W, top, bot, { w: o.sil ? .94 : .86 }), L = olCss(o, P), c = olGrade(o, scene || 'studio'), tmp = mkCanvas(W, bot + 40), q = tmp.getContext('2d'); q.imageSmoothingQuality = 'high'; if (!o.photoOnly) q.drawImage(c, P.l, P.t, o.w * P.s, o.h * P.s); q.globalCompositeOperation = 'destination-in'; const f = q.createLinearGradient(0, bot - 220, 0, bot + 20); f.addColorStop(0, '#000'); f.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = f; q.fillRect(0, 0, W, bot + 40); cvLine(g, L, tone || 'amber', 7); g.drawImage(tmp, 0, 0); }
+const blobOf = c => new Promise(r => c.toBlob(r, 'image/png'));
 async function quoteCard(d, quote, label, src, tall) {
-  await voiceFont();
-  const W = 1080, H = tall ? 1920 : 1350, pal = palOf(d), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  const base = /^#[0-9a-f]{6}$/i.test(pal.stage[0]) ? pal.stage[0] : '#f1dcc3', deep = /^#[0-9a-f]{6}$/i.test(pal.stage[1]) ? pal.stage[1] : '#e2b98d';
-  const bg = g.createLinearGradient(0, 0, W * 0.4, H); bg.addColorStop(0, mixHex(base, '#ffffff', 0.35)); bg.addColorStop(1, mixHex(deep, '#ffffff', 0.1)); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  // soft light bloom
-  const bl = g.createRadialGradient(W * 0.8, H * 0.12, 0, W * 0.8, H * 0.12, W * 0.8); bl.addColorStop(0, 'rgba(255,255,255,.55)'); bl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = bl; g.fillRect(0, 0, W, H);
-  // the quote decides how much room the photo gets
-  const tw = W - 144 - 72 - 112; let size = tall ? 64 : 54; g.font = VF(700, size); let ls = wrapLines(g, quote, tw, 8);
-  while (ls.length > (tall ? 6 : 4) && size > 38) { size -= 4; g.font = VF(700, size); ls = wrapLines(g, quote, tw, 8); }
-  const lh = Math.round(size * 1.16), bubH = 92 + ls.length * lh + 70;
-  const mx = 72, pw = W - mx * 2, top = tall ? 230 : 80, foot = tall ? 290 : 130;
-  const ph = Math.min(pw * (tall ? 1.3 : 1.05), H - top - foot - bubH + 90);
-  // photo, framed
-  g.save(); g.shadowColor = 'rgba(60,35,15,.28)'; g.shadowBlur = 50; g.shadowOffsetY = 18; roundRect(g, mx, top, pw, ph, 48); g.fillStyle = '#fff'; g.fill(); g.restore();
-  g.save(); roundRect(g, mx, top, pw, ph, 48); g.clip(); await drawHero(g, d, mx, top, pw, ph, src); g.restore();
-  // speech bubble overlapping the photo, tail pointing up at her
-  const by = top + ph - 90, bx = mx + 36, bw = pw - 72;
-  g.save(); g.shadowColor = 'rgba(60,35,15,.22)'; g.shadowBlur = 44; g.shadowOffsetY = 14; g.fillStyle = '#fff';
-  roundRect(g, bx, by, bw, bubH, 44); g.fill();
-  g.beginPath(); g.moveTo(bx + 120, by + 1); g.lineTo(bx + 150, by - 30); g.lineTo(bx + 182, by + 1); g.closePath(); g.fill(); g.restore();
-  g.fillStyle = '#1b1714'; g.font = VF(700, size); ls.forEach((l, i) => g.fillText(l, bx + 56, by + 62 + size * 0.8 + i * lh));
-  const my = by + bubH - 54;
-  g.fillStyle = pal.accent || '#e2457a'; g.beginPath(); g.arc(bx + 64, my - 11, 9, 0, Math.PI * 2); g.fill();
-  g.font = VF(600, 32); g.fillStyle = '#1b1714'; g.fillText(d.name || '', bx + 86, my);
-  const nw = g.measureText(d.name || '').width;
-  g.font = UF(500, 28); g.fillStyle = '#857a71'; g.fillText(`${label ? ` · ${label}` : ''} · ${fmtDate(Date.now())}`, bx + 86 + nw, my);
-  // wordmark
-  g.textAlign = 'center'; g.font = UF(700, 28); const t1 = 'Pawlez-vous', w1 = g.measureText(t1).width; g.font = UF(500, 28); const w2 = g.measureText(' by LaurCan').width;
-  const iw = brandIcon ? 58 : 0, fx = (W - w1 - w2 - iw) / 2 + iw, fy = H - (tall ? 200 : 64); g.textAlign = 'left';
-  if (brandIcon) { g.save(); g.shadowColor = 'rgba(60,35,15,.25)'; g.shadowBlur = 14; g.shadowOffsetY = 4; roundRect(g, fx - iw, fy - 34, 44, 44, 11); g.fillStyle = '#fff'; g.fill(); g.restore(); g.save(); roundRect(g, fx - iw, fy - 34, 44, 44, 11); g.clip(); g.drawImage(brandIcon, fx - iw, fy - 34, 44, 44); g.restore(); }
-  g.font = UF(700, 28); g.fillStyle = 'rgba(27,23,20,.78)'; g.fillText(t1, fx, fy); g.font = UF(500, 28); g.fillStyle = 'rgba(27,23,20,.5)'; g.fillText(' by LaurCan', fx + w1, fy);
-  return await new Promise(r => c.toBlob(r, 'image/png'));
+  await voiceFont(); const W = 1080, H = tall ? 1920 : 1350, c = mkCanvas(W, H), g = c.getContext('2d'), foot = tall ? 230 : 84;
+  if (src) await cvPhoto(g, d, src, W, H, H * (tall ? .74 : .78)); else { cvGround(g, W, H); await cvHer(g, d, W, tall ? 330 : 150, H * .64); } cvShade(g, W, H, tall ? .42 : .38);
+  const T = cvText(g, quote, 72, 0, W - 144, tall ? 116 : 104, 50, tall ? 6 : 5, 1.02, fV), y = H - foot - 96 - T.h; T.draw(y); g.font = TF(400, 32); g.fillStyle = 'rgba(255,255,255,.72)'; g.fillText([d.name, label].filter(Boolean).join(', '), 72, y - 34); wordmark(g, 72, H - foot); return blobOf(c);
+}
+// 9:16 for Stories: the card on its own soft ground, clear of the controls at the top and bottom
+async function toStory(blob, d) {
+  const im = await loadImg(URL.createObjectURL(blob)), W = 1080, H = 1920, c = mkCanvas(W, H), g = c.getContext('2d'); cvGround(g, W, H); const cw = 940, ch = cw * im.height / im.width, x = (W - cw) / 2, y = (H - ch) / 2 - 20;
+  g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 70; g.shadowOffsetY = 26; roundRect(g, x, y, cw, ch, 48); g.fillStyle = '#000'; g.fill(); g.restore(); g.save(); roundRect(g, x, y, cw, ch, 48); g.clip(); g.drawImage(im, x, y, cw, ch); g.restore(); return blobOf(c);
+}
+
+// the lost-dog poster needs a plain, full-colour photo
+const PF = (w, px) => `${w} ${px}px "Geist", system-ui, sans-serif`;
+async function drawHero(g, d, x, y, w, h, src) {
+  g.fillStyle = '#e9e7e1'; g.fillRect(x, y, w, h); if (src) { try { const im = await loadImg(src), s = Math.max(w / im.width, h / im.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, x + (w - im.width * s) / 2, y + (h - im.height * s) / 2, im.width * s, im.height * s); return true; } catch {} }
+  const o = await olArt(d).catch(() => null); if (o) { const s = h * .94 / (o.box[3] - o.box[1]); g.drawImage(o.cut, x + w / 2 - (o.box[0] + o.box[2]) / 2 * s, y + h * .06 - o.box[1] * s, o.w * s, o.h * s); } return false;
 }
 
 // 9:16 Instagram Story version: the 4:5 card floats on a soft, blurred version of itself, clear of Instagram's top and bottom controls.
-async function toStory(blob, d) {
-  const im = await loadImg(URL.createObjectURL(blob)); await voiceFont();
-  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  const sc = Math.max(W / im.width, H / im.height); const tiny = document.createElement('canvas'); tiny.width = 18; tiny.height = 32;
-  const tg = tiny.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(im, (18 - im.width * sc * 18 / W) / 2, (32 - im.height * sc * 32 / H) / 2, im.width * sc * 18 / W, im.height * sc * 32 / H);
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(tiny, 0, 0, W, H);
-  g.fillStyle = 'rgba(15,10,6,.35)'; g.fillRect(0, 0, W, H);
-  const cw = 920, ch = cw * im.height / im.width, x = (W - cw) / 2, y = 300;
-  g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 60; g.shadowOffsetY = 24; roundRect(g, x, y, cw, ch, 44); g.fillStyle = '#000'; g.fill(); g.restore();
-  g.save(); roundRect(g, x, y, cw, ch, 44); g.clip(); g.drawImage(im, x, y, cw, ch); g.restore();
-  g.font = VF(700, 44); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(d && d.name ? `${d.name} on Pawlez-vous` : 'Pawlez-vous', W / 2, y + ch + 110); g.textAlign = 'left';
-  return await new Promise(r => c.toBlob(r, 'image/png'));
-}
+
 let sharePending = null;
 function openShareChooser(o) { sharePending = o; sharePic = null; paintSharePics(o); $('shHint').hidden = true; openSheetById('shareSheet'); }
 async function runShare(story) {
@@ -2385,29 +2361,15 @@ function renderMilestones() {
 
 /* ---------- Home ---------- */
 function renderHome() {
-  const d = activeDog(); paintChip();
-  const h = new Date().getHours(), wx = store.get('wx', null);
-  { const n = wxNow(), gr = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening', night = h >= 21 || h < 6;
-    const ic = n ? (WMO(n.code)[1] === 'sun' && night ? 'moon' : WMO(n.code)[1] === 'part' ? 'part' : WMO(n.code)[1]) : '';
-    $('hHello').innerHTML = `<span>${gr}</span>${n ? `<button type="button" class="wxpill" data-ag="fc" aria-label="Weather: ${Math.round(n.temp)} degrees, ${esc(WMO(n.code)[0])}">${WXC[ic] || ''}<b>${Math.round(n.temp)}°</b>${esc(WMO(n.code)[0])}</button>` : wx && Date.now() - wx.at < 3 * 3600000 ? `<span class="wxpill"><b>${Math.round(wx.now)}°</b></span>` : ''}`; }
-  if (!d) { $('hLog').hidden = true; $('hIns').hidden = true; $('hUp').hidden = true; $('hProg').hidden = true; $('hSetup').hidden = true; $('hShort').hidden = true; $('hPack').hidden = true; $('hFuel').hidden = true; } else $('hShort').hidden = false;
-  for (const id of ['qlog', 'hLast', 'hWeek', 'chal', 'hAlert']) $(id).hidden = !d;
+  const d = activeDog(); paintChip(); paintHead(); $('hHero').classList.toggle('nodog', !d);
+  if (!d) { for (const id of ['hLog', 'hIns', 'hUp', 'hProg', 'hSetup', 'hShort', 'hPack', 'hFuel']) $(id).hidden = true; } else $('hShort').hidden = false;
+  for (const id of ['qlog', 'hLast', 'hWeek', 'chal', 'hAlert', 'hToday']) $(id).hidden = !d;
   if (!d) {
-    $('hName').textContent = 'Welcome to Pawlez-vous'; $('hAv').innerHTML = ''; $('hAv').hidden = true; $('hHero').classList.remove('photo'); $('hPh').style.backgroundImage = '';
-    $('hSay').textContent = 'Add your dog to start. I\'ll learn their voice, their routine and what they\'re really thinking. Brace yourself.';
-    $('hStart').hidden = false; return;
+    const s = $('hSay'); s.textContent = s.dataset.full = 'Speak dog?'; fitHead(s, 56, 40); $('hSub').textContent = 'Film your dog for a few seconds and find out what they’re really thinking. Then I’ll look after everything else.'; $('hGo').hidden = true; $('hPlus').hidden = true; $('hStart').hidden = false;
+    $('hScene').dataset.s = 'dusk'; $('hScene').style.backgroundImage = 'url("scenes/dusk.jpg")'; paintWelcome(); return;
   }
-  $('hStart').hidden = true;
-  const c = careOf(d), pal = palOf(d), L = lines(d);
-  $('hHero').style.setProperty('--st1', pal.stage[0]); $('hHero').style.setProperty('--st2', pal.stage[1]);
-  $('hHero').classList.toggle('bday', isBirthday(d));
-  $('hAv').innerHTML = avatarHTML(d);
-  const hp = dogPhoto(d); $('hHero').classList.toggle('photo', !!hp); $('hAv').hidden = !!hp;
-  { const hr = new Date().getHours(), tod = skyFor(hr); $('hHero').dataset.tod = tod; const f = tod === 'night' ? ((hr + 3) % 24) / 9 : (hr - 6) / 15; $('hHero').style.setProperty('--sx', `${Math.round(10 + Math.max(0, Math.min(1, f)) * 70)}%`); $('hHero').style.setProperty('--sy', `${Math.round(70 - Math.sin(Math.max(0, Math.min(1, f)) * Math.PI) * 60)}%`); }
-  if (!hp && $('hAv').dataset.k !== B.key + d.id) { $('hAv').innerHTML = buddySVG(d); $('hAv').dataset.k = B.key + d.id; }
-  $('hPh').style.backgroundImage = hp ? `linear-gradient(180deg,rgba(15,10,6,.38) 0%,rgba(15,10,6,0) 34%,rgba(15,10,6,.08) 52%,rgba(15,10,6,.72) 100%),url("${hp.replace(/"/g, '%22')}")` : '';
-  $('hName').textContent = d.name;
-  const hm = homeMsg(d); if ($('hSay').dataset.full !== hm.t) typeInto($('hSay'), hm.t); $('hKind').textContent = hm.k; $('hKind').dataset.r = hm.r ? hm.r.id : '';
+  $('hStart').hidden = true; $('hGo').hidden = false; $('hPlus').hidden = false; $('hName').textContent = d.name;
+  const c = careOf(d), pal = palOf(d), L = lines(d); renderToday30(d);
   const today = c.log.filter(x => x.t >= day0(Date.now()));
   renderTodayLog(d, today); renderInsights(d); renderAgenda(d); renderSetup(d); renderPackHome(d); renderFuel(d); renderLesson(); renderWrapNote(d); composeHome(); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
   $('qlog').innerHTML = QLOG.map(([k, l]) => { const n = today.filter(x => x.k === k).length; return `<button type="button" data-log="${k}" class="${n ? 'on' : ''}"><i>${icon(k)}${n ? `<em>${n}</em>` : ''}</i><span>${l}</span></button>`; }).join('');
@@ -2444,7 +2406,7 @@ function renderHome() {
   $('hWeekT').textContent = `${d.name}'s week`;
   $('hRecapStats').innerHTML = [[wk.walks, wk.walks === 1 ? 'walk' : 'walks'], [wk.thoughts, wk.thoughts === 1 ? 'thought' : 'thoughts'], [wk.top, 'top mood']].filter(([v]) => v).map(([v, l]) => `<div><b>${esc(String(v))}</b><span>${l}</span></div>`).join('');
   $('hRecapShare').hidden = !(wk.thoughts || wk.walks);
-  renderForecast();
+  renderForecast(); composeHome();
 }
 function weekStats(d) {
   const c = careOf(d), s = day0(Date.now()) - 6 * DAY;
@@ -2454,22 +2416,16 @@ function weekStats(d) {
   return { thoughts: rs.length, walks: c.log.filter(x => x.k === 'walk' && x.t >= s).length, top: top ? top[0] : '', best: rs.slice().sort((a, b) => (b.valence || 0) - (a.valence || 0))[0], ms: Object.values(d.ms || {}).filter(t => t >= s).length };
 }
 const recapPhoto = (d, best) => (best && (S.sessionImg[best.id] || safeImg(best.img))) || dogPhoto(d);
+async function statCard(d, kick, title, stats, quote, src, tall) {
+  if (stats.length === 4 || stats.length === 5) stats = stats.slice(0, 3);
+  await voiceFont(); const W = 1080, H = tall ? 1920 : 1350, c = mkCanvas(W, H), g = c.getContext('2d'), foot = tall ? 250 : 84, soft = 'rgba(255,255,255,.7)';
+  if (src) await cvPhoto(g, d, src, W, H, H * .66); else { cvGround(g, W, H); await cvHer(g, d, W, tall ? 300 : 130, H * .52); } cvShade(g, W, H, .22);
+  const rows = Math.ceil(stats.length / 3), Q = quote ? cvText(g, quote, 72, 0, W - 144, 46, 34, 3, 1.18, fV, 'rgba(255,255,255,.8)') : null, T = cvText(g, title, 72, 0, W - 144, tall ? 124 : 108, 56, 2, 1, fV); let y = H - foot - 92; if (Q) { y -= Q.h; Q.draw(y); y -= 40; }
+  y -= rows * 150; const cw = (W - 144) / 3; stats.forEach(([v, l], i) => { const X = 72 + (i % 3) * cw, Y = y + Math.floor(i / 3) * 150; g.font = NF(84); g.fillStyle = '#fff'; g.fillText(String(v), X, Y + 72); g.font = TF(400, 28); g.fillStyle = soft; g.fillText(l, X, Y + 114); }); y -= 30 + T.h; T.draw(y); g.font = TF(400, 32); g.fillStyle = '#ffd9a3'; g.fillText(kick, 72, y - 34); wordmark(g, 72, H - foot); return blobOf(c);
+}
 async function recapCard(d) {
-  await voiceFont(); const wk = weekStats(d), L = lines(d);
-  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-  const best = wk.best; const src = sharePic === 'art' ? '' : sharePic || recapPhoto(d, best);
-  await drawHero(g, d, 0, 0, W, 760, src);
-  const pal = palOf(d); g.fillStyle = '#fbfaf8'; g.fillRect(0, 760, W, H - 760);
-  const fade = g.createLinearGradient(0, 560, 0, 760); fade.addColorStop(0, 'rgba(251,250,248,0)'); fade.addColorStop(1, 'rgba(251,250,248,1)'); g.fillStyle = fade; g.fillRect(0, 560, W, 200);
-  g.fillStyle = '#1b1714'; g.font = VF(800, 92); g.fillText(`${d.name}'s week`, 72, 800);
-  g.font = UF(500, 30); g.fillStyle = '#71675f'; g.fillText(`${fmtDate(Date.now() - 6 * DAY)} – ${fmtDate(Date.now())}`, 76, 852);
-  const stats = [[wk.thoughts, 'thoughts'], [wk.walks, 'walks'], [wk.ms, 'milestones']];
-  stats.forEach(([v, l], i) => { const x = 72 + i * 320; g.fillStyle = '#f3efeb'; roundRect(g, x, 900, 296, 170, 36); g.fill(); g.fillStyle = '#1b1714'; g.font = VF(800, 76); g.fillText(String(v), x + 32, 990); g.font = UF(600, 28); g.fillStyle = '#71675f'; g.fillText(l, x + 34, 1038); });
-  const quote = best && best.translation ? best.translation : L.ok;
-  g.font = VF(700, 40); g.fillStyle = '#1b1714'; const ql = wrapLines(g, `“${quote}”`, 936, 3); ql.forEach((l, i) => g.fillText(l, 72, 1140 + i * 48));
-  g.fillStyle = pal.accent || '#e2457a'; g.beginPath(); g.arc(80, H - 68, 8, 0, Math.PI * 2); g.fill();
-  g.save(); g.translate(18, 0); wordmark(g, 82, H - 58, false); g.restore();
-  return await new Promise(r => cv.toBlob(r, 'image/png'));
+  const wk = weekStats(d), L = lines(d), best = wk.best, src = sharePic === 'art' ? '' : sharePic || recapPhoto(d, best);
+  return statCard(d, `${fmtDate(Date.now() - 6 * DAY)} to ${fmtDate(Date.now())}`, `${d.name}’s week`, [[wk.walks, wk.walks === 1 ? 'walk' : 'walks'], [wk.thoughts, wk.thoughts === 1 ? 'thought' : 'thoughts'], [wk.ms, wk.ms === 1 ? 'milestone' : 'milestones']].filter(x => +x[0]), best && best.translation ? best.translation : L.ok, src);
 }
 $('hRecapShare').addEventListener('click', () => { const d = activeDog(); openShareChooser({ make: () => recapCard(d), name: `${slug(d.name)}-week`, title: `${d.name}'s week`, def: recapPhoto(d, weekStats(d).best) }); });
 $('qlog').addEventListener('click', e => {
@@ -2482,13 +2438,14 @@ $('qlog').addEventListener('click', e => {
   toast(lines(d).log[entry.k], () => openLog(entry.id), entry.k === 'walk' || entry.k === 'potty' || entry.k === 'meal' ? 'Add details' : 'Edit');
   checkMilestones(d, 1500);
 });
-$('hHear').addEventListener('click', () => { unlockSpeech(); speak($('hSay').dataset.full || $('hSay').textContent); });
 $('hKind').addEventListener('click', () => { const r = S.readings.find(x => x.id === $('hKind').dataset.r); if (r) openReading(r); });
 $('hLast').addEventListener('click', () => { if (S.readings[0]) openReading(S.readings[0]); });
 $('hStart').addEventListener('click', () => openEditor(null));
 // long-press her photo for a random thought
+async function paintWelcome() { const o = await olArt(null).catch(() => null); if (!o || activeDog()) return; const st = $('hHero'), B2 = stageBox(st), txt = st.querySelector('.tdtext').getBoundingClientRect(), sb = st.getBoundingClientRect(), bot = Math.max(260, txt.top - sb.top + 14), P = olPlace(o, B2.W, 130, bot); P.l += B2.ox; const L = olCss(o, P); $('hPh').hidden = true; $('hTrace').hidden = true; $('hCut').hidden = false; olPaint($('hCut'), o, P, 'dusk'); $('hLine').innerHTML = litLine(L, { tone: 'warm', w: 3, glow: .9 }); $('hDots').innerHTML = ''; st.classList.add('draw'); }
 let pokeT = null;
-$('hHero').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; pokeT = setTimeout(() => { pokeT = null; const d = activeDog(); if (!d) return; const q = lines(d).quips; const line = q[Math.floor(Math.random() * q.length)]; typeInto($('hSay'), line); $('hKind').textContent = 'Random thought'; $('hHero').classList.remove('wig'); void $('hHero').offsetWidth; $('hHero').classList.add('wig'); }, 450); });
+$('hHero').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; pokeT = setTimeout(() => { pokeT = null; const d = activeDog(); if (!d) return; const q = lines(d).quips; const line = q[Math.floor(Math.random() * q.length)]; typeInto($('hSay'), line); fitHead($('hSay')); haptic(12); }, 550); });
+$('hSay').addEventListener('click', () => { if (!activeDog()) return; unlockSpeech(); speak($('hSay').dataset.full || $('hSay').textContent); });
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('hHero').addEventListener(ev, () => { clearTimeout(pokeT); });
 
 /* ---------- Journal: everything that happened ---------- */
@@ -2578,8 +2535,7 @@ function renderCare() {
   try { renderProgs(); const d0 = activeDog(); if (d0 && $('askEntryT')) $('askEntryT').textContent = `Ask about ${d0.name}`; } catch {}
   const d = activeDog(); if (!d) return;
   const c = careOf(d), L = lines(d), P = pron(d);
-  $('cSay').textContent = `Everything about ${d.name}'s health, food and care.`; renderBrowse(d); renderNormal(d);
-  if ($('learnSay')) $('learnSay').textContent = `Understand ${d.name}, and teach ${pron(d).obj} a thing or two.`;
+  renderBrowse(d); renderNormal(d);
   // plan
   const items = sortedItems(c);
   $('cList').innerHTML = items.map(itemRow).join('') || `<li class="none"><div><b>Start ${esc(d.name)}'s care plan</b><span class="due">Tap a common one below, or scan a vaccination card and I'll fill it in.</span></div></li>`;
@@ -2921,15 +2877,15 @@ async function lostPoster(d) {
   await voiceFont(); const c = careOf(d), r = c.record;
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#d4313a'; g.font = UF(800, 40); g.fillText('MISSING DOG', 72, 110);
-  g.fillStyle = '#1b1714'; g.font = VF(800, 104); g.fillText(`Have you seen ${d.name}?`.length > 18 ? d.name : `Have you seen ${d.name}?`, 72, 220);
+  g.fillStyle = '#d4313a'; g.font = PF(800, 40); g.fillText('MISSING DOG', 72, 110);
+  g.fillStyle = '#1b1714'; g.font = PF(700, 96); g.fillText(`Have you seen ${d.name}?`.length > 18 ? d.name : `Have you seen ${d.name}?`, 72, 220);
   g.save(); roundRect(g, 72, 270, W - 144, 640, 40); g.clip(); await drawHero(g, d, 72, 270, W - 144, 640, sharePic === 'art' ? '' : sharePic || lostPhoto(d)); g.restore();
-  g.fillStyle = '#1b1714'; g.font = UF(600, 38); g.fillText(`${breedLine(d)} · ${(Breeds.colourById[d.colour] || {}).n || ''} · ${pron(d).subj === 'he' ? 'male' : 'female'}`, 72, 980);
-  g.font = UF(500, 34); g.fillStyle = '#4a413b';
+  g.fillStyle = '#1b1714'; g.font = PF(600, 38); g.fillText(`${breedLine(d)} · ${(Breeds.colourById[d.colour] || {}).n || ''} · ${pron(d).subj === 'he' ? 'male' : 'female'}`, 72, 980);
+  g.font = PF(500, 34); g.fillStyle = '#4a413b';
   const facts = [r.chip ? `Microchipped: ${r.chip}` : 'Microchipped: ask a vet to scan', `Please don't chase ${pron(d).obj}. Call straight away.`];
   facts.forEach((t, i) => g.fillText(t, 72, 1036 + i * 48));
   g.fillStyle = '#1b1714'; roundRect(g, 72, 1130, W - 144, 130, 34); g.fill();
-  g.fillStyle = '#fff'; g.font = UF(800, 56); g.fillText(r.ownerPhone ? `Call ${r.ownerPhone}` : 'Call the number on the tag', 110, 1215);
+  g.fillStyle = '#fff'; g.font = PF(800, 56); g.fillText(r.ownerPhone ? `Call ${r.ownerPhone}` : 'Call the number on the tag', 110, 1215);
   g.save(); wordmark(g, 72, H - 36, false); g.restore();
   return await new Promise(res => cv.toBlob(res, 'image/png'));
 }
@@ -2972,7 +2928,7 @@ function renderVoiceCard() {
   const d = activeDog(); if (!d) return; const v = voiceOf(d);
   $('vcChips').innerHTML = v.traits.map(k => `<span class="chipx">${esc(VT[k][1])}</span>`).join('') + (v.callsYou ? `<span class="chipx soft">Calls you ${esc(v.callsYou)}</span>` : '');
   $('vcLine').textContent = `“${lines(d).idle}”`;
-  $('meAge').textContent = ageText(d);
+  $('meAge').textContent = ageText(d) ? cap(ageText(d)) + '.' : '';
 }
 $('vcEdit').addEventListener('click', () => { const d = activeDog(); if (d) openEditor(d); });
 function renderLists() {
@@ -3110,7 +3066,7 @@ function renderToday() {
     ['r2', 'Bond', `${Math.min(R.bondMin, R.bondGoal)}/${R.bondGoal} min`, R.bond >= 1 ? 'Bonded. Officially.' : `${R.bondGoal - R.bondMin} more minutes of play, training or brushing`, R.bond >= 1, R.bond >= 1 ? '' : 'data-ag="log:play"'],
     ['r3', 'Care', R.overdue && R.care < 1 ? 'Overdue' : `${R.careDone}/${R.careTotal} tasks`, R.care >= 1 ? 'Fed, watered and up to date' : `Still to do: ${R.careLeft.join(', ')}`, R.care >= 1, R.care >= 1 ? '' : R.overdue ? 'data-go="care" data-pane="plan"' : !R.water ? 'data-ag="log:water"' : 'data-ag="log:meal"'],
   ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="tleg ${cls}${ok ? ' ok' : ''}" ${act || ''} title="${esc(sub)}"><i>${ringSVG({ r1: R.walk, r2: R.bond, r3: R.care }[cls], 'mini')}</i><span>${t}</span><b>${esc(v)}</b></${act ? 'button' : 'div'}>`).join('');
-  $('tdStreak').innerHTML = ''; $('hTreat').hidden = !treatReady(d); $('hBones').innerHTML = `${BONE}<b>${bonesOf(d)}</b>`; renderGoalsCard(d);
+  $('tdStreak').innerHTML = ''; $('hTreat').hidden = !treatReady(d); $('hBones').textContent = String(bonesOf(d)); renderGoalsCard(d);
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-film]')) $('inVideo').click(); });
 
@@ -3380,7 +3336,7 @@ function bestWindow(d, hours, from, to) {
   for (const x of rs) { if (x.r.s === top) { cur = cur ? { ...cur, end: x.h.t } : { start: x.h.t, end: x.h.t, s: top, temp: x.r.t, lab: x.r.lab }; if (!best || cur.end - cur.start > best.end - best.start) best = cur; } else cur = null; }
   return best;
 }
-const hh = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
+const hh = t => { const s = new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return /[ap]\.?\s?m/i.test(s) ? s.replace(':00', '') : s; };
 Object.assign(LINES.sass, { wx: w => `Best walk: ${w}. I'll be by the door.`, wxBad: 'It\'s grim out there all day. Short loo trips only. I\'m not negotiating.' });
 Object.assign(LINES.posh, { wx: w => `I shall promenade ${w}. Do be ready.`, wxBad: 'Frightful weather. Brief outings only, I think.' });
 Object.assign(LINES.drama, { wx: w => `${w} is THE moment for a walk. Don't you dare miss it!`, wxBad: 'The weather is a TRAGEDY today. Quick ones only!' });
@@ -3491,7 +3447,7 @@ function buddySVG(d) {
 // typewriter that never leaves partial text for speech or screen readers
 const typing = new WeakMap();
 function typeInto(el, text) {
-  if (!el) return; el.dataset.full = text; el.setAttribute('aria-label', text);
+  if (!el) return; el.dataset.full = text; el.setAttribute('aria-label', text); if (el.id === 'hSay') { el.classList.remove('plain'); fitHead(el); }
   clearInterval(typing.get(el));
   if (calmMotion() || !text) { el.textContent = text; return; }
   let i = 0; el.textContent = '';
@@ -3714,18 +3670,18 @@ document.addEventListener('click', e => {
 
 
 /* ---------- First-run tour: four cards, once ---------- */
-const INTRO_DOGS = [{ breeds: ['frenchie'], colour: 'fawn' }, { breeds: ['beagle'], colour: 'tricolour' }, { breeds: ['cocker'], colour: 'golden' }];
+const INTRO_DOGS = [{ breeds: ['frenchie'], colour: 'fawn' }, { breeds: ['gsd'], colour: 'sable' }, { breeds: ['cocker'], colour: 'golden' }];
 function tourCards(d, phase) {
   if (phase === 'intro') return [
     { dog: INTRO_DOGS[0], m: 'happy', t: 'Speaks dog.', s: 'Film them and Pawlez-vous reads posture, face and sounds, then tells you what they\'re probably thinking, in their own voice.' },
     { dog: INTRO_DOGS[1], m: 'alert', t: 'Never forgets a walk.', s: 'Or a meal, a poo, a flea treatment or a vet bill. Walks, food, health, training and insurance in one place. It connects the dots and tells you when something looks off.' },
-    { dog: INTRO_DOGS[2], m: 'happy', t: 'First things first: who\'s the good dog?', s: 'Name, breed and a photo. About a minute. You can add more dogs later.', cta: 'Add your dog' }
+    { dog: INTRO_DOGS[2], m: 'happy', t: 'First things first: who\'s the good dog?', s: 'Name, breed and a photo. About a minute. You can add more dogs later.', cta: 'Meet your dog' }
   ];
   const P = pron(d), N = d.name, seen = store.get('introSeen', 0);
   return [
-    { dog: d, m: 'happy', t: `Hi. I'm ${N}. I live here now.`, s: `Tap me whenever you like. I like it. Mostly.` },
+    { dog: d, m: 'happy', t: `Hi. I'm ${N}. I live here now.`, s: `Tap my words to hear me say them. Hold my face for a passing thought.` },
     ...(seen ? [] : [{ dog: d, m: 'alert', t: `Film me and I'll tell you what I'm thinking.`, s: `Translate reads posture, face and sounds, using animal-behaviour research. Tell me when I've got it wrong and I get better.` }]),
-    { dog: d, m: 'calm', t: `Log my day. I'll do the worrying.`, s: `Tap Walk, Meal or Potty on Home and I'll connect the dots. Everything else, from insurance to the sitter handover, is in search at the top.`, cta: 'Let\'s go' }
+    { dog: d, m: 'calm', t: `Log my day. I'll do the worrying.`, s: `Tap the plus on Today. The line round me is my day: bright is done, the open dots are still to come.`, cta: 'Let\'s go' }
   ];
 }
 let tourI = 0, tourPhase = 'hello', tourList = [];
@@ -3733,7 +3689,9 @@ function openTour(phase) {
   tourPhase = phase || 'hello'; const d = activeDog(); if ((tourPhase === 'hello' && !d) || !$('tour')) return;
   if (tourPhase === 'intro') store.set('introSeen', 1); else store.set('tourDone', 1);
   tourList = tourCards(d, tourPhase);
-  $('tourTrack').innerHTML = tourList.map((c, i) => `<section class="tcard" aria-label="${i + 1} of ${tourList.length}"><div class="tbud">${buddySVG(c.dog).replace('class="dog buddy"', `class="dog buddy" data-mood="${c.m}"`)}</div><h2>${esc(c.t)}</h2><p>${esc(c.s)}</p></section>`).join('');
+  const SC = tourPhase === 'intro' ? ['dusk', 'dawn', 'night'] : ['day', 'dusk', 'night'];
+  $('tourTrack').innerHTML = tourList.map((c, i) => `<section class="tcard" aria-label="${i + 1} of ${tourList.length}" style="background-image:url(scenes/${SC[i % 3]}.jpg)"><svg class="lineart draw" aria-hidden="true"></svg><canvas class="cutc" aria-hidden="true"></canvas><div class="tdshade"></div><div class="ttxt"><h2 class="voice">${esc(c.t)}</h2><p>${esc(c.s)}</p></div></section>`).join('');
+  requestAnimationFrame(() => [...$('tourTrack').children].forEach(async (el, i) => { const c = tourList[i], h = el.querySelector('h2'); fitHead(h, 46, 30); const o = tourPhase === 'intro' ? await olArt(c.dog) : olNow(c.dog) || await Promise.race([olFor(c.dog), new Promise(r => setTimeout(r, 2500))]) || await olArt(c.dog); if (!o || !el.isConnected) return; const W3 = el.clientWidth, WW = Math.min(W3, 520), bot = el.querySelector('.ttxt').offsetTop + 12, P = olPlace(o, WW, 120, bot); P.l += (W3 - WW) / 2; const L = olCss(o, P), sv = el.querySelector('svg'), cv = el.querySelector('canvas'); olPaint(cv, o, P, SC[i % 3]); cv.style.setProperty('--fade', `${Math.max(40, Math.min(92, (bot - 60 - P.t) / (o.h * P.s) * 100)).toFixed(0)}%`); sv.innerHTML = litLine(L, { tone: 'warm', w: 3, glow: .9 }); }));
   $('tourDots').innerHTML = tourList.map((_, i) => `<i data-i="${i}"></i>`).join('');
   $('tourBrand').hidden = tourPhase !== 'intro'; $('tour').hidden = false; document.body.classList.add('touring'); tourI = 0; $('tourTrack').scrollLeft = 0; tourPaint();
   requestAnimationFrame(() => $('tour').classList.add('in'));
@@ -3861,13 +3819,13 @@ document.addEventListener('click', e => { const o = e.target.closest('[data-own]
 
 // colour weather glyphs: readable at a glance, unlike line icons
 const WXC = {
-  sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#f5a623" stroke-width="2" stroke-linecap="round"><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5"/></g><circle cx="12" cy="12" r="4.6" fill="#ffc53d"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#f0b266" stroke-width="2" stroke-linecap="round"><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5"/></g><circle cx="12" cy="12" r="4.6" fill="#f0b266"/></svg>',
   moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A7.6 7.6 0 0 1 9.4 4.5a7.6 7.6 0 1 0 10.1 10.1z" fill="#f2d27a"/></svg>',
-  part: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="4.4" fill="#ffc53d"/><path d="M9 2.4v1.6M3.4 9h-1.6M4.9 4.9l1.1 1.1M13.1 4.9 12 6" stroke="#f5a623" stroke-width="1.8" stroke-linecap="round"/><path d="M8.5 20h9.3a3.6 3.6 0 0 0 .4-7.2 5.2 5.2 0 0 0-9.9 1.3 3 3 0 0 0 .2 5.9z" fill="#fff" stroke="#c9d3df" stroke-width="1.2"/></svg>',
+  part: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="4.4" fill="#f0b266"/><path d="M9 2.4v1.6M3.4 9h-1.6M4.9 4.9l1.1 1.1M13.1 4.9 12 6" stroke="#f0b266" stroke-width="1.8" stroke-linecap="round"/><path d="M8.5 20h9.3a3.6 3.6 0 0 0 .4-7.2 5.2 5.2 0 0 0-9.9 1.3 3 3 0 0 0 .2 5.9z" fill="#fff" stroke="#c9d3df" stroke-width="1.2"/></svg>',
   cloud: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 19z" fill="#fff" stroke="#aab6c4" stroke-width="1.3"/></svg>',
   fog: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16M3 13h18M5 17h14" stroke="#9aa6b4" stroke-width="2.2" stroke-linecap="round"/></svg>',
-  rain: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 15z" fill="#fff" stroke="#9aa9bb" stroke-width="1.3"/><path d="M8.5 17.6l-1 2.6M12.5 17.6l-1 2.6M16.5 17.6l-1 2.6" stroke="#3d8bfd" stroke-width="2" stroke-linecap="round"/></svg>',
-  snow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 15z" fill="#fff" stroke="#9aa9bb" stroke-width="1.3"/><g fill="#7cb6ff"><circle cx="8.5" cy="19" r="1.3"/><circle cx="12.5" cy="20.5" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/></g></svg>',
+  rain: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 15z" fill="#fff" stroke="#9aa9bb" stroke-width="1.3"/><path d="M8.5 17.6l-1 2.6M12.5 17.6l-1 2.6M16.5 17.6l-1 2.6" stroke="#a9bccd" stroke-width="2" stroke-linecap="round"/></svg>',
+  snow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 15z" fill="#fff" stroke="#9aa9bb" stroke-width="1.3"/><g fill="#a9bccd"><circle cx="8.5" cy="19" r="1.3"/><circle cx="12.5" cy="20.5" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/></g></svg>',
   storm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.4A3.3 3.3 0 0 0 7 14z" fill="#e9edf2" stroke="#8a97a8" stroke-width="1.3"/><path d="M12.5 14l-2.5 4h3l-2 4" stroke="#f5b400" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
 /* ---------- Living weather on the Home photo, and her note about walks ---------- */
@@ -3879,13 +3837,9 @@ function wxKindOf(h) {
 const FXS = { raf: 0, kind: '', night: false, parts: [], drops: [], clouds: [], flash: 0, nextFlash: 0, last: 0, vis: true, w: 0, h: 0, dpr: 1, shoot: null };
 function fxSize() { const cv = $('hFx'); if (!cv) return; const r = cv.parentElement.getBoundingClientRect(); FXS.dpr = Math.min(2, devicePixelRatio || 1); FXS.w = r.width; FXS.h = r.height; cv.width = Math.round(r.width * FXS.dpr); cv.height = Math.round(r.height * FXS.dpr); }
 function fxSeed() {
-  const { w, h, kind, night } = FXS, R = Math.random, P = [];
-  const n = { rain: 140, drizzle: 70, storm: 170, snow: 80, clear: night ? 70 : 26, part: night ? 50 : 18, clouds: 0, fog: 0 }[kind] || 0;
-  for (let i = 0; i < n; i++) P.push({ x: R() * w, y: R() * h, z: .4 + R() * .6, s: R() * Math.PI * 2, r: R() });
-  FXS.parts = P; FXS.drops = [];
-  const heavy = ['rain', 'storm', 'clouds', 'drizzle', 'snow'].includes(kind);
-  FXS.clouds = ['part', 'clouds', 'rain', 'drizzle', 'storm', 'snow', 'fog'].includes(kind) ? Array.from({ length: kind === 'part' ? 2 : kind === 'fog' ? 5 : 4 }, (_, i) => { const sc = kind === 'part' ? [1, .7][i] : [1.15, .85, .7, 1][i], cw = Math.round(260 * sc), ch = Math.round(130 * sc);
-    return { x: (kind === 'part' ? [.5, -.05][i] : [.55, -.1, .28, .78][i]) * w, y: (kind === 'fog' ? .25 + i * .15 : [.06, .2, .0, .24][i]) * h, s: sc, v: .04 + R() * .05, img: kind === 'fog' ? null : cloudSprite(cw * 2, ch * 2, heavy), cw, ch }; }) : [];
+  const { w, h, kind } = FXS, R = Math.random, P = [], n = { rain: 120, drizzle: 60, storm: 160, snow: 90, clear: 16, stars: 46, fog: 0 }[kind] || 0;
+  for (let i = 0; i < n; i++) P.push({ x: R() * w, y: R() * h, z: .4 + R() * .6, s: R() * Math.PI * 2, r: R() }); FXS.parts = P; FXS.drops = [];
+  FXS.clouds = kind === 'fog' ? Array.from({ length: 4 }, (_, i) => ({ y: h * (.2 + i * .13), s: R() * 7 })) : [];
 }
 function fxStart(kind, night) {
   const cv = $('hFx'); if (!cv) return;
@@ -3897,74 +3851,23 @@ function fxStart(kind, night) {
   const loop = t => { FXS.raf = requestAnimationFrame(loop); if (!FXS.vis || document.hidden || t - FXS.last < 30) return; const dt = Math.min(3, (t - FXS.last) / 16.7 || 1); FXS.last = t; fxDraw(dt, false, t); };
   FXS.raf = requestAnimationFrame(loop);
 }
-function cloudSprite(wd, ht, heavy) {
-  const c = document.createElement('canvas'); c.width = wd; c.height = ht; const g = c.getContext('2d'), R = Math.random;
-  // the body: many soft puffs, piled up in the middle and flattened at the base, like a real cumulus
-  for (let i = 0; i < 110; i++) {
-    const u = .08 + .84 * R(), hump = Math.pow(Math.sin(Math.PI * (u - .08) / .84), .8), x = wd * u, y = ht * (.74 - R() * .52 * hump), r = ht * (.08 + R() * .2) * (.55 + .7 * hump);
-    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(.55, 'rgba(255,255,255,.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-  }
-  g.globalCompositeOperation = 'source-atop';
-  // light from above, shadow underneath
-  const sh = g.createLinearGradient(0, ht * .12, 0, ht * .82); sh.addColorStop(0, 'rgba(255,255,255,.5)'); sh.addColorStop(.5, 'rgba(236,240,246,0)'); sh.addColorStop(1, heavy ? 'rgba(78,88,106,.7)' : 'rgba(132,144,166,.5)'); g.fillStyle = sh; g.fillRect(0, 0, wd, ht);
-  // texture: tiny darker and lighter specks so it reads as vapour, not a blur
-  for (let i = 0; i < 1400; i++) { const x = R() * wd, y = R() * ht, r = .6 + R() * 3.4, lt = R() < .4; g.fillStyle = lt ? `rgba(255,255,255,${R() * .18})` : `rgba(${heavy ? '96,106,124' : '150,160,180'},${R() * .1})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
-  return c;
-}
-
 function fxDraw(dt, still, t) {
-  const cv = $('hFx'); if (!cv) return; const g = cv.getContext('2d'), { w, h, kind, night } = FXS; t = t || 0;
-  g.setTransform(FXS.dpr, 0, 0, FXS.dpr, 0, 0); g.clearRect(0, 0, w, h);
-  // sun or moon glow
-  if ((kind === 'clear' || kind === 'part') && !night) {
-    // photographic sun in the HTC Sense spirit: a hot white core, a wide warm bloom, faint rays and lens-flare ghosts
-    const sx = w * .82, sy = Math.min(140, h * .28), br = 1 + Math.sin(t / 2600) * .03;
-    g.save(); g.globalCompositeOperation = 'screen';
-    const bloom = g.createRadialGradient(sx, sy, 0, sx, sy, w * .75 * br); bloom.addColorStop(0, 'rgba(255,250,232,.95)'); bloom.addColorStop(.04, 'rgba(255,244,214,.85)'); bloom.addColorStop(.12, 'rgba(255,226,168,.38)'); bloom.addColorStop(.35, 'rgba(255,210,150,.12)'); bloom.addColorStop(1, 'rgba(255,210,150,0)'); g.fillStyle = bloom; g.fillRect(0, 0, w, h);
-    g.translate(sx, sy); g.rotate(t / 40000);
-    for (let i = 0; i < 16; i++) { g.rotate(Math.PI * 2 / 16); const len = w * (i % 3 ? .5 : .85), rg = g.createLinearGradient(0, 0, len, 0); rg.addColorStop(0, `rgba(255,246,222,${i % 3 ? .07 : .11})`); rg.addColorStop(1, 'rgba(255,246,222,0)'); g.fillStyle = rg; g.beginPath(); g.moveTo(0, 0); g.lineTo(len, -2 - (i % 4) * 2.5); g.lineTo(len, 2 + (i % 4) * 2.5); g.fill(); }
-    g.setTransform(FXS.dpr, 0, 0, FXS.dpr, 0, 0);
-    // ghosts along the line from the sun through the centre of the frame
-    const cx = w * .5, cy = h * .55, dx = cx - sx, dy = cy - sy;
-    for (const [k, r, col, a2] of [[.45, 10, '180,220,255', .14], [.8, 26, '200,255,210', .08], [1.15, 7, '255,200,150', .18], [1.45, 44, '170,200,255', .06], [1.7, 14, '255,230,180', .1]]) { const x = sx + dx * k, y = sy + dy * k, gg = g.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, `rgba(${col},${a2})`); gg.addColorStop(.75, `rgba(${col},${a2 * .6})`); gg.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gg; g.beginPath(); for (let s = 0; s < 6; s++) { const an = s * Math.PI / 3 + .3; g[s ? 'lineTo' : 'moveTo'](x + Math.cos(an) * r, y + Math.sin(an) * r); } g.closePath(); g.fill(); }
-    const core = g.createRadialGradient(sx, sy, 0, sx, sy, 22); core.addColorStop(0, '#fff'); core.addColorStop(.5, 'rgba(255,253,240,.95)'); core.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = core; g.beginPath(); g.arc(sx, sy, 22, 0, 7); g.fill();
-    g.restore();
-  }
-  if ((kind === 'clear' || kind === 'part') && night) {
-    const mx = w * .64, my = h * .1, mg = g.createRadialGradient(mx, my, 0, mx, my, 90); mg.addColorStop(0, 'rgba(255,248,225,.5)'); mg.addColorStop(1, 'rgba(255,248,225,0)'); g.fillStyle = mg; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(255,250,235,.95)'; g.beginPath(); g.arc(mx, my, 13, 0, 7); g.fill(); g.fillStyle = 'rgba(40,40,70,.55)'; g.beginPath(); g.arc(mx + 6, my - 4, 11, 0, 7); g.fill();
-    for (const p of FXS.parts) { if (p.y > h * .6) continue; g.fillStyle = `rgba(255,255,255,${.15 + .75 * Math.abs(Math.sin(p.s + t / (700 + p.r * 900)))})`; g.beginPath(); g.arc(p.x, p.y, .5 + p.z, 0, 7); g.fill(); }
-    if (!still) { if (!FXS.shoot && Math.random() < .002 * dt) FXS.shoot = { x: Math.random() * w * .6, y: Math.random() * h * .25, l: 0 }; const s = FXS.shoot; if (s) { s.l += 9 * dt; const a = Math.max(0, 1 - s.l / 220); const lg = g.createLinearGradient(s.x + s.l, s.y + s.l * .4, s.x + s.l - 60, s.y + s.l * .4 - 24); lg.addColorStop(0, `rgba(255,255,255,${a})`); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.strokeStyle = lg; g.lineWidth = 1.6; g.beginPath(); g.moveTo(s.x + s.l, s.y + s.l * .4); g.lineTo(s.x + s.l - 60, s.y + s.l * .4 - 24); g.stroke(); if (a <= 0) FXS.shoot = null; } }
-  }
-  // overcast and wet skies sit under a soft grey wash, the way a real grey day flattens the light
-  if (['clouds', 'rain', 'drizzle', 'storm', 'snow'].includes(kind)) { const ov = g.createLinearGradient(0, 0, 0, h * .7); ov.addColorStop(0, kind === 'storm' ? 'rgba(70,78,96,.45)' : 'rgba(150,160,176,.32)'); ov.addColorStop(1, 'rgba(150,160,176,0)'); g.fillStyle = ov; g.fillRect(0, 0, w, h); }
-  // drifting clouds and fog bands
-  for (const c of FXS.clouds) {
-    c.x += c.v * dt; if (c.x > w + 40) c.x = -(c.cw || 200 * c.s);
-    if (kind === 'fog') { const fg = g.createLinearGradient(0, c.y - 50, 0, c.y + 50); fg.addColorStop(0, 'rgba(235,238,242,0)'); fg.addColorStop(.5, `rgba(235,238,242,${.22 + .08 * Math.sin(t / 3000 + c.s)})`); fg.addColorStop(1, 'rgba(235,238,242,0)'); g.fillStyle = fg; g.fillRect(0, c.y - 50, w, 100); }
-    else if (c.img) { g.globalAlpha = kind === 'part' ? .92 : .96; g.drawImage(c.img, c.x, c.y, c.cw, c.ch); g.globalAlpha = 1; }
-  }
-  // on a photo, weather lives in the sky band at the top and fades out before it reaches her
-  if ($('hHero').classList.contains('photo') && kind !== 'fog') { g.save(); g.globalCompositeOperation = 'destination-out'; const fm = g.createLinearGradient(0, h * .14, 0, h * .36); fm.addColorStop(0, 'rgba(0,0,0,0)'); fm.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = fm; g.fillRect(0, h * .14, w, h); g.restore(); }
-  // rain on the glass
+  const cv = $('hFx'); if (!cv) return; const g = cv.getContext('2d'), { w, h, kind } = FXS; t = t || 0; g.setTransform(FXS.dpr, 0, 0, FXS.dpr, 0, 0); g.clearRect(0, 0, w, h);
   if (kind === 'rain' || kind === 'drizzle' || kind === 'storm') {
-    g.fillStyle = `rgba(30,40,60,${kind === 'drizzle' ? .08 : .16})`; g.fillRect(0, 0, w, h);
-    const sp = kind === 'drizzle' ? 6 : 11, len = kind === 'drizzle' ? 8 : 18; g.lineCap = 'round';
-    for (const p of FXS.parts) { p.y += sp * p.z * dt; p.x -= 1.6 * p.z * dt; if (p.y > h + 20) { p.y = -20; p.x = Math.random() * (w + 60); } g.strokeStyle = `rgba(220,232,255,${.18 + .3 * p.z})`; g.lineWidth = .7 + p.z * .8; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + 1.6 * len * .12, p.y - len * p.z); g.stroke(); }
-    if (!still && FXS.drops.length < (kind === 'drizzle' ? 10 : 18) && Math.random() < .08 * dt) FXS.drops.push({ x: Math.random() * w, y: Math.random() * h * .8, r: 2 + Math.random() * 4, v: 0, life: 0 });
-    for (const d of FXS.drops) { d.life += dt; if (d.life > 40 && Math.random() < .03 * dt) d.v = .6 + Math.random() * 1.6; d.y += d.v * dt; if (d.v) { g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = d.r * .9; g.beginPath(); g.moveTo(d.x, d.y - d.r * 6); g.lineTo(d.x, d.y); g.stroke(); }
-      const dg = g.createRadialGradient(d.x - d.r * .3, d.y - d.r * .3, 0, d.x, d.y, d.r); dg.addColorStop(0, 'rgba(255,255,255,.75)'); dg.addColorStop(.6, 'rgba(255,255,255,.18)'); dg.addColorStop(1, 'rgba(255,255,255,.35)'); g.fillStyle = dg; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 7); g.fill(); }
-    FXS.drops = FXS.drops.filter(d => d.y < h + 10);
-    if (kind === 'storm' && !still) { if (t > FXS.nextFlash) { FXS.flash = .38; FXS.nextFlash = t + 5000 + Math.random() * 7000; } if (FXS.flash > 0) { g.fillStyle = `rgba(235,240,255,${FXS.flash})`; g.fillRect(0, 0, w, h); FXS.flash -= .03 * dt; } }
+    const sp = kind === 'drizzle' ? 7 : 13, len = kind === 'drizzle' ? 10 : 24; g.lineCap = 'round';
+    for (const p of FXS.parts) { p.y += sp * p.z * dt; p.x -= 1.500 * p.z * dt; if (p.y > h * .9) { p.y = -30; p.x = Math.random() * (w + 60); } g.strokeStyle = `rgba(226,238,246,${(.10 + .20 * p.z) * Math.max(0, 1 - Math.max(0, p.y - h * .5) / (h * .3))})`; g.lineWidth = .5 + p.z * .7; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - len * .115 * p.z, p.y + len * p.z); g.stroke(); }
+    if (kind === 'storm' && !still) { if (t > FXS.nextFlash) { FXS.flash = .22; FXS.nextFlash = t + 7000 + Math.random() * 9000; } if (FXS.flash > 0) { g.fillStyle = `rgba(226,236,250,${FXS.flash})`; g.fillRect(0, 0, w, h * .6); FXS.flash -= .018 * dt; } }
   }
-  if (kind === 'snow') for (const p of FXS.parts) { p.y += (.35 + p.z * .9) * dt; p.x += Math.sin(p.s + t / 1400) * .45 * dt; if (p.y > h + 6) { p.y = -6; p.x = Math.random() * w; } g.fillStyle = `rgba(255,255,255,${.55 + .4 * p.z})`; g.beginPath(); g.arc(p.x, p.y, .8 + p.z * 2.6, 0, 7); g.fill(); }
+  if (kind === 'snow') for (const p of FXS.parts) { p.y += (.3 + p.z * .9) * dt; p.x += Math.sin(p.s + t / 1500) * .4 * dt; if (p.y > h * .85) { p.y = -6; p.x = Math.random() * w; } g.fillStyle = `rgba(255,255,255,${(.3 + .5 * p.z) * Math.max(0, 1 - Math.max(0, p.y - h * .5) / (h * .32))})`; g.beginPath(); g.arc(p.x, p.y, .7 + p.z * 1.900, 0, 7); g.fill(); }
+  if (kind === 'fog') for (const c of FXS.clouds) { const y = c.y + Math.sin(t / 9000 + c.s) * 16, a = .10 + .05 * Math.sin(t / 5000 + c.s), fg = g.createLinearGradient(0, y - 60, 0, y + 60); fg.addColorStop(0, 'rgba(225,230,228,0)'); fg.addColorStop(.5, `rgba(225,230,228,${a})`); fg.addColorStop(1, 'rgba(225,230,228,0)'); g.fillStyle = fg; g.fillRect(0, y - 60, w, 120); }
+  if (kind === 'stars') { for (const p of FXS.parts) { if (p.y > h * .32) p.y *= .32; g.fillStyle = `rgba(255,255,255,${.1 + .7 * Math.abs(Math.sin(p.s + t / (1100 + p.r * 1600)))})`; g.beginPath(); g.arc(p.x, p.y, .4 + p.z * .6, 0, 7); g.fill(); }
+    if (!still) { if (!FXS.shoot && Math.random() < .0014 * dt) FXS.shoot = { x: Math.random() * w * .6, y: 40 + Math.random() * h * .16, l: 0 }; const s = FXS.shoot; if (s) { s.l += 8 * dt; const a = Math.max(0, 1 - s.l / 210), lg = g.createLinearGradient(s.x + s.l - 60, s.y + (s.l - 60) * .35, s.x + s.l, s.y + s.l * .35); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(1, `rgba(255,255,255,${a})`); g.strokeStyle = lg; g.lineWidth = 1.300; g.beginPath(); g.moveTo(s.x + s.l - 60, s.y + (s.l - 60) * .35); g.lineTo(s.x + s.l, s.y + s.l * .35); g.stroke(); if (a <= 0) FXS.shoot = null; } } }
+  // on a dry day, a little drifting light
+  if (kind === 'clear') for (const p of FXS.parts) { p.x += .10 * p.z * dt; p.y += Math.sin(p.s + t / 2600) * .06 * dt; if (p.x > w + 10) p.x = -10; const y = h * (.3 + p.r * .26), a = .10 + .16 * Math.abs(Math.sin(p.s + t / 3400)); g.fillStyle = `rgba(255,232,190,${a})`; g.beginPath(); g.arc(p.x, y, .8 + p.z * 1.600, 0, 7); g.fill(); }
 }
 function fxApply() {
-  const d = activeDog(); if (!d || !$('hFx')) return;
-  const h = wxNow(), hr = new Date().getHours(), w2 = store.get('wx2', null);
-  let night = hr >= 21 || hr < 6;
-  if (w2 && w2.sunset && w2.sunrise) { const n = Date.now(), ss = w2.sunset.find(s => s > day0(n) && s < day0(n) + DAY), sr = w2.sunrise.find(s => s > day0(n) && s < day0(n) + DAY); if (ss && sr) night = n > ss || n < sr; }
-  fxStart(h ? wxKindOf(h) : (night ? 'clear' : ''), night);
+  if (!activeDog() || !$('hFx')) return; const C = sceneNow(); $('hHero').dataset.fx = C.wet || C.kind === 'snow' ? 'front' : 'back';
+  fxStart(C.wet ? C.kind : C.kind === 'snow' ? 'snow' : C.kind === 'fog' ? 'fog' : C.scene === 'night' ? 'stars' : C.scene === 'cloud' ? '' : 'clear', C.scene === 'night');
 }
 if ('IntersectionObserver' in window) new IntersectionObserver(es => { for (const e of es) FXS.vis = e.isIntersecting; }).observe($('hHero'));
 addEventListener('resize', () => { if (FXS.kind) { fxSize(); fxSeed(); } });
@@ -4694,7 +4597,7 @@ function renderSetup(d) {
 document.addEventListener('click', e => {
   const s = e.target.closest('[data-setup]'); if (s) { const d = activeDog(), it = setupItems(d).find(x => x.id === s.dataset.setup); it && it.act(); return; }
   if (e.target.closest('[data-setupall]')) { const b = $('hSetup'); b.dataset.all ? delete b.dataset.all : (b.dataset.all = '1'); renderSetup(activeDog()); return; }
-  if (e.target.closest('[data-setuphide]')) { const d = activeDog(); d.prog = d.prog || { best: {}, seen: {} }; d.prog.setupHidden = 1; Store.saveDog(d).catch(() => {}); renderSetup(d); toast('Hidden. Everything is still in search, top right.'); return; }
+  if (e.target.closest('[data-setuphide]')) { const d = activeDog(); d.prog = d.prog || { best: {}, seen: {} }; d.prog.setupHidden = 1; Store.saveDog(d).catch(() => {}); renderSetup(d); toast(`Hidden. Everything is still in search, on ${activeDog().name}'s page.`); return; }
   const k = e.target.closest('[data-short]'); if (k) { const a = k.dataset.short; if (a === 'walk') startWalk(); else if (a === 'pack') openPack(); else if (a === 'fc') { renderForecast(); openSheetById('fcSheet'); } else if (a === 'food') $('scanBtn').click(); else if (a === 'bill') goCare('spend', () => openBill()); else if (a === 'more') openDir(); }
 });
 
@@ -4703,22 +4606,22 @@ document.addEventListener('click', e => {
 const MONTH_NOW = new Date().getMonth();
 const WARD = [
   // [id, slot, name, price, svg, onlyMonth]
-  ['band-red', 'neck', 'Red bandana', 40, '<path d="M70 212 Q130 244 190 212 L134 266 Q130 270 126 266 Z" fill="#d94a4a"/><circle cx="112" cy="232" r="3" fill="#fff" opacity=".85"/><circle cx="148" cy="232" r="3" fill="#fff" opacity=".85"/><circle cx="130" cy="248" r="3" fill="#fff" opacity=".85"/>'],
+  ['band-red', 'neck', 'Red bandana', 40, '<path d="M70 212 Q130 244 190 212 L134 266 Q130 270 126 266 Z" fill="#ff8f78"/><circle cx="112" cy="232" r="3" fill="#fff" opacity=".85"/><circle cx="148" cy="232" r="3" fill="#fff" opacity=".85"/><circle cx="130" cy="248" r="3" fill="#fff" opacity=".85"/>'],
   ['band-navy', 'neck', 'Navy bandana', 40, '<path d="M70 212 Q130 244 190 212 L134 266 Q130 270 126 266 Z" fill="#23365e"/><path d="M96 228 l8 4 M120 238 l8 4 M144 234 l8 -4 M128 254 l4 4" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>'],
   ['band-plaid', 'neck', 'Plaid bandana', 70, '<path d="M70 212 Q130 244 190 212 L134 266 Q130 270 126 266 Z" fill="#2f6b4f"/><path d="M84 222 L172 222 M98 238 L162 238 M112 252 L148 252 M110 218 L128 262 M150 218 L132 262" stroke="#e0b84a" stroke-width="3" opacity=".7"/>'],
   ['bowtie', 'neck', 'Bow tie', 60, '<path d="M130 228 L100 212 L100 246 Z M130 228 L160 212 L160 246 Z" fill="#1f1b1a"/><circle cx="130" cy="228" r="8" fill="#3a3330"/>'],
   ['pearls', 'neck', 'Pearls', 120, Array.from({ length: 11 }, (_, i) => { const t = i / 10, x = 72 + t * 116, y = 216 + Math.sin(t * Math.PI) * 26; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5" fill="#f7f3ea" stroke="#d9cfbd" stroke-width="1.5"/>`; }).join('')],
-  ['scarf', 'neck', 'Winter scarf', 80, '<path d="M64 208 Q130 250 196 208 L198 226 Q130 268 62 226 Z" fill="#c9506e"/><path d="M150 232 L158 288 L178 284 L168 226 Z" fill="#c9506e"/><path d="M158 288 l2 8 M166 287 l2 8 M174 285 l2 8" stroke="#c9506e" stroke-width="3" stroke-linecap="round"/><path d="M80 222 Q130 254 182 222" stroke="#f2a15a" stroke-width="4" fill="none" opacity=".8"/>', [10, 11, 0, 1]],
-  ['party', 'head', 'Party hat', 50, '<g transform="rotate(-14 140 60)"><path d="M112 78 L140 8 L168 78 Z" fill="#7c84c8"/><path d="M120 58 L160 58 M128 38 L152 38" stroke="#f2b632" stroke-width="5"/><circle cx="140" cy="8" r="8" fill="#f2b632"/></g>'],
-  ['beanie', 'head', 'Bobble beanie', 70, '<path d="M78 96 C78 40 182 40 182 96 Z" fill="#3f9a8a"/><rect x="72" y="86" width="116" height="18" rx="9" fill="#2f7d72"/><circle cx="130" cy="38" r="12" fill="#f7f3ea"/>'],
-  ['flowers', 'head', 'Flower crown', 90, [[86, 86], [104, 74], [124, 68], [144, 68], [164, 74], [182, 86]].map(([x, y], i) => `<g><circle cx="${x}" cy="${y}" r="10" fill="${['#f2a1b2', '#f7f3ea', '#f2b632', '#c9506e', '#f7f3ea', '#f2a1b2'][i]}"/><circle cx="${x}" cy="${y}" r="3.5" fill="#e0a024"/></g>`).join('') + '<path d="M80 90 Q130 60 188 90" stroke="#4f8a4f" stroke-width="3" fill="none"/>'],
-  ['crown', 'head', 'Tiny crown', 150, '<path d="M100 74 L104 40 L118 58 L130 34 L142 58 L156 40 L160 74 Z" fill="#f2b632" stroke="#d1901c" stroke-width="2"/><circle cx="130" cy="34" r="4" fill="#c9506e"/><circle cx="104" cy="40" r="3.5" fill="#3f9a8a"/><circle cx="156" cy="40" r="3.5" fill="#3f9a8a"/>'],
-  ['santa', 'head', 'Santa hat', 60, '<path d="M84 92 C84 50 120 30 160 34 C190 38 204 64 206 92 Z" fill="#d23c3c"/><path d="M160 34 C190 30 214 52 222 84" stroke="#d23c3c" stroke-width="18" fill="none" stroke-linecap="round"/><circle cx="224" cy="90" r="12" fill="#f7f3ea"/><rect x="76" y="84" width="136" height="20" rx="10" fill="#f7f3ea"/>', [11]],
-  ['bow', 'head', 'Hair bow', 35, '<path d="M164 84 L144 70 L146 98 Z M164 84 L184 70 L182 98 Z" fill="#f2a1b2"/><circle cx="164" cy="84" r="6" fill="#e2457a"/>'],
+  ['scarf', 'neck', 'Winter scarf', 80, '<path d="M64 208 Q130 250 196 208 L198 226 Q130 268 62 226 Z" fill="#f0b266"/><path d="M150 232 L158 288 L178 284 L168 226 Z" fill="#f0b266"/><path d="M158 288 l2 8 M166 287 l2 8 M174 285 l2 8" stroke="#f0b266" stroke-width="3" stroke-linecap="round"/><path d="M80 222 Q130 254 182 222" stroke="#f0b266" stroke-width="4" fill="none" opacity=".8"/>', [10, 11, 0, 1]],
+  ['party', 'head', 'Party hat', 50, '<g transform="rotate(-14 140 60)"><path d="M112 78 L140 8 L168 78 Z" fill="#a9bccd"/><path d="M120 58 L160 58 M128 38 L152 38" stroke="#f0b266" stroke-width="5"/><circle cx="140" cy="8" r="8" fill="#f0b266"/></g>'],
+  ['beanie', 'head', 'Bobble beanie', 70, '<path d="M78 96 C78 40 182 40 182 96 Z" fill="#a9bccd"/><rect x="72" y="86" width="116" height="18" rx="9" fill="#a9bccd"/><circle cx="130" cy="38" r="12" fill="#f7f3ea"/>'],
+  ['flowers', 'head', 'Flower crown', 90, [[86, 86], [104, 74], [124, 68], [144, 68], [164, 74], [182, 86]].map(([x, y], i) => `<g><circle cx="${x}" cy="${y}" r="10" fill="${['#f2a1b2', '#f7f3ea', '#f2b632', '#c9506e', '#f7f3ea', '#f2a1b2'][i]}"/><circle cx="${x}" cy="${y}" r="3.5" fill="#f0b266"/></g>`).join('') + '<path d="M80 90 Q130 60 188 90" stroke="#a9bccd" stroke-width="3" fill="none"/>'],
+  ['crown', 'head', 'Tiny crown', 150, '<path d="M100 74 L104 40 L118 58 L130 34 L142 58 L156 40 L160 74 Z" fill="#f0b266" stroke="#f0b266" stroke-width="2"/><circle cx="130" cy="34" r="4" fill="#f0b266"/><circle cx="104" cy="40" r="3.5" fill="#a9bccd"/><circle cx="156" cy="40" r="3.5" fill="#a9bccd"/>'],
+  ['santa', 'head', 'Santa hat', 60, '<path d="M84 92 C84 50 120 30 160 34 C190 38 204 64 206 92 Z" fill="#ff8f78"/><path d="M160 34 C190 30 214 52 222 84" stroke="#ff8f78" stroke-width="18" fill="none" stroke-linecap="round"/><circle cx="224" cy="90" r="12" fill="#f7f3ea"/><rect x="76" y="84" width="136" height="20" rx="10" fill="#f7f3ea"/>', [11]],
+  ['bow', 'head', 'Hair bow', 35, '<path d="M164 84 L144 70 L146 98 Z M164 84 L184 70 L182 98 Z" fill="#f2a1b2"/><circle cx="164" cy="84" r="6" fill="#f0b266"/>'],
   ['shades', 'face', 'Sunglasses', 60, '<rect x="84" y="116" width="40" height="26" rx="10" fill="#1f1b1a" opacity=".92"/><rect x="136" y="116" width="40" height="26" rx="10" fill="#1f1b1a" opacity=".92"/><path d="M124 124 Q130 120 136 124" stroke="#1f1b1a" stroke-width="4" fill="none"/><path d="M90 122 l10 -3" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/><path d="M142 122 l10 -3" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/>'],
-  ['hearts', 'face', 'Heart glasses', 80, '<path d="M104 146 C84 132 86 112 100 114 C104 114 104 118 104 118 C104 118 104 114 108 114 C122 112 124 132 104 146 Z" fill="#e2457a" opacity=".92" transform="translate(-2 -4) scale(1.02)"/><path d="M156 146 C136 132 138 112 152 114 C156 114 156 118 156 118 C156 118 156 114 160 114 C174 112 176 132 156 146 Z" fill="#e2457a" opacity=".92"/><path d="M120 124 Q130 118 140 124" stroke="#e2457a" stroke-width="4" fill="none"/>'],
-  ['rosette', 'neck', 'Winner\'s rosette', 0, '<circle cx="130" cy="236" r="22" fill="#f2b632" stroke="#d1901c" stroke-width="3"/><circle cx="130" cy="236" r="13" fill="#e2457a"/><path d="M118 254 L110 284 L122 278 L128 290 L132 256 Z M142 254 L150 284 L138 278 L132 290 L128 256 Z" fill="#e2457a"/><path d="M126 236 l3 3 6 -7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>', 'won'],
-  ['monocle', 'face', 'Monocle', 110, '<circle cx="160" cy="128" r="18" fill="#cfe6f2" fill-opacity=".25" stroke="#d1901c" stroke-width="4"/><path d="M174 142 Q190 180 176 214" stroke="#d1901c" stroke-width="2" fill="none"/>']
+  ['hearts', 'face', 'Heart glasses', 80, '<path d="M104 146 C84 132 86 112 100 114 C104 114 104 118 104 118 C104 118 104 114 108 114 C122 112 124 132 104 146 Z" fill="#f0b266" opacity=".92" transform="translate(-2 -4) scale(1.02)"/><path d="M156 146 C136 132 138 112 152 114 C156 114 156 118 156 118 C156 118 156 114 160 114 C174 112 176 132 156 146 Z" fill="#f0b266" opacity=".92"/><path d="M120 124 Q130 118 140 124" stroke="#f0b266" stroke-width="4" fill="none"/>'],
+  ['rosette', 'neck', 'Winner\'s rosette', 0, '<circle cx="130" cy="236" r="22" fill="#f0b266" stroke="#f0b266" stroke-width="3"/><circle cx="130" cy="236" r="13" fill="#f0b266"/><path d="M118 254 L110 284 L122 278 L128 290 L132 256 Z M142 254 L150 284 L138 278 L132 290 L128 256 Z" fill="#f0b266"/><path d="M126 236 l3 3 6 -7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>', 'won'],
+  ['monocle', 'face', 'Monocle', 110, '<circle cx="160" cy="128" r="18" fill="#cfe6f2" fill-opacity=".25" stroke="#f0b266" stroke-width="4"/><path d="M174 142 Q190 180 176 214" stroke="#f0b266" stroke-width="2" fill="none"/>']
 ];
 const wardById = Object.fromEntries(WARD.map(w => [w[0], w]));
 const wardAvail = w => !w[5] || w[5].includes(MONTH_NOW);
@@ -4971,30 +4874,16 @@ function renderPackHome(d) {
 document.addEventListener('click', e => { if (e.target.closest('[data-packhide]')) { store.set('packHide', 1); renderHome(); } });
 // ---- share cards: one layout for every moment worth showing off
 // on its own an SVG has no page CSS, so the happy face is set here: no sleep z's, no frowns, tongue out
-async function svgImg(svg) { const s = svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/data-mood="[a-z]+"/, '').replace(/(<svg[^>]*>)/, '$1<style>.flat,.brw,.brg,.zz{opacity:0}.tongue{opacity:1}</style>'); const u = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' })); try { return await loadImg(u); } finally { setTimeout(() => URL.revokeObjectURL(u), 2000); } }
+const LINEART = '';
+async function svgImg(svg) { const s = svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/data-mood="[a-z]+"/, '').replace(/(<svg[^>]*>)/, '$1<style>.flat,.brw,.brg,.zz{opacity:0}.tongue{opacity:1}'+LINEART+'</style>'); const u = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' })); try { return await loadImg(u); } finally { setTimeout(() => URL.revokeObjectURL(u), 2000); } }
 async function makeCard(o) {
   if (sharePic === 'art') o = { ...o, photo: null, svgs: o.svgs || [dressedSVG(o.d)] }; else if (sharePic && sharePic !== 'clear') o = { ...o, photo: sharePic };
-  await voiceFont();
-  const W = 1080, H = 1350, d = o.d, pal = o.pal || palOf(d), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  const base = /^#[0-9a-f]{6}$/i.test(pal.stage[0]) ? pal.stage[0] : '#f1dcc3', deep = /^#[0-9a-f]{6}$/i.test(pal.stage[1]) ? pal.stage[1] : '#e2b98d';
-  const bg = g.createLinearGradient(0, 0, W * .4, H); bg.addColorStop(0, mixHex(base, '#ffffff', .35)); bg.addColorStop(1, mixHex(deep, '#ffffff', .08)); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  const bl = g.createRadialGradient(W * .5, 420, 0, W * .5, 420, 560); bl.addColorStop(0, 'rgba(255,255,255,.6)'); bl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = bl; g.fillRect(0, 0, W, H);
-  // kicker pill
-  g.font = UF(700, 30); const kw = g.measureText(o.kicker).width + 56; g.fillStyle = 'rgba(255,255,255,.72)'; roundRect(g, (W - kw) / 2, 72, kw, 62, 31); g.fill(); g.fillStyle = '#1b1714'; g.textAlign = 'center'; g.fillText(o.kicker, W / 2, 114);
-  // the picture: a photo, or one to six dressed dogs
-  const top = 170, ph = 640;
-  if (o.photo) { const im = await loadImg(o.photo); const s = 640, x = (W - s) / 2; g.save(); g.shadowColor = 'rgba(60,35,15,.28)'; g.shadowBlur = 50; g.shadowOffsetY = 18; roundRect(g, x, top, s, s, 48); g.fillStyle = '#fff'; g.fill(); g.restore(); g.save(); roundRect(g, x, top, s, s, 48); g.clip(); const m = Math.min(im.naturalWidth, im.naturalHeight); g.drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, x, top, s, s); g.restore(); }
-  else { const svgs = o.svgs.slice(0, 6), n = svgs.length, size = n === 1 ? 600 : n === 2 ? 460 : n <= 4 ? 330 : 280, gap = n === 1 ? 0 : -40, rowN = n <= 3 ? n : Math.ceil(n / 2);
-    for (let i = 0; i < n; i++) { const im = await svgImg(svgs[i]), r = Math.floor(i / rowN), k = i % rowN, inRow = Math.min(rowN, n - r * rowN), rw = inRow * size + (inRow - 1) * gap, x = (W - rw) / 2 + k * (size + gap), rows = Math.ceil(n / rowN), y = top + (ph - rows * size * 1.05) / 2 + r * size * .95; g.save(); g.shadowColor = 'rgba(60,35,15,.18)'; g.shadowBlur = 40; g.shadowOffsetY = 20; g.drawImage(im, x, y, size, size * 250 / 220); g.restore(); } }
-  // words
-  let size = 76; g.font = TF(800, size); let tl = wrapLines(g, o.title, W - 160, 2); while (g.measureText(tl[0] || '').width > W - 160 && size > 50) { size -= 4; g.font = TF(800, size); tl = wrapLines(g, o.title, W - 160, 2); }
-  let y = top + ph + 110; g.fillStyle = '#1b1714'; tl.forEach((l, i) => g.fillText(l, W / 2, y + i * size * 1.05)); y += (tl.length - 1) * size * 1.05 + 30;
-  if (o.sub) { g.font = UF(600, 34); g.fillStyle = 'rgba(27,23,20,.62)'; wrapLines(g, o.sub, W - 200, 2).forEach((l, i) => g.fillText(l, W / 2, y + 40 + i * 44)); y += 60 + 44 * (wrapLines(g, o.sub, W - 200, 2).length - 1); }
-  if (o.quote) { g.font = VF(600, 40); g.fillStyle = '#1b1714'; const ql = wrapLines(g, `“${o.quote}”`, W - 220, 3); ql.forEach((l, i) => g.fillText(l, W / 2, y + 70 + i * 52)); }
-  // wordmark
-  g.font = UF(700, 28); const t1 = 'Pawlez-vous', w1 = g.measureText(t1).width; g.font = UF(500, 28); const t2 = ' · Speaks dog.', w2 = g.measureText(t2).width; const fx = (W - w1 - w2) / 2, fy = H - 64; g.textAlign = 'left';
-  g.font = UF(700, 28); g.fillStyle = 'rgba(27,23,20,.78)'; g.fillText(t1, fx, fy); g.font = UF(500, 28); g.fillStyle = 'rgba(27,23,20,.5)'; g.fillText(t2, fx + w1, fy);
-  return await new Promise(r => c.toBlob(r, 'image/png'));
+  await voiceFont(); const W = 1080, H = 1350, d = o.d, c = mkCanvas(W, H), g = c.getContext('2d');
+  if (o.photo) { await cvPhoto(g, d, o.photo, W, H, H * .78, o.noLine); cvShade(g, W, H, .36); }
+  else { cvGround(g, W, H); const svgs = o.svgs && o.svgs.length ? o.svgs.slice(0, 6) : null, plain = svgs && svgs.length === 1 && !/wear|look|stash/.test(o.name || '') && !(d.prog && d.prog.wear && Object.values(d.prog.wear).some(Boolean));
+    if (!svgs || plain) await cvHer(g, d, W, 130, 800); else { const n = svgs.length, size = n === 1 ? 620 : n === 2 ? 470 : n <= 4 ? 350 : 300, rowN = n <= 3 ? n : Math.ceil(n / 2), rows = Math.ceil(n / rowN); for (let i = 0; i < n; i++) { const im = await svgImg(svgs[i]), r = Math.floor(i / rowN), k = i % rowN, inRow = Math.min(rowN, n - r * rowN), x = (W - inRow * size) / 2 + k * size, y = 150 + (640 - rows * size * 1.02) / 2 + r * size * 1.02; g.save(); g.shadowColor = 'rgba(240,178,102,.55)'; g.shadowBlur = 34; g.drawImage(im, x, y, size, size * 250 / 220); g.restore(); } } cvShade(g, W, H, .46); }
+  g.textAlign = 'left'; const foot = 84, Q = o.quote ? cvText(g, o.quote, 72, 0, W - 144, 46, 34, 3, 1.18, fV, 'rgba(255,255,255,.8)') : null, S2 = o.sub ? cvText(g, o.sub, 72, 0, W - 144, 32, 26, 2, 1.3, fU, 'rgba(255,255,255,.68)') : null, T = cvText(g, o.title, 72, 0, W - 144, 96, 48, 3, 1.02, fV);
+  let y = H - foot - 92; if (Q) { y -= Q.h; Q.draw(y); y -= 30; } if (S2) { y -= S2.h; S2.draw(y); y -= 22; } y -= T.h; T.draw(y); g.font = TF(400, 32); g.fillStyle = '#ffd9a3'; g.fillText(o.kicker, 72, y - 34); wordmark(g, 72, H - foot); return blobOf(c);
 }
 const shareCardOf = o => openShareChooser({ name: slug(o.name), title: o.kicker, make: () => makeCard(o), def: o.photo || '' });
 const dressedSVG = (d, mood) => buddySVG(d).replace('class="dog buddy"', `class="dog buddy" data-mood="${mood || 'happy'}"`);
@@ -5015,22 +4904,16 @@ document.addEventListener('click', e => { if (e.target.closest('[data-stashcard]
 
 /* ---------- Home layout: hero, plan, meters, today, quick log, then one note at a time ---------- */
 function composeHome() {
-  const hero = $('hHero'); if (!hero || !$('hUp')) return;
-  if (!$('hStrip')) {
-    const mk = (tag, id, cls) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; return e; };
-    const strip = mk('div', 'hStrip'), logBox = mk('div', 'hLogBox'), hi = mk('div', 'hHi', 'hhi'), chips = mk('div', '', 'hchips');
-    chips.append($('hHear'), $('hBones'), $('hSnap'), $('hTreat')); hero.append(chips);
-    // what you do most (log, today's list) comes straight after her
-    hero.after(logBox); logBox.append($('qlog'), $('hLog')); logBox.after(strip); strip.after($('hUp')); $('hUp').after($('hToday')); $('hToday').after($('hFuel')); $('hFuel').after(hi);
+  const box = $('hUp'); if (!box) return;
+  if (!$('hHi')) {
+    const mk = (tag, id, cls) => { const e = document.createElement(tag); e.id = id; if (cls) e.className = cls; return e; }, logBox = mk('div', 'hLogBox'), hi = mk('div', 'hHi', 'hhi');
+    // straight after her: log something, then the plan for today, then one thing worth knowing
+    const home = document.querySelector('#viewHome .home'); home.prepend(logBox); logBox.append($('qlog'), $('hLog')); logBox.after(box); box.after(hi); hi.after($('hToday')); $('hToday').after($('hFuel'));
     for (const id of ['hAlert', 'hSetup', 'hWrapN', 'hTeaser']) if ($(id)) hi.append($(id));
     if ($('hLast')) $('hLast').classList.add('hiout');
-    let tick = 0; addEventListener('scroll', () => { if (tick) return; tick = requestAnimationFrame(() => { tick = 0; document.querySelector('header.top').classList.toggle('scrolled', scrollY > 24); }); }, { passive: true });
   }
-  const top = $('hUp').querySelector('.agtop'); $('hStrip').replaceChildren(...(top ? [top] : []));
-  // the hero steps back once she's settled in
-  const d = activeDog(), first = d ? Math.min(Date.now(), ...careOf(d).log.map(x => x.t)) : Date.now(); hero.classList.toggle('compact', !!d && Date.now() - first > 7 * DAY);
-  // one highlight, picked by priority: a stock-out, setup, Wrapped in December, something noticed, a seasonal alert, today's lesson
-  renderTeaser(d);
+  { const t = box.querySelector('.agtop'); if (t) t.remove(); }
+  const d = activeDog(); renderTeaser(d);
   const al = $('hAlert'), urgent = al && !al.hidden && /\bstock\b/.test(al.className);
   const order = [urgent ? 'hAlert' : '', 'hSetup', 'hWrapN', 'hTeaser:warn', urgent ? '' : 'hAlert', 'hTeaser'].filter(Boolean);
   let shown = ''; for (const k of order) { const [id, lv] = k.split(':'), el = $(id); if (!el || el.hidden || shown) continue; if (lv && el.dataset.lvl !== lv) continue; shown = id; }
@@ -5251,7 +5134,7 @@ function afterLog(d, x) {
   const txt = `${x.what || ''} ${x.note || ''}`;
   if (x.k === 'meal' && txt.trim()) { const bad = FOOD_BAD.find(([re]) => re.test(txt)); if (bad) { setTimeout(() => foodAlert(d, bad), 500); return; }
     const ok = FOOD_OK.find(([re]) => re.test(txt)); if (ok) { showFact('Food fact', ok[1], ok[2] || 'aspcasafe'); factLast = Date.now(); return; } }
-  if (Date.now() - factLast < 60000) return;
+  if (Date.now() - factLast < 60000 || !$('walkDone').hidden) return;
   const kind = x.k === 'meal' && /treat|chew/i.test(x.what || '') ? 'treat' : x.k, f = nextWhy(kind, d); if (!f) return;
   factLast = Date.now(); showFact(kind === 'meal' || kind === 'treat' ? 'Food fact' : 'Why it matters', f.text, f.src);
 }
@@ -5487,7 +5370,7 @@ function loadMap() {
     const s = document.createElement('script'); s.src = 'maplibre-gl.js?v=471'; s.onload = () => window.maplibregl ? res(window.maplibregl) : rej(new Error('map')); s.onerror = () => { mapP = null; rej(new Error('map')); }; document.head.appendChild(s);
   }));
 }
-const mapStyle = () => `https://tiles.openfreemap.org/styles/${matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'positron'}`;
+const mapStyle = () => `https://tiles.openfreemap.org/styles/dark`;
 const asLine = r => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.map(p => [p[1], p[0]]) } });
 function mapFallback() { if (W.map) { try { W.map.remove(); } catch {} W.map = null; } $('wkMap').innerHTML = `<div class="wkfallback" id="wkTrace">${routeSVG(W.route, 340, 260)}</div>`; }
 const PEP = {
@@ -5504,15 +5387,17 @@ function wPaint() {
   const ms = W.on ? (W.paused ? W.pauseAt : Date.now()) - W.t0 - W.pausedMs : 0, s = Math.floor(ms / 1000);
   $('wkTime').textContent = `${Math.floor(s / 3600) ? Math.floor(s / 3600) + ':' : ''}${String(Math.floor(s / 60) % 60).padStart(Math.floor(s / 3600) ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}`;
   if (W.on && !W.paused) walkPep(ms);
-  $('wkDist').textContent = W.km.toFixed(2); const pace = W.km > 0.05 ? ms / 60000 / W.km : 0;
-  $('wkPace').textContent = pace ? `${Math.floor(pace)}:${String(Math.round(pace % 1 * 60)).padStart(2, '0')}` : '–';
+  $('wkDist').textContent = W.km.toFixed(2); 
+
 }
+const sniffGeo = L => ({ type: 'FeatureCollection', features: L.map(q => ({ type: 'Feature', properties: { r: 7 + Math.min(20, Math.sqrt(q[2]) * 1.5), r2: (7 + Math.min(20, Math.sqrt(q[2]) * 1.5)) * 1.9 }, geometry: { type: 'Point', coordinates: [q[1], q[0]] } })) });
+function paintSniffs() { const s = sniffsOf(W.tr, W.potties); if (s.length > (W.sn || 0)) { W.sn = s.length; haptic(8); $('wkSniff').textContent = s.length; } if (W.map && W.ready && W.map.getSource('sniffs')) W.map.getSource('sniffs').setData(sniffGeo(s)); }
 async function startWalk() {
   const d = activeDog(); if (!d) return openEditor(null);
   if (inClaude || !navigator.geolocation) { toast('Live walks need Safari: the Claude app doesn\'t allow location. You can still log a walk with minutes and distance.', () => openLog(null, 'walk'), 'Log one'); return; }
-  Object.assign(W, { on: true, paused: false, t0: Date.now(), pausedMs: 0, route: [], km: 0, potties: [] });
+  Object.assign(W, { on: true, paused: false, t0: Date.now(), pausedMs: 0, route: [], tr: [], km: 0, potties: [] });
   $('walkView').hidden = false; document.body.style.overflow = 'hidden'; document.body.classList.add('walking'); pooBtn(); $('wkPause').textContent = 'Pause'; W.pep = {}; $('wkBuddy').innerHTML = buddySVG(d); $('wkBuddy').classList.add('trot'); $('wkBuddy').firstElementChild.dataset.mood = 'happy'; typeInto($('wkSay'), pick(['Lead on. I\'ll handle the sniffing.', 'Walk mode: on. Squirrels: warned.', 'Out we go. Try to keep up.']));
-  $('wkGps').textContent = 'Finding you…';
+  $('wkGps').textContent = 'Finding you…'; W.sn = 0; $('wkSniff').textContent = '0';
   try { W.lock = await navigator.wakeLock.request('screen'); } catch {}
   W.timer = setInterval(wPaint, 1000); wPaint();
   $('wkMap').innerHTML = ''; W.ready = false;
@@ -5524,8 +5409,9 @@ async function startWalk() {
     let ok = false; m.on('load', () => {
       ok = true; W.ready = true;
       m.addSource('walk', { type: 'geojson', data: asLine(W.route) });
-      m.addLayer({ id: 'walk-casing', type: 'line', source: 'walk', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9 } });
-      m.addLayer({ id: 'walk', type: 'line', source: 'walk', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#e2457a', 'line-width': 5 } });
+      m.addLayer({ id: 'walk-casing', type: 'line', source: 'walk', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#f0b266', 'line-width': 16, 'line-blur': 12, 'line-opacity': .6 } });
+      m.addLayer({ id: 'walk', type: 'line', source: 'walk', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffe2b3', 'line-width': 3 } });
+      m.addSource('sniffs', { type: 'geojson', data: sniffGeo([]) }); m.addLayer({ id: 'sniffs-glow', type: 'circle', source: 'sniffs', paint: { 'circle-radius': ['get', 'r2'], 'circle-color': '#f0b266', 'circle-opacity': .28, 'circle-blur': .8 } }); m.addLayer({ id: 'sniffs', type: 'circle', source: 'sniffs', paint: { 'circle-radius': ['get', 'r'], 'circle-color': '#f0b266', 'circle-opacity': .16, 'circle-stroke-color': '#ffe1b0', 'circle-stroke-width': 1, 'circle-stroke-opacity': .85 } });
       const last = W.route[W.route.length - 1]; if (last) { W.dot.setLngLat([last[1], last[0]]).addTo(m); m.jumpTo({ center: [last[1], last[0]], zoom: 16.5 }); }
     });
     m.on('error', () => { if (!ok) mapFallback(); });
@@ -5536,6 +5422,7 @@ async function startWalk() {
     if (W.paused || acc > 50) return;
     if (!W.route.length && W.map && W.ready) { W.dot.setLngLat([p.coords.longitude, p.coords.latitude]).addTo(W.map); W.map.jumpTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 16.5 }); }
     const pt = [p.coords.latitude, p.coords.longitude], last = W.route[W.route.length - 1];
+    if (acc <= 35) { W.tr.push([pt[0], pt[1], Date.now()]); if (W.tr.length % 4 === 0) paintSniffs(); }
     if (last) { const dk = hav(last, pt); if (dk < 0.004) return; if (dk > 0.5) return; W.km += dk; }
     W.route.push(pt);
     if (W.map && W.ready) { W.map.getSource('walk').setData(asLine(W.route)); W.dot.setLngLat([pt[1], pt[0]]).addTo(W.map); W.route.length === 1 ? W.map.jumpTo({ center: [pt[1], pt[0]], zoom: 16.5 }) : W.map.easeTo({ center: [pt[1], pt[0]], duration: 800 }); } else if ($('wkTrace')) $('wkTrace').innerHTML = routeSVG(W.route, 340, 260);
@@ -5550,10 +5437,11 @@ function stopWalk(save) {
   if (!save) return;
   const c = careOf(d), step = Math.max(1, Math.floor(W.route.length / 400));
   const x = { id: uidGen(), t: W.t0, k: 'walk', dur: Math.max(1, Math.round(ms / 60000)), dist: W.km ? Math.round(W.km * 100) / 100 : null, route: W.route.length > 1 ? W.route.filter((_, i) => i % step === 0).map(p => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5]) : null };
+  { const sn = sniffsOf(W.tr, W.potties); if (sn.length) x.sniffs = sn.slice(0, 40); }
   snapWx(x); c.log.push(x); c.totals.walk = (c.totals.walk || 0) + 1;
   for (const pt of W.potties) { c.log.push({ id: uidGen(), t: pt, k: 'potty', poo: true }); c.totals.potty = (c.totals.potty || 0) + 1; }
-  saveCare(d); renderHome(); renderToday(); buddyReact('walk'); walkFind(d); afterLog(d, { k: 'walk' }); checkMilestones(d, 1500);
-  const np = W.potties.length; toast(`${x.dur} min${x.dist ? `, ${x.dist} km` : ''}${np ? `, ${np} poo${np > 1 ? 's' : ''}` : ''}. ${np ? 'Tap a poo under Logged today to add its consistency.' : lines(d).log.walk}`, np ? () => openLog(x.id) : () => shareWalk(d, x), np ? 'Details' : 'Share');
+  saveCare(d); renderHome(); renderToday(); buddyReact('walk'); openWalkDone(d, x); walkFind(d); checkMilestones(d, 1500);
+
 }
 $('hWalk').addEventListener('click', startWalk);
 $('wkPause').addEventListener('click', () => { if (!W.on) return; if (W.paused) { W.pausedMs += Date.now() - W.pauseAt; W.paused = false; $('wkPause').textContent = 'Pause'; $('wkBuddy').classList.add('trot'); $('wkBuddy').firstElementChild.dataset.mood = 'happy'; typeInto($('wkSay'), 'And we\'re off again.'); } else { W.paused = true; W.pauseAt = Date.now(); $('wkPause').textContent = 'Resume'; $('wkBuddy').classList.remove('trot'); $('wkBuddy').firstElementChild.dataset.mood = 'calm'; typeInto($('wkSay'), 'Paused. I\'ll just stare at this blade of grass, then.'); } wPaint(); });
@@ -5572,8 +5460,7 @@ $('wkPoo').addEventListener('click', () => {
 });
 
 /* ---------- Start ---------- */
-renderVoices();
-startApp();
+function startUI() { renderVoices(); startApp(); }
 
 
 /* ---------- Photos: an album per dog, tagged by where you were ---------- */
@@ -5669,7 +5556,7 @@ const PHOTO_LINES = ['Candid. Totally candid. I definitely didn\'t pose.', 'Ever
 const photoCard = (d, p, src) => ({ d, name: `${d.name}-${p.place || 'photo'}`, kicker: p.walk ? 'On a walk' : p.place ? 'Out and about' : fmtDate(p.t, true), photo: src, title: p.cap || atPlace(d, p.place), sub: p.cap && p.place ? `${p.place} · ${fmtDate(p.t, true)}` : p.place ? fmtDate(p.t, true) : '', quote: pick(PHOTO_LINES) });
 $('pvCard').addEventListener('click', async () => { savePv(); const d = activeDog(), p = pvCur; const src = await picSrc(p, true); shareCardOf(photoCard(d, p, src)); });
 $('pvRaw').addEventListener('click', async () => { const d = activeDog(), p = pvCur; try { const blob = await (await fetch(await picSrc(p, true))).blob(); await shareImage(blob, `${slug(atPlace(d, p.place))}.jpg`, atPlace(d, p.place)); } catch { toast('Couldn\'t open that photo. Try again.'); } });
-$('pvMain').addEventListener('click', async () => { const d = activeDog(), p = pvCur; const sq = await squareThumb(await picSrc(p, true), 600, .86); if (!sq) return; try { const im = await Store.saveImage(sq); d.photo = { img: im.img || '', asset: im.asset || '' }; S.sessionImg['photo-' + d.id] = sq; await Store.saveDog(d); closeSheets(); renderHome(); renderMe(); toast(`That's ${d.name}'s main photo now.`); } catch { toast('That didn\'t save. Try again.'); } });
+$('pvMain').addEventListener('click', async () => { const d = activeDog(), p = pvCur; const sq = await squareThumb(await picSrc(p, true), 600, .86); if (!sq) return; try { const im = await Store.saveImage(sq); d.photo = { img: im.img || '', asset: im.asset || '' }; S.sessionImg['photo-' + d.id] = sq; delete d.ol; d.heroK = ''; try { await PicDB.put('hero-' + d.id, { full: await picSrc(p, true) }); d.heroK = uidGen(); } catch {} await Store.saveDog(d); closeSheets(); renderHome(); renderMe(); toast(`That's ${d.name}'s main photo now.`); } catch { toast('That didn\'t save. Try again.'); } });
 $('pvDel').addEventListener('click', async () => { const d = activeDog(), p = pvCur; if (!p || !confirm('Delete this photo from Pawlez-vous? It stays in your phone\'s Photos if it came from there.')) return; d.album = albumOf(d).filter(x => x.id !== p.id); delete PICS[p.id]; PicDB.del(p.id).catch(() => {}); await Store.saveDog(d).catch(() => {}); pvCur = null; renderMeAlbum(d); if ($('alSheet')) { paintAlbum(); openSheetById('alSheet'); } else closeSheets(); });
 document.addEventListener('click', e => {
   const t = e.target; if (!t.closest) return;
@@ -5724,49 +5611,19 @@ function routePath(g, r, bx, by, bw, bh) {
   const sc = Math.min(bw / ((x1 - x0) || 1e-9), bh / ((y1 - y0) || 1e-9)), ox = bx + (bw - (x1 - x0) * sc) / 2, oy = by + (bh - (y1 - y0) * sc) / 2;
   const P = r.map(p => [ox + (p[1] * k - x0) * sc, oy + (y1 - p[0]) * sc]); g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); return P;
 }
+// three numbers, or six: never a row with a gap in it
+function cardStats(d, x) { const kc = walkKcal(d, x), n = (x.sniffs || []).length, base = walkStats(d, x), find = l => base.find(q => q[1].startsWith(l)), out = [find('km'), find('min') || find('h:mm'), n ? [String(n), n > 1 ? 'sniff stops' : 'sniff stop'] : null, kc ? [String(kc), 'kcal burned'] : null, find('min/km'), find('poo'), find('outside')].filter((q, i, a) => q && a.indexOf(q) === i); return out.length >= 6 ? out.slice(0, 6) : out.slice(0, 3); }
 async function walkCard(d, x, tall) {
-  await voiceFont();
-  const W = 1080, H = tall ? 1920 : 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), pal = palOf(d);
-  const clear = sharePic === 'clear', wp = walkPhotoOf(d, x), src = clear || sharePic === 'art' ? '' : sharePic || (wp ? await picSrc(wp, true) : '');
-  const acc = /^#[0-9a-f]{6}$/i.test(pal.accent) ? pal.accent : '#ef7a3b';
-  if (src) {
-    try { const im = await loadImg(src), sc = Math.max(W / im.naturalWidth, H / im.naturalHeight); g.drawImage(im, (W - im.naturalWidth * sc) / 2, (H - im.naturalHeight * sc) / 2, im.naturalWidth * sc, im.naturalHeight * sc); } catch {}
-    const sh = g.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, 'rgba(0,0,0,.35)'); sh.addColorStop(.35, 'rgba(0,0,0,.05)'); sh.addColorStop(.55, 'rgba(0,0,0,.25)'); sh.addColorStop(1, 'rgba(0,0,0,.78)'); g.fillStyle = sh; g.fillRect(0, 0, W, H);
-  } else if (!clear) {
-    const a0 = /^#[0-9a-f]{6}$/i.test(pal.stage[1]) ? pal.stage[1] : '#b98a5e', bg = g.createLinearGradient(0, 0, W * .5, H);
-    bg.addColorStop(0, mixHex(a0, '#1b1410', .35)); bg.addColorStop(1, mixHex(acc, '#120d0a', .78)); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    // contour lines, like a topo map
-    g.save(); g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 2; let seed = (x.t % 997) + 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-    for (let c = 0; c < 3; c++) { const cx = W * (.2 + rnd() * .6), cy = H * (.15 + rnd() * .5); for (let rI = 1; rI < 9; rI++) { g.beginPath(); for (let t = 0; t <= 64; t++) { const ang = t / 64 * Math.PI * 2, rr = rI * 70 * (1 + .18 * Math.sin(ang * 3 + c) + .08 * Math.sin(ang * 5 + rI)); const px = cx + Math.cos(ang) * rr * 1.3, py = cy + Math.sin(ang) * rr; t ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); } }
-    g.restore();
-  }
-  const ink = '#fff', soft = 'rgba(255,255,255,.72)', shadow = clear || src;
-  const T = (txt, fx, fy, font, col, al) => { g.font = font; g.fillStyle = col; g.textAlign = al || 'left'; if (shadow) { g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 18; } g.fillText(txt, fx, fy); g.shadowBlur = 0; };
-  // header
-  const top = tall ? 200 : 96;
-  T(`${new Date(x.t).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}`, 72, top, TF(600, 34), soft);
-  T(`${partOfDay(x.t)} walk with ${d.name}`, 72, top + 64, TF(800, 58), ink);
-  // route (or her, if there's no route)
-  const rTop = top + 120, rH = tall ? 860 : 560;
-  if (x.route && x.route.length > 1) {
-    g.save(); g.lineJoin = g.lineCap = 'round';
-    routePath(g, x.route, 150, rTop + 30, W - 300, rH - 60); g.strokeStyle = acc; g.globalAlpha = .55; g.lineWidth = 26; g.shadowColor = acc; g.shadowBlur = 40; g.stroke();
-    g.globalAlpha = 1; g.shadowBlur = 0; const P = routePath(g, x.route, 150, rTop + 30, W - 300, rH - 60); g.strokeStyle = '#fff'; g.lineWidth = 11; g.stroke();
-    const dot = (p, f, r) => { g.beginPath(); g.arc(p[0], p[1], r, 0, Math.PI * 2); g.fillStyle = f; g.fill(); g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); };
-    dot(P[0], '#1fb77c', 15); dot(P[P.length - 1], acc, 17); g.restore();
-  } else if (!src) {
-    try { const im = await svgImg(dressedSVG(d)), s = Math.min(rH, 520); g.drawImage(im, (W - s) / 2, rTop + (rH - s * 250 / 220) / 2, s, s * 250 / 220); } catch {}
-  }
-  // stats
-  const S2 = walkStats(d, x), cols = 3, cw = (W - 144) / cols, sy = rTop + rH + (tall ? 90 : 40);
-  S2.forEach(([v, l], i) => { const cx = 72 + (i % cols) * cw, cy = sy + Math.floor(i / cols) * 150; T(v, cx, cy + 70, TF(800, 76), ink); T(l, cx, cy + 112, TF(600, 30), soft); });
-  // her line, and the wordmark
-  const rows = Math.ceil(S2.length / cols), qy = sy + rows * 150 + (tall ? 120 : 40);
-  const kc = walkKcal(d, x), q = x.dist >= 4 ? pick(['I could go again. After a nap.', 'Legs: tired. Nose: thriving.']) : kc && kc < 20 ? pick(['Short and sniffy. Quality over quantity.', 'A brisk inspection of the neighbourhood.']) : pick(['Every lamppost checked. You\'re welcome.', 'Smelled everything. Regret nothing.', 'Best part of my day. Don\'t tell the sofa.']);
-  if (qy < H - 160) T(`“${q}”`, 72, qy, VF(600, 42), ink);
-  g.textAlign = 'left'; T('Pawlez-vous', 72, H - 70, UF(700, 30), ink); const ww = g.measureText('Pawlez-vous').width; T(' · Speaks dog.', 72 + ww, H - 70, UF(500, 30), soft);
-  if (kc) T('Calories are an estimate', W - 72, H - 70, UF(500, 24), soft, 'right');
-  return await new Promise(r => cv.toBlob(r, 'image/png'));
+  await voiceFont(); const W = 1080, H = tall ? 1920 : 1350, cv = mkCanvas(W, H), g = cv.getContext('2d'), clear = sharePic === 'clear', wp = walkPhotoOf(d, x), src = clear || sharePic === 'art' ? '' : sharePic || (wp ? await picSrc(wp, true) : '');
+  if (src) { try { await cvPhoto(g, d, src, W, H, H, 1); g.fillStyle = 'rgba(10,13,11,.34)'; g.fillRect(0, 0, W, H); } catch { cvGround(g, W, H); } cvShade(g, W, H, .3); } else if (!clear) cvGround(g, W, H);
+  if (clear || src) { g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 16; } const top = tall ? 230 : 100, soft = 'rgba(255,255,255,.72)';
+  g.font = TF(400, 32); g.fillStyle = soft; g.fillText(`${partOfDay(x.t)} walk, ${new Date(x.t).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}`, 72, top); g.textAlign = 'right'; g.fillText(`${hh(x.t)} to ${hh(x.t + (x.dur || 0) * 60000)}`, W - 72, top); g.textAlign = 'left';
+  const rT = top + 60, S2 = cardStats(d, x), rows = S2.length > 3 ? 2 : 1, sH = rows * 150, T = cvText(g, walkLine(d, x), 72, 0, W - 144, tall ? 108 : 92, 50, 3, 1.02, fV), foot = tall ? 250 : 84, yS = H - foot - 90 - sH, yT = yS - 46 - T.h, rB = yT - 50;
+  if (x.route && x.route.length > 1) { const r = x.route, k = Math.cos(r[0][0] * Math.PI / 180), P = routePath(g, r, 130, rT + 30, W - 260, rB - rT - 60); cvLine(g, P, 'amber', 8); const lat = r.map(p => p[0]), lon = r.map(p => p[1] * k), x0 = Math.min(...lon), x1 = Math.max(...lon), y0 = Math.min(...lat), y1 = Math.max(...lat), bw = W - 260, bh = rB - rT - 60, sc = Math.min(bw / ((x1 - x0) || 1e-9), bh / ((y1 - y0) || 1e-9)), ox = 130 + (bw - (x1 - x0) * sc) / 2, oy = rT + 30 + (bh - (y1 - y0) * sc) / 2;
+    for (const q of x.sniffs || []) { const X = ox + (q[1] * k - x0) * sc, Y = oy + (y1 - q[0]) * sc, R = 20 + Math.min(54, Math.sqrt(q[2]) * 4), a = g.createRadialGradient(X, Y, 0, X, Y, R * 1.900); a.addColorStop(0, 'rgba(240,178,102,.55)'); a.addColorStop(1, 'rgba(240,178,102,0)'); g.fillStyle = a; g.beginPath(); g.arc(X, Y, R * 1.900, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,225,176,.85)'; g.lineWidth = 3; g.beginPath(); g.arc(X, Y, R, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, 7, 0, 7); g.fill(); }
+    const e = P[P.length - 1]; g.shadowBlur = 0; g.fillStyle = '#f6f1e6'; g.beginPath(); g.arc(e[0], e[1], 38, 0, 7); g.fill(); cvMark(g, e[0] - 28, e[1] - 26, 56, '#14160f', 1.700); } else if (!src && !clear) await cvHer(g, d, W, rT + 40, rB);
+  T.draw(yT); const cw = (W - 144) / 3; S2.forEach(([v, l], i) => { const X = 72 + (i % 3) * cw, Y = yS + Math.floor(i / 3) * 150; g.font = NF(76); g.fillStyle = '#fff'; g.fillText(v, X, Y + 66); g.font = TF(400, 28); g.fillStyle = soft; g.fillText(l, X, Y + 106); });
+  g.shadowBlur = 0; wordmark(g, 72, H - foot); if (S2.some(q => /kcal/.test(q[1]))) { g.textAlign = 'right'; g.font = TF(400, 24); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText('Calories are an estimate', W - 72, H - foot); g.textAlign = 'left'; } return blobOf(cv);
 }
 function shareWalk(d, x) {
   const wp = walkPhotoOf(d, x), rt = x.route && x.route.length > 1 ? `<span class="shdef shroute">${routeSVG(x.route, 56, 56)}</span>` : `<span class="shdef shgrad"></span>`;
@@ -5862,17 +5719,7 @@ function normalFlags(d) {
     title: fill(NRM_TXT[r.k][0]).replace('usual', `usual for ${d.name}`), sum: `${r.u === '%' ? `${Math.round(r.r)}%` : `${fmtNr(r.r, r.u)}${r.u ? ' ' + r.u : ''} a day`} this week, against ${P.pos} usual ${r.u === '%' ? `${Math.round(r.m)}%` : fmtNr(r.m, r.u) + (r.u ? ' ' + r.u : '')}.`,
     what: `Compared with ${d.name}'s own last five weeks, not a general rule, and only on days you logged something. ${fill(NRM_TXT[r.k][1])}`, todo: ['Keep logging this week so the picture is clear.', 'Note anything else that\'s different: energy, appetite, sleep, mood.'], vet: '', src: ['akcOff'] }));
 }
-function renderNormal(d) {
-  const box = $('jNormal'); if (!box) return; const N = normalFor(d), P = pron(d);
-  if (!N.rows.length) { const have = N.base + N.rec, pct = Math.min(100, Math.round(have / 18 * 100));
-    box.innerHTML = `<div class="head"><h3 style="margin:0">Normal for ${esc(d.name)}</h3></div><p class="nrmwait">I'm learning what's normal for ${esc(d.name)}: ${P.pos} usual walks, meals, poos and moods. After about three weeks of logging I'll tell you when this week looks different from ${P.pos} own usual, not just from a rule book.</p><div class="nrmbar"><b style="width:${pct}%"></b></div><p class="nrmfoot">${have} of 18 days logged</p>`; return; }
-  const rowH = r => { const v = x => r.u === '%' ? `${Math.round(x)}%` : `${fmtNr(x, r.u)}${r.u ? ' ' + r.u : ''}`;
-    const tag = !r.moved ? ['', 'Steady'] : r.concern ? [r.way, r.way === 'up' ? 'Higher' : 'Lower'] : ['better', r.way === 'up' ? 'Higher' : 'Lower'];
-    return `<div class="nrmrow"><b>${esc(r.l)}</b><small>${v(r.r)}${r.u === '%' ? '' : ' a day'} this week · usually ${v(r.m)}</small><em class="${tag[0]}">${tag[1]}</em></div>`; };
-  const moved = N.rows.filter(r => r.moved), steady = N.rows.filter(r => !r.moved);
-  box.innerHTML = `<div class="head"><h3 style="margin:0">Normal for ${esc(d.name)}</h3><small>This week vs ${P.pos} usual</small></div>` + moved.map(rowH).join('') +
-    (steady.length ? `<details class="nrmmore"${moved.length ? '' : ''}><summary>${moved.length ? `${steady.length} more, all steady` : `Everything's steady: ${esc(steady.slice(0, 3).map(r => r.l.toLowerCase()).join(', '))}${steady.length > 3 ? ' and more' : ''}`}</summary>${steady.map(rowH).join('')}</details>` : '') + `<p class="nrmfoot">Only days you logged something count. Changes are flagged when they're clearly outside ${P.pos} usual range, not every wobble.</p>`;
-}
+function renderNormal(d) { paintCareHero(d); }
 
 /* ---------- Daily dog lesson: one question a day, from the behaviour guide ---------- */
 const LESSONS = [{"id": "kick", "q": "{name} scrapes the grass with {pos} back legs after a poo. What's {she} doing?", "a": "Spreading {pos} scent from glands in {pos} paws", "w": ["Trying to cover the poo, like a cat", "Cleaning mud off {pos} feet"]}, {"id": "bow", "q": "Another dog drops {pos} front end down with {pos} bum in the air. What does it mean?", "a": "An invitation to play", "w": ["A warning to back off", "{Subj}'s stretching a sore back"]}, {"id": "lick", "q": "{name} licks {pos} lips and yawns while you hug {her}. {Subj}'s not hungry or tired. What's likely going on?", "a": "{Subj}'s a bit uncomfortable with the hug", "w": ["{Subj}'s about to fall asleep", "{Subj} wants a treat"]}, {"id": "whale", "q": "{name} goes still, stares hard, and the whites of {pos} eyes show. What should you do?", "a": "Stop and give {her} space", "w": ["Keep going so {she} gets used to it", "Tell {her} off for being rude"]}, {"id": "growl", "q": "{name} growls when someone reaches for {pos} chew. What's the best response?", "a": "Work out why, and give space. Don't punish the growl", "w": ["Tell {her} off so {she} learns not to growl", "Ignore it; growls never matter"]}, {"id": "wag", "q": "A dog's tail is wagging high and stiffly, and its body is rigid. What does that tell you?", "a": "The dog is tense. Give it space", "w": ["The dog is happy to see you", "The dog is tired"]}, {"id": "zoom", "q": "{name} suddenly races around the house after a bath. Is it a problem?", "a": "No. Zoomies are normal; just keep {her} off slippery floors", "w": ["Yes. {Subj} needs to see a vet", "Yes. It means {she}'s angry about the bath"]}, {"id": "poo", "q": "{name} eats another dog's poo. Roughly how common is frequent poo-eating?", "a": "About 1 in 6 dogs", "w": ["About 1 in 100 dogs", "Almost every dog"]}, {"id": "grass", "q": "{name} eats grass on walks. What does research suggest?", "a": "It's common and usually not because {she}'s ill", "w": ["{Subj} always does it to make {her}self sick", "It means {she} needs more fibre"]}, {"id": "scoot", "q": "{name} drags {pos} bum along the carpet. What's the most likely reason?", "a": "Something's itchy or sore back there, often the anal glands", "w": ["{Subj}'s marking {pos} territory", "It's a way of saying sorry"]}, {"id": "circle", "q": "Dogs often turn in circles before they poo. In one study, which way did they prefer to face on calm days?", "a": "North–south", "w": ["East–west", "Towards their owner"]}, {"id": "bum", "q": "Why do dogs sniff each other's bums when they meet?", "a": "It's how they say hello and pick up information", "w": ["It's a sign one dog is dominant", "They're checking for fleas"]}, {"id": "playfight", "q": "Two dogs are wrestling and growling. Which sign best tells you it's still play?", "a": "They take turns being on top or chasing", "w": ["One dog keeps trying to get away", "Both bodies are stiff and still"]}, {"id": "rollplay", "q": "In play, a bigger dog rolls onto its back for a smaller one. Why?", "a": "To keep the game fair for the smaller dog", "w": ["Because it's scared of the smaller dog", "Because it's tired"]}, {"id": "curve", "q": "Which is the more polite way for a dog to approach another dog?", "a": "In a curve, with a sniff of the ground", "w": ["Straight on, head up, staring", "At a run, to say hello quickly"]}, {"id": "mount", "q": "{name} humps a visitor's leg. What's the most likely reason?", "a": "Excitement or stress", "w": ["{Subj}'s trying to dominate them", "{Subj}'s too hot"]}, {"id": "pull", "q": "Why do most dogs pull on the lead?", "a": "Pulling has worked before: it gets them there faster", "w": ["They're trying to be the leader", "The lead is too long"]}, {"id": "lunge", "q": "{name} barks and lunges at dogs on the lead. What usually helps most?", "a": "Create distance early and keep the lead loose", "w": ["Pull {her} back hard each time", "Walk straight past at close range so {she} gets used to it"]}, {"id": "frustrated", "q": "{name} loves dogs off the lead but barks and spins at them on the lead. Why might that be?", "a": "Frustration at not being able to say hello", "w": ["{Subj}'s secretly scared of all dogs", "{Subj}'s bored of walks"]}, {"id": "sniff", "q": "A two-week study gave dogs sniffing games. What happened?", "a": "They became more 'optimistic' in a test", "w": ["They pulled more on the lead", "Nothing changed"]}, {"id": "roll", "q": "Why do dogs roll in fox poo?", "a": "Nobody knows for sure", "w": ["To cool down", "Because they're ill"]}, {"id": "tail", "q": "When does tail chasing become something to ask your vet about?", "a": "When it's frequent or hard to interrupt", "w": ["Any time it happens", "Never; it's always play"]}, {"id": "paws", "q": "{name} licks {pos} paws now and then after walks. Is it a worry?", "a": "Usually not. Constant licking or red, sore paws is", "w": ["Yes, always see a vet", "Yes, it means {she}'s hungry"]}, {"id": "noise", "q": "About how many dogs showed fear of fireworks in one large study?", "a": "About half", "w": ["About 1 in 20", "Almost none"]}, {"id": "revsneeze", "q": "{name} makes loud snorting gasps, like a sneeze backwards, then is fine. What is it?", "a": "A reverse sneeze, nearly always harmless", "w": ["A heart attack", "Hiccups"]}, {"id": "snore", "q": "A flat-faced dog snores and breathes noisily while awake and resting. Is that normal for the breed?", "a": "No. It's a sign of a narrowed airway worth telling the vet", "w": ["Yes, all flat-faced dogs sound like that", "Only if {she}'s overweight"]}, {"id": "pant", "q": "{name} is panting while resting in a cool room. What should you think?", "a": "It's worth a vet check, as it can meanOf pain or illness", "w": ["{Subj}'s just happy", "{Subj} needs a walk"]}, {"id": "head", "q": "A dog presses its head into a wall or corner for no reason. What should you do?", "a": "Call the vet straight away", "w": ["Give it a cuddle; it wants attention", "Nothing; dogs do this when sleepy"]}, {"id": "ladder", "q": "{name} turns {pos} head away and suddenly sniffs the floor as a stranger leans over {her}. What does it mean?", "a": "{Subj}'s politely saying 'this is a bit much'", "w": ["{Subj}'s found a crumb", "{Subj}'s being rude"]}, {"id": "scav", "q": "Scavenging on walks is one of the most common suspected causes of what?", "a": "Sudden diarrhoea", "w": ["Ear infections", "Itchy skin"]}];
@@ -5953,7 +5800,7 @@ let WR = null;
 function openWrap() {
   const d = activeDog(); if (!d) return; const { S: S2, W } = wrapSlides(d); if (S2.length < 3) { toast(`Not enough logged yet this year. Keep walking ${d.name} and I'll build ${pron(d).pos} Wrapped.`); return; }
   const pal = palOf(d), acc = /^#[0-9a-f]{6}$/i.test(pal.accent) ? pal.accent : '#ef7a3b', st = /^#[0-9a-f]{6}$/i.test(pal.stage[1]) ? pal.stage[1] : '#b98a5e';
-  WR = { d, S: S2, W, i: 0, bg: [`linear-gradient(160deg, ${mixHex(acc, '#140e0a', .25)}, #140e0a)`, `linear-gradient(200deg, ${mixHex(st, '#1a120d', .45)}, #120c09)`, `radial-gradient(120% 90% at 20% 10%, ${acc}, #1a120d 70%)`, `linear-gradient(170deg, #1a120d, ${mixHex(acc, '#1a120d', .5)})`] };
+  WR = { d, S: S2, W, i: 0, bg: ['dusk', 'dawn', 'night', 'day', 'rain', 'fog', 'snow'].map(s => `linear-gradient(rgba(10,13,11,.1) 0%,rgba(10,13,11,.55) 46%,rgba(10,13,11,.94) 78%),url("scenes/${s}.jpg") center/cover #0d100d`)};
   $('wrBars').innerHTML = S2.map(() => '<i><b></b></i>').join(''); $('wrapView').hidden = false; document.body.style.overflow = 'hidden'; document.body.classList.add('wrapping'); showWrap(0);
 }
 function showWrap(i) {
@@ -5972,22 +5819,8 @@ for (const ev of ['pointerdown', 'pointerup', 'pointercancel']) $('wrapView').ad
 document.addEventListener('keydown', e => { if (!WR) return; if (e.key === 'Escape') closeWrap(); if (e.key === 'ArrowRight') showWrap(WR.i + 1); if (e.key === 'ArrowLeft') showWrap(WR.i - 1); });
 $('wrShare').addEventListener('click', () => { if (!WR) return; const d = WR.d; clearTimeout(WR.tm); openShareChooser({ make: () => wrapCard(d, false), story: () => wrapCard(d, true), name: `${slug(d.name)}-wrapped-${WR.W.Y}`, title: `${d.name}'s ${WR.W.Y}`, def: '' }); });
 async function wrapCard(d, tall) {
-  await voiceFont(); const W = wrapData(d, wrapYear()), pal = palOf(d), acc = /^#[0-9a-f]{6}$/i.test(pal.accent) ? pal.accent : '#ef7a3b';
-  const w = 1080, h = tall ? 1920 : 1350, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
-  const bg = g.createLinearGradient(0, 0, w * .4, h); bg.addColorStop(0, mixHex(acc, '#140e0a', .2)); bg.addColorStop(1, '#140e0a'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  const glow = g.createRadialGradient(w * .8, h * .15, 0, w * .8, h * .15, 700); glow.addColorStop(0, 'rgba(255,255,255,.18)'); glow.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = glow; g.fillRect(0, 0, w, h);
-  const top = tall ? 200 : 90; let y = top;
-  const ph = sharePic && sharePic !== 'art' && sharePic !== 'clear' ? sharePic : '';
-  if (ph) { try { const im = await loadImg(ph), s = tall ? 520 : 400, m = Math.min(im.naturalWidth, im.naturalHeight); g.save(); roundRect(g, 72, y, s, s, 48); g.clip(); g.drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, 72, y, s, s); g.restore(); y += s + 60; } catch {} }
-  else { try { const im = await svgImg(dressedSVG(d)), s = tall ? 460 : 340; g.drawImage(im, 40, y - 20, s, s * 250 / 220); y += s * 250 / 220 + 10; } catch {} }
-  g.fillStyle = 'rgba(255,255,255,.7)'; g.font = TF(700, 36); g.fillText(`${W.Y} WRAPPED`.replace('WRAPPED', 'wrapped'), 72, y); y += 90;
-  g.fillStyle = '#fff'; g.font = TF(850, 96); g.fillText(`${d.name}'s year`, 72, y); y += 70;
-  const st = [[W.walks, 'walks'], [W.km >= 1 ? W.km.toFixed(0) : 0, 'km'], [W.photos, 'photos'], [W.poo, 'poos'], [W.reads, 'thoughts read'], [W.ms, 'milestones']].filter(x => +x[0]).slice(0, 6);
-  st.forEach(([v, l], i) => { const cx = 72 + (i % 2) * 470, cy = y + 40 + Math.floor(i / 2) * 170; g.fillStyle = '#fff'; g.font = TF(850, 92); g.fillText(String(v), cx, cy + 90); g.fillStyle = 'rgba(255,255,255,.7)'; g.font = TF(600, 32); g.fillText(l, cx, cy + 135); });
-  y += 40 + Math.ceil(st.length / 2) * 170 + 60;
-  if (y < h - 200) { g.fillStyle = '#fff'; g.font = VF(600, 44); g.fillText('“Same time next year. Bring snacks.”', 72, y); }
-  g.font = UF(700, 30); g.fillStyle = '#fff'; g.fillText('Pawlez-vous', 72, h - 70); const ww = g.measureText('Pawlez-vous').width; g.font = UF(500, 30); g.fillStyle = 'rgba(255,255,255,.65)'; g.fillText(' · Speaks dog.', 72 + ww, h - 70);
-  return await new Promise(r => cv.toBlob(r, 'image/png'));
+  const W = wrapData(d, wrapYear()), ph = sharePic && sharePic !== 'art' && sharePic !== 'clear' ? sharePic : '';
+  return statCard(d, String(W.Y), `${d.name}’s year`, [[W.walks, 'walks'], [W.km >= 1 ? W.km.toFixed(0) : 0, 'km'], [W.photos, 'photos'], [W.poo, 'poos'], [W.reads, 'thoughts read'], [W.ms, 'milestones']].filter(x => +x[0]).slice(0, 6), 'Same time next year. Bring snacks.', ph, tall);
 }
 function wrapReady(d) { const W = wrapData(d, wrapYear()); return W.walks >= 10 || (W.walks + W.photos + W.reads) >= 20; }
 function renderWrapJ(d) { const b = $('jWrap'); if (!b) return; const ok = wrapReady(d), dec = new Date().getMonth() === 11 || (new Date().getMonth() === 0 && new Date().getDate() <= 14); b.hidden = !ok;
@@ -6157,4 +5990,444 @@ function openAid(id) {
 }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-aid]')) openAid(); });
 
+
+/* ---------- Her outline: the one line the whole app is drawn with ----------
+   A photo is cut out on the phone (outline.js, a small neural network), then her silhouette is traced and smoothed.
+   The mask and the line are stored with the dog, so this only runs once per photo. No photo leaves the device. */
+const OLV = 4, OLM = {}, OLJ = {};
+let olLib = null, olChain = Promise.resolve();
+function olLoad() { return olLib || (olLib = new Promise((res, rej) => { if (window.DogSeg) return res(window.DogSeg); const s = document.createElement('script'); s.src = 'outline.js'; s.onload = () => window.DogSeg ? res(window.DogSeg) : rej(new Error('outline')); s.onerror = () => { olLib = null; rej(new Error('outline')); }; document.head.append(s); })); }
+const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+const olHash = s => { let h = 5381; const st = Math.max(1, Math.floor(s.length / 700)); for (let i = 0; i < s.length; i += st) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + s.length.toString(36); };
+// distance from every cell to the nearest set cell (Felzenszwalb & Huttenlocher)
+function edt(bin, W, H) {
+  const n = Math.max(W, H), f = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1), out = new Float32Array(W * H);
+  const line = (len, get, set) => { for (let i = 0; i < len; i++) f[i] = get(i); let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+    for (let q = 1; q < len; q++) { let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); } k++; v[k] = q; z[k] = s; z[k + 1] = 1e20; }
+    k = 0; for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; set(q, (q - v[k]) * (q - v[k]) + f[v[k]]); } };
+  for (let i = 0; i < out.length; i++) out[i] = bin[i] ? 0 : 1e9;
+  for (let x = 0; x < W; x++) line(H, y => out[y * W + x], (y, d) => { out[y * W + x] = d; });
+  for (let y = 0; y < H; y++) line(W, x => out[y * W + x], (x, d) => { out[y * W + x] = d; });
+  for (let i = 0; i < out.length; i++) out[i] = Math.sqrt(out[i]); return out;
+}
+function bigBlob(bin, W, H) {
+  const lab = new Int32Array(W * H), st = new Int32Array(W * H); let n = 0, best = 0, bestN = 0, tot = 0;
+  for (let i = 0; i < bin.length; i++) { if (!bin[i] || lab[i]) continue; n++; let sp = 0, cnt = 0; st[sp++] = i; lab[i] = n;
+    while (sp) { const p = st[--sp], x = p % W, y = (p / W) | 0; cnt++; if (x > 0 && bin[p - 1] && !lab[p - 1]) { lab[p - 1] = n; st[sp++] = p - 1; } if (x < W - 1 && bin[p + 1] && !lab[p + 1]) { lab[p + 1] = n; st[sp++] = p + 1; } if (y > 0 && bin[p - W] && !lab[p - W]) { lab[p - W] = n; st[sp++] = p - W; } if (y < H - 1 && bin[p + W] && !lab[p + W]) { lab[p + W] = n; st[sp++] = p + W; } }
+    tot += cnt; if (cnt > bestN) { bestN = cnt; best = n; } }
+  const out = new Uint8Array(W * H); for (let i = 0; i < out.length; i++) out[i] = best && lab[i] === best ? 1 : 0; return { bin: out, n: bestN, tot };
+}
+// walk round the edge of a shape, clockwise
+function borderOf(b, W, H) {
+  let s = -1; for (let i = 0; i < b.length; i++) if (b[i]) { s = i; break; } if (s < 0) return [];
+  const D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], at = (x, y) => x >= 0 && y >= 0 && x < W && y < H && b[y * W + x];
+  const out = [], sx = s % W, sy = (s / W) | 0; let x = sx, y = sy, d = 6;
+  for (let g = 0; g < W * H; g++) { out.push([x, y]); let k = 0; for (; k < 8; k++) { const q = (d + 6 + k) % 8, nx = x + D[q][0], ny = y + D[q][1]; if (at(nx, ny)) { x = nx; y = ny; d = q; break; } } if (k === 8 || (x === sx && y === sy && out.length > 2)) break; }
+  return out;
+}
+function smoothLoop(P, sig) {
+  const n = P.length, r = Math.min(n >> 1, Math.ceil(sig * 3)), k = []; let s = 0; for (let i = -r; i <= r; i++) { const v = Math.exp(-i * i / (2 * sig * sig)); k.push(v); s += v; }
+  return P.map((_, i) => { let x = 0, y = 0; for (let j = -r; j <= r; j++) { const q = P[((i + j) % n + n) % n], w = k[j + r]; x += q[0] * w; y += q[1] * w; } return [x / s, y / s]; });
+}
+function resamp(P, n) {
+  const D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const L = D[D.length - 1], out = []; let j = 0;
+  for (let i = 0; i < n; i++) { const t = L * i / (n - 1); while (j < P.length - 2 && D[j + 1] < t) j++; const u = (t - D[j]) / ((D[j + 1] - D[j]) || 1); out.push([P[j][0] + (P[j + 1][0] - P[j][0]) * u, P[j][1] + (P[j + 1][1] - P[j][1]) * u]); } return out;
+}
+// prob(x, y) in 0..1 across a w×h picture → her shape: box, which edges she runs off, and the line over her back and ears
+function olTrace(prob, w, h, o = {}) {
+  const K = 230 / Math.max(w, h), gw = Math.round(w * K), gh = Math.round(h * K), pad = 34, W = gw + pad * 2, H = gh + pad * 2;
+  const raw = new Uint8Array(gw * gh); let sure = 0, on = 0; for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const p = prob((x + .5) / gw, (y + .5) / gh); if (p > .45) { raw[y * gw + x] = 1; on++; sure += p; } }
+  if (!on) return null; const bb = bigBlob(raw, gw, gh), area = bb.n / raw.length; if (area < .035 || area > .9 || bb.n / bb.tot < .62) return null;
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (bb.bin[y * gw + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, S = Math.max(bw, bh);
+  const edge = (f, len, span) => { let c = 0; for (let i = 0; i < len; i++) if (f(i)) c++; return c > span * .1; };
+  const t = { l: edge(y => bb.bin[y * gw + 1], gh, bh), r: edge(y => bb.bin[y * gw + gw - 2], gh, bh), b: edge(x => bb.bin[(gh - 2) * gw + x], gw, bw), t: edge(x => bb.bin[gw + x], gw, bw) };
+  // where she runs off the picture, keep her going so the line leaves the frame instead of turning back at the edge
+  const m = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const cx = x - pad, cy = y - pad, ix = cx < 0 ? (t.l ? 0 : -1) : cx >= gw ? (t.r ? gw - 1 : -1) : cx, iy = cy < 0 ? -1 : cy >= gh ? (t.b ? gh - 1 : -1) : cy; if (ix >= 0 && iy >= 0 && bb.bin[iy * gw + ix]) m[y * W + x] = 1; }
+  if (t.t) { let a = -1; for (let x = 0; x <= gw; x++) { const on2 = x < gw && bb.bin[gw + x]; if (on2 && a < 0) a = x; if (!on2 && a >= 0) { const mid = (a + x) / 2, rw = (x - a) / 2, rh2 = Math.min(rw * .9, pad - 6); for (let yy = 0; yy <= rh2; yy++) { const hw2 = rw * Math.sqrt(Math.max(0, 1 - (yy / rh2) ** 2)); for (let xx = Math.ceil(mid - hw2); xx <= mid + hw2; xx++) m[(pad - yy) * W + xx + pad] = 1; } a = -1; } } }
+  const rc = S * (o.close || .028), ro = S * (o.off || .034), d1 = edt(m, W, H), out = new Uint8Array(W * H); for (let i = 0; i < out.length; i++) out[i] = d1[i] > rc ? 1 : 0;
+  const d2 = edt(out, W, H), fat = new Uint8Array(W * H); for (let i = 0; i < fat.length; i++) fat[i] = d2[i] > rc ? 1 : 0;
+  for (let i = 0; i < fat.length; i++) if (m[i]) fat[i] = 1; const d3 = edt(fat, W, H), big = new Uint8Array(W * H); for (let i = 0; i < big.length; i++) big[i] = d3[i] <= ro ? 1 : 0;
+  const loop = smoothLoop(borderOf(big, W, H), S * (o.sig || .03)); if (loop.length < 60) return null;
+  let top = 0; loop.forEach((p, i) => { if (p[1] < loop[top][1]) top = i; });
+  const cut = pad + y0 + bh * (o.cut || .8), L = t.l ? pad - ro * .5 : -1e9, R = t.r ? pad + gw + ro * .5 : 1e9, n = loop.length, bad = p => p[1] > cut || p[0] < L || p[0] > R;
+  let a = 0, b = 0; while (a < n / 1.2 && !bad(loop[((top - a) % n + n) % n])) a++; while (b < n - a && !bad(loop[(top + b) % n])) b++;
+  const arc = []; for (let i = -a; i <= b; i++) arc.push(loop[((top + i) % n + n) % n]); if (arc.length < 40) return null;
+  return { w, h, box: [x0 / K, y0 / K, x1 / K, y1 / K], t, line: resamp(arc.map(p => [(p[0] - pad) / K, (p[1] - pad) / K]), 240), area, sure: sure / on, bin: bb.bin, gw, gh };
+}
+// the picture, cut out: a photo keeps its colours, a dog without a photo becomes a dark shape
+function olCompose(im, o, maskCv) {
+  const w = o.w, h = o.h, c = mkCanvas(w, h), g = c.getContext('2d'), m = mkCanvas(640, 640), mg = m.getContext('2d', { willReadFrequently: true }); mg.imageSmoothingQuality = 'high'; mg.drawImage(maskCv, 0, 0, 640, 640);
+  const id = mg.getImageData(0, 0, 640, 640), p = id.data; for (let i = 3; i < p.length; i += 4) { const t = Math.max(0, Math.min(1, (p[i] / 255 - .4) / .36)); p[i] = t * t * (3 - 2 * t) * 255; } mg.putImageData(id, 0, 0);
+  g.imageSmoothingQuality = 'high'; g.drawImage(m, 0, 0, w, h); g.globalCompositeOperation = 'source-in'; g.drawImage(im, 0, 0, w, h);
+  g.globalCompositeOperation = 'destination-out'; const fe = Math.max(8, w * .035); if (o.t.t) { const q = g.createLinearGradient(0, 0, 0, fe * 1.500); q.addColorStop(0, '#000'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, fe * 1.500); } for (const [on, x, x2] of [[o.t.l, 0, fe], [o.t.r, w, w - fe]]) if (on) { const q = g.createLinearGradient(x, 0, x2, 0); q.addColorStop(0, '#000'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(Math.min(x, x2), 0, fe, h); }
+  g.globalCompositeOperation = 'source-over'; return c;
+}
+async function olFromImage(src, max) {
+  const im = await loadImg(src), k = Math.min(1, (max || 1200) / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k), c = mkCanvas(w, h); c.getContext('2d').drawImage(im, 0, 0, w, h);
+  const lib = await olLoad(), job = olChain.then(() => lib.mask(c)); olChain = job.catch(() => {}); const M = await job;
+  const prob = (u, v) => { const x = Math.min(319, Math.max(0, u * 320 - .5)), y = Math.min(319, Math.max(0, v * 320 - .5)), xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi, X = Math.min(319, xi + 1), Y = Math.min(319, yi + 1); return (M[yi * 320 + xi] * (1 - fx) + M[yi * 320 + X] * fx) * (1 - fy) + (M[Y * 320 + xi] * (1 - fx) + M[Y * 320 + X] * fx) * fy; };
+  const o = olTrace(prob, w, h); if (!o) return null;
+  // keep only her: anything else the network picked out is dropped from the mask
+  const near = edt(o.bin, o.gw, o.gh), mc = mkCanvas(320, 320), g = mc.getContext('2d'), id = g.createImageData(320, 320);
+  for (let y = 0; y < 320; y++) for (let x = 0; x < 320; x++) { const gx = Math.min(o.gw - 1, (x * o.gw / 320) | 0), gy = Math.min(o.gh - 1, (y * o.gh / 320) | 0), i = y * 320 + x; id.data[i * 4 + 3] = near[gy * o.gw + gx] < 4 ? Math.round(M[i] * 255) : 0; }
+  g.putImageData(id, 0, 0); delete o.bin; return { o, im: c, mask: mc };
+}
+// no photo yet: a head-and-shoulders shape for the breed, drawn by ear, skull and coat type
+function bustShape(d) {
+  const A = Breeds.artFor(d && d.breeds && d.breeds.length ? d.breeds : ['frenchie']), W = 780, H = 750, c = mkCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true });
+  const hw = { narrow: 118, apple: 130, egg: 124, round: 138, wide: 168, big: 160 }[A.head] || 138, nw = { narrow: 84, apple: 82, egg: 104, round: 100, wide: 142, big: 138 }[A.head] || 100, fluff = /teddy|puff|topknot|shaggy|long/.test(A.coat), P2 = new Path2D();
+  const half = sg => { const X = v => 390 + sg * v * hw, p = new Path2D(), C = (...a) => p.bezierCurveTo(X(a[0]), a[1], X(a[2]), a[3], X(a[4]), a[5]);
+    // skull, neck and chest
+    const jw = /wide|big/.test(A.head) ? 1.13 : 1; p.moveTo(390, 186); C(.62, 184, .96, 220, 1, 300); C(1.03 * jw, 366, 1.0 * jw, 426, .82 * jw, 474); const n = nw / hw; C(n * .94, 498, n, 520, n * 1.08, 552); C(n * 1.2, 618, n * 2.1, 640, n * 2.5, 760); p.lineTo(390, 760); p.closePath();
+    const e = new Path2D(), E = (...a) => e.bezierCurveTo(X(a[0]), a[1], X(a[2]), a[3], X(a[4]), a[5]);
+    if (A.ears === 'bat') { e.moveTo(X(.2), 226); E(.34, 128, .56, 40, .92, 34); E(1.26, 34, 1.3, 190, 1, 318); }
+    else if (A.ears === 'erect') { e.moveTo(X(.2), 214); E(.36, 140, .62, 70, .88, 44); E(1.08, 90, 1.16, 200, .99, 304); }
+    else if (A.ears === 'semi') { e.moveTo(X(.24), 210); E(.4, 140, .56, 100, .82, 96); E(1.12, 92, 1.42, 130, 1.5, 196); E(1.3, 196, 1.12, 240, .99, 304); }
+    else if (A.ears === 'rose') { e.moveTo(X(.42), 204); E(.62, 166, .98, 156, 1.26, 184); E(1.38, 206, 1.2, 246, .99, 296); }
+    else if (!fluff) { const L = A.ears === 'long' ? 560 : 442, w = A.ears === 'long' ? 1.5 : 1.36; e.moveTo(X(.5), 202); E(.86, 190, 1.24, 214, w, 300); E(w + .08, L - 90, w + .02, L, 1.16, L + 8); E(.98, L, .94, 380, .9, 300); }
+    e.closePath(); P2.addPath(p); P2.addPath(e); };
+  half(1); half(-1); g.fillStyle = '#000'; g.fill(P2, 'nonzero'); const blob = (x, y, rx, ry) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
+  if (A.coat === 'ruff') { blob(390, 540, hw * 1.55, 150); for (let i = 0; i < 26; i++) for (const s2 of [1, -1]) blob(390 + s2 * hw * (.98 + i * .029), 372 + i * 12.6, 30, 40); g.fillRect(390 - hw * 1.5, 600, hw * 3, 160); }
+  if (fluff) { const long = A.coat === 'long'; blob(390, 320, hw * 1.2, 160); for (let i = 0; i <= 14; i++) { const a = Math.PI * (1.16 - i * 1.32 / 14), r = 34 + (i % 3) * 7; blob(390 + Math.cos(a) * hw * 1.18, 326 - Math.sin(a) * 158, r, r); } for (const s2 of [1, -1]) blob(390 + s2 * hw * 1.2, long ? 430 : 390, hw * .36, long ? 150 : 96); if (A.coat === 'topknot') blob(390, 160, hw * .72, 76); blob(390, 600, nw * 1.7, 130); }
+  return c;
+}
+async function olArt(d) {
+  const c = bustShape(d), g = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height, p = g.getImageData(0, 0, W, H).data;
+  const o = olTrace((u, v) => p[(Math.min(H - 1, (v * H) | 0) * W + Math.min(W - 1, (u * W) | 0)) * 4 + 3] / 255, W, H, { off: .032, sig: .024, cut: .84, close: .06 }); if (!o) return null; delete o.bin;
+  g.globalCompositeOperation = 'source-in'; const q = g.createLinearGradient(0, o.box[1], 0, o.box[3]); q.addColorStop(0, '#2a332e'); q.addColorStop(.5, '#181f1b'); q.addColorStop(1, '#0d110e'); g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+  const A = Breeds.artFor(d && d.breeds && d.breeds.length ? d.breeds : ['frenchie']), hw = { narrow: 118, apple: 130, egg: 124, round: 138, wide: 168, big: 160 }[A.head] || 138;
+  return { ...o, cut: c, sil: 1, eyes: { dx: hw * .47, y: A.head === 'wide' ? 330 : 318, r: Math.max(13, hw * .115), m: { short: 70, medium: 84, long: 98 }[A.muzzle] || 84, w: { short: 78, medium: 66, long: 58 }[A.muzzle] || 66 } };
+}
+// a dog without a photo is a shape in the dusk with two eyes: they look about, they blink, they judge
+const GAZE = { x: .55, y: .1, shut: 0 }, SILS = new Map();
+function silFace(g, e) { const y = e.y + e.m, q = g.createRadialGradient(390, y - 6, 4, 390, y, e.w * 1.150); q.addColorStop(0, 'rgba(255,236,206,.12)'); q.addColorStop(.7, 'rgba(255,236,206,.05)'); q.addColorStop(1, 'rgba(255,236,206,0)'); g.fillStyle = q; g.beginPath(); g.ellipse(390, y + 8, e.w * 1.150, e.w * .86, 0, 0, 7); g.fill(); g.fillStyle = '#0a0d0b'; g.beginPath(); g.ellipse(390, y - e.w * .30, e.w * .30, e.w * .205, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,236,206,.42)'; g.lineWidth = 2.400; g.lineCap = 'round'; g.beginPath(); g.ellipse(390, y - e.w * .30, e.w * .22, e.w * .13, 0, Math.PI * 1.180, Math.PI * 1.620); g.stroke(); g.strokeStyle = 'rgba(10,13,11,.8)'; g.lineWidth = 3; g.beginPath(); g.moveTo(390, y - e.w * .10); g.lineTo(390, y + e.w * .10); g.stroke(); g.beginPath(); g.moveTo(390 - e.w * .34, y + e.w * .16); g.quadraticCurveTo(390 - e.w * .12, y + e.w * .27, 390, y + e.w * .10); g.quadraticCurveTo(390 + e.w * .12, y + e.w * .27, 390 + e.w * .34, y + e.w * .16); g.stroke(); }
+function silEyes(g, e) { if (!e) return; silFace(g, e); for (const s of [-1, 1]) { const x = 390 + s * e.dx, y = e.y, r = e.r; if (GAZE.shut) { g.strokeStyle = 'rgba(246,239,224,.75)'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - r * .9, y + 2); g.quadraticCurveTo(x, y + r * .5, x + r * .9, y + 2); g.stroke(); continue; } g.save(); g.beginPath(); g.rect(x - r * 2, y - r * .42, r * 4, r * 3); g.clip(); g.fillStyle = '#f6efe0'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = '#141916'; g.beginPath(); g.arc(x + GAZE.x * r * .46, y + GAZE.y * r * .4, r * .56, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(x + GAZE.x * r * .46 + r * .16, y - r * .14, r * .13, 0, 7); g.fill(); g.restore(); } }
+function silTick() { for (const [cv, q] of SILS) { if (!cv.isConnected) SILS.delete(cv); else if (cv.offsetParent) olPaint(cv, q.o, q.P, q.scene); } }
+setInterval(() => { if (document.hidden || !SILS.size || calmMotion()) return; const r = Math.random(); if (r < .5) { GAZE.shut = 1; silTick(); setTimeout(() => { GAZE.shut = 0; silTick(); }, 130); } else if (r < .8) { GAZE.x = [-.75, -.2, .55, .85][Math.floor(Math.random() * 4)]; GAZE.y = [.1, -.1, .45][Math.floor(Math.random() * 3)]; silTick(); } }, 1900);
+const olSrc = d => dogPhoto(d);
+const olKey = d => { const s = olSrc(d); return s ? `p${OLV}${olHash(s)}${d.heroK || ''}` : `a${OLV}${(d.breeds || []).join('-')}`; };
+// ready now, or null while it's being worked out
+const olNow = d => { const m = d && OLM[d.id]; return m && m.k === olKey(d) ? m : null; };
+function olFor(d) {
+  if (!d) return Promise.resolve(null); const k = olKey(d), have = olNow(d); if (have) return Promise.resolve(have); if (OLJ[d.id + k]) return OLJ[d.id + k];
+  const job = (async () => {
+    let r = null; const src = olSrc(d);
+    if (src) {
+      let hd = ''; if (d.heroK) { try { const v = await PicDB.get('hero-' + d.id); hd = (v && v.full) || ''; } catch {} }
+      if (d.ol && d.ol.k === k) { try { const im = await loadImg(d.ol.hd && hd ? hd : src), mk = await loadImg(d.ol.m), o = { ...d.ol, w: d.ol.w, h: d.ol.h, line: d.ol.line.map(p => [p[0], p[1]]) }; r = { ...o, cut: olCompose(im, o, mk) }; } catch {} }
+      if (!r && !(d.ol && d.ol.k === k && d.ol.no)) {
+        let res = null, usedHd = 0; if (hd) { res = await olFromImage(hd, 1200).catch(() => null); usedHd = res ? 1 : 0; } if (!res) res = await olFromImage(src, 1200).catch(e => { if (/outline/.test(e && e.message)) throw e; return null; });
+        if (res) { const o = res.o; r = { ...o, cut: olCompose(res.im, o, res.mask) }; const q = v => Math.round(v * 10) / 10; d.ol = { k, hd: usedHd, w: o.w, h: o.h, box: o.box.map(q), t: o.t, line: o.line.map(p => [q(p[0]), q(p[1])]), m: res.mask.toDataURL('image/png') }; }
+        else { d.ol = { k, no: 1 }; setTimeout(() => toast(`I couldn’t pick ${d.name} out of that photo. One where ${pron(d).subj} stands out from the background works best.`, () => openEditor(d), 'Change it'), 900); }
+        Store.saveDog(d).catch(() => {});
+      }
+    }
+    if (!r) r = await olArt(d); if (r) { r.k = k; OLM[d.id] = r; } return r;
+  })().catch(async () => { const r = await olArt(d).catch(() => null); if (r) { r.k = k; r.tmp = 1; OLM[d.id] = r; } return r; }).finally(() => { delete OLJ[d.id + k]; });
+  return OLJ[d.id + k] = job;
+}
+// where she goes on a screen: feet or fade at `bot`, never above `top`, running off the side she runs off in the photo
+function olPlace(o, W, top, bot, o2 = {}) {
+  const [x0, y0, x1, y1] = o.box, bw = x1 - x0, bh = y1 - y0, room = bot - top; let s = W * (o2.w || (o.t.l || o.t.r ? 1.0 : o.sil ? .98 : .84)) / bw; const max = room / bh;
+  if (s > max) s = o.t.b ? Math.min(s, Math.max(max, s * .001 + max * 1.42)) : max; if (o2.max) s = Math.min(s, o2.max / bh);
+  const l = o.t.r && !o.t.l ? W + bw * s * .02 - x1 * s : o.t.l && !o.t.r ? -bw * s * .02 - x0 * s : W / 2 - (x0 + bw / 2) * s; const hh2 = bh * s, t = hh2 > room ? top - y0 * s : bot - y1 * s; return { s, l, t };
+}
+const olCss = (o, P) => o.line.map(p => [p[0] * P.s + P.l, p[1] * P.s + P.t]);
+const pth = P => 'M' + P.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L');
+const ptAt = (P, f) => P[Math.round(Math.max(0, Math.min(1, f)) * (P.length - 1))];
+const seg01 = (P, a, b) => P.slice(Math.round(Math.max(0, a) * (P.length - 1)), Math.round(Math.min(1, b) * (P.length - 1)) + 1);
+const LT = { warm: ['#ffffff', '#fff0d6', '#ff9f3d'], amber: ['#fff3dd', '#f3b368', '#f0b266'], cool: ['#f2f8fb', '#b9ccd8', '#cfe0ea'] };
+let olId = 0;
+function litLine(P, o = {}) { if (P.length < 2) return ''; const [a, b, gl] = LT[o.tone || 'amber'], id = 'lw' + (++olId), pp = pth(P); return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path class="lgw" d="${pp}" fill="none" stroke="${gl}" stroke-width="${o.gw || 10}" opacity="${o.glow == null ? .7 : o.glow}" stroke-linecap="round" stroke-linejoin="round"/><path class="lln" d="${pp}" fill="none" stroke="url(#${id})" stroke-width="${o.w || 2.8}" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/>`; }
+const dimLine = (P, o = .55, w = 1.3) => P.length < 2 ? '' : `<path d="${pth(P)}" fill="none" stroke="#fff" stroke-opacity="${o}" stroke-width="${w}" stroke-linecap="round"/>`;
+// scenes light her: the same photo, graded to match the sky she's standing under
+const GRADE = {
+  dawn: ['#e9cfc6', .85, 'l', '255,190,150', .30, '70,74,110', .28], day: ['#eef0ea', .5, 'r', '255,250,235', .16, '50,70,90', .16], cloud: ['#cdd3d2', .75, 'r', '210,220,222', .08, '50,60,66', .24],
+  dusk: ['#e6cfae', .85, 'r', '255,176,92', .34, '44,58,72', .34], night: ['#93a2c0', .82, 'r', '160,190,235', .22, '12,18,38', .34], rain: ['#aebabd', .92, 'r', '190,206,212', .08, '30,40,46', .36], snow: ['#d5dce4', .7, 'l', '235,242,250', .14, '70,82,98', .2], fog: ['#c3cac8', .85, 'r', '225,228,220', .1, '80,90,90', .2], studio: ['#d9d2c6', .7, 'l', '255,222,180', .12, '20,24,22', .4]
+};
+function olGrade(o, scene) {
+  if (o.sil) { const c = mkCanvas(o.cut.width, o.cut.height); const g = c.getContext('2d'); g.drawImage(o.cut, 0, 0); silEyes(g, o.eyes); return c; }
+  o.gr = o.gr || {}; if (o.gr.k === scene) return o.gr.c; const G = GRADE[scene] || GRADE.studio, w = o.cut.width, h = o.cut.height, c = mkCanvas(w, h), g = c.getContext('2d'), [x0, , x1] = o.box, lx = G[2] === 'r' ? x1 : x0, dx = G[2] === 'r' ? x0 : x1;
+  g.drawImage(o.cut, 0, 0); g.globalCompositeOperation = 'multiply'; g.globalAlpha = G[1]; g.fillStyle = G[0]; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+  const sh = g.createLinearGradient(dx, 0, (x0 + x1) / 2, 0); sh.addColorStop(0, `rgba(${G[5]},${G[6]})`); sh.addColorStop(1, `rgba(${G[5]},0)`); g.globalCompositeOperation = 'source-over'; g.fillStyle = sh; g.fillRect(0, 0, w, h);
+  const li = g.createLinearGradient(lx, 0, (x0 + x1) / 2, 0); li.addColorStop(0, `rgba(${G[3]},${G[4]})`); li.addColorStop(1, `rgba(${G[3]},0)`); g.globalCompositeOperation = 'screen'; g.fillStyle = li; g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(o.cut, 0, 0); o.gr = { k: scene, c }; return c;
+}
+// draw her cutout into a <canvas> that's already on the page
+function olPaint(cv, o, P, scene) { if (o.sil) SILS.set(cv, { o, P, scene }); else SILS.delete(cv); const s = olGrade(o, scene); if (cv.width !== s.width || cv.height !== s.height) { cv.width = s.width; cv.height = s.height; } const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(s, 0, 0); cv.style.width = `${(o.w * P.s).toFixed(1)}px`; cv.style.height = `${(o.h * P.s).toFixed(1)}px`; cv.style.left = `${P.l.toFixed(1)}px`; cv.style.top = `${P.t.toFixed(1)}px`; }
+
+/* ---------- The sky she's standing under: real sunrise, sunset and weather pick the scene ---------- */
+const MARK = 'M7.4 19.2C5.1 17.7 4.2 15.2 4.6 12.5 3.2 9.3 2.9 5.5 4.4 3.9 6.3 2.7 8.4 5.6 9.4 8.3 11 7.8 13 7.8 14.6 8.3 15.6 5.6 17.7 2.7 19.6 3.9 21.1 5.5 20.8 9.3 19.4 12.5 19.8 15.2 18.9 17.7 16.6 19.200M11.2 14.600h1.6';
+const markSvg = (w = 1.6) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${MARK}"/></svg>`;
+const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+function sunTimes() {
+  const w2 = store.get('wx2', null), n = Date.now(), d0 = day0(n), hit = a => a && a.find(s => s > d0 && s < d0 + DAY + 3 * 3600000), sr = w2 && hit(w2.sunrise), ss = w2 && hit(w2.sunset);
+  // without a location: a rough guess for the time of year, only used to choose the picture
+  if (sr && ss) return { sr, ss, real: 1, next: (w2.sunrise || []).find(s => s > n) }; const k = Math.cos((new Date().getMonth() + new Date().getDate() / 30 - 5.700) / 12 * Math.PI * 2); return { sr: d0 + (7 - 1.500 * k) * 3600000, ss: d0 + (18.500 + 2 * k) * 3600000 };
+}
+function sceneNow() {
+  const w = wxNow(), k = w ? wxKindOf(w) : '', n = Date.now(), s = sunTimes(), M = 60000;
+  const tod = n < s.sr - 40 * M || n > s.ss + 45 * M ? 'night' : n < s.sr + 70 * M ? 'dawn' : n > s.ss - 95 * M ? 'dusk' : 'day';
+  let scene = tod; const wet = ['rain', 'drizzle', 'storm'].includes(k);
+  if (tod !== 'night') { if (wet) scene = 'rain'; else if (k === 'snow') scene = 'snow'; else if (k === 'fog') scene = 'fog'; else if (k === 'clouds' && tod === 'day') scene = 'cloud'; }
+  return { scene, tod, kind: k, wet, tone: ['rain', 'cloud', 'snow', 'fog'].includes(scene) ? 'cool' : 'warm', s, w };
+}
+const minsTxt = m => m < 50 ? `${Math.max(5, Math.round(m / 5) * 5)} minutes` : m < 80 ? 'An hour' : m < 105 ? 'An hour and a half' : `${Math.round(m / 60)} hours`;
+// top right of Today: the one fact about outside that matters now
+function skyLine() {
+  const C = sceneNow(), n = Date.now(), w2 = store.get('wx2', null), w = C.w; if (!w) return 'Set location';
+  const ahead = w2.hours.filter(h => h.t > n - 3600000 && h.t < n + 14 * 3600000), isWet = h => ['rain', 'drizzle', 'storm'].includes(wxKindOf(h));
+  if (C.wet) { const dry = ahead.find((h, i) => i && !isWet(h)); return dry ? `Rain until ${hh(dry.t)}` : 'Rain all day'; }
+  if (C.kind === 'snow') return 'Snow. Big day'; const rain = ahead.find(h => h.t > n && h.t < n + 4 * 3600000 && isWet(h)); if (rain && C.tod !== 'night') return `Dry until ${hh(rain.t)}`;
+  if (C.tod === 'night') { const nx = C.s.next; return nx ? `Sunrise ${hh(nx)}` : `${Math.round(w.temp)}° and dark`; }
+  if (C.s.real && C.s.ss - n < 5 * 3600000 && C.s.ss > n) return `Light until ${hh(C.s.ss)}`;
+  return `${Math.round(w.temp)}° and ${WMO(w.code)[0].toLowerCase()}`;
+}
+
+/* ---------- One line, in her voice, for the moment she's in ---------- */
+const lcf = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
+const HEAD = {
+  sass: { first: ['No walk yet. I’ve noticed.', 'My lead is right there.', 'I’m dressed. Are you?'], one: ['One walk down. One outstanding.'], more: ['Good start. Now do it again.', 'That was the warm-up.'], rain: ['It’s raining. I’ve made plans.', 'I don’t do drizzle.'], grim: ['It’s grim. I’m staying in.', 'Quick loo trips. I mean quick.'], hot: ['It’s too hot for this face.', 'I’ll be on the tiles.'], done: ['Walks done. You may go.', 'I’m off duty.'], night: ['I’m in my pyjamas.', 'Office hours are over.'], hungry: m => [`${m} is late. Explain.`, 'My bowl. It’s empty.'], over: w => [`${w}. Overdue. Just saying.`] },
+  posh: { first: ['One hasn’t been walked.', 'The lead, if you’d be so kind.'], one: ['A second outing would suit.'], more: ['Splendid start. Do continue.', 'A second outing would suit.'], rain: ['I don’t do drizzle, darling.', 'This weather is beneath me.'], grim: ['Frightful out. I shan’t go far.', 'Brief outings only, I think.'], hot: ['Far too warm for a promenade.', 'I shall recline on the tiles.'], done: ['That will be all.', 'I’m quite content. Carry on.'], night: ['I have retired for the evening.', 'One doesn’t do evenings.'], hungry: m => [`${m} appears to be late.`, 'The kitchen has gone quiet.'], over: w => [`${w} is overdue. Do see to it.`] },
+  drama: { first: ['No walk. NONE. I’m fading.', 'I’ve forgotten what grass is.'], one: ['One walk? ONE? More, please.'], more: ['Again! Let’s go again!', 'Don’t let it end there!'], rain: ['The sky is falling. Literally.', 'Rain! My hair! My life!'], grim: ['Outside is cancelled.', 'Nobody go out. It’s a disaster.'], hot: ['I’m melting. Fetch the fan.', 'We live on the sun now.'], done: ['Best day of my whole life.', 'I walked. I conquered. I nap.'], night: ['It’s dark. Hold me.', 'Goodnight. I’ll miss you terribly.'], hungry: m => ['I haven’t eaten in YEARS.', `${m}! Where is ${lcf(m)}?!`], over: w => [`${w} is OVERDUE. Do something!`] },
+  sweet: { first: ['Is it walk time? I’m ready.', 'Could we go out soon?'], one: ['That was lovely. Again later?'], more: ['One more walk together?', 'That was lovely. Again later?'], rain: ['It’s raining. Cuddle first?', 'We could wait for the sun.'], grim: ['Not a nice day. Stay close?', 'Let’s stay in, you and me.'], hot: ['It’s very hot. Shade, please?', 'I’m warm. Water and tiles?'], done: ['Such a good day. Thank you.', 'I’m happy right here.'], night: ['Sleepy now. Stay a while?', 'Goodnight. I’m right here.'], hungry: m => [`Is it nearly ${lcf(m)}?`, 'My tummy says it’s time.'], over: w => [`Could we do my ${lcf(w)}?`] },
+  goof: { first: ['Walk? WALK? Did you say walk?', 'I found the lead! It’s chewy!'], one: ['Another one! Another one!'], more: ['I have legs left. Use them.', 'Another one! Another one!'], rain: ['Puddles! Later. Puddles later!', 'Wet outside. Zoomies inside.'], grim: ['Indoor zoomies it is.', 'Weather’s broken. Got a sock?'], hot: ['Too hot. Brain’s gone floppy.', 'I’m a puddle now.'], done: ['All walked out. Snack?', 'Legs empty. Heart full.'], night: ['Bed! I love bed! Bed!', 'Sleepy. Who’s that? Oh, me.'], hungry: m => [`${m}! ${m}! ${m}!`, 'Is it food? It’s food, right?'], over: w => [`We forgot ${lcf(w)}. Classic us.`] },
+  dark: { first: ['No walk yet. I’m taking notes.', 'I’ve told the neighbours.'], one: ['One walk. The inquiry continues.'], more: ['Again, or the slipper gets it.', 'One walk. The inquiry continues.'], rain: ['It’s raining. How fitting.', 'The sky and I agree today.'], grim: ['The weather has chosen violence.', 'Grim. My kind of day. Not going.'], hot: ['The sun has it in for me.', 'I’ll be in the shade. Plotting.'], done: ['You’ve earned my silence.', 'Walks done. The slippers live.'], night: ['I see better in the dark.', 'Sleep well. I’ll be watching.'], hungry: m => [`${m} is late. I know where you sleep.`, 'The bowl is empty. So is my mercy.'], over: w => [`${w} is overdue. I keep a list.`] },
+  chill: { first: ['Whenever you’re ready.', 'No walk yet. No rush.'], one: ['Nice one. Maybe one more.'], more: ['Could stroll. Could nap.', 'Nice one. Maybe one more.'], rain: ['Raining. Cool. I’ll nap.', 'It’ll stop. I’ll nap.'], grim: ['Rough out there. Nap day.', 'Today’s a sofa day.'], hot: ['Too warm. Tiles are nice.', 'Shade, water, nap.'], done: ['All good here.', 'Good walk. Good sofa.'], night: ['Night, then.', 'Already half asleep.'], hungry: m => [`${m}, when you get a sec.`, 'Could eat.'], over: w => [`${w} is due. No stress.`] }
+};
+const vgroup = d => { const g = VGROUP[voiceOf(d).traits[0]]; return HEAD[g] ? g : 'sweet'; };
+function headFor(d, k, arg) { let v = (HEAD[vgroup(d)] || HEAD.sweet)[k]; if (typeof v === 'function') v = v(arg); if (!v) return ''; return v[(new Date().getDate() + new Date().getMonth() * 3 + (k.length % 3)) % v.length]; }
+function lightLeft(C) { const m = (C.s.ss - Date.now()) / 60000; return !C.s.real ? '' : C.tod === 'night' ? 'Dark out, so take a light.' : m > 0 && m < 210 ? `${cap(minsTxt(m))} of light left.` : ''; }
+// what Today says and what its one button does
+function todayState(d) {
+  const c = careOf(d), A = agendaFor(d), wn = walkNote(d), C = sceneNow(), hr = new Date().getHours(), P = pron(d), T = A.today, walks = T.filter(r => r.ic === 'walk'), wd = walks.filter(r => r.done).length, left = walks.length - wd, L = lines(d);
+  const ins = insightsFor(d)[0], over = T.find(r => r.warn && r.act && r.act.startsWith('done:')), hungry = T.find(r => r.ic === 'meal' && r.warn && !r.done), w = C.w, tf = w ? String(Math.round(w.feels != null ? w.feels : w.temp)).replace('-', '−') : null, tn = w ? (w.feels != null ? w.feels : w.temp) : 0;
+  const wx = w ? `${C.wet ? cap(WMO(w.code)[0].toLowerCase()) : C.kind === 'snow' ? 'Snow' : w.code >= 45 && w.code <= 48 ? 'Foggy' : 'Dry'} and ${tf}°.` : '', walked = c.log.filter(x => x.k === 'walk' && x.t >= day0(Date.now())), mins = walked.reduce((a, x) => a + (x.dur || 0), 0);
+  const film = { t: `Film ${d.name}`, a: 'film' }, go = { t: 'Start the walk', a: 'walk' }, fc = { t: w ? 'See the forecast' : 'Set your location', a: 'fc' };
+  if (ins && ins.lvl === 'urgent') return { k: 'alert', plain: 1, t: ins.title, s: ins.sum, b: { t: 'See what to do', a: 'insgo:' + ins.id } };
+  if (isBirthday(d)) return { k: 'bday', t: L.bday, s: ageText(d) ? `${cap(d.name)} is ${ageText(d).replace(' old', '')} today.` : 'Happy birthday.', b: left ? go : film };
+  if (Date.now() - (d.created || 0) < 12 * 3600000 && !S.readings.length && !walked.length) return { k: 'hello', t: L.hello(d.name, voiceOf(d).callsYou), s: `Film ${P.obj} for a few seconds and I’ll read the rest.`, b: film };
+  if (over) return { k: 'over', t: headFor(d, 'over', over.t), s: `${over.t}: ${lcf(over.meta)}.`, b: { t: 'Mark it done', a: over.act } };
+  if (hungry && hr < 22) return { k: 'hungry', t: headFor(d, 'hungry', hungry.t), s: `${hungry.t} isn’t logged yet. If ${P.subj} turned it down, keep an eye on ${P.obj}.`, b: { t: `Log ${lcf(hungry.t)}`, a: 'log:meal' } };
+  if (hr >= 21 || hr < 6) return { k: 'night', t: headFor(d, 'night'), s: walked.length ? `${walked.length === 1 ? 'One walk' : `${walked.length} walks`}${mins ? `, ${mins} minutes` : ''} today.` : 'Nothing logged today.', b: film };
+  if (!left) return { k: 'done', t: d.daily && d.daily.day === ymd(Date.now()) && d.daily.text && d.daily.text.length < 70 ? d.daily.text : headFor(d, 'done'), s: `${walked.length === 1 ? 'One walk' : `${walked.length} walks`}${mins ? `, ${mins} minutes` : ''}. ${wx}`.trim(), b: film };
+  if (wn.v === 'later') return { k: 'rain', t: headFor(d, C.wet ? 'rain' : w && tn >= wxLimits(d).warm ? 'hot' : 'grim'), s: `${cap(wn.win)} looks better. Quick loo trip till then.`, b: fc };
+  if (wn.v === 'skip') { const hot = w && tn >= wxLimits(d).warm; return { k: 'grim', t: headFor(d, hot ? 'hot' : 'grim'), s: hot ? `Feels like ${tf}°. ${isBrachy(d) ? 'Flat-faced dogs overheat fast, so short trips in the shade.' : 'Short trips in the shade, and plenty of water.'}` : `${wx} Short trips only today.`.trim(), b: fc }; }
+  const missed = homeMsg.away || (awayH >= 6 && awayH < 72 && !homeMsg.awaySaid ? (homeMsg.awaySaid = true, homeMsg.away = L.away(Math.round(awayH))) : '');
+  return { k: 'walk', t: !wd && missed && missed.length < 64 ? missed : headFor(d, !wd ? 'first' : wd === 1 && left === 1 ? 'one' : 'more'), s: `${wx} ${lightLeft(C)}`.trim() || 'A good time for a walk.', b: go };
+}
+
+/* ---------- Her day, drawn along her outline: 7 in the morning at one side of her, 10 at night at the other ---------- */
+const DAY_A = 7, DAY_B = 22, dayF = t => { const d = new Date(t); return (d.getHours() + d.getMinutes() / 60 - DAY_A) / (DAY_B - DAY_A); };
+function dayDots(d) {
+  const c = careOf(d), t0 = day0(Date.now()), now = Date.now(), A = agendaFor(d).today, out = [], n = needsOf(d), wn = walkNote(d), w2 = store.get('wx2', null);
+  for (const x of c.log) if (x.t >= t0 && (x.k === 'walk' || (x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew'))) out.push({ t: x.t, done: 1, k: x.k, id: x.id, l: x.k === 'walk' ? 'Walk' : new Date(x.t).getHours() < 11 ? 'Breakfast' : new Date(x.t).getHours() < 16 ? 'Lunch' : 'Dinner', m: `${hh(x.t)}${x.dur ? `, ${x.dur} min` : x.g ? `, ${x.g} g` : ''}` });
+  const mh = typicalHours(c, 'meal', 3), wh = typicalHours(c, 'walk', n.walkGoal);
+  for (const r of A) { if (r.done) continue;
+    if (r.ic === 'meal' && /^meal/.test(r.id)) { const due = mh.find(h => Math.abs(h - r.due) <= 3) || r.due + (r.due === 7 ? 1 : 1), t = t0 + due * 3600000; out.push({ t, k: 'meal', l: r.t, late: t < now - 3600000, m: t < now ? 'Not logged yet' : `Around ${hh(t)}`, act: 'log:meal', b: 'Log' }); }
+    if (r.ic === 'walk') { let t = 0; const taken = out.filter(o => o.k === 'walk').map(o => o.t), h = wh.find(h => t0 + h * 3600000 > now - 1800000 && taken.every(q => Math.abs(q - t0 - h * 3600000) > 5400000)); if (wn.v === 'later' && w2) { const b = bestWindow(d, w2.hours, now + 3600000, t0 + 21 * 3600000); if (b) t = b.start; } if (!t && h != null) t = t0 + h * 3600000; if (!t) t = Math.max(now + 5400000, t0 + 17.500 * 3600000); while (taken.some(q => Math.abs(q - t) < 5400000)) t += 5400000; if (new Date(t).getHours() > 21 || t >= t0 + DAY) continue; out.push({ t, k: 'walk', l: 'Walk', m: `Around ${hh(t)}`, act: 'walk', b: 'Start' }); } }
+  return out.sort((a, b) => a.t - b.t);
+}
+const TD = { k: '', P: null };
+function stageBox(el) { const w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight; return { W: Math.min(w, 520), ox: (w - Math.min(w, 520)) / 2, w, h }; }
+async function paintToday(d) {
+  const st = $('hHero'); if (!st || !d) return; const C = sceneNow(), o = olNow(d); st.dataset.scene = C.scene; st.dataset.tone = C.tone;
+  const sc = `url("scenes/${C.scene}.jpg")`; if ($('hScene').dataset.s !== C.scene) { $('hScene').dataset.s = C.scene; $('hScene').style.backgroundImage = sc; }
+  // while her outline is being worked out for the first time, show the photo softly
+  const ph = dogPhoto(d); $('hPh').hidden = !!(o && !o.photoOnly) || !ph; if (ph && !$('hPh').hidden) $('hPh').style.backgroundImage = `url("${ph.replace(/"/g, '%22')}")`; st.classList.toggle('tracing', !o && !!ph); $('hTrace').hidden = o || !ph; $('hTrace').textContent = `Tracing ${d.name}…`;
+  if (!o) { $('hLine').innerHTML = ''; $('hDots').innerHTML = ''; $('hCut').hidden = true; olFor(d).then(r => { if (r && activeDog() === d) { TD.k = ''; paintToday(d); if (curView === 'me') paintMeHero(d); if (curView === 'care') paintCareHero(d); } }); return; }
+  const B = stageBox(st), txt = st.querySelector('.tdtext').getBoundingClientRect(), sb = st.getBoundingClientRect(), bot = Math.max(260, txt.top - sb.top + 14), top = Math.max(112, bot * .27), P = olPlace(o, B.W, top, bot); P.l += B.ox; const L = olCss(o, P); $('hLine').style.setProperty('--lf', `${bot - 10}px`);
+  $('hCut').hidden = !!o.photoOnly; if (!o.photoOnly) olPaint($('hCut'), o, P, C.scene); $('hCut').style.setProperty('--fade', `${Math.max(40, Math.min(92, (bot - 60 - P.t) / (o.h * P.s) * 100)).toFixed(0)}%`);
+  const D = dayDots(d), now = Date.now(), f = Math.max(0, Math.min(1, dayF(now))), hr = new Date().getHours(), asleep = hr >= DAY_B || hr < DAY_A - 1, tone = C.tone === 'cool' ? 'cool' : 'warm', nowP = ptAt(L, f);
+  // keep the dots a thumb's width apart
+  const F = D.map(x => Math.max(.02, Math.min(.98, dayF(x.t)))); for (let i = 1; i < F.length; i++) if (F[i] - F[i - 1] < .045) F[i] = Math.min(.985, F[i - 1] + .045);
+  const key = JSON.stringify([o.k, C.scene, Math.round(f * 200), F, D.map(x => !!x.done), B.w, Math.round(bot)]); if (TD.k !== key) { const first = !TD.k; TD.k = key;
+    $('hLine').innerHTML = dimLine(L, asleep ? .34 : .6, 1.400) + (asleep && hr < DAY_A ? '' : litLine(seg01(L, 0, asleep ? 1 : f), { tone, w: 3, glow: asleep ? .3 : tone === 'cool' ? .55 : .9 })) + (asleep ? '' : `<g class="nowdot"><circle cx="${nowP[0].toFixed(1)}" cy="${nowP[1].toFixed(1)}" r="24" fill="${LT[tone][2]}" opacity=".32" class="nd1"/><circle cx="${nowP[0].toFixed(1)}" cy="${nowP[1].toFixed(1)}" r="6.500" fill="#fff"/></g>`);
+    $('hDots').innerHTML = D.map((x, i) => { const p = ptAt(L, F[i]); return `<button type="button" class="ddot${x.done ? ' fin' : ''}${x.late ? ' late' : ''}" style="left:${p[0].toFixed(1)}px;top:${p[1].toFixed(1)}px" data-dd="${i}" aria-label="${esc(x.l)}, ${esc(x.m)}"><i></i></button>`; }).join(''); TD.D = D; TD.pts = F.map(q => ptAt(L, q));
+    if (first && !calmMotion()) { st.classList.remove('draw'); void st.offsetWidth; st.classList.add('draw'); } }
+}
+function ddClose() { const t = $('hTip'); if (t) t.hidden = true; }
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-dd]'); if (!b) { if (!(e.target.closest && e.target.closest('#hTip'))) ddClose(); return; }
+  const x = TD.D[+b.dataset.dd], p = TD.pts[+b.dataset.dd], t = $('hTip'), W2 = $('hHero').clientWidth; if (!x) return; haptic(6);
+  t.innerHTML = `<span><b>${esc(x.l)}</b><small>${esc(x.m)}</small></span>${x.done ? `<button type="button" data-ddlog="${esc(x.id)}">Edit</button>` : `<button type="button" data-ag="${x.act}">${x.b}</button>`}`; t.hidden = false; const w = t.offsetWidth; t.style.left = `${Math.max(16, Math.min(W2 - w - 16, p[0] - w / 2))}px`; t.style.top = `${p[1] < 170 ? p[1] + 26 : p[1] - 76}px`;
+});
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ddlog]'); if (b) { ddClose(); openLog(b.dataset.ddlog); } });
+let fitT = 0;
+function fitHead(el, max, min) { const n = (el.dataset.full || el.textContent).length, s = Math.max(min || 27, Math.min(max || 43, n <= 34 ? 43 : n <= 46 ? 38 : n <= 62 ? 33 : n <= 84 ? 29 : 26)); el.style.setProperty('--fs', s); }
+function renderToday30(d) {
+  const T = todayState(d), say = $('hSay'); st30.t = T;
+  say.classList.toggle('plain', !!T.plain); if (say.dataset.full !== T.t) { say.dataset.full = T.t; say.textContent = T.t; } fitHead(say); $('hSub').textContent = T.s || '';
+  const g = $('hGo'); g.innerHTML = `<span>${esc(T.b.t)}</span>${ARROW}`; g.dataset.act = T.b.a; g.classList.toggle('alert', T.k === 'alert'); paintHead(); requestAnimationFrame(() => paintToday(d));
+}
+const st30 = {};
+function doAct(a) { const d = activeDog(); if (a === 'film') { showTab('now'); return; } if (a.startsWith('insgo:')) { showTab('care'); return; } const x = document.createElement('button'); x.dataset.ag = a; x.hidden = true; document.body.append(x); x.click(); x.remove(); }
+$('hGo').addEventListener('click', () => { const a = $('hGo').dataset.act; if (a) doAct(a); });
+$('hPlus').addEventListener('click', () => { paintLogPick(); openSheetById('lgSheet'); });
+function paintLogPick() {
+  const d = activeDog(); if (!d) return; const c = careOf(d), t0 = day0(Date.now()), td = c.log.filter(x => x.t >= t0), n = k => td.filter(x => x.k === k).length;
+  $('lgList').innerHTML = [...QLOG, ['water', 'Fresh water']].map(([k, l]) => `<button type="button" class="lgrow" data-lg="${k}"><i>${icon(k)}</i><span>${esc({ walk: 'A walk', meal: 'Food', play: 'Play', potty: 'Toilet', groom: 'A brush' }[k] || l)}</span><small>${n(k) ? `${n(k)} today` : ''}</small></button>`).join('') + `<button type="button" class="lgrow" data-lg="photo"><i>${icon('photo')}</i><span>Photos</span><small></small></button>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-lg]'); if (!b) return; const k = b.dataset.lg; closeSheets(); if (k === 'photo') $('alIn').click(); else if (k === 'water') quickLog('water'); else { const q = document.querySelector(`#qlog [data-log="${k}"]`); q && q.click(); } });
+// the header: her name on the left, one fact on the right
+function paintHead() {
+  const R = $('hdR'), d = activeDog(); if (!R) return; document.body.dataset.v = curView; const plain = t => `<span>${esc(t)}</span>`; R.hidden = false; R.className = 'hdr'; delete R.dataset.ag; delete R.dataset.aid; delete R.dataset.bguide;
+  if (!d) { R.hidden = true; return; }
+  if (curView === 'home') { R.innerHTML = plain(skyLine()); R.dataset.ag = 'fc'; }
+  else if (curView === 'care') { R.className = 'hdr emg'; R.innerHTML = '<i></i>Emergency'; R.dataset.aid = '1'; }
+  else if (curView === 'learn') { R.innerHTML = plain(`${seenSigs(d).length} of ${pron(d).pos} ${BHV.length} signals`); R.dataset.bguide = '1'; }
+  else if (curView === 'now') { R.innerHTML = plain(lastResult && currentRec ? agoShort(currentRec.t) : S.readings.length ? `${S.readings.length} so far` : ''); }
+  else R.hidden = true;
+}
+const agoShort = t => { const m = (Date.now() - t) / 60000; return m < 3 ? 'Just now' : cap(ago(t)); };
+$('hdR').addEventListener('click', () => { if (curView === 'now') { const l = document.querySelector('#viewNow .trlist'); if (l && S.readings.length) l.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth' }); } });
+addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => { const d = activeDog(); if (d && curView === 'home') paintToday(d); if (d && curView === 'care') paintCareHero(d); if (d && curView === 'learn') paintSignal(); if (d && curView === 'me') paintMeHero(d); if (curView === 'now') layTranslate(); }, 180); });
+setInterval(() => { if (document.hidden || curView !== 'home' || PG.length) return; const d = activeDog(); if (d) { paintHead(); paintToday(d); } }, 60000);
+// whenever a stage changes size (rotation, text size, fonts arriving), lay her out again
+if ('ResizeObserver' in window) { const sz = new WeakMap(), stRO = new ResizeObserver(es => { for (const e of es) { const el = e.target, k = Math.round(el.clientWidth) + 'x' + Math.round(el.clientHeight); if (!el.clientHeight || sz.get(el) === k) continue; const had = sz.has(el); sz.set(el, k); if (!had && el.id !== 'hHero') continue; const d = activeDog(); if (el.id === 'hHero') { TD.k = TD.k && TD.k + '*'; d ? paintToday(d) : paintWelcome(); } else if (el.id === 'stage') layTranslate(); else if (el.id === 'lnHero' && d) paintSignal(); else if (el.id === 'meHero' && d) paintMeHero(d); } }); for (const id of ['hHero', 'stage', 'lnHero', 'meHero']) stRO.observe($(id)); }
+async function paintGate() { const el = $('gate'), h = $('gateHero'); if (el.hidden) return; const o = await olArt(null).catch(() => null); if (!o) return; const W3 = h.clientWidth, WW = Math.min(W3, 520), bot = el.querySelector('.box').getBoundingClientRect().top + 14, P = olPlace(o, WW, Math.min(120, bot * .2), Math.max(200, bot)); P.l += (W3 - WW) / 2; const cv = h.querySelector('canvas'); olPaint(cv, o, P, 'night'); cv.style.setProperty('--fade', `${Math.max(40, Math.min(92, (bot - 60 - P.t) / (o.h * P.s) * 100)).toFixed(0)}%`); h.querySelector('svg').innerHTML = litLine(olCss(o, P), { tone: 'warm', w: 3, glow: .9 }); }
+
+/* ---------- Translate: her photo fills the screen and the line traces her while she's being read ---------- */
+const TR = { src: '', o: null, pct: 0, marks: [], tok: 0 };
+function trStage(src, marks, ol) {
+  const tok = ++TR.tok; TR.src = src || ''; TR.marks = marks || []; TR.o = null; TR.anim = 1; $('trMarks').innerHTML = ''; $('trLine').innerHTML = ''; const d = activeDog();
+  if (!src) { olFor(d).then(o => { if (tok !== TR.tok) return; TR.o = o; TR.sil = 1; layTranslate(); }); return; } TR.sil = 0;
+  if (ol && ol.line) { TR.o = ol; const im = $('stageImg'); im.complete && im.naturalWidth ? layTranslate() : (im.onload = layTranslate); return; }
+  const im = $('stageImg'); im.onload = () => { if (tok === TR.tok) layTranslate(); };
+  // the main photo already has her outline; anything new is traced now
+  if (d && src === dogPhoto(d)) { olFor(d).then(o => { if (tok === TR.tok && o && !o.sil && !(d.ol && d.ol.hd)) { TR.o = o; layTranslate(); } else if (tok === TR.tok && d.ol && d.ol.hd) traceFor(src, tok); }); return; }
+  return traceFor(src, tok);
+}
+async function traceFor(src, tok) { try { const r = await olFromImage(src, 900); if (!r || tok !== TR.tok) return null; TR.o = r.o; TR.mask = r.mask; layTranslate(); return r.o; } catch { return null; } }
+function layTranslate() {
+  const st = $('stage'); if (!st || $('viewNow').hidden) return; const im = $('stageImg'), W2 = st.clientWidth, H2 = st.clientHeight, o = TR.o, txt = st.querySelector('.trtext'), th = txt.offsetTop || H2 * .6, cv = $('trCut'), d = activeDog();
+  let s, l, t;
+  if (TR.sil) { cv.hidden = !o; if (!o) return; const C = sceneNow(); $('trPic').style.backgroundImage = `url("scenes/${C.scene}.jpg")`; const P = olPlace(o, Math.min(W2, 520), 120, th + 10); P.l += (W2 - Math.min(W2, 520)) / 2; olPaint(cv, o, P, C.scene); cv.style.setProperty('--fade', '70%'); ({ s, l, t } = P); }
+  else {
+    const VW = Math.min(W2, 600), vo = (W2 - VW) / 2; st.classList.toggle('wide', vo > 40);
+    cv.hidden = true; $('trPic').style.backgroundImage = ''; const iw = im.naturalWidth, ih = im.naturalHeight; if (!iw) return; const box = o ? o.box.map((v, i) => v / (i % 2 ? o.h : o.w)) : [.2, .15, .8, .85];
+    // big enough to fill the top of the screen, but never so big that she's cropped; a soft copy of the photo fills any gap
+    const hh2 = Math.min(H2, th + 100), bw = (box[2] - box[0]) * iw, bh = (box[3] - box[1]) * ih; s = Math.min(Math.max(VW / iw, hh2 / ih), VW * .97 / bw, Math.max(VW / iw, (th + 130 - 118) / bh * 1.150)); s = Math.max(s, VW / iw * (iw > ih * 1.250 ? 1 : 1));
+    const pw = iw * s, ph = ih * s, cx = (box[0] + box[2]) / 2 * pw, cy = box[1] * ph; l = vo + Math.min(0, Math.max(VW - pw, VW / 2 - cx)); t = 122 - cy; if (t < 0) t = Math.max(t, Math.min(0, hh2 - ph)); else if (ph >= hh2 && cy > 96) t = 0; else t = Math.max(0, Math.min(t, Math.max(0, hh2 - ph + 60)));
+    st.classList.toggle('over', t > 1 || ph < hh2 - 40); $('trBack').style.backgroundImage = `url("${im.src.replace(/"/g, '%22')}")`; im.style.width = `${pw}px`; im.style.height = `${ph}px`; im.style.left = `${l}px`; im.style.top = `${t}px`;
+    if (!o) return; s = pw / o.w;
+  }
+  $('trLine').style.setProperty('--lf', `${th}px`);
+  const L = o.line.map(p => [p[0] * s + l, p[1] * s + t]), svg = $('trLine'), busyNow = st.classList.contains('busy'); 
+  svg.innerHTML = (busyNow ? dimLine(L, .35, 1.200) : '') + litLine(L, { w: 2.400, glow: .6 }); svg.classList.toggle('draw', !busyNow && !!TR.anim && !calmMotion()); if (busyNow) trProgress(); TR.anim = 0;
+  // up to three thin labels, only where the point really lands on her
+  const M = $('trMarks'); M.innerHTML = ''; if (busyNow || TR.sil || !TR.marks.length || st.classList.contains('idle')) return; const bx = o.box.map(v => v * s), used = []; let g = '';
+  for (const m of TR.marks.slice(0, 3)) {
+    const x = m.x * o.w * s + l, y = m.y * o.h * s + t, inBox = m.x * o.w * s > bx[0] - 14 && m.x * o.w * s < bx[2] + 14 && m.y * o.h * s > bx[1] - 14 && m.y * o.h * s < bx[3] + 14; if (!inBox || x < 24 || x > W2 - 24 || y < 110 || y > th - 26) continue;
+    const right = x > W2 / 2; let ly = Math.max(116, Math.min(th - 40, y + (y < th / 2 ? -26 : 22))); while (used.some(u => u[1] === right && Math.abs(u[0] - ly) < 30)) ly += 30; if (ly > th - 20) continue; used.push([ly, right]);
+    const el = document.createElement('span'); el.className = 'trlab'; el.textContent = m.label; el.style.cssText = `${right ? 'right' : 'left'}:24px;top:${ly - 10}px`; M.append(el); const w = el.offsetWidth, ex = right ? W2 - 24 - w - 8 : 24 + w + 8; if (right ? ex < x + 6 : ex > x - 6) { el.remove(); used.pop(); continue; }
+    g += `<path d="M${ex.toFixed(1)} ${ly.toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#fff" stroke-opacity=".7" stroke-width="1" fill="none"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.600" fill="#fff"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="none" stroke="#fff" stroke-opacity=".5"/>`;
+  }
+  if (g) svg.insertAdjacentHTML('beforeend', `<g class="trld">${g}</g>`);
+}
+function trProgress() { for (const p of $('trLine').querySelectorAll('.lln,.lgw')) { p.setAttribute('pathLength', '1'); p.style.strokeDasharray = '1 1'; p.style.strokeDashoffset = String(1 - TR.pct / 100); } }
+function trConf(r) {
+  const A = r.alternatives && r.alternatives[0], c = Math.max(0, Math.min(80, r.confidence || 0)), alt = A ? Math.max(5, Math.min(c - 5 > 5 ? c - 5 : c, Math.round((100 - c) * .55))) : 0;
+  const row = (l, n, on) => `<div class="cf${on ? ' on' : ''}"><span>${esc(l)}</span><span>${on ? `${n}% sure` : 'Could also be'}</span><i><b style="width:${n}%"></b></i></div>`;
+  $('trConf').innerHTML = row(r.state_label, c, 1) + (A ? row(A.state_label, alt, 0) : '');
+}
+function trIdle() {
+  const st = $('stage'), d = activeDog(); if (!st || st.classList.contains('busy')) return; st.classList.add('idle'); $('trConf').innerHTML = ''; $('acts').hidden = true; $('trFilm').hidden = false; const p = d && dogPhoto(d);
+  st.classList.toggle('photo', !!p); if (p) $('stageImg').src = p; $('say').textContent = lines(d).idle; fitHead($('say'), 43, 30); $('trHint').hidden = false; trStage(p || '');
+}
+
+/* ---------- Health: this week, drawn against her usual shape ---------- */
+const CARE_SAY = {
+  sass: ['I’m exactly as I was. Do stop looking.', 'I’m studying you too, you know.'], posh: ['In perfect order. Naturally.', 'Do take notes. I’m fascinating.'], drama: ['I’m FINE. For once. Tell everyone.', 'Watch me closely. Adoringly.'], sweet: ['All good. Thank you for checking.', 'You’re getting to know me.'],
+  goof: ['All systems go! What’s a system?', 'Still working me out? Same.'], dark: ['Nothing’s wrong. Suspicious, isn’t it.', 'I’m being watched. I approve.'], chill: ['All normal. As you were.', 'Take your time.']
+};
+const DIFF_T = { walks: ['More walks', 'Fewer walks'], km: ['Going further', 'Less distance'], food: ['Eating more', 'Eating less'], weight: ['Heavier', 'Lighter'], poos: ['More poos', 'Fewer poos'] };
+function careFive(d) {
+  const N = normalFor(d), g = ks => { const a = ks.map(k => N.rows.find(r => r.k === k)).filter(Boolean); return a.find(r => r.moved && r.concern) || a.find(r => r.moved) || a[0]; }, ws = careOf(d).weights.slice().sort((a, b) => a.t - b.t), lw = ws[ws.length - 1], ref = lw && ws.slice().reverse().find(w => lw.t - w.t >= 14 * DAY && lw.t - w.t < 200 * DAY);
+  const out = [['walks', 'Walks', g(['walks', 'walkMin'])], ['km', 'Distance', g(['km', 'walkMin'])], ['food', 'Food', g(['food', 'treats'])], ['weight', 'Weight', null], ['poos', 'Poos', g(['stool', 'poos'])]].map(([k, l, r]) => ({ k, l, r, v: r ? Math.max(-1.700, Math.min(1.700, (r.u === '%' ? r.rel / .25 : r.rel / .3) * .62)) : null, off: !!(r && r.moved && r.concern) }));
+  if (lw) { const rel = ref ? (lw.kg - ref.kg) / ref.kg : 0; Object.assign(out[3], { v: Math.max(-1.700, Math.min(1.700, rel / .05 * .62)), off: Math.abs(rel) >= .05, w: lw, ref, rel, txt: `${lw.kg} kg` }); }
+  return { N, five: out };
+}
+function paintCareHero(d) {
+  const st = $('chHero'); if (!st || $('viewCare').hidden) return; if (!d) return; const o = olNow(d); if (!o) { olFor(d).then(() => { if (activeDog() === d) paintCareHero(d); }); return; }
+  const { N, five } = careFive(d), learn = !N.rows.length, have = N.base + N.rec, off = five.filter(x => x.off), P = pron(d), voice = CARE_SAY[vgroup(d)] || CARE_SAY.sweet, warn = insightsFor(d).find(x => x.lvl === 'urgent' || x.lvl === 'warn');
+  const W2 = Math.min(st.clientWidth, 460), ox = (st.clientWidth - W2) / 2, H2 = 430, w0 = o.line.reduce((a, p) => [Math.min(a[0], p[0]), Math.max(a[1], p[0]), Math.min(a[2], p[1]), Math.max(a[3], p[1])], [1e9, -1e9, 1e9, -1e9]), lw = w0[1] - w0[0], lh = w0[3] - w0[2], s = Math.min((W2 - 158) / lw, 262 / lh), l = ox + W2 / 2 - (w0[0] + lw / 2) * s, t = 146 + (262 - lh * s) / 2 - w0[2] * s;
+  const L = resamp(o.line.map(p => [p[0] * s + l, p[1] * s + t]), 240), n = L.length;
+  // five points round her: both ends, and the high and low points between
+  const mid = n >> 1, lo = (a, b) => { let k = a; for (let i = a; i < b; i++) if (L[i][1] < L[k][1]) k = i; return k; }, e1 = lo(Math.round(n * .12), Math.round(n * .46)), e2 = lo(Math.round(n * .54), Math.round(n * .88)); let dp = e1; for (let i = e1; i <= e2; i++) if (L[i][1] > L[dp][1]) dp = i; const eared = L[dp][1] - Math.max(L[e1][1], L[e2][1]) > 26 && dp > e1 + 8 && dp < e2 - 8;
+  const fr = eared ? [.12, e1 / (n - 1), dp / (n - 1), e2 / (n - 1), .88] : [.1, .3, .5, .7, .9], nrm = L.map((p, i) => { const a = L[Math.max(0, i - 3)], b = L[Math.min(n - 1, i + 3)], dx = b[0] - a[0], dy = b[1] - a[1], q = Math.hypot(dx, dy) || 1; return [dy / q, -dx / q]; });
+  const at = fr.map(f => Math.round(f * (n - 1))), val = five.map(x => (x.v || 0) * 11), wk = L.map((p, i) => { let a = 0; while (a < 4 && at[a + 1] < i) a++; const u = i <= at[0] ? 0 : i >= at[4] ? 1 : (i - at[a]) / (at[a + 1] - at[a]), e = u * u * (3 - 2 * u), v = i <= at[0] ? val[0] * Math.max(0, i / at[0]) : i >= at[4] ? val[4] * Math.max(0, (n - 1 - i) / (n - 1 - at[4])) : val[a] + (val[a + 1] - val[a]) * e; return [p[0] + nrm[i][0] * v, p[1] + nrm[i][1] * v]; });
+  const cxm = ox + W2 / 2, svg = $('chLine'); 
+  svg.innerHTML = `<path d="${pth(L)}" fill="none" stroke="#a9bccd" stroke-opacity=".17" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>` + (learn ? litLine(seg01(L, 0, Math.max(.03, have / 18)), { w: 2.600, glow: .6 }) : litLine(wk, { w: 2.600, glow: .6 })) + (learn ? '' : at.map((i, k) => `<circle cx="${wk[i][0].toFixed(1)}" cy="${wk[i][1].toFixed(1)}" r="${five[k].off ? 6 : 4.600}" fill="${five[k].v == null ? '#2a312e' : five[k].off ? '#ffb08a' : '#fff'}" ${five[k].v == null ? 'stroke="#fff" stroke-opacity=".6"' : ''}/>`).join(''));
+  $('chLabs').innerHTML = learn ? '' : at.map((i, k) => { const p = wk[i], q = nrm[i], up = q[1] < -.6 || (eared && k > 0 && k < 4), lft = p[0] < cxm, x = five[k]; return up ? `<button type="button" data-ch="${x.k}" class="up${x.off ? ' off' : ''}" style="left:${p[0].toFixed(0)}px;top:${(p[1] - 40).toFixed(0)}px">${x.l}</button>` : `<button type="button" data-ch="${x.k}" class="${lft ? 'lf' : 'rt'}${x.off ? ' off' : ''}" style="${lft ? `right:${(st.clientWidth - p[0] + 16).toFixed(0)}px` : `left:${(p[0] + 16).toFixed(0)}px`};top:${(p[1] - 11).toFixed(0)}px">${x.l}</button>`; }).join('');
+  const f0 = off[0], big = learn ? `${have} of 18` : f0 ? (f0.r && f0.r.k === 'stool' ? 'Softer poos' : DIFF_T[f0.k][f0.v > 0 ? 0 : 1]) : 'Normal';
+  $('chMid').innerHTML = `<b>${esc(big)}</b><small>${learn ? 'days learned' : f0 ? 'than usual' : `for ${esc(d.name)}`}</small>`; $('chMid').style.top = `${Math.round(t + (w0[2] + lh * .62) * s)}px`; $('chMid').style.left = `${cxm}px`;
+  const say = $('chSay'); if (f0 || warn) { say.className = 'voice plain'; const T = f0 && f0.r ? NRM_TXT[f0.r.k] : null; say.textContent = f0 ? (f0.k === 'weight' ? `${Math.abs(f0.rel * 100).toFixed(0)}% ${f0.v > 0 ? 'heavier' : 'lighter'} than ${fmtDate(f0.ref.t)}` : T ? T[0] : big) : warn.title; $('chSub').textContent = f0 ? (f0.k === 'weight' ? `If you didn’t plan that, mention it to your vet.` : T ? bhFill(T[1], d) : '') : warn.sum || ''; }
+  else { say.className = 'voice'; say.textContent = voice[learn ? 1 : 0]; $('chSub').textContent = learn ? `After about three weeks of logging I’ll know ${P.pos} normal, and tell you when a week looks different.` : ''; } fitHead(say, 38, 27);
+  // the numbers behind the line
+  const v = (r, x) => r.u === '%' ? `${Math.round(x)}%` : `${fmtNr(x, r.u)}${r.u ? ' ' + r.u : ''}`, rows = N.rows.slice().sort((a, b) => (b.moved && b.concern) - (a.moved && a.concern));
+  const rh = r => `<div class="hrow${r.moved && r.concern ? ' off' : ''}"><span>${esc(r.l)}</span><b>${v(r, r.r)}${r.u === '%' ? '' : ' a day'}<small>usually ${v(r, r.m)}</small></b></div>`;
+  $('jNormal').innerHTML = learn ? '' : rows.slice(0, 4).map(rh).join('') + (rows.length > 4 ? `<details class="hmore"><summary>${rows.length - 4} more</summary>${rows.slice(4).map(rh).join('')}</details>` : '') + `<p class="fine">This week against the five weeks before. Only days you logged something count, and changes show once they’re clearly outside ${P.pos} usual range.</p>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ch]'); if (!b) return; const k = b.dataset.ch, d = activeDog(); if (k === 'weight') { $('cWeight').click(); return; } const x = careFive(d).five.find(q => q.k === k), r = x && x.r; toast(r ? `${r.l}: ${r.u === '%' ? Math.round(r.r) + '%' : fmtNr(r.r, r.u) + (r.u ? ' ' + r.u : '') + ' a day'} this week, usually ${r.u === '%' ? Math.round(r.m) + '%' : fmtNr(r.m, r.u) + (r.u ? ' ' + r.u : '')}.` : `Not enough logged yet to know ${pron(d).pos} usual ${x ? x.l.toLowerCase() : ''}.`); });
+
+/* ---------- Learn: one signal at a time, asked by the dog ---------- */
+const SIGQ = { kick: 'Why do I kick the grass?', circle: 'Why do I circle before I go?', poo: 'Why do I eat poo?', grass: 'Why do I eat grass?', scav: 'Why do I hoover the pavement?', wag: 'What is my tail telling you?', bow: 'Why is my bum in the air?', lick: 'Why do I lick my lips?', growl: 'What does my growl mean?', zoom: 'Why do I get the zoomies?', ladder: 'Why do I look away from you?', bum: 'Why do I sniff bums?', playfight: 'Is this play, or a fight?', rollplay: 'Why do I flop on my back?', curve: 'Why do I walk in a curve?', mount: 'Why do I hump things?', muzzlelick: 'Why do I lick other dogs’ faces?', pull: 'Why do I pull?', frustrated: 'Why am I worse on the lead?', sniff: 'Why must I sniff everything?', freeze: 'Why do I stop dead?', roll: 'Why do I roll in fox poo?', tail: 'Why do I chase my tail?', paws: 'Why do I lick my paws?', revsneeze: 'What’s that backwards sneeze?' };
+const SIGP = { scoot: 'Dragging {pos} bum along the floor', whale: 'Showing the whites of {pos} eyes', hackles: 'Fur standing up along {pos} back', lunge: 'Barking and lunging on the lead', noise: 'Scared of bangs and fireworks', snore: 'Noisy breathing and snoring', pant: 'Panting when {she}’s resting', drink: 'Drinking more than usual', head: 'Pressing {pos} head against a wall' };
+LT.coral = ['#ffe9df', '#ff9d80', '#ff6a55'];
+const seenSigs = d => Object.keys((store.get('sigs', {}) || {})[d.id] || {}).filter(k => BHV.some(b => b.id === k));
+const SG = { i: -1 };
+function sigStart() { const d = activeDog(), s = new Set(seenSigs(d)), T = lesState().today, f = BHV.findIndex(b => !s.has(b.id) && !(T && T.day === ymd(Date.now()) && T.pick == null && T.id === b.id)); SG.i = f >= 0 ? f : new Date().getDate() % BHV.length; SG.d = d.id; }
+function paintSignal(dir) {
+  const st = $('lnHero'), d = activeDog(); if (!st || $('viewLearn').hidden || !d) return; if (SG.i < 0 || SG.d !== d.id) sigStart(); const b = BHV[SG.i], vet = b.v === 'vet' || b.v === 'now', cool = b.v === 'watch' || vet;
+  const all = store.get('sigs', {}) || {}; (all[d.id] = all[d.id] || {})[b.id] = 1; store.set('sigs', all); if (curView === 'learn') paintHead();
+  $('lnTag').className = 'vtag ' + b.v; $('lnTag').innerHTML = `<i></i>${esc({ ok: 'Perfectly normal', mostly: 'Usually normal' }[b.v] || BV[b.v])}`; const q = SIGQ[b.id] || bhFill(SIGP[b.id] || b.t, d); $('lnQ').textContent = q; $('lnQ').classList.toggle('plain', !SIGQ[b.id]); fitHead($('lnQ'), 43, 30);
+  const ss = bhFill(b.m, d).split(/(?<=[.!?])\s+/); let a = ''; for (const x of ss) { if (a && (a + ' ' + x).length > 176) break; a = a ? a + ' ' + x : x; } $('lnA').textContent = a; $('lnMore').dataset.id = b.id; $('lnMore').textContent = b.v === 'now' ? 'What to do' : 'More';
+  if (dir && !calmMotion()) { st.classList.remove('swap'); void st.offsetWidth; st.classList.add('swap'); }
+  const o = olNow(d); if (!o) { olFor(d).then(() => { if (activeDog() === d && curView === 'learn') paintSignal(); }); return; }
+  const W2 = Math.min(st.clientWidth, 480), ox = (st.clientWidth - W2) / 2, bot = st.querySelector('.lntext').offsetTop + 6, P = olPlace(o, W2, 128, bot, { w: o.sil ? .9 : .72 }); P.l += ox; const L = olCss(o, P); olPaint($('lnCut'), o, P, 'studio'); $('lnCut').style.setProperty('--fade', `${Math.max(40, Math.min(90, (bot - 56 - P.t) / (o.h * P.s) * 100)).toFixed(0)}%`); $('lnCut').hidden = !!o.photoOnly;
+  const s = $('lnLine'); s.style.setProperty('--lf', `${bot - 6}px`); s.innerHTML = litLine(L, { tone: cool ? 'coral' : 'amber', w: 2.800, glow: b.v === 'mostly' ? .5 : .8 });
+}
+$('lnNext').addEventListener('click', () => { SG.i = (SG.i + 1) % BHV.length; const s = new Set(seenSigs(activeDog())); if (s.size < BHV.length) for (let k = 0; k < BHV.length && s.has(BHV[SG.i].id); k++) SG.i = (SG.i + 1) % BHV.length; paintSignal(1); haptic(6); });
+$('lnMore').addEventListener('click', e => openBehav(e.currentTarget.dataset.id));
+
+/* ---------- Her own page: her name, and her in front of it ---------- */
+function paintMeHero(d) {
+  const st = $('meHero'); if (!st || $('viewMe').hidden || !d) return; $('meBig').textContent = d.name; $('meBig').style.setProperty('--n', Math.max(3, d.name.length)); const o = olNow(d); if (!o) { olFor(d).then(() => { if (activeDog() === d) paintMeHero(d); }); return; }
+  const W2 = Math.min(st.clientWidth, 480), ox = (st.clientWidth - W2) / 2, H2 = st.clientHeight, bot = st.querySelector('.metext').offsetTop + 8, nb = $('meBig').offsetTop + $('meBig').offsetHeight * .84, P = olPlace(o, W2, Math.max(150, nb), bot, { w: o.sil ? .94 : .84 }); P.l += ox; const L = olCss(o, P); olPaint($('meCut'), o, P, 'studio'); $('meCut').hidden = !!o.photoOnly; $('meCut').style.setProperty('--fade', `${Math.max(40, Math.min(90, (bot - 56 - P.t) / (o.h * P.s) * 100)).toFixed(0)}%`);
+  $('meLine').style.setProperty('--lf', `${bot - 8}px`); $('meLine').innerHTML = litLine(L, { w: 2.600, glow: .7 });
+}
+
+/* ---------- Walks: every pause becomes a glow on the map ---------- */
+// one trace, time-stamped: standing within about 12 m for 12 seconds or more counts as a sniff
+function sniffsOf(tr, poos) {
+  const out = []; let i = 0; while (tr && i < tr.length) { let j = i; while (j + 1 < tr.length && hav([tr[i][0], tr[i][1]], [tr[j + 1][0], tr[j + 1][1]]) < .012) j++; const s = (tr[j][2] - tr[i][2]) / 1000; if (s >= 12 && s < 900) { const k = tr.slice(i, j + 1), la = meanOf(k.map(p => p[0])), lo = meanOf(k.map(p => p[1])); if (!(poos || []).some(t => t >= tr[i][2] - 4000 && t <= tr[j][2] + 4000)) out.push([Math.round(la * 1e5) / 1e5, Math.round(lo * 1e5) / 1e5, Math.round(s)]); i = j + 1; } else i++; }
+  return out;
+}
+function routeArt(x, w, h, o = {}) {
+  const r = x.route; if (!r || r.length < 2) return ''; const k = Math.cos(r[0][0] * Math.PI / 180), X = r.map(p => p[1] * k), Y = r.map(p => p[0]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), pd = o.pad || 34, sc = Math.min((w - pd * 2) / ((x1 - x0) || 1e-9), (h - pd * 2) / ((y1 - y0) || 1e-9)), ox = (w - (x1 - x0) * sc) / 2, oy = (h - (y1 - y0) * sc) / 2, at = p => [ox + (p[1] * k - x0) * sc, oy + (y1 - p[0]) * sc], P = r.map(at), e = P[P.length - 1], gid = 'sg' + (++olId);
+  return `<svg class="rart" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><radialGradient id="${gid}"><stop offset="0" stop-color="#f0b266" stop-opacity=".5"/><stop offset="1" stop-color="#f0b266" stop-opacity="0"/></radialGradient></defs>${litLine(P, { w: o.w || 2.600, glow: .55, gw: o.gw || 9 })}${(x.sniffs || []).map(q => { const p = at(q), R = 7 + Math.min(20, Math.sqrt(q[2]) * 1.500); return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(R * 1.900).toFixed(1)}" fill="url(#${gid})"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${R.toFixed(1)}" fill="#f0b266" fill-opacity=".16" stroke="#ffe1b0" stroke-opacity=".85"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.600" fill="#fff"/>`; }).join('')}<circle cx="${P[0][0].toFixed(1)}" cy="${P[0][1].toFixed(1)}" r="4" fill="#12150f" stroke="#fff" stroke-width="1.400"/>${o.end === 0 ? '' : `<circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="17" fill="#f6f1e6"/><g transform="translate(${(e[0] - 12.500).toFixed(1)} ${(e[1] - 11.500).toFixed(1)}) scale(1.040)" fill="none" stroke="#14160f" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="${MARK}"/></g>`}</svg>`;
+}
+const NUMW = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+function walkLine(d, x) {
+  const n = (x.sniffs || []).length, g = vgroup(d), N = NUMW[n] || n, m = n === 1 ? 'message' : 'messages';
+  if (n) return ({ sass: [`${N} ${m} read. No reply.`], posh: [`${N} ${m} received. I shall respond.`], drama: [`${N} ${m}! ALL of them scandalous!`], sweet: [`${N} ${m} read. Everyone says hello.`], goof: [`${N} ${m}! One was a bin!`], dark: [`${N} ${m} read. I know things now.`], chill: [`${N} ${m} read. Nothing urgent.`] })[g][0];
+  return ({ sass: 'Adequate. Same time tomorrow.', posh: 'A most agreeable promenade.', drama: 'The greatest walk ever walked.', sweet: 'That was my favourite bit of today.', goof: 'I walked! With my legs! All four!', dark: 'The neighbourhood has been inspected.', chill: 'Nice one. Sofa now.' })[g];
+}
+let WD = null;
+function openWalkDone(d, x) {
+  WD = { d, x }; const v = $('walkDone'), P = pron(d), n = (x.sniffs || []).length, has = x.route && x.route.length > 1; $('wePic').innerHTML = has ? routeArt(x, Math.min(innerWidth, 480), 380) : ''; v.classList.toggle('noroute', !has); if (!has) { const o = olNow(d); if (o) { const W2 = Math.min(innerWidth, 480), Q = olPlace(o, W2, 90, 400), L = olCss(o, Q); $('wePic').innerHTML = `<svg class="rart" viewBox="0 0 ${W2} 380">${litLine(L, { w: 2.600, glow: .7 })}</svg><canvas class="cutc"></canvas>`; olPaint($('wePic').querySelector('canvas'), o, Q, 'studio'); } }
+  $('weWhen').textContent = `${hh(x.t)} to ${hh(x.t + (x.dur || 1) * 60000)}`; $('wePart').textContent = `${partOfDay(x.t)} walk`; $('weSay').textContent = walkLine(d, x); fitHead($('weSay'), 43, 30);
+  $('weSub').textContent = n ? `Bigger glow, longer sniff.` : has ? 'No long stops this time. Very businesslike.' : x.dist ? '' : 'No route this time, so just the minutes.'; const kc = walkKcal(d, x);
+  $('weStats').innerHTML = [[x.dist ? x.dist.toFixed(1) : '', 'km', 'Distance'], [x.dur || 0, 'min', 'Time'], n ? [n, '', n === 1 ? 'Sniff stop' : 'Sniff stops'] : kc ? [kc, 'kcal', 'Burned, about'] : ['', '', '']].filter(q => q[0] !== '').map(([a, u, l]) => `<div><b>${a}<small>${u}</small></b><span>${l}</span></div>`).join('');
+  const np = W.potties ? W.potties.length : 0; $('wePoo').hidden = !np; $('wePoo').textContent = np ? `Add how the ${np > 1 ? `${np} poos` : 'poo'} looked` : ''; v.hidden = false; document.body.classList.add('walking'); document.body.style.overflow = 'hidden';
+}
+function closeWalkDone() { $('walkDone').hidden = true; document.body.classList.remove('walking'); document.body.style.overflow = ''; WD = null; window.scrollTo(0, 0); }
+$('weShare').addEventListener('click', () => { const w = WD; if (w) { closeWalkDone(); shareWalk(w.d, w.x); } });
+$('weClose').addEventListener('click', closeWalkDone);
+$('wePoo').addEventListener('click', () => { const w = WD, c = w && careOf(w.d); closeWalkDone(); const p = c && c.log.filter(e => e.k === 'potty' && e.t >= w.x.t).pop(); if (p) openLog(uidOf(p)); });
+function toastOff() { $('toast').hidden = true; }
+
+startUI();
 }
