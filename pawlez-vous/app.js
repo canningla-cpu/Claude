@@ -8,6 +8,11 @@ const DP = { p: 1, b: 0, f: 'all' };
 const HP = { p: 1 }, BKP = {};
 let rfT = 0;
 const ZF = {}, zf = (k, f) => { ZF[k] = f; return esc(k); };
+const TINT = { k: 'honey', sun: '#f3b368', lead: '#a4541f', core: '#fff3dd', glow: '#ff9f3d', sand: '#f6dcb2', night: '#241d13' };
+const TINTS = { honey: ['Honey', 70, 1], gold: ['Gold', 92, 1], copper: ['Copper', 47, 1.050], coral: ['Coral', 27, 1], rose: ['Rose', 5, .95], plum: ['Plum', 338, .9], iris: ['Iris', 302, .95], indigo: ['Indigo', 278, .95], slate: ['Slate', 252, .5], sky: ['Sky', 236, .85], sea: ['Sea', 200, .8], fern: ['Fern', 152, .85], moss: ['Moss', 118, .85], cocoa: ['Cocoa', 40, .5] };
+const COAT_TINT = { fawn: 'honey', cream: 'gold', golden: 'gold', red: 'copper', white: 'sky', black: 'indigo', chocolate: 'cocoa', grey: 'slate', brindle: 'moss', blackwhite: 'iris', greywhite: 'sea', tricolour: 'coral', blacktan: 'copper', redwhite: 'coral', merle: 'plum', sable: 'fern' };
+const HZ = {};
+const MIND = { sel: '' };
 const AD = { ed: null, f: null };
 const IL = { sel: [], more: null };
 /* ---------- The drawn dog: the same shape in the dusk, the same line, the same look ---------- */
@@ -1192,7 +1197,7 @@ function dogType(d) {
 }
 function applyTheme() {
   const d = activeDog(), pal = palOf(d), root = document.documentElement.style;
-  root.setProperty('--collar', '#f0b266');
+  applyTint(d);
   const art = Breeds.artFor(d ? d.breeds : ['frenchie']), mood = $('dog').dataset.mood || 'happy'; $('dog').innerHTML = Breeds.dogSVG(art, pal); $('dog').dataset.mood = mood;
   const n = d ? d.name : ''; $('dogChipName').textContent = n || 'Pawlez-vous'; document.body.classList.toggle('manydogs', S.dogs.length > 1);
   $('filmTxt').textContent = n ? `Film ${n}` : 'Film your dog'; const P = pron(d);
@@ -1456,6 +1461,8 @@ function knownBlock(d) {
     if (p.tells && p.tells.length) out.push(`- ${cap(P.pos)} known tells: ${p.tells.map(t => `${t.signal} = ${t.meaning}${t.source === 'owner' ? ' (owner-confirmed)' : ''}`).join('; ')}.`);
     if (p.loves && p.loves.length) out.push(`- Loves: ${p.loves.join(', ')}.`);
     if (p.unsettled_by && p.unsettled_by.length) out.push(`- Unsettled by: ${p.unsettled_by.join(', ')}.`);
+    if (p.opinions && p.opinions.length) out.push(`- ${cap(P.pos)} known opinions (use one only if the clip is about it): ${p.opinions.map(o => `${o.topic}: ${o.how}`).join('; ')}.`);
+    if (p.wants && p.wants.length) out.push(`- What ${P.subj} usually wants, and how ${P.subj} asks: ${p.wants.map(w => `${w.want} (${w.sign || ''})`).join('; ')}.`);
     if (p.calibration && p.calibration.length) out.push(`- How to read ${P.obj} differently from a typical dog: ${p.calibration.join('; ')}.`);
   }
   if (d.ownerView) out.push(`- Owner's view of ${P.pos} personality (0-100, 50 = typical dog): ${TRAITS.map(t => `${t.n.toLowerCase()} ${d.ownerView[t.k] ?? 50}`).join(', ')}.`);
@@ -1489,7 +1496,7 @@ function maybeUpdateProfile(force) {
   const n = S.readings.length, fbn = S.readings.filter(r => r.feedback).length, p = d.profile;
   if (!force) {
     if (n < 3) return;
-    if (p && n - (p.basedOn || 0) < 3 && fbn - (p.feedbackCount || 0) < 3) return;
+    if (p && n - (p.basedOn || 0) < 3 && fbn - (p.feedbackCount || 0) < 3 && ((careOf(d).notes || []).length - ((d.mind || {}).notes || 0)) < 5 && ((d.mind || {}).told || 0) < 4) return;
   }
   updateProfile(d).catch(() => {});
 }
@@ -1510,6 +1517,7 @@ Account for breed: judge ${P.obj} against what is typical for ${P.pos} breed (e.
 EVIDENCE RULES: owner feedback is valuable but it is NOT ground truth. Owners are reliable on factual context (what happened, routines, history) and on patterns they see repeatedly; their interpretations of feelings are hypotheses. Test each owner view against the reading's observed clues, breed norms and the research: where it fits, give it weight (a reading rated "not really right" with a well-supported note should be reinterpreted; "partly right" is half-weight); where a single owner view conflicts with consistent clip evidence, don't adopt it, and note the disagreement in that trait's evidence or in calibration. Mark a tell as source "owner" only if the owner reported it and the clips don't contradict it. With fewer than 10 readings every confidence is "low"; 10-24 at most "medium"; 25+ can be "high" if consistent. Never overclaim; say what you don't yet know.
 
 ${d.ownerView ? `OWNER'S OWN RATINGS (0-100): ${TRAITS.map(t => `${t.k} ${d.ownerView[t.k] ?? 50}`).join(', ')}. Report the clip-based score independently; where it differs, note it in that trait's evidence.\n` : ''}
+${lifeBlock(d)}
 DIARY (${rows.length} readings, newest first):
 ${rows.map(r => JSON.stringify(r)).join('\n')}
 
@@ -1522,14 +1530,18 @@ Reply with ONLY a JSON object:
  "loves":["up to 5 short items"],
  "unsettled_by":["up to 4 short items, or none"],
  "calibration":["up to 4 lessons on how to read ${P.obj} differently from a typical dog, mostly from owner corrections"],
+ "opinions":[{"topic":"1-3 words, a real thing in ${P.pos} life, e.g. 'the hoover', 'Dad', 'deer', 'wet grass'","line":"<=12 words, ${P.pos} verdict on it in ${P.pos} own voice","how":"loves|likes|unsure|dislikes","seen":2,"why":"<=12 words: where this comes from"}],
+ "wants":[{"want":"<=6 words","sign":"<=10 words in the first person: how I ask for it, e.g. 'I stare at the door, then you'"}],
+ "needs":[{"need":"<=6 words","why":"<=12 words, first person, plain and practical"}],
+ "changed":["<=12 words, first person: what's different from the previous profile, only if the evidence shows it; empty if nothing is"],
  "next_to_learn":"which kind of clip would teach the most next, and why, in one sentence"}
-Include all six traits in that order.`;
-    const { text } = await ask(prompt, [], { tier: 'sonnet', maxTokens: 1800 });
-    const p = parseJson(text);
+Include all six traits in that order. Give 5-9 opinions, 2-4 wants and 2-4 needs, each one specific to ${P.obj} and grounded in the diary, the log or the owner's notes. Never invent one to fill the list. Nothing about illness, injury or death in jest.`;
+    const { text } = await ask(prompt, [], { tier: 'sonnet', maxTokens: 3200 });
+    const p = parseJson(text), was = d.profile; mindShift(d, was, p);
     d.profile = { ...p, v: 2, generatedAt: Date.now(), basedOn: S.readings.length, feedbackCount: S.readings.filter(r => r.feedback).length };
     await Store.saveDog(d);
-    renderMe();
-    if (curView !== 'read') toast(`${d.name}'s profile has been updated.`);
+    renderMe(); refresh();
+    if (curView !== 'read') toast(was ? `${d.name}’s brain has been updated.` : `I’ve worked out who ${d.name} is.`, () => showTab('learn'), 'Look');
   } catch (e) {
     $('profAge').textContent = (e && e.message) ? `Couldn't update the profile: ${e.message}` : 'Couldn\'t update the profile just now.';
   } finally { profBusy = false; $('profRefresh').disabled = false; }
@@ -1792,7 +1804,7 @@ async function gate() {
 /* ---------- Tester links: #k=<key>&c=<code> set everything up in one tap ---------- */
 // Takes a tester link (or just its #k=…&c=… part); returns 'ok', 'bad' or '' (not a setup link).
 async function applySetup(text) {
-  const t = String(text || ''), i = t.indexOf('k=sk-ant');
+  let t = String(text || ''); try { if (/k(=|%3D)sk(-|%2D)ant/i.test(t) && /%2D|%3D/i.test(t)) t = decodeURIComponent(t); } catch {} const i = t.indexOf('k=sk-ant');
   if (i < 0) return '';
   const p = new URLSearchParams(t.slice(i).split(/\s/)[0]), k = (p.get('k') || '').trim(), c = (p.get('c') || '').trim().toLowerCase();
   if (!/^sk-ant-[\w-]{20,}$/.test(k)) return 'bad';
@@ -1805,7 +1817,7 @@ async function applySetup(text) {
   return 'ok';
 }
 async function applyTesterLink() {
-  if (inClaude || !location.hash || location.hash.indexOf('k=') < 0) return;
+  if (inClaude || !location.hash || !/k(=|%3D)/i.test(location.hash) || /^#(sit|pw|pack)=/.test(location.hash)) return;
   const h = location.hash;
   history.replaceState(null, '', location.pathname + location.search);
   if ((await applySetup(h)) !== 'ok') toast('That setup link looks incomplete. Ask for a new one.');
@@ -2211,7 +2223,7 @@ async function cvPhoto(g, d, src, W, H, area, noLine) {
   const im = await loadImg(src); let o = TR.o && TR.src === src && !TR.sil ? TR.o : d && d.ol && !d.ol.no && !d.ol.hd && src === dogPhoto(d) ? d.ol : null;
   if (!o && !noLine) { try { const r = await withTimeout(olFromImage(src, 700), 15000, 'x'); o = r && r.o; } catch {} }
   const iw = im.naturalWidth, ih = im.naturalHeight, b = o ? [o.box[0] / o.w, o.box[1] / o.h, o.box[2] / o.w, o.box[3] / o.h] : [.25, .2, .75, .8], s = Math.max(W / iw, area / ih), pw = iw * s, ph = ih * s, l = Math.min(0, Math.max(W - pw, W / 2 - (b[0] + b[2]) / 2 * pw)), t = Math.min(0, Math.max(area - ph, H * .16 - b[1] * ph));
-  g.fillStyle = '#0d100d'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.save(); g.beginPath(); g.rect(0, 0, W, Math.min(H, t + ph)); g.clip(); g.drawImage(im, l, t, pw, ph); g.restore(); try { gradePhoto(g, 0, 0, W, Math.min(H, Math.round(t + ph))); } catch {}
+  g.fillStyle = '#0d100d'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.save(); g.beginPath(); g.rect(0, 0, W, Math.min(H, t + ph)); g.clip(); g.drawImage(im, l, t, pw, ph); g.restore();
   const f = g.createLinearGradient(0, Math.min(H, t + ph) - 260, 0, Math.min(H, t + ph)); f.addColorStop(0, 'rgba(13,16,13,0)'); f.addColorStop(1, '#0d100d'); g.fillStyle = f; g.fillRect(0, Math.min(H, t + ph) - 260, W, 262);
   if (o) { const k = pw / o.w; cvLine(g, o.line.map(p => [p[0] * k + l, p[1] * k + t]), 'amber', 7); }
 }
@@ -4494,6 +4506,10 @@ const DIRECTORY = [
     ['meal', 'Check a food', 'Scan a barcode: is it safe, and how much to feed', 'barcode toxic chocolate grapes portions kibble', () => $('scanBtn').click()],
     ['chat', 'Translate', 'Film her and hear what she\'s thinking', 'video camera reading mood', () => showTab('now')],
     ['book2', 'Her diary', 'Walks, photos, firsts and notes, by week, month or year', 'journal history timeline diary memory trends', () => showTab('diary')],
+    ['heart', 'Her brain', 'What she wants, needs, loves and can\'t stand', 'personality likes dislikes wants needs opinions mind traits', () => showTab('learn')],
+    ['star', 'You, as her human', 'Your score, what I\'ve noticed, what she\'d like next', 'owner rating score review recommendations observations', () => openYou()],
+    ['ball', 'Log play', 'What you played, and for how long', 'play fetch tug game', () => openPlay()],
+    ['star', 'Her colour', 'From her coat, or pick your own', 'colour theme customise tint', () => openTint()],
     ['water', 'Log fresh water', 'Washed and refilled the bowl', 'bowl drink', () => quickLog('water')],
     ['potty', 'Log a poo', 'With consistency, so I can spot problems', 'stool diarrhoea toilet', () => openLog(null, 'potty')],
     ['star', 'Today\'s treat', 'A daily surprise: facts, points, shields', 'gift reward', () => treatReady(activeDog()) ? openTreat() : toast('Already opened today. Back tomorrow.')]
@@ -5398,9 +5414,9 @@ async function startWalk() {
     let ok = false; m.on('load', () => {
       ok = true; W.ready = true;
       m.addSource('walk', { type: 'geojson', data: asLine(W.route) });
-      m.addLayer({ id: 'walk-casing', type: 'line', source: 'walk', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#f0b266', 'line-width': 16, 'line-blur': 12, 'line-opacity': .6 } });
+      m.addLayer({ id: 'walk-casing', type: 'line', source: 'walk', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': TINT.sun, 'line-width': 16, 'line-blur': 12, 'line-opacity': .6 } });
       m.addLayer({ id: 'walk', type: 'line', source: 'walk', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffe2b3', 'line-width': 3 } });
-      m.addSource('sniffs', { type: 'geojson', data: sniffGeo([]) }); m.addLayer({ id: 'sniffs-glow', type: 'circle', source: 'sniffs', paint: { 'circle-radius': ['get', 'r2'], 'circle-color': '#f0b266', 'circle-opacity': .28, 'circle-blur': .8 } }); m.addLayer({ id: 'sniffs', type: 'circle', source: 'sniffs', paint: { 'circle-radius': ['get', 'r'], 'circle-color': '#f0b266', 'circle-opacity': .16, 'circle-stroke-color': '#ffe1b0', 'circle-stroke-width': 1, 'circle-stroke-opacity': .85 } });
+      m.addSource('sniffs', { type: 'geojson', data: sniffGeo([]) }); m.addLayer({ id: 'sniffs-glow', type: 'circle', source: 'sniffs', paint: { 'circle-radius': ['get', 'r2'], 'circle-color': TINT.sun, 'circle-opacity': .28, 'circle-blur': .8 } }); m.addLayer({ id: 'sniffs', type: 'circle', source: 'sniffs', paint: { 'circle-radius': ['get', 'r'], 'circle-color': TINT.sun, 'circle-opacity': .16, 'circle-stroke-color': '#ffe1b0', 'circle-stroke-width': 1, 'circle-stroke-opacity': .85 } });
       const last = W.route[W.route.length - 1]; if (last) { W.dot.setLngLat([last[1], last[0]]).addTo(m); m.jumpTo({ center: [last[1], last[0]], zoom: 16.5 }); }
     });
     m.on('error', () => { if (!ok) mapFallback(); });
@@ -6409,7 +6425,7 @@ function sniffsOf(tr, poos) {
 }
 function routeArt(x, w, h, o = {}) {
   const r = x.route; if (!r || r.length < 2) return ''; const k = Math.cos(r[0][0] * Math.PI / 180), X = r.map(p => p[1] * k), Y = r.map(p => p[0]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), pd = o.pad || 34, sc = Math.min((w - pd * 2) / ((x1 - x0) || 1e-9), (h - pd * 2) / ((y1 - y0) || 1e-9)), ox = (w - (x1 - x0) * sc) / 2, oy = (h - (y1 - y0) * sc) / 2, at = p => [ox + (p[1] * k - x0) * sc, oy + (y1 - p[0]) * sc], P = r.map(at), e = P[P.length - 1], gid = 'sg' + (++olId);
-  return `<svg class="rart" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><radialGradient id="${gid}"><stop offset="0" stop-color="#f0b266" stop-opacity=".5"/><stop offset="1" stop-color="#f0b266" stop-opacity="0"/></radialGradient></defs>${litLine(P, { w: o.w || 2.600, glow: .55, gw: o.gw || 9 })}${(x.sniffs || []).map(q => { const p = at(q), R = 7 + Math.min(20, Math.sqrt(q[2]) * 1.500); return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(R * 1.900).toFixed(1)}" fill="url(#${gid})"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${R.toFixed(1)}" fill="#f0b266" fill-opacity=".16" stroke="#ffe1b0" stroke-opacity=".85"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.600" fill="#fff"/>`; }).join('')}<circle cx="${P[0][0].toFixed(1)}" cy="${P[0][1].toFixed(1)}" r="4" fill="#12150f" stroke="#fff" stroke-width="1.400"/>${o.end === 0 ? '' : `<circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="17" fill="#f6f1e6"/><g transform="translate(${(e[0] - 12.500).toFixed(1)} ${(e[1] - 11.500).toFixed(1)}) scale(1.040)" fill="none" stroke="#14160f" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="${MARK}"/></g>`}</svg>`;
+  return `<svg class="rart" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><radialGradient id="${gid}"><stop offset="0" stop-color="${TINT.sun}" stop-opacity=".5"/><stop offset="1" stop-color="${TINT.sun}" stop-opacity="0"/></radialGradient></defs>${litLine(P, { w: o.w || 2.600, glow: .55, gw: o.gw || 9 })}${(x.sniffs || []).map(q => { const p = at(q), R = 7 + Math.min(20, Math.sqrt(q[2]) * 1.500); return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(R * 1.900).toFixed(1)}" fill="url(#${gid})"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${R.toFixed(1)}" fill="#f0b266" fill-opacity=".16" stroke="#ffe1b0" stroke-opacity=".85"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.600" fill="#fff"/>`; }).join('')}<circle cx="${P[0][0].toFixed(1)}" cy="${P[0][1].toFixed(1)}" r="4" fill="#12150f" stroke="#fff" stroke-width="1.400"/>${o.end === 0 ? '' : `<circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="17" fill="#f6f1e6"/><g transform="translate(${(e[0] - 12.500).toFixed(1)} ${(e[1] - 11.500).toFixed(1)}) scale(1.040)" fill="none" stroke="#14160f" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="${MARK}"/></g>`}</svg>`;
 }
 const NUMW = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 function walkLine(d, x) {
@@ -6612,7 +6628,8 @@ function showTab(v) {
 // anything that changes her data ends up here: the screen you're on, and the page on top of it, redraw once
 function refresh() { if (rfT) return; rfT = requestAnimationFrame(() => { rfT = 0; paintNav(); if (activeDog()) drawView(); const p = PG[PG.length - 1]; if (p && p.redraw) { const y = p.el.scrollTop; p.redraw(); p.el.scrollTop = y; } }); }
 function drawView() { const d = activeDog(); if (!d) return; try { ({ home: drawToday, diary: drawDiary, look: drawCare, care: drawHealth, learn: drawBehave, now: drawFilm })[curView]?.(d); } catch (e) { console.error(e); } }
-function paintHead() { document.body.dataset.v = curView; }
+const TOPC = { cloud: '#40494f', dawn: '#373b4b', day: '#334959', dusk: '#2b363b', fog: '#4a5154', night: '#141b29', rain: '#252c31', snow: '#434b55' };
+function paintHead() { document.body.dataset.v = curView; const sky = ['home', 'diary', 'now', 'read', 'learn'].includes(curView) && !PG.length && activeDog(), c = curView === 'learn' ? TINT.night : curView === 'read' ? '#0d100d' : TOPC[sceneNow().scene] || TOPC.dusk; document.documentElement.style.setProperty('--topc', sky ? c : '#f4ebda'); const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = sky ? c : '#f4ebda'; }
 function paintToday() { refresh(); }
 function paintCareHero() { refresh(); }
 
@@ -6620,15 +6637,14 @@ function paintCareHero() { refresh(); }
 const bez = (a, b, c, d, n) => [...Array(n)].map((_, i) => { const t = (i + 1) / n, u = 1 - t; return [u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0], u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]]; });
 // a curve through points that never overshoots them, so a chart can't show a value that wasn't there
 function monoPts(P, k) { const n = P.length; if (n < 3) return P.slice(); const D = [], m = []; for (let i = 0; i < n - 1; i++) D[i] = (P[i + 1][1] - P[i][1]) / ((P[i + 1][0] - P[i][0]) || 1); m[0] = D[0]; m[n - 1] = D[n - 2]; for (let i = 1; i < n - 1; i++) m[i] = D[i - 1] * D[i] <= 0 ? 0 : 2 * D[i - 1] * D[i] / (D[i - 1] + D[i]); const o = [P[0]]; for (let i = 0; i < n - 1; i++) { const h = (P[i + 1][0] - P[i][0]) / 3; o.push(...bez(P[i], [P[i][0] + h, P[i][1] + m[i] * h], [P[i + 1][0] - h, P[i + 1][1] - m[i + 1] * h], P[i + 1], k || 8)); } return o; }
-const HZ = {};
 function heroDraw(id, d, tail) {
   const sky = $(id); if (!sky || !sky.clientWidth) return; const W = sky.clientWidth, st = sky.parentElement.querySelector('.zst'), H = sky.clientHeight, C = sceneNow(), o = olNow(d), sc = sky.querySelector('.zscene'), cv = sky.querySelector('.zcut'), ln = sky.querySelector('.zline'), ph = sky.querySelector('.zph'), src = dogPhoto(d);
   if (sc.dataset.s !== C.scene) { sc.dataset.s = C.scene; sc.style.backgroundImage = `url("scenes/${C.scene}.jpg")`; }
-  const E = [W * .955, H - 14], tone = C.tone === 'cool' ? 'cool' : 'warm'; ph.hidden = !!o || !src; if (!ph.hidden) ph.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
+  const E = [W * .955, H - 14], tone = C.tone === 'cool' && TINT.k === 'honey' ? 'cool' : 'dog'; ph.hidden = !!o || !src; if (!ph.hidden) ph.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
   if (!o) { cv.hidden = true; ln.innerHTML = litLine(tail(E, W, H), { tone, w: 3, glow: .8 }); olFor(d).then(r => { if (r && activeDog() === d) refresh(); }); return; }
   const X = o.line.map(p => p[0]), Y = o.line.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), top = Math.max(58, H * .2), s = Math.min(W * .43 / (x1 - x0), (H - top + 6) / Math.max(1, Math.min(y1, o.box[3]) - y0) * 1.04), P = { s, l: W * .972 - x1 * s, t: top - y0 * s };
   const L = olCss(o, P); let a = 0, b = L.length - 1; const cut = H - 26; while (b > L.length * .5 && L[b][1] > cut) b--; while (a < L.length * .4 && L[a][1] > H - 40) a++; const Q = L.slice(a, b + 1), e = Q[Q.length - 1], pr = Q[Math.max(0, Q.length - 6)], dx = e[0] - pr[0], dy = e[1] - pr[1], q = Math.hypot(dx, dy) || 1, r = Math.max(14, Math.hypot(E[0] - e[0], E[1] - e[1]) * .5);
-  const all = Q.concat(bez(e, [e[0] + dx / q * r, e[1] + dy / q * r], [E[0] + 2, E[1] - r * .7], E, 14), tail(E, W, H)), key = [o.k, C.scene, W, H, Math.round(s * 1e4), JSON.stringify(tail(E, W, H).map(p => [p[0] | 0, p[1] | 0]).filter((_, i) => i % 4 === 0))].join('|');
+  const all = Q.concat(bez(e, [e[0] + dx / q * r, e[1] + dy / q * r], [E[0] + 2, E[1] - r * .7], E, 14), tail(E, W, H)), key = [TINT.k, o.k, C.scene, W, H, Math.round(s * 1e4), JSON.stringify(tail(E, W, H).map(p => [p[0] | 0, p[1] | 0]).filter((_, i) => i % 4 === 0))].join('|');
   cv.hidden = !!o.photoOnly; if (HZ[id] === key && ln.childNodes.length) return; const first = !HZ[id]; HZ[id] = key;
   if (!o.photoOnly) { olPaint(cv, o, P, C.scene); cv.style.setProperty('--fade', `${Math.max(46, Math.min(94, (H - 40 - P.t) / (o.h * s) * 100)).toFixed(0)}%`); }
   ln.setAttribute('viewBox', `0 0 ${W} ${H + (st ? st.clientHeight : 0)}`); ln.style.height = `${H + (st ? st.clientHeight : 0)}px`; ln.innerHTML = litLine(all, { tone, w: 3, glow: tone === 'cool' ? .6 : .9 }); ln.classList.toggle('draw', first && !calmMotion()); if (first) setTimeout(() => ln.classList.remove('draw'), 2200);
@@ -6670,9 +6686,9 @@ function drawToday(d) {
   const su = $('hSetup'), low = setupItems(d).filter(x => x.done).length >= 5, home = $(low ? 'thLow' : 'thNotes'); if (su && su.parentElement !== home) home.prepend(su);
   // what's due by tomorrow, ready to tick; anything urgent sits above it in plain words
   const A = agendaFor(d), P = pron(d), soon = A.today.filter(r => !r.done && !['meal', 'walk', 'water'].includes(r.ic)).concat(A.week.filter(r => r.days <= 1)).concat(A.today.filter(r => !r.done && r.ic === 'meal' && !/^meal/.test(r.id))).slice(0, 3), T = H.T;
-  setH('thSoon', (T.k === 'alert' ? `<div class="zalert"><p>${esc(T.s)}</p><div>${vetTel(d).p || vetTel(d).ep ? `<a href="tel:${esc(vetTel(d).p || vetTel(d).ep)}">Call ${esc(vetTel(d).p ? vetTel(d).n : vetTel(d).en)}</a>` : ''}<button type="button" class="${vetTel(d).p || vetTel(d).ep ? 'alt' : ''}" data-z="${zf('alert', () => showTab('care'))}">${esc(T.b.t)}</button></div></div>` : '') + dailyHTML(d) + (soon.length ? jobsHTML(d, soon, 'soon') : '') + stayHTML(d));
+  setH('thSoon', (T.k === 'alert' ? `<div class="zalert"><p>${esc(T.s)}</p><div>${vetTel(d).p || vetTel(d).ep ? `<a href="tel:${esc(vetTel(d).p || vetTel(d).ep)}">Call ${esc(vetTel(d).p ? vetTel(d).n : vetTel(d).en)}</a>` : ''}<button type="button" class="${vetTel(d).p || vetTel(d).ep ? 'alt' : ''}" data-z="${zf('alert', () => showTab('care'))}">${esc(T.b.t)}</button></div></div>` : '') + dailyHTML(d) + (soon.length ? jobsHTML(d, soon, 'soon') : '') + stayHTML(d) + (T.k === 'alert' ? '' : thoughtHTML(d)));
   const E = lifeOf(d, day0(Date.now()), day0(Date.now()) + DAY, 1);
-  setH('thDay', `<div class="zsec"><h2>My day so far</h2><button type="button" class="zgh" data-z="${zf('add', () => openAdd())}">Add</button></div>${E.length ? `<ol class="dy">${E.map(e => entryHTML(d, e, 0)).join('')}</ol>` : `<p class="zquiet">Nothing yet today. Log a walk or a meal, or film ${P.obj}, and it starts here.</p>`}${zend('book', `Read the rest of ${P.pos} week`, `In ${P.pos} diary`, () => showTab('diary'))}`); fillPics($('thDay'), d);
+  setH('thDay', `<div class="zsec"><h2>My day so far</h2><button type="button" class="zgh" data-z="${zf('add', () => openAdd())}">Add</button></div>${E.length ? `<ol class="dy">${E.map(e => entryHTML(d, e, 0)).join('')}</ol>` : `<p class="zquiet">Nothing yet today. Log a walk or a meal, or film ${P.obj}, and it starts here.</p>`}${zend('book', `Read the rest of ${P.pos} week`, `In ${P.pos} diary`, () => showTab('diary'))}${youHTML(d)}`); fillPics($('thDay'), d);
 }
 document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-say]'); if (q && activeDog()) { unlockSpeech(); haptic(5); speak(q.dataset.full || q.textContent); } });
 // a sitter only shows up here once notes have been sent, from the day before until the day they leave
@@ -6731,8 +6747,8 @@ document.addEventListener('click', e => { const t = e.target.closest && e.target
 /* ---------- Numbers over time ---------- */
 function sparkHTML(d, k, p, M) {
   const s = ser(d, k, p, M), V = s.v, n = V.length, W = 104, H = 40, real = V.filter(x => x != null); if (real.length < 2 || (k === 'ill' && !s.c.length)) return '<i class="nos"></i>'; const lo = k === 'weight' ? Math.min(...real) * .985 : 0, hi = k === 'weight' ? Math.max(...real) * 1.005 : Math.max(...real, 1e-6), y = v => H - 3 - (v - lo) / ((hi - lo) || 1) * (H - 8);
-  if (HK[k].f === 'line') { const P = []; V.forEach((v, i) => { if (v != null) P.push([4 + (W - 10) * fx(s, i), y(v)]); }); const L = P[P.length - 1]; return `<svg class="zsp" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${pth(monoPts(P, 5))}" fill="none" stroke="#a4541f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${L[0].toFixed(1)}" cy="${L[1].toFixed(1)}" r="4" fill="#a4541f" stroke="#fffaf0" stroke-width="2"/></svg>`; }
-  const st = W / n, bw = Math.min(9, st - (n > 20 ? 1.3 : 2)); return `<svg class="zsp" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="M0 ${H - 1.5}H${W}" stroke="#5a3c14" stroke-opacity=".25"/>${V.map((v, i) => k === 'ill' ? [...Array(Math.min(3, v))].map((_, j) => `<circle cx="${((i + .5) * st).toFixed(1)}" cy="${H - 8 - j * 11}" r="4.500" fill="#a4541f"/>`).join('') : v ? `<rect x="${(i * st + (st - bw) / 2).toFixed(1)}" y="${y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - 2 - y(v)).toFixed(1)}" rx="${Math.min(2, bw / 2)}" fill="#a4541f"${s.open && i === n - 1 ? ' fill-opacity=".4"' : ''}/>` : '').join('')}</svg>`;
+  if (HK[k].f === 'line') { const P = []; V.forEach((v, i) => { if (v != null) P.push([4 + (W - 10) * fx(s, i), y(v)]); }); const L = P[P.length - 1]; return `<svg class="zsp" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${pth(monoPts(P, 5))}" fill="none" style="stroke:var(--lead)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${L[0].toFixed(1)}" cy="${L[1].toFixed(1)}" r="4" style="fill:var(--lead)" stroke="#fffaf0" stroke-width="2"/></svg>`; }
+  const st = W / n, bw = Math.min(9, st - (n > 20 ? 1.3 : 2)); return `<svg class="zsp" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="M0 ${H - 1.5}H${W}" stroke="#5a3c14" stroke-opacity=".25"/>${V.map((v, i) => k === 'ill' ? [...Array(Math.min(3, v))].map((_, j) => `<circle cx="${((i + .5) * st).toFixed(1)}" cy="${H - 8 - j * 11}" r="4.500" style="fill:var(--lead)"/>`).join('') : v ? `<rect x="${(i * st + (st - bw) / 2).toFixed(1)}" y="${y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - 2 - y(v)).toFixed(1)}" rx="${Math.min(2, bw / 2)}" style="fill:var(--lead)"${s.open && i === n - 1 ? ' fill-opacity=".4"' : ''}/>` : '').join('')}</svg>`;
 }
 const trsHTML = (d, L, p, M) => `<div class="ztrs">${L.map(k => { const s = saySer(d, k, p, M); return `<button type="button" data-z="${zf('tr' + k, () => openTrend(k, p))}">${zi(HK[k].i, 34)}<span><small>${HK[k].n}</small><b>${esc(s[0])}</b><em>${esc(s[1])}</em></span>${sparkHTML(d, k, p, M)}</button>`; }).join('')}</div>`;
 const soHTML = h => `<div class="zso ${h.l}"><b>${esc(h.t)}</b><p>${esc(h.s)}</p></div>`;
@@ -6743,14 +6759,14 @@ function blockHTML(d, k, p) {
   if (k === 'weight' && real.length) { const a = Math.min(...real), b = Math.max(...real), r = Math.max(.5, Math.ceil((b - a) * 1.5) / 2); lo = Math.max(0, Math.floor((a + b - 2 * r + .5)) / 2); while (lo + 2 * r < b) lo += .5; hi = lo + 2 * r; tk = [lo, lo + r, hi]; }
   const y = v => B - (v - lo) / ((hi - lo) || 1) * (B - 12), st = (W - X0) / n, line = HK[k].f === 'line', x = i => line ? X0 + 8 + (W - X0 - 16) * (n > 1 ? fx(s, i) : .5) : X0 + st * (i + .5), bw = Math.max(2, Math.min(24, st - 2)), P = V.map((v, i) => [x(i), v == null ? B : y(v)]), LP = P.filter((_, i) => V[i] != null), draw = k === 'ill' ? s.c.length > 0 : real.length > 1;
   const id = `bk_${k}`; BKS[k] = { s, P, u, per: p >= 3 && u !== 'kg' && u !== 'notes' };
-  return `<div class="zbk" data-bk="${k}">${perHTML(p, 'bp', 1, k === 'weight' ? 5 : 4)}<div class="fig"><b>${esc(T[0])}</b><p>${esc(T[1])}</p></div>${!draw ? '' : `<svg class="zbig" id="${id}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" tabindex="0" aria-label="${HK[k].n}: ${esc(T.join('. '))}">${tk.map(v => `<path d="M${X0} ${y(v).toFixed(1)}H${W}" stroke="#5a3c14" stroke-opacity="${v === lo ? .35 : .13}"/><text x="${X0 - 7}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${k === 'weight' ? (+v).toFixed(1) : +(+v).toFixed(1)}</text>`).join('')}${line ? `<path d="${pth(monoPts(LP, 8))}" fill="none" stroke="#a4541f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${(LP.length <= 16 ? LP : LP.slice(-1)).map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4" fill="#a4541f" stroke="#fffaf0" stroke-width="2"/>`).join('')}` : k === 'ill' ? V.map((v, i) => [...Array(v)].map((_, j) => `<circle cx="${x(i).toFixed(1)}" cy="${y(j + 1).toFixed(1)}" r="${Math.min(6, st / 2)}" fill="#a4541f"/>`).join('')).join('') : V.map((v, i) => { if (!v) return ''; const h = B - y(v), r = Math.min(4, bw / 2, h); return `<path d="M${(x(i) - bw / 2).toFixed(1)} ${B}v${(-h + r).toFixed(1)}q0 ${-r} ${r} ${-r}h${(bw - 2 * r).toFixed(1)}q${r} 0 ${r} ${r}v${(h - r).toFixed(1)}z" fill="#a4541f"${s.open && i === n - 1 ? ' fill-opacity=".4"' : ''}/>`; }).join('')}${tgt ? `<path d="M${X0} ${y(tgt).toFixed(1)}H${W}" stroke="#231c10" stroke-width="1.5" stroke-dasharray="6 4"/>` : ''}<g class="pk"></g>${s.x.map((t, i) => t ? `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="${i === 0 && t.length > 3 ? 'start' : i === n - 1 && t.length > 3 ? 'end' : 'middle'}">${esc(t)}</text>` : '').join('')}</svg><p class="rd" role="status">${tgt ? `Dashed line: target, ${tgt} g. ` : ''}${s.open ? 'Today isn’t over, so it’s not in the average. ' : ''}Touch the chart for any ${k === 'weight' ? 'weigh-in' : p === 4 ? 'month' : p === 3 ? 'week' : 'day'}.</p>`}${!draw ? '' : `<details><summary>See the numbers</summary><table>${V.map((v, i) => v == null || (k === 'ill' && !v) ? '' : `<tr><td>${esc(s.l[i])}</td><td>${nf(u, v)}${un(u, v)}</td></tr>`).reverse().join('')}</table></details>`}</div>`;
+  return `<div class="zbk" data-bk="${k}">${perHTML(p, 'bp', 1, k === 'weight' ? 5 : 4)}<div class="fig"><b>${esc(T[0])}</b><p>${esc(T[1])}</p></div>${!draw ? '' : `<svg class="zbig" id="${id}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" tabindex="0" aria-label="${HK[k].n}: ${esc(T.join('. '))}">${tk.map(v => `<path d="M${X0} ${y(v).toFixed(1)}H${W}" stroke="#5a3c14" stroke-opacity="${v === lo ? .35 : .13}"/><text x="${X0 - 7}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${k === 'weight' ? (+v).toFixed(1) : +(+v).toFixed(1)}</text>`).join('')}${line ? `<path d="${pth(monoPts(LP, 8))}" fill="none" style="stroke:var(--lead)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${(LP.length <= 16 ? LP : LP.slice(-1)).map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4" style="fill:var(--lead)" stroke="#fffaf0" stroke-width="2"/>`).join('')}` : k === 'ill' ? V.map((v, i) => [...Array(v)].map((_, j) => `<circle cx="${x(i).toFixed(1)}" cy="${y(j + 1).toFixed(1)}" r="${Math.min(6, st / 2)}" style="fill:var(--lead)"/>`).join('')).join('') : V.map((v, i) => { if (!v) return ''; const h = B - y(v), r = Math.min(4, bw / 2, h); return `<path d="M${(x(i) - bw / 2).toFixed(1)} ${B}v${(-h + r).toFixed(1)}q0 ${-r} ${r} ${-r}h${(bw - 2 * r).toFixed(1)}q${r} 0 ${r} ${r}v${(h - r).toFixed(1)}z" style="fill:var(--lead)"${s.open && i === n - 1 ? ' fill-opacity=".4"' : ''}/>`; }).join('')}${tgt ? `<path d="M${X0} ${y(tgt).toFixed(1)}H${W}" stroke="#231c10" stroke-width="1.5" stroke-dasharray="6 4"/>` : ''}<g class="pk"></g>${s.x.map((t, i) => t ? `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="${i === 0 && t.length > 3 ? 'start' : i === n - 1 && t.length > 3 ? 'end' : 'middle'}">${esc(t)}</text>` : '').join('')}</svg><p class="rd" role="status">${tgt ? `Dashed line: target, ${tgt} g. ` : ''}${s.open ? 'Today isn’t over, so it’s not in the average. ' : ''}Touch the chart for any ${k === 'weight' ? 'weigh-in' : p === 4 ? 'month' : p === 3 ? 'week' : 'day'}.</p>`}${!draw ? '' : `<details><summary>See the numbers</summary><table>${V.map((v, i) => v == null || (k === 'ill' && !v) ? '' : `<tr><td>${esc(s.l[i])}</td><td>${nf(u, v)}${un(u, v)}</td></tr>`).reverse().join('')}</table></details>`}</div>`;
 }
 const BKS = {};
 // touch, mouse or arrow keys: the nearest point, in words
 function probeAt(el, cx, step) {
   const big = el.classList.contains('zbig'), q = big ? BKS[el.id.slice(3)] : { s: el.__s, P: el.__p, u: el.__u, per: el.__per }; if (!q || !q.s) return; const V = q.s.v, idx = V.map((v, i) => v == null ? -1 : i).filter(i => i >= 0); if (!idx.length) return; let i;
   if (step) { const at = idx.indexOf(el.__i == null ? idx[idx.length - 1] : el.__i); i = idx[Math.max(0, Math.min(idx.length - 1, at + step))]; } else { const r = el.getBoundingClientRect(), X = (cx - r.left) * (big ? el.viewBox.baseVal.width / r.width : 1); i = idx.reduce((a, b) => Math.abs(q.P[b][0] - X) < Math.abs(q.P[a][0] - X) ? b : a); }
-  el.__i = i; const g = el.querySelector('.pk'), c = big ? ['#231c10', '#fffaf0'] : ['#f3b368', '#241d13'], p = q.P[i]; if (g) g.innerHTML = `<path d="M${p[0].toFixed(1)} ${big ? 8 : Math.min(p[1], 0).toFixed(1)}V${big ? 126 : 58}" stroke="${c[0]}" stroke-opacity=".5"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="6" fill="${c[0]}" stroke="${c[1]}" stroke-width="2"/>`;
+  el.__i = i; const g = el.querySelector('.pk'), c = big ? ['#231c10', '#fffaf0'] : [TINT.sun, TINT.night], p = q.P[i]; if (g) g.innerHTML = `<path d="M${p[0].toFixed(1)} ${big ? 8 : Math.min(p[1], 0).toFixed(1)}V${big ? 126 : 58}" stroke="${c[0]}" stroke-opacity=".5"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="6" fill="${c[0]}" stroke="${c[1]}" stroke-width="2"/>`;
   const t = `${q.s.l[i]}: ${nf(q.u, V[i])}${un(q.u, V[i])}${q.per ? ' a day' : ''}`; (big ? el.nextElementSibling : $('dhCap')).textContent = t;
 }
 for (const ev of ['pointerdown', 'pointermove']) document.addEventListener(ev, e => { const el = e.target.closest && e.target.closest('.zbig,.zst.ch'); if (el && (ev === 'pointerdown' || e.pointerType === 'mouse' || e.buttons)) probeAt(el, e.clientX); });
@@ -6811,7 +6827,7 @@ function openPackPage() {
 function openAbout() {
   if (PG.some(r => r.id === 'about')) return; const d0 = activeDog(); if (!d0) return;
   zPage({ id: 'about', i: 'head', t: d0.name, s: d => [breedLine(d), ageText(d)].filter(Boolean).join(', '), html: d => { const P = pron(d), n = Object.keys(d.ms || {}).length, A = albumOf(d).length;
-    return zrows('about', [[`${cap(P.pos)} details`, 'Photo, breed, birthday, how to talk', () => openEditor(d), 'tag'], [`Dress ${P.obj} up`, `${bonesOf(d)} bones to spend`, () => openWard(), 'hat'], [`${cap(P.pos)} photos`, A ? `${A}, by place` : 'Add the first', () => openAlbum(), 'pol'], [`What ${P.subj}’s like`, `Built from ${P.pos} clips and what you tell me`, openLike, 'head'], ['Big days and firsts', d.home ? `Home since ${dLong(d.home)}` : `${n} so far. Add the day ${P.subj} came home`, openDays, 'cake'], [`${cap(P.pos)} pack`, 'Family, sitters and dog friends', openPackPage, 'family'], [`${cap(P.pos)} year`, 'Walks, moods and photos, as a story', () => openWrap(), 'star'], ['Goals and streaks', 'And what kind of owner you are', () => openOwner('week'), 'route'], ...(treatReady(d) ? [['Today’s surprise', 'One a day', () => openTreat(), 'gift']] : [])]) + h2z('The app') + zrows('about2', [S.dogs.length > 1 ? ['Switch dog', S.dogs.map(x => x.name).join(', '), () => $('dogChip').click(), 'pack'] : ['Add another dog', 'Each one gets their own diary', () => openEditor(null), 'pack'], ['Settings', 'Voice, sound, connection', () => $('setBtn').click(), 'set'], ...(a2hsOK ? [['Add to your Home Screen', 'Opens full screen, like any app', () => openA2hs(), 'kennel']] : []), ['Find anything', 'Everything the app does, in one list', openDir, 'said'], ['Show me round again', '', () => openTour('hello'), 'door']]) + '<p class="zby">Pawlez-vous by LaurCan</p>'; } });
+    return zrows('about', [['You', (q => q.ok ? `${q.s} out of 100 as ${P.pos} human` : `How you’re doing as ${P.pos} human`)(scoreOf(d)), openYou, 'family'], [`${cap(P.pos)} details`, 'Photo, breed, birthday, how to talk', () => openEditor(d), 'tag'], [`${cap(P.pos)} colour`, `${TINTS[tintOf(d)][0]}${d.tint ? ', your pick' : `, from ${P.pos} coat`}`, openTint, 'brush'], [`Dress ${P.obj} up`, `${bonesOf(d)} bones to spend`, () => openWard(), 'hat'], [`${cap(P.pos)} photos`, A ? `${A}, by place` : 'Add the first', () => openAlbum(), 'pol'], [`${cap(P.pos)} brain`, `What ${P.subj} wants, loves and can’t stand`, () => showTab('learn'), 'head'], ['Big days and firsts', d.home ? `Home since ${dLong(d.home)}` : `${n} so far. Add the day ${P.subj} came home`, openDays, 'cake'], [`${cap(P.pos)} pack`, 'Family, sitters and dog friends', openPackPage, 'pack'], [`${cap(P.pos)} year`, 'Walks, moods and photos, as a story', () => openWrap(), 'star'], ...(treatReady(d) ? [['Today’s surprise', 'One a day', () => openTreat(), 'gift']] : [])]) + h2z('The app') + zrows('about2', [S.dogs.length > 1 ? ['Switch dog', S.dogs.map(x => x.name).join(', '), () => $('dogChip').click(), 'pack'] : ['Add another dog', 'Each one gets their own diary', () => openEditor(null), 'pack'], ['Settings', 'Voice, sound, connection', () => $('setBtn').click(), 'set'], ...(a2hsOK ? [['Add to your Home Screen', 'Opens full screen, like any app', () => openA2hs(), 'kennel']] : []), ['Find anything', 'Everything the app does, in one list', openDir, 'said'], ['Show me round again', '', () => openTour('hello'), 'door']]) + '<p class="zby">Pawlez-vous by LaurCan</p>'; } });
 }
 function openLike() { const s = document.querySelector('#viewMe .me'); if (!s) return; const r = pushPage({ title: `What ${pron(activeDog()).subj}’s like`, nodes: [s] }); r.el.classList.add('like'); renderMe(); renderVoiceCard(); renderLists(); renderMilestones(); }
 function openDays() {
@@ -6843,8 +6859,8 @@ function drawHealth(d) {
 
 /* ---------- Behaviour ---------- */
 function drawBehave(d) {
-  const v = $('vBehave'), P = pron(d), learned = Object.values(careOf(d).train || {}).filter(t => t.done).length, act = progsActive(d), pick = ['circle', 'grass', isBrachy(d) ? 'revsneeze' : 'zoom', 'paws', 'pull'].map(k => BHV.find(b => b.id === k)).filter(Boolean); if (!$('vbA')) { v.innerHTML = '<div id="vbA"></div><div id="vbL"></div><div id="vbB"></div>'; $('vbL').append($('hLesson')); }
-  setH('vbA', zhead(d, 'Behaviour') + `<button type="button" class="zdue" data-tab="now">${zi('cam', 44)}<span><b>What’s that look about?</b>Film ${P.obj} and find out</span></button>` + zsix('beh', [['bone', 'Training', act.length ? `${act[0].p.t}: stage ${act[0].st.stage + 1}` : learned ? `${learned} trick${learned > 1 ? 's' : ''} learned` : 'Recall, lead, tricks', openTraining], ['ears', `Read ${P.pos} body`, 'Ears, eyes, tail, weight', openSignals]]));
+  const v = $('vBehave'), P = pron(d), learned = Object.values(careOf(d).train || {}).filter(t => t.done).length, act = progsActive(d), pick = ['circle', 'grass', isBrachy(d) ? 'revsneeze' : 'zoom', 'paws', 'pull'].map(k => BHV.find(b => b.id === k)).filter(Boolean); if (!$('vbA')) { v.innerHTML = '<div id="vbH"></div><div id="vbW"></div><div id="vbA"></div><div id="vbL"></div><div id="vbB"></div>'; $('vbL').append($('hLesson')); }
+  setH('vbH', mindHTML(d)); setH('vbW', mindUnder(d)); setH('vbA', zsix('beh', [['bone', 'Training', act.length ? `${act[0].p.t}: stage ${act[0].st.stage + 1}` : learned ? `${learned} trick${learned > 1 ? 's' : ''} learned` : 'Recall, lead, tricks', openTraining], ['ears', `Read ${P.pos} body`, 'Ears, eyes, tail, weight', openSignals]]) + mindMore(d)); drawMind($('mdBox'), d);
   setH('vbB', h2z(`Why does ${P.subj} do that?`) + zrows('why', [...pick.map(b => [bhFill(b.t, d), { ok: 'Normal', mostly: 'Usually normal' }[b.v] || BV[b.v] || '', () => openBehav(b.id)]), [`See all ${BHV.length}`, '', () => openBehav()]]) + zend('said', 'Ask me anything', `About ${P.pos} habits, health or food`, () => openAsk()));
 }
 
@@ -7080,6 +7096,212 @@ function pooSave(o) {
   if (bad) toast(n > 1 ? `That’s ${n === 2 ? 'two' : n} loose ones in two days. Worth a call to your vet.` : 'Logged. If there’s another in the next day or two, it’s worth a call to your vet.', () => openIllPage(), 'What to do');
   else { toast(lines(d).log.potty || 'Logged.', () => removeLog(x.id), 'Undo'); afterLog(d, x); } checkMilestones(d, 1500);
 }
+
+/* ---------- Each dog's own colour: from her coat, or whatever her owner picks ---------- */
+// [name, hue, strength]: every one is built to the same lightness, so words stay readable in all of them
+const tintOf = d => d && TINTS[d.tint] ? d.tint : COAT_TINT[d && d.colour] || 'honey';
+function okHex(L, C, h) {
+  const go = c => { const a = c * Math.cos(h * Math.PI / 180), b = c * Math.sin(h * Math.PI / 180), l = (L + .3963377774 * a + .2158037573 * b) ** 3, m = (L - .1055613458 * a - .0638541728 * b) ** 3, s = (L - .0894841775 * a - 1.291485548 * b) ** 3; return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s]; };
+  let c = C, v = go(c); while (c > 0 && v.some(x => x < -.0005 || x > 1.0005)) { c -= .004; v = go(Math.max(0, c)); } return '#' + v.map(x => { x = Math.max(0, Math.min(1, x)); return Math.round(255 * (x <= .0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - .055)).toString(16).padStart(2, '0'); }).join('');
+}
+const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function tintSet(k) {
+  const [, h, s] = TINTS[k] || TINTS.honey; if (k === 'honey') return { k, sun: '#f3b368', lead: '#a4541f', lead2: '#8a4316', core: '#fff3dd', glow: '#ff9f3d', sand: '#f6dcb2', sand2: '#f1e6cd', soft: '#fbe3bd', night: '#241d13', night2: '#3a2f1e', night3: '#8d7a59' };
+  return { k, sun: okHex(.775, .105 * s, h), lead: okHex(.5, .125 * s, h), lead2: okHex(.445, .115 * s, h), core: okHex(.97, .025, h), glow: okHex(.68, .165 * s, h), sand: okHex(.885, .04 * s, h), sand2: okHex(.92, .02 * s, h), soft: okHex(.905, .042 * s, h), night: okHex(.235, .024 * s, h), night2: okHex(.31, .032 * s, h), night3: okHex(.6, .05 * s, h) };
+}
+const tailURI = c => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="44" height="120"><path d="M22 0C29 20 29 40 22 60C15 80 15 100 22 120" fill="none" stroke="${c}" stroke-width="3"/></svg>`)}")`;
+function applyTint(d) {
+  const T = Object.assign(TINT, tintSet(tintOf(d))), r = document.documentElement, put = (k, v) => r.style.setProperty(k, v, 'important'); for (const k of ['sun', 'lead', 'lead2', 'sand', 'sand2', 'soft', 'night', 'night2', 'night3', 'core']) put(k === 'soft' ? '--softc' : `--${k}`, T[k]); put('--sunc', rgbOf(T.sun).join(' ')); put('--leadc', rgbOf(T.lead).join(' ')); put('--nightc', rgbOf(T.night).join(' ')); put('--tail', tailURI(T.lead)); put('--collar', T.sun);
+  LT.amber = [T.core, T.sun, T.glow]; LT.warm = [T.k === 'honey' ? '#ffffff' : T.core, T.k === 'honey' ? '#fff0d6' : T.sun, T.glow]; LT.dog = LT.warm; r.dataset.tint = T.k; for (const k in HZ) delete HZ[k];
+}
+// the picker: every colour, with her coat's own one marked
+function tintGrid(d, sel) { const own = COAT_TINT[d.colour] || 'honey'; return `<div class="ztint" role="radiogroup" aria-label="Colour">${Object.keys(TINTS).map(k => { const T = tintSet(k); return `<button type="button" role="radio" aria-checked="${k === sel}" aria-label="${TINTS[k][0]}${k === own ? ', from the coat' : ''}" data-tint="${k}" style="--c:${T.sun};--n:${T.night}"><i></i><span>${TINTS[k][0]}</span></button>`; }).join('')}</div>`; }
+function openTint() {
+  const d = activeDog(); if (!d) return; const P = pron(d), own = COAT_TINT[d.colour] || 'honey', coat = (Breeds.colourById[d.colour] || {}).n || '';
+  $('adTitle').textContent = `${cap(P.pos)} colour`; $('adBody').innerHTML = `<p class="zwhy">It starts from ${P.pos} coat${coat ? ` (${esc(coat.toLowerCase())})` : ''}. Pick another if it isn’t ${P.obj}.</p>${tintGrid(d, tintOf(d))}<button type="button" class="zlnk" id="tintOwn"${d.tint && d.tint !== own ? '' : ' hidden'}>Back to ${P.pos} coat’s colour</button><button type="button" class="zbtn wide" data-close>Done</button>`; openSheetById('adSheet');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#adBody [data-tint],#tintOwn'); if (!b) return; const d = activeDog(); if (!d) return; const own = COAT_TINT[d.colour] || 'honey', k = b.dataset.tint || own; if (k === own) delete d.tint; else d.tint = k; haptic(8); applyTint(d); Store.saveDog(d).catch(() => {}); for (const x of document.querySelectorAll('#adBody [data-tint]')) x.setAttribute('aria-checked', String(x.dataset.tint === k)); $('tintOwn').hidden = k === own; refresh();
+});
+
+/* ---------- Her brain: what she wants, needs, loves and thinks, pieced together from clips, the log and what her owner says ---------- */
+const mindOf = d => d.mind || (d.mind = { ch: [], no: [], tr: null });
+const HOWC = { loves: 'love', likes: 'like', unsure: 'meh', dislikes: 'no' };
+const PLAYL = { Fetch: 'You throw it. I bring it back. One of us is being trained.', Tug: 'I always win. Sometimes I let you think otherwise.', 'Sniffing game': 'Finally, a game that respects my talents.', Chase: 'The rules are simple. You lose.', Tricks: 'I know them all. I’m negotiating the fee.', 'With another dog': 'Somebody who speaks the language.' };
+// habits come straight from the log, so they're facts, not readings
+function habitsOf(d) {
+  const c = careOf(d), M = dayMap(d), P = pron(d), out = [], wh = typicalHours(c, 'walk', needsOf(d).walkGoal), last = wh[wh.length - 1], n30 = c.log.filter(x => Date.now() - x.t < 30 * DAY);
+  if (last != null) { const n = n30.filter(x => x.k === 'walk' && Math.abs(hOf(x.t) - last - .5) < 1.2).length; if (n >= 4) out.push({ w: `${last > 12 ? last - 12 : last || 12} o’clock`, line: `I start listening for the lead around ${last > 12 ? last - 12 : last || 12}.`, why: `${n} walks at about that time in the last month.`, k: 'like', s: 2, h: 1 }); }
+  const f = playFav(d); if (f) out.push({ w: f.toLowerCase(), line: PLAYL[f] || 'The best game. No notes.', why: `Played ${n30.filter(x => x.k === 'play' && x.what === f).length} times in the last month, more than anything else.`, k: 'love', s: 3, h: 1 });
+  const sn = n30.reduce((a, x) => a + (x.sniffs || []).length, 0); if (sn >= 8) out.push({ w: 'sniffing', line: `${sn} sniff stops this month. I’m very well read.`, why: 'Counted on walks you recorded.', k: 'love', s: 3, h: 1 });
+  const wd = [0, 0, 0, 0, 0, 0, 0].map(() => [0, 0]); for (const [q, v] of Object.entries(M)) { const t = fromYmd(q); if (t && Date.now() - t < 70 * DAY && any(v) && q !== ymd(Date.now())) { const i = new Date(t).getDay(); wd[i][0] += v.min || 0; wd[i][1]++; } }
+  const av = wd.map(([a, b]) => b >= 3 ? a / b : null), ok = av.filter(x => x != null); if (ok.length >= 5) { const mx = Math.max(...ok), i = av.indexOf(mx), rest = (ok.reduce((a, b) => a + b, 0) - mx) / (ok.length - 1); if (mx > rest * 1.25 && mx - rest >= 8) { const nm = new Date(2026, 1, 1 + i).toLocaleDateString('en-GB', { weekday: 'long' }); out.push({ w: `${nm}s`, line: `${nm}s are the good ones. More, please.`, why: `About ${Math.round(mx)} minutes of walking, against ${Math.round(rest)} on other days.`, k: 'love', s: 3, h: 1 }); } }
+  return out;
+}
+const SITW = { 'home-rest': 'doing nothing', play: 'playtime', food: 'dinner', walk: 'walks', car: 'the car', visitors: 'visitors', 'other-dogs': 'other dogs', alone: 'you coming home', 'vet-grooming': 'the vet', bedtime: 'bedtime', cuddles: 'cuddles', training: 'tricks' };
+// everything in her head, biggest first; the faint ones are what nobody's seen yet
+function thoughtsOf(d) {
+  const p = d.profile || {}, own = d.lists || {}, m = d.mind || {}, no = new Set((m.no || []).map(x => x.toLowerCase())), out = [], put = x => { const k = x.w.toLowerCase().replace(/^(the|a|an|my) /, ''); if (!x.w || no.has(x.w.toLowerCase()) || out.some(o => { const q = o.w.toLowerCase().replace(/^(the|a|an|my) /, ''); return q === k || (q.length > 3 && k.length > 3 && (q.includes(k) || k.includes(q))); })) return; out.push(x); }, W = x => String(x || '').replace(/[.“”"]/g, '').trim().slice(0, 24);
+  for (const o of (p.opinions || [])) if (o && o.topic) put({ w: W(o.topic), line: String(o.line || ''), why: String(o.why || ''), k: HOWC[o.how] || 'like', s: Math.min(5, 1.5 + Math.min(4, +o.seen || 1) * .8), op: 1 });
+  for (const x of own.loves || []) put({ w: W(x), line: '', why: 'You told me.', k: 'love', s: 3.2 }); for (const x of own.nemeses || []) put({ w: W(x), line: '', why: 'You told me.', k: 'no', s: 3.2 });
+  for (const h of habitsOf(d)) put(h); const you = voiceOf(d).callsYou; if (you && S.readings.length) put({ w: W(you), line: `Mine. I’ve checked.`, why: 'You told me what to call you.', k: 'love', s: 5 });
+  for (const x of p.loves || []) put({ w: W(x), line: '', why: 'From the clips so far.', k: 'love', s: 2.4 }); for (const x of p.unsettled_by || []) if (!/^none$/i.test(x)) put({ w: W(x), line: '', why: 'From the clips so far.', k: 'no', s: 2.4 });
+  const sit = {}; for (const r of S.readings) if (r.situation) (sit[r.situation] = sit[r.situation] || []).push(+r.valence || 0);
+  for (const [k, v] of Object.entries(sit)) if (SITW[k]) { const a = v.reduce((x, y) => x + y, 0) / v.length; put({ w: SITW[k], line: '', why: `Seen in ${v.length} clip${v.length > 1 ? 's' : ''}. ${a > .35 ? 'Mostly happy.' : a < -.15 ? 'Often uneasy.' : 'Mostly calm.'}`, k: a > .35 ? 'love' : a < -.15 ? 'no' : 'like', s: 1.4 + Math.min(3, v.length * .5) }); }
+  const blank = Object.keys(SITW).filter(k => !sit[k] && !out.some(o => o.w === SITW[k])).map(k => ({ w: SITW[k], k: 'blank', s: 1, sit: k, line: '', why: `Nobody’s filmed this yet, so it’s a blank.` }));
+  return { on: out.sort((a, b) => b.s - a.s), blank, seen: Object.keys(sit).length };
+}
+// words packed inside her own outline
+function packHead(L, words, W, H) {
+  const c = packHead.c || (packHead.c = document.createElement('canvas').getContext('2d')), poly = L.concat([[L[L.length - 1][0], H], [L[0][0], H]]), xs = poly.map(p => p[0]), ys = poly.map(p => p[1]), x0 = Math.max(4, Math.min(...xs)), x1 = Math.min(W - 4, Math.max(...xs)), y0 = Math.min(...ys), inn = (x, y) => { let r = 0; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) r = !r; } return r; };
+  const cx = xs.reduce((a, b) => a + b, 0) / xs.length, cy = y0 + (H - y0) * .6, out = []; let wd = 0;
+  for (const w of words) {
+    let px = Math.round(w.k === 'blank' ? 13.5 : 13 + Math.min(5, w.s) * 3.6), done = 0;
+    for (; px >= 13 && !done; px -= 2) { c.font = `500 ${px}px ${getComputedStyle(document.documentElement).getPropertyValue('--dog') || 'sans-serif'}`; const tw = c.measureText(w.w).width + 16, th = Math.max(26, px * 1.24); let best = null;
+      for (let y = y0 + 8 + th / 2; y < H - 12 - th / 2; y += 6) for (let x = x0 + tw / 2; x < x1 - tw / 2; x += 7) { if (out.some(o => Math.abs(o.x - x) < (o.tw + tw) / 2 && Math.abs(o.y - y) < (o.th + th) / 2 - 1)) continue; const h = tw / 2 - 2, v = th / 2 - 2; if (![[-h, -v], [h, -v], [-h, v], [h, v], [0, -v], [0, v], [-h, 0], [h, 0]].every(([a, b]) => inn(x + a, y + b))) continue; const s = Math.hypot((x - cx) * .8, y - cy) * (w.k === 'blank' && words[0].k !== 'blank' ? -1 : 1); if (!best || s < best.s) best = { s, x, y }; }
+      if (best) { out.push({ ...w, ...best, tw, th, px }); done = 1; } }
+    if (++wd > 24) break;
+  } return out;
+}
+function drawMind(box, d) {
+  const W = box.clientWidth, H = box.clientHeight, o = olNow(d); if (!W) return; if (!o) { olFor(d).then(q => q && refresh()); return; } const svg = box.querySelector('svg'), wr = box.querySelector('.mw'), T = thoughtsOf(d), X = o.line.map(p => p[0]), Y = o.line.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), s = Math.min((W - 30) / (x1 - x0), (H - 16) / ((o.box[3] - y0) * .86)), P = { s, l: W / 2 - (x0 + x1) / 2 * s, t: 12 - y0 * s }, L = o.line.map(p => [p[0] * s + P.l, p[1] * s + P.t]).filter(p => p[1] < H + 30);
+  const key = [TINT.k, W, H, o.k, T.on.map(x => x.w + x.s).join(), T.blank.length].join('|'); if (box.__k !== key) { const first = !box.__k; box.__k = key; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const A = packHead(L.map(p => [p[0], Math.min(p[1], H)]), T.on.slice(0, 14).concat(T.blank.slice(0, Math.max(3, 9 - T.on.length))), W, H); svg.innerHTML = `<defs><linearGradient id="mdg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${TINT.sun}" stop-opacity=".2"/><stop offset=".7" stop-color="${TINT.sun}" stop-opacity=".07"/><stop offset="1" stop-color="${TINT.sun}" stop-opacity="0"/></linearGradient></defs><path d="${pth(L)}L${L[L.length - 1][0]} ${H}L${L[0][0]} ${H}Z" fill="url(#mdg)"/>${litLine(L, { tone: 'dog', w: 2.800, glow: .8 })}`; svg.classList.toggle('draw', first && !calmMotion());
+    wr.innerHTML = A.map((w, i) => `<button type="button" class="w-${w.k}" data-mw="${esc(w.w)}" style="left:${(w.x - w.tw / 2).toFixed(1)}px;top:${(w.y - w.th / 2).toFixed(1)}px;width:${w.tw.toFixed(1)}px;height:${w.th.toFixed(1)}px;font-size:${w.px}px;--d:${(i * .05).toFixed(2)}s">${esc(w.w)}</button>`).join(''); }
+  for (const b of wr.children) b.classList.toggle('on', b.dataset.mw === MIND.sel);
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-mw]'); if (!b) return; haptic(5); MIND.sel = b.dataset.mw; refresh(); });
+const HOWT = { love: 'Loves', like: 'Likes', meh: 'Not sure about', no: 'Can’t stand', blank: 'Still a blank' };
+const lineFor = (w, d) => w.line || { love: 'Yes. More of this.', like: 'I’ll allow it.', meh: 'Undecided. Leaning no.', no: 'We’ve spoken about this.', blank: 'No comment. You haven’t asked.' }[w.k];
+function mindWord(d) {
+  const T = thoughtsOf(d), A = T.on.concat(T.blank), w = A.find(x => x.w === MIND.sel) || T.on.find(x => x.line) || A[0]; if (!w) return ''; const P = pron(d);
+  return `<div class="zthink k-${w.k}"><small>${HOWT[w.k]}</small><h3>${esc(cap(w.w))}</h3><blockquote data-say>${esc(lineFor(w, d))}</blockquote><p>${esc(w.why)}</p>${w.k === 'blank' ? `<button type="button" class="zbtn" data-tab="now">Film ${P.obj}</button>` : w.h ? '' : `<div><button type="button" data-z="${zf('mno', () => mindNo(w.w))}">That’s not ${P.obj}</button></div>`}</div>`;
+}
+function mindNo(w) { const d = activeDog(), m = mindOf(d); m.no = [...new Set([...(m.no || []), w])].slice(-40); const L = d.lists || {}; for (const k of ['loves', 'nemeses']) if (L[k]) L[k] = L[k].filter(x => x.toLowerCase() !== w.toLowerCase()); MIND.sel = ''; Store.saveDog(d).catch(() => {}); refresh(); toast('Gone. I’ll remember that.', () => { m.no = m.no.filter(x => x !== w); Store.saveDog(d).catch(() => {}); refresh(); }, 'Undo'); }
+function mindBasis(d) {
+  const c = careOf(d), rs = S.readings.length, w = Object.values(dayMap(d)).reduce((a, v) => a + (v.w || 0), 0), told = S.readings.filter(r => r.feedback && (r.feedback.rating || r.feedback.note)).length + ((d.lists || {}).loves || []).length + ((d.lists || {}).nemeses || []).length + (c.notes || []).length, pl = (n, a) => `${n} ${a}${n === 1 ? '' : 's'}`;
+  return [rs && pl(rs, 'clip'), w && pl(w, 'walk'), told && `${pl(told, 'thing')} you told me`].filter(Boolean);
+}
+// the head of the Behaviour page
+function mindHTML(d) {
+  const p = d.profile || {}, P = pron(d), n = S.readings.length;
+  return `<div class="zdusk mind">${zhead(d, `${cap(P.pos)} brain`, 1)}<p class="mttl">${esc(p.archetype || (n < 3 ? 'Mostly mystery, so far' : 'Taking shape'))}</p><div class="mbox" id="mdBox"><svg class="lineart" aria-hidden="true"></svg><div class="mw"></div></div></div>`;
+}
+function mindUnder(d) {
+  const P = pron(d), B = mindBasis(d); return `<div class="zboard mb">${mindWord(d)}<p class="mshint mc">${B.length ? `Pieced together from ${andList(B)}. It changes as ${P.subj} does.` : `Nothing in here yet. Film ${P.obj} and it starts to fill.`}</p></div>`;
+}
+function mindMore(d) {
+  const p = d.profile || {}, m = d.mind || {}, P = pron(d), T = thoughtsOf(d), li = (L, f) => `<ul class="zmlist">${L.map(f).join('')}</ul>`; let h = '';
+  if ((p.wants || []).length) h += h2z('What I want') + li(p.wants.slice(0, 4), x => `<li><b>${esc(cap(x.want || ''))}</b>${esc(x.sign ? `You’ll know because ${lcf(x.sign)}` : '')}</li>`);
+  if ((p.needs || []).length) h += h2z('What I need') + li(p.needs.slice(0, 4), x => `<li><b>${esc(cap(x.need || ''))}</b>${esc(x.why || '')}</li>`);
+  if ((p.tells || []).length) h += h2z('When I do this, I mean') + li(p.tells.slice(0, 6), x => `<li><b>${esc(cap(x.signal || ''))}</b>${esc(cap(x.meaning || ''))}${x.source === 'owner' ? '. You taught me that one' : ''}</li>`);
+  if ((m.ch || []).length) h += h2z('What’s changed') + li(m.ch.slice(-5).reverse(), x => `<li><b>${esc(x.x)}</b>${esc(cap(ago(x.t)))}</li>`);
+  h += zrows('mind', [[`Tell me something about ${P.obj}`, 'A love, a nemesis, an odd habit', openTell, 'said'], [`Everything about what ${P.subj}’s like`, p.portrait ? `${cap(P.pos)} own account, and how sure I am` : n3(P), openLike, 'head'], ...(T.on.length > 3 && SHARE2 ? [[`Share what’s in ${P.pos} head`, 'As a picture', () => shareMind(), 'pol']] : [])]);
+  return h;
+}
+const n3 = P => S.readings.length < 3 ? `${3 - S.readings.length} more clip${3 - S.readings.length === 1 ? '' : 's'} and ${P.subj} writes ${P.pos} own` : 'Traits, voice and odd habits';
+function openTell() {
+  const d = activeDog(), P = pron(d); $('adTitle').textContent = `Tell me about ${P.obj}`; $('adBody').innerHTML = `<label class="zlb" for="tlT">What is it?</label><input type="text" id="tlT" class="znum" maxlength="40" placeholder="e.g. the hoover"><p class="zlb">And ${P.subj}…</p><div class="zchips">${[['loves', 'Loves it'], ['nemeses', 'Can’t stand it'], ['odd', 'Does it. Nobody knows why']].map(([k, t]) => `<button type="button" data-z="${zf('tl' + k, () => { const v = $('tlT').value.trim().slice(0, 40); if (!v) { toast('Type what it is first.'); $('tlT').focus(); return; } d.lists = d.lists || { loves: [], nemeses: [] }; d.lists[k] = [...new Set([...(d.lists[k] || []), v])]; const m = mindOf(d); m.no = (m.no || []).filter(x => x.toLowerCase() !== v.toLowerCase()); m.told = (m.told || 0) + 1; MIND.sel = v; Store.saveDog(d).catch(() => {}); closeSheets(); refresh(); toast({ loves: 'Noted. Obviously.', nemeses: 'On the list. The list is long.', odd: 'You weren’t meant to see that.' }[k]); if (m.told >= 4) maybeUpdateProfile(true); })}">${t}</button>`).join('')}</div>`; openSheetById('adSheet'); setTimeout(() => $('tlT').focus(), 300);
+}
+// one thought a day on Today; a change of mind goes first
+function thoughtToday(d) {
+  const m = d.mind || {}, c = (m.ch || []).slice(-1)[0]; if (c && Date.now() - c.t < 1.5 * DAY) return { t: c.x, s: 'Something’s changed in my head', w: '' };
+  const L = thoughtsOf(d).on.filter(x => x.line); if (!L.length) return null; const k = ymd(Date.now()) + d.id; let h = 0; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const w = L[h % L.length]; return { t: w.line, s: `On ${/^(the|my|a) /i.test(w.w) ? w.w : w.w}`, w: w.w };
+}
+function thoughtHTML(d) { const t = thoughtToday(d), P = pron(d); return `<button type="button" class="zmind" data-z="${zf('mind', () => { MIND.sel = t ? t.w : ''; showTab('learn'); })}">${zi('ears', 34)}<span>${t ? `<b>${esc(t.t)}</b>${esc(t.s)}` : `<b>My head’s mostly empty</b>Film me and it fills up`}</span></button>`; }
+// what her life looked like lately, for whoever's writing the profile
+function lifeBlock(d) {
+  const c = careOf(d), M = dayMap(d), K = Object.keys(M).filter(k => Date.now() - fromYmd(k) < 30 * DAY), sum = q => K.reduce((a, k) => a + (M[k][q] || 0), 0), H = habitsOf(d), pk = {}; for (const x of c.log) if (x.k === 'play' && x.what) pk[x.what] = (pk[x.what] || 0) + 1; const L = d.lists || {}, notes = (c.notes || []).slice().sort((a, b) => b.t - a.t).slice(0, 25).map(n => `${new Date(n.t).toISOString().slice(0, 10)}: ${String(n.text).slice(0, 160)}`), o = [];
+  if (K.length) o.push(`- Logged in the last 30 days, on ${K.length} days: ${sum('w')} walks (${sum('min')} min), ${sum('pl')} min of play${Object.keys(pk).length ? ` (${Object.entries(pk).map(([k, n]) => `${k} ×${n}`).join(', ')})` : ''}, ${sum('m')} meals eaten, ${sum('rf')} left. Days with nothing logged are unknown, not zero.`);
+  if (H.length) o.push(`- Habits found in the log: ${H.map(h => `${h.w} (${h.why})`).join(' ')}`); if ((L.loves || []).length) o.push(`- Owner says ${pron(d).subj} loves: ${L.loves.join(', ')}.`); if ((L.nemeses || []).length) o.push(`- Owner says ${pron(d).subj} can't stand: ${L.nemeses.join(', ')}.`); if ((L.odd || []).length) o.push(`- Odd habits, from the owner: ${L.odd.join('; ')}.`);
+  if (((d.mind || {}).no || []).length) o.push(`- The owner says these are WRONG about ${pron(d).obj}, so never list them: ${d.mind.no.join(', ')}.`); if (notes.length) o.push(`- Notes in the diary, written by the owner, family or sitters:\n${notes.map(n => '  * ' + n).join('\n')}`);
+  const p = d.profile; if (p && p.portrait) o.push(`- PREVIOUS PROFILE, from ${p.basedOn} readings: ${JSON.stringify({ archetype: p.archetype, usual_mood: p.usual_mood, traits: (p.traits || []).map(t => [t.key, t.score]), loves: p.loves, unsettled_by: p.unsettled_by, opinions: (p.opinions || []).map(x => [x.topic, x.how]), wants: (p.wants || []).map(x => x.want) }).slice(0, 1600)}. Keep what still holds and change only what the new evidence supports.`);
+  return o.length ? `\nHER LIFE, FROM THE LOG:\n${o.join('\n')}\n` : '';
+}
+// after each update: keep a note of what moved
+function mindShift(d, was, p) {
+  const m = mindOf(d), out = []; for (const x of (p.changed || []).slice(0, 3)) if (was && was.portrait && String(x).trim() && !/^(none|nothing|no change)/i.test(x)) out.push(String(x).trim().slice(0, 110));
+  if (was && Array.isArray(was.traits) && !out.length) { const o = Object.fromEntries(was.traits.map(t => [t.key, +t.score])); for (const t of p.traits || []) { const df = (+t.score || 0) - (o[t.key] ?? +t.score); if (Math.abs(df) >= 12) { const T = TRAITS.find(x => x.k === t.key); if (T) out.push(`${T.n}: ${df > 0 ? 'more' : 'less'} than I thought`); } } }
+  if (!was || !was.portrait) out.unshift('I worked out who I am'); m.ch = (m.ch || []).concat(out.map(x => ({ t: Date.now(), x }))).slice(-30); m.told = 0; m.notes = (careOf(d).notes || []).length;
+}
+
+/* ---------- You: how her owner's doing, marked by her, on the five things every dog needs ---------- */
+const OWN = { id: '', rs: {} };
+const FIVE = [['health', 'cone', 'Health', 1.2], ['diet', 'bowl', 'Food', 1], ['mind', 'walk', 'Activity', 1.2], ['company', 'family', 'Company', .9], ['home', 'kennel', 'Safety', .7]];
+const readsOf = d => d.id === (activeDog() || {}).id ? S.readings : OWN.rs[d.id] || [];
+// every mark comes from a number in the log. A thing nobody's logged is left out, not counted as a fail.
+function scoreOf(d) {
+  const c = careOf(d), M = dayMap(d), now = Date.now(), P = pron(d), rs = readsOf(d), K = [...Array(28)].map((_, i) => ymd(dAgo(i))), D = K.map(k => M[k]).filter(any), full = K.slice(1).map(k => M[k]).filter(any), n = D.length, L = c.log.filter(x => now - x.t < 28 * DAY), A = {}, cl = v => Math.max(0, Math.min(1, v));
+  const add = (a, t, w, v, f, go) => (A[a] = A[a] || []).push({ t, w, v: v == null ? null : cl(v), f, go }), pl = (x, s) => `${x} ${s}${x === 1 ? '' : 's'}`;
+  { const it = c.items || [], late = it.filter(i => dueOf(i) + graceOf(i) < now); add('health', 'Flea, worming, vaccines and medicines on time', 3, it.length ? 1 - late.length / it.length * 1.4 : null, it.length ? late.length ? `${pl(late.length, 'thing')} overdue of ${it.length}` : `All ${it.length} up to date` : 'No dates added yet', ['Add dates', () => goCare('plan', () => it.length ? 0 : $('cAdd').click())]);
+    const w = lastWeight(c), ag = w ? (now - w.t) / DAY : null; add('health', 'Weighed often enough', 1, w ? ag <= 45 ? 1 : ag <= 90 ? .75 : .35 : null, w ? `Last weighed ${ago(w.t)}` : 'Never weighed here', ['Weigh', () => $('cWeight').click()]);
+    const b = Array.isArray(c.bcs) ? c.bcs.slice().sort((x, y) => y.t - x.t)[0] : null, bo = b && now - b.t < 190 * DAY; add('health', 'A healthy shape', 2, bo ? [.2, .6, 1, .6, .25][b.s] : null, bo ? `Last check: ${BCS[b.s][0].toLowerCase()}` : 'Not checked lately', ['Check', () => { goCare('needs'); setTimeout(() => scrollTo2('bcsBtn'), 350); }]); }
+  { const g = c.food && c.food.gPerDay, dd = full.filter(v => v.g && !v.ng && (v.m || 0) >= 2), av = dd.length ? dd.reduce((a, v) => a + v.g, 0) / dd.length : 0, r = g ? av / g : 0, off = Math.abs(r - 1); add('diet', 'Portions close to the plan', 2, g && dd.length >= 5 ? off <= .12 ? 1 : off <= .25 ? .65 : .3 : null, !g ? 'No daily amount set' : dd.length >= 5 ? `About ${Math.round(av)} g a day against ${g} g planned` : 'Needs five full days of weighed meals', g ? ['Log meal', () => openLog(null, 'meal')] : ['Set up', () => $('cFood').click()]);
+    const tr = L.filter(x => x.k === 'meal' && (x.what === 'Treat' || x.what === 'Chew')).length, md = D.filter(v => v.m).length; add('diet', 'Treats kept in check', 1, md >= 5 && tr ? tr / md <= 2 ? 1 : tr / md <= 4 ? .6 : .3 : null, md >= 5 && tr ? `About ${(tr / md).toFixed(1).replace('.0', '')} a day` : 'No treats logged', ['Log treat', () => openLog(null, 'meal')]);
+    const wa = D.filter(v => v.wa).length; add('diet', 'Fresh water, bowl washed', 1, wa ? wa / n / .85 : null, wa ? `${wa} of the last ${n} days logged` : 'Not logged yet', ['Washed it', () => quickLog('water')]);
+    const W = c.weights.filter(x => now - x.t < 120 * DAY).sort((a, b) => a.t - b.t), ch = W.length > 1 && needsOf(d).stage !== 'puppy' ? (W[W.length - 1].kg - W[0].kg) / W[0].kg : null; add('diet', 'Weight holding steady', 1, ch == null ? null : Math.abs(ch) <= .05 ? 1 : Math.abs(ch) <= .1 ? .6 : .3, ch == null ? 'Needs two weigh-ins' : `${ch >= 0 ? 'Up' : 'Down'} ${Math.abs(ch * 100).toFixed(1)}% since ${dLong(W[0].t)}`, ['Weigh', () => $('cWeight').click()]); }
+  { const X = exTarget(d), td = full.filter(v => (v.w || 0) > (v.nd || 0) || !v.w), av = td.length ? td.reduce((a, v) => a + (v.min || 0), 0) / td.length : 0, r = av / X.min; add('mind', 'Enough walking', 3, td.length >= 5 ? r > 1.3 && X.cap ? .7 : r / .9 : null, td.length >= 5 ? `About ${Math.round(av)} min a day against ${X.min}` : 'Needs five days of timed walks', ['Walk now', () => startWalk()]);
+    const wd = full.filter(v => v.w).length; add('mind', 'Out every day', 1, full.length >= 5 ? wd / full.length / .93 : null, full.length >= 5 ? `${wd} of ${full.length} days had a walk` : 'Not enough days yet', ['Log walk', () => openLog(null, 'walk')]);
+    const pd = D.filter(v => v.pl).length; add('mind', 'Play', 2, pd ? pd / n / .7 : null, pd ? `${pd} of the last ${n} days` : 'Not logged yet', ['Play', () => openPlay()]);
+    const tl = c.trainLog.filter(x => x.reps && now - x.t < 28 * DAY).length; add('mind', 'Training', 1, tl || c.trainLog.length ? tl / 8 : null, tl ? `${pl(tl, 'session')} in four weeks` : 'None in the last four weeks', ['Train', () => openTraining()]); }
+  { const cd = new Set(rs.filter(r => now - r.t < 28 * DAY).map(r => ymd(r.t))).size, ra = rs.filter(r => r.feedback && (r.feedback.rating || r.feedback.note)).length; add('company', 'Not left too long', 3, d.alone ? { 4: 1, 6: .55, 9: .2 }[d.alone] : null, d.alone ? { 4: 'Four hours or less on a normal day', 6: 'Four to six hours on a normal day', 9: 'More than six hours on a normal day' }[d.alone] : `I don’t know how long ${P.subj}’s left`, ['Tell me', () => openAlone(d)]);
+    add('company', 'Checking in', 1, rs.length ? cd / 5 : null, rs.length ? `Filmed on ${pl(cd, 'day')} in four weeks` : 'Not filmed yet', ['Film', () => showTab('now')]); add('company', 'Telling me when I’m wrong', 1, rs.length >= 3 ? ra / Math.min(8, rs.length) / .6 : null, rs.length >= 3 ? `${ra} of ${rs.length} readings marked` : 'Needs three clips', ['Mark one', () => openSaid()]); }
+  { const r = c.record || {}, v = vetTel(d), hw = L.filter(x => x.k === 'walk' && x.wx), lim = wxLimits(d), hot = hw.filter(x => x.wx.feels >= (needsOf(d).brachy ? lim.warm : lim.hot)).length; add('home', 'Microchip number saved', 1, r.chip ? 1 : 0, r.chip ? 'Saved' : 'Not saved', ['Add', () => goCare('health', () => $('cRecEdit').click())]); add('home', 'Vet’s number saved', 1.5, v.p ? 1 : 0, v.p ? v.n : 'Not saved', ['Add', () => goCare('plan', () => $('ctEdit').click())]); add('home', 'Out-of-hours number saved', 1, v.ep ? 1 : 0, v.ep ? v.en : 'Not saved', ['Add', () => goCare('plan', () => $('ctEdit').click())]); add('home', 'No walks in the heat', 1, hw.length >= 5 ? 1 - hot / hw.length * 4 : null, hw.length >= 5 ? hot ? `${pl(hot, 'walk')} too warm for ${P.obj}` : 'None in four weeks' : 'Needs the weather on your walks', ['Best times', () => { renderForecast(); openSheetById('fcSheet'); }]); }
+  const areas = FIVE.map(([k, i, nm, w]) => { const C = (A[k] || []), on = C.filter(x => x.v != null), tw = on.reduce((a, x) => a + x.w, 0); return { k, i, n: nm, w, c: C, s: tw ? Math.round(on.reduce((a, x) => a + x.v * x.w, 0) / tw * 100) : null, tw }; });
+  const on = areas.filter(a => a.s != null), tot = on.reduce((a, x) => a + x.w, 0), s = tot ? Math.round(on.reduce((a, x) => a + x.s * x.w, 0) / tot) : null, all = areas.flatMap(a => a.c), used = all.filter(x => x.v != null).length, ok = n >= 7 && on.length >= 3;
+  const recs = areas.flatMap(a => a.c.map(x => ({ ...x, a, g: x.v == null ? 0 : a.tw && tot ? Math.round((1 - x.v) * x.w / a.tw * a.w / tot * 100) : 0 }))).filter(x => x.v == null || x.g >= 1).sort((p, q) => (q.v == null ? 1.5 + q.w * .5 : q.g) - (p.v == null ? 1.5 + p.w * .5 : p.g));
+  return { areas, s, ok, n, used, of: all.length, recs };
+}
+const OWL = {
+  sass: ['I suppose I’ll keep you.', 'Solid. I’ve had worse staff.', 'Room for improvement. I’ve made a list.', 'We need to talk. Bring chicken.'],
+  posh: ['Exemplary. One is quite moved.', 'Most satisfactory. Carry on.', 'Adequate. One had hoped for more.', 'Standards have slipped, my dear.'],
+  drama: ['The GREATEST human who ever LIVED!', 'So good! SO good! Nearly perfect!', 'I’m not angry. I’m DEVASTATED!', 'How could you! After EVERYTHING!'],
+  sweet: ['You’re my favourite person. Every day.', 'You’re doing so well. I notice.', 'We can do this. Shall we walk?', 'I still love you. More walks, please?'],
+  goof: ['Ten out of ten! Would lick again!', 'You’re great! Is that a ball?', 'OK! More fun stuff! Let’s go!', 'Hey! Hey! Remember me? Ball?'],
+  dark: ['You may live. In comfort, even.', 'Acceptable. The slippers are safe.', 'I’ve started a file on you.', 'The council has met. It wasn’t good.'],
+  chill: ['You’re grand. Better than grand.', 'Good human. No complaints.', 'Could be better. No stress.', 'Bit quiet lately. Walk?']
+};
+const verdict = (d, s) => (OWL[vgroup(d)] || OWL.sweet)[s >= 85 ? 0 : s >= 70 ? 1 : s >= 50 ? 2 : 3];
+const EARLY = { sass: 'Too early to judge you. I’m tempted.', posh: 'One needs a week to form a view.', drama: 'I need MORE TIME to judge you!', sweet: 'Still getting to know you.', goof: 'I don’t know yet! Do things!', dark: 'I’m still gathering evidence.', chill: 'No rush. I’ll let you know.' };
+// what the records show about you, not just her
+function noticed(d) {
+  const M = dayMap(d), P = pron(d), c = careOf(d), out = [], DN = i => new Date(2026, 1, 1 + i).toLocaleDateString('en-GB', { weekday: 'long' }) + 's', rs = readsOf(d), day = {}, now = Date.now();
+  for (const [q, v] of Object.entries(M)) { const t = fromYmd(q); if (t && now - t < 84 * DAY && any(v) && q !== ymd(now)) { const i = new Date(t).getDay(); (day[i] = day[i] || []).push(v.min || 0); } }
+  const av = Object.entries(day).filter(([, a]) => a.length >= 3).map(([i, a]) => [+i, a.reduce((x, y) => x + y, 0) / a.length]).sort((a, b) => b[1] - a[1]);
+  if (av.length >= 5 && av[0][1] - av[av.length - 1][1] >= 8) out.push([`${DN(av[0][0])} are your best day`, `About ${Math.round(av[0][1])} minutes of walking. ${DN(av[av.length - 1][0])} are the shortest, at ${Math.round(av[av.length - 1][1])}.`]);
+  const f = facts(d, 'walks', 2, M); if (f.ch != null && Math.abs(f.ch) >= .1) out.push([f.ch > 0 ? 'You’re walking more than last month' : 'You’re walking less than last month', `${f.ch > 0 ? 'Up' : 'Down'} ${Math.round(Math.abs(f.ch) * 100)}% on the four weeks before.`]);
+  const u = upToDate(d); if (u >= 14) out.push(['Nothing’s been late', `${u} days with every flea, worming and vaccine date met.`]); else if (c.items.length) { const L = c.items.filter(i => dueOf(i) + graceOf(i) < now); if (L.length) out.push([`${L.length > 1 ? `${NUMW[L.length] || L.length} things have` : 'One thing has'} slipped`, L.map(x => x.label).slice(0, 3).join(', ') + '.']); }
+  const ml = c.log.filter(x => x.k === 'meal' && now - x.t < 28 * DAY && x.what !== 'Treat' && hOf(x.t) > 15).map(x => hOf(x.t)); if (ml.length >= 8) { const m = med(ml), sp = med(ml.map(x => Math.abs(x - m))) * 60; out.push([sp <= 20 ? 'Dinner’s like clockwork' : sp <= 45 ? 'Dinner’s roughly on time' : 'Dinner’s a surprise every day', `Usually around ${clockT(m)}, give or take ${Math.max(5, Math.round(sp / 5) * 5)} minutes.`]); }
+  const R = rs.filter(r => r.feedback && r.feedback.rating); if (R.length >= 5) { const a = R.reduce((x, r) => x + RATE_SCORE[r.feedback.rating], 0) / R.length; out.push([a >= .75 ? 'We mostly agree about her'.replace('her', P.obj) : a >= .45 ? 'We half agree about her'.replace('her', P.obj) : 'You often see it differently', `You marked ${R.length} readings and agreed with about ${Math.round(a * 100)}%.`]); }
+  const pd = [...Array(14)].map((_, i) => M[ymd(dAgo(i + 1))]).filter(any), pn = pd.filter(v => v.pl).length; if (pd.length >= 8 && pn <= pd.length * .3) out.push(['Play’s been thin', `${pn ? `${pn} of the last ${pd.length} days` : `None logged in the last ${pd.length} days`}. Five minutes counts.`]); else if (pd.length >= 8 && pn >= pd.length * .7) out.push(['You make time to play', `${pn} of the last ${pd.length} days.`]);
+  return out.slice(0, 5);
+}
+function openAlone(d) { const P = pron(d); $('adTitle').textContent = `How long is ${P.subj} left?`; $('adBody').innerHTML = `<p class="zwhy">The longest stretch alone on a normal day.</p><div class="zchips col">${[[4, 'Four hours or less'], [6, 'Four to six hours'], [9, 'More than six hours']].map(([k, t]) => `<button type="button" aria-pressed="${d.alone === k}" data-z="${zf('al' + k, () => { d.alone = k; Store.saveDog(d).catch(() => {}); closeSheets(); refresh(); toast(k === 4 ? 'Noted. Good.' : 'Noted. A walker, daycare or a neighbour can break it up.'); })}">${t}</button>`).join('')}</div><p class="mshint">PDSA says four hours is the longest a dog should routinely be left. Puppies need less.</p>`; openSheetById('adSheet'); }
+function weekScore(d, s) { d.prog = d.prog || { best: {}, seen: {} }; const Q = d.prog.sc = d.prog.sc || {}, k = weekKey(Date.now()); if (Q[k] !== s) { Q[k] = s; const ks = Object.keys(Q).sort(); while (ks.length > 60) delete Q[ks.shift()]; Store.saveDog(d).catch(() => {}); } const p = Object.keys(Q).sort().filter(x => x < k).pop(); return p ? s - Q[p] : null; }
+const owned = () => S.dogs.find(x => x.id === OWN.id) || activeDog();
+function openYou() {
+  if (PG.some(r => r.id === 'you')) return; OWN.id = (activeDog() || {}).id; for (const x of S.dogs) if (x.id !== OWN.id && !OWN.rs[x.id]) Store.listReadings(x.id).then(r => { OWN.rs[x.id] = r || []; refresh(); }).catch(() => {});
+  const el = document.createElement('section'); el.className = 'zpg you'; el.dataset.tmp = '1'; $('attic').append(el); const rec = pushPage({ title: 'You', nodes: [el] }); rec.el.classList.add('zp', 'youp'); rec.id = 'you'; rec.redraw = () => drawYou(el); rec.redraw(); requestAnimationFrame(() => drawYou(el));
+}
+function drawYou(el) {
+  const d = owned(); if (!d) return; const Q = scoreOf(d), P = pron(d), many = S.dogs.length > 1, up = Q.ok ? weekScore(d, Q.s) : null, all = many ? S.dogs.map(x => [x, scoreOf(x)]) : [], ok = all.filter(x => x[1].ok), ot = d.id === (activeDog() || {}).id ? ownerType(d) : null, lv = levelOf(xpOf(d));
+  if (!el.querySelector('#ywSky')) el.innerHTML = `<div class="zdusk you">${skyHTML('ywSky', '', '<div class="zsay"><small id="ywBy"></small><h2 id="ywSay" data-say></h2></div>')}<div class="zst" id="ywSt"></div></div><div class="zboard" id="ywB"></div>`;
+  $('ywBy').textContent = `Your review, by ${d.name}`; const q = Q.ok ? verdict(d, Q.s) : EARLY[vgroup(d)] || EARLY.sweet; $('ywSay').textContent = `“${q}”`; $('ywSay').dataset.full = q; $('ywSay').style.setProperty('--k', heroSize(q.length + 2) * .94);
+  setH('ywSt', Q.areas.map(a => `<button type="button" data-z="${zf('yw' + a.k, () => scrollTo2('yw-' + a.k))}" aria-label="${a.n}: ${a.s == null ? 'not enough yet' : a.s + ' out of 100'}"><i class="${a.s == null ? '' : a.s >= 80 ? 'hi' : a.s < 50 ? 'lo' : 'md'}">${a.s == null ? '–' : a.s}</i><b>${a.n}</b></button>`).join('')); $('ywSt').style.setProperty('--n', 5); heroDraw('ywSky', d, tail0(5));
+  const R = Q.recs.slice(0, 3), N = noticed(d), left = Math.max(0, 7 - Q.n);
+  setH('ywB', (many ? `<div class="ydogs">${all.map(([x, s]) => `<button type="button" aria-pressed="${x.id === d.id}" data-z="${zf('yd' + x.id, () => { OWN.id = x.id; refresh(); el.closest('.zp').scrollTo && el.closest('.zp').scrollTo({ top: 0, behavior: 'smooth' }); })}" style="--c:${tintSet(tintOf(x)).sun}"><i>${s.ok ? s.s : '–'}</i><b>${esc(x.name)}</b><small>${s.ok ? esc(verdict(x, s.s)) : `${Math.max(1, 7 - s.n)} more day${7 - s.n === 1 ? '' : 's'}`}</small></button>`).join('')}</div>${ok.length > 1 ? `<p class="mshint mc">Across all of them: ${Math.round(ok.reduce((a, x) => a + x[1].s, 0) / ok.length)} out of 100.</p>` : ''}` : '')
+    + `<div class="yscore"><b>${Q.ok ? Q.s : '–'}</b><p>${Q.ok ? `<strong>out of 100${up ? `, ${up > 0 ? 'up' : 'down'} ${Math.abs(up)} on last week` : ''}</strong>From ${Q.used} of ${Q.of} checks over four weeks. It only knows what’s logged, so it can’t see the cuddles.` : `<strong>Not enough to go on yet</strong>${left ? `Log ${left} more day${left === 1 ? '' : 's'}` : 'Log a few more kinds of thing'} and ${P.subj}’ll give you a score.`}</p></div>`
+    + (R.length ? h2z(`What ${P.subj}’d like next`) + `<div class="yrec">${R.map((r, i) => `<div>${zi(r.a.i, 34)}<span><b>${esc(r.t)}</b>${esc(r.f)}${r.g && Q.ok ? `. Worth ${r.g} point${r.g === 1 ? '' : 's'}` : ''}</span><button type="button" data-z="${zf('yr' + i, () => youDo(d, r.go[1]))}">${esc(r.go[0])}</button></div>`).join('')}</div>` : '')
+    + (N.length ? h2z('What I’ve noticed about you') + `<ul class="zmlist">${N.map(x => `<li><b>${esc(x[0])}</b>${esc(x[1])}</li>`).join('')}</ul>` : '')
+    + h2z('How it’s worked out') + Q.areas.map(a => `<details class="yar" id="yw-${a.k}"><summary>${zi(a.i, 30)}<b>${a.n}</b><i style="--f:${a.s || 0}"></i><em>${a.s == null ? '–' : a.s}</em></summary><ul>${a.c.map(x => `<li><span><b>${esc(x.t)}</b>${esc(x.f)}</span><em class="${x.v == null ? '' : x.v >= .8 ? 'hi' : x.v < .5 ? 'lo' : 'md'}">${x.v == null ? 'Not counted' : x.v >= .8 ? 'Good' : x.v < .5 ? 'Low' : 'Fair'}</em></li>`).join('')}</ul></details>`).join('')
+    + `<p class="mshint mc">The five headings are the welfare needs PDSA and the RSPCA use for every pet: health, diet, behaviour, company and a safe home. The weights are mine, so treat the number as a nudge and not a judgement.</p>`
+    + zrows('you', [...(Q.ok && SHARE2 ? [['Share your review', `${d.name}’s verdict on you, as a picture`, () => shareReview(d), 'pol']] : []), [ot ? `You’re ${ot.t.replace(/^The /, 'the ')}` : `Level ${lv.n}: ${lv.title}`, ot ? ot.line : 'Goals, streaks and levels', () => youDo(d, () => openOwner('week')), 'star']]));
+}
+function youDo(d, f) { if (d.id !== (activeDog() || {}).id) { switchDog(d.id).then(() => f()); return; } f(); }
+// the line on Today that leads here
+function youHTML(d) { const Q = scoreOf(d), P = pron(d); return `<button type="button" class="zyou" data-z="${zf('you', openYou)}"><i>${Q.ok ? Q.s : '–'}</i><span><b>${Q.ok ? 'How you’re doing' : `${d.name}’s still judging you`}</b>${Q.ok && Q.recs[0] ? `${cap(P.subj)}’d like: ${esc(lcf(Q.recs[0].t))}` : `Your score as ${P.pos} human`}</span>${CHEV}</button>`; }
+
+const SHARE2 = 0; function shareMind() {} function shareReview() {}
 
 
 startUI();
