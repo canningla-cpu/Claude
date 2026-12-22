@@ -9,7 +9,7 @@ const HP = { p: 1 }, BKP = {};
 let rfT = 0;
 const ZF = {}, zf = (k, f) => { ZF[k] = f; return esc(k); };
 const TINT = { k: 'honey', sun: '#f3b368', lead: '#a4541f', core: '#fff3dd', glow: '#ff9f3d', sand: '#f6dcb2', night: '#241d13' };
-const TINTS = { honey: ['Honey', 70, 1], butter: ['Butter', 95, .55], gold: ['Gold', 90, 1.150], copper: ['Copper', 48, 1.100], coral: ['Coral', 28, 1.050], rose: ['Rose', 6, 1], blossom: ['Blossom', 346, .9], orchid: ['Orchid', 324, .95], iris: ['Iris', 302, 1], indigo: ['Indigo', 277, 1.050], slate: ['Slate', 252, .45], sky: ['Sky', 236, .95], sea: ['Sea', 208, .85], jade: ['Jade', 178, .85], fern: ['Fern', 152, .95], leaf: ['Leaf', 134, 1], moss: ['Moss', 114, .95], cocoa: ['Cocoa', 42, .5] };
+const TINTS = { honey: ['Honey', 70, 1], butter: ['Butter', 93, .85, .885], gold: ['Gold', 86, 1.3, .8], copper: ['Copper', 48, 1.100], coral: ['Coral', 28, 1.050], rose: ['Rose', 6, 1], blossom: ['Blossom', 346, .9], orchid: ['Orchid', 324, .95], iris: ['Iris', 302, 1], indigo: ['Indigo', 277, 1.050], slate: ['Slate', 252, .45], sky: ['Sky', 236, .95], sea: ['Sea', 208, .85], jade: ['Jade', 178, .85], fern: ['Fern', 152, .95], leaf: ['Leaf', 134, 1], moss: ['Moss', 114, .95], cocoa: ['Cocoa', 42, .5] };
 const COAT_TINT = { fawn: 'honey', cream: 'butter', golden: 'gold', red: 'copper', white: 'sky', black: 'indigo', chocolate: 'rose', grey: 'slate', brindle: 'moss', blackwhite: 'iris', greywhite: 'jade', tricolour: 'fern', blacktan: 'cocoa', redwhite: 'coral', merle: 'orchid', sable: 'leaf' };
 const HZ = {};
 const MIND = { sel: '' };
@@ -7114,8 +7114,8 @@ function okHex(L, C, h) {
 }
 const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 function tintSet(k) {
-  const [, h, s] = TINTS[k] || TINTS.honey; if (k === 'honey') return { k, sun: '#f3b368', lead: '#a4541f', lead2: '#8a4316', core: '#fff3dd', glow: '#ff9f3d', sand: '#f6dcb2', sand2: '#f1e6cd', soft: '#fbe3bd', night: '#241d13', night2: '#3a2f1e', night3: '#8d7a59' };
-  return { k, sun: okHex(.775, .105 * s, h), lead: okHex(.5, .125 * s, h), lead2: okHex(.445, .115 * s, h), core: okHex(.97, .025, h), glow: okHex(.68, .165 * s, h), sand: okHex(.885, .04 * s, h), sand2: okHex(.92, .02 * s, h), soft: okHex(.905, .042 * s, h), night: okHex(.235, .024 * s, h), night2: okHex(.31, .032 * s, h), night3: okHex(.6, .05 * s, h) };
+  const [, h, s, l = .775] = TINTS[k] || TINTS.honey; if (k === 'honey') return { k, sun: '#f3b368', lead: '#a4541f', lead2: '#8a4316', core: '#fff3dd', glow: '#ff9f3d', sand: '#f6dcb2', sand2: '#f1e6cd', soft: '#fbe3bd', night: '#241d13', night2: '#3a2f1e', night3: '#8d7a59' };
+  return { k, sun: okHex(l, .105 * s, h), lead: okHex(.5, .125 * s, h), lead2: okHex(.445, .115 * s, h), core: okHex(.97, .025, h), glow: okHex(l - .095, .165 * s, h), sand: okHex(.885, .04 * s, h), sand2: okHex(.92, .02 * s, h), soft: okHex(.905, .042 * s, h), night: okHex(.235, .024 * s, h), night2: okHex(.31, .032 * s, h), night3: okHex(.6, .05 * s, h) };
 }
 const tailURI = c => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="44" height="120"><path d="M22 0C29 20 29 40 22 60C15 80 15 100 22 120" fill="none" stroke="${c}" stroke-width="3"/></svg>`)}")`;
 function applyTint(d) {
