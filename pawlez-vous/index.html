@@ -1149,10 +1149,10 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   </div>
 </div>
 
-<script src="dsp.js?v=1797968292"></script>
-<script src="breeds.js?v=1797968292"></script>
-<script src="config.js?v=1797968292"></script>
-<script src="app.js?v=1797968292"></script>
+<script src="dsp.js?v=1797971389"></script>
+<script src="breeds.js?v=1797971389"></script>
+<script src="config.js?v=1797971389"></script>
+<script src="app.js?v=1797971389"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>.top .wrap{height:60px}
 .reward{position:fixed;left:50%;right:auto;top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);margin:0}
@@ -3603,6 +3603,9 @@ img.chipface,.pkav img,.face img,.chipav img,.mini img{object-fit:cover;object-p
 .wdprev.ph{position:relative}.wdfix .wdh{font-size:15px;line-height:1.35;color:var(--muted);margin:2px 0 9px}.wdfix .wdh b{color:var(--ink);font-weight:600}.wfig .sel{filter:drop-shadow(0 0 9px #fff) drop-shadow(0 0 3px #fff)}.wdfix{padding-top:4px}.wdfix .wdw{flex-wrap:wrap}.wdfix .wdw button{font-size:15px;border:1.500px solid var(--line)}.wdfix .wdw [aria-pressed=true]{background:var(--ink);color:var(--cream);border-color:var(--ink)}
 .wdsay{font:400 21px/1.2 var(--dog);letter-spacing:-.01em;text-align:center;text-wrap:balance;color:var(--ink);margin:2px 14px 10px!important}.wdset{font-size:15px;line-height:1.35;color:var(--muted);margin:0 4px 12px!important}.wdset b{color:var(--ink);font-weight:600}.wdfix .wdo button{font-size:15.500px;background:none;color:var(--lead);text-decoration:underline;text-underline-offset:3px;font-weight:500}.wi.lk .wiv{opacity:.42}#wdTabs{flex-wrap:nowrap;overflow-x:auto;margin:4px -16px 10px;padding:0 16px}#wdTabs button{min-height:44px;font-size:15.500px;padding:9px 16px}
 .wdtop{position:sticky;top:-1px;z-index:5;background:var(--oat);margin:0 -16px;padding:4px 16px 2px}.wdtop .wdprev.ph{height:min(270px,32vh)!important;margin:4px 0 8px!important}.wdx{position:absolute;left:9px;right:9px;top:9px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}.wdx button{pointer-events:auto;min-height:44px;padding:0 15px;border-radius:22px;border:0;background:rgba(35,28,16,.86);color:#fff8ea;font:500 14.500px var(--ui);cursor:pointer}.wdfix div{margin-bottom:8px}
+.zalert .ok{background:none!important;color:#4e1a0c!important;text-decoration:underline!important;text-underline-offset:3px;padding:0 12px!important}.zalert small{display:block;margin-top:11px;font-size:14.500px;color:#6b3325}.zalert .hn{margin-top:7px;font-weight:500}.zask{background:var(--card)!important;color:var(--ink)!important}.zask p{color:var(--muted)}.zask button:not(.alt){background:var(--ink)!important;color:var(--cream)!important}.zask .alt{background:var(--oat)!important;color:var(--ink)!important}
+.znav>button{position:relative}.znav .dot{position:absolute;top:4px;left:50%;margin-left:11px;width:11px;height:11px;border-radius:6px;border:2px solid #fffaf0;background:var(--red)}.znav .dot.a{background:#d98a1f}
+.zalert :is(button,a){padding:0 17px!important}.zalert .ok{padding:0 10px!important}
 
 /* older sheets, in the paper look */
 .nptitle,.nptitle h2{max-width:none!important;text-wrap:balance}.nptitle h2{padding-right:70px}
