@@ -172,7 +172,7 @@ LINES.dark = { idle: 'Film me. I\'ll tell you what I\'m really thinking. You may
 const lines = d => LINES[VGROUP[voiceOf(d).traits[0]]] || LINES.sweet;
 const dogName = () => (activeDog() && activeDog().name) || '';
 let openSheetId = null;
-function openSheetById(id) { if (isPageSheet(id)) return sheetAsPage(id); if (openSheetId && openSheetId !== id) $(openSheetId).classList.remove('on'); openSheetId = id; $(id).classList.add('on'); $('scrim').classList.add('on'); }
+function openSheetById(id) { $('toast').hidden = true; if (isPageSheet(id)) return sheetAsPage(id); if (openSheetId && openSheetId !== id) $(openSheetId).classList.remove('on'); openSheetId = id; $(id).classList.add('on'); $('scrim').classList.add('on'); }
 function closeSheets() { for (const el of document.querySelectorAll('.sheet.on')) el.classList.remove('on'); $('scrim').classList.remove('on'); openSheetId = null; }
 for (const b of document.querySelectorAll('.sheet [data-close]')) b.addEventListener('click', closeSheets);
 const openSheet = () => openSheetById('sheet');
@@ -781,10 +781,11 @@ OUTPUT only JSON, no fences. Keep to the word limits; be concrete, no filler.
 "attending_to":"<=8 words","likely_next":"<=10 words",
 "sound":{"summary":"<=15 words","means":"<=15 words"},
 "alternatives":[{"state_label":"...","why":"<=15 words"}],
-"care_note":"",
-"marks":[{"label":"Ears soft","x":0.42,"y":0.18}],
+"care_note":"ONLY if you saw a sign of pain, illness or real distress: say which. Otherwise an empty string. Never write that nothing was seen, and never put training or lead advice here",
+"best_frame":1,"dog_box":[0.2,0.3,0.8,0.95],
+"marks":[{"part":"Ears","label":"Ears: soft","means":"relaxed","x":0.42,"y":0.18}],
 "basis":["2-5 ids from: mendl2010, bremhorst2019, bremhorst2021, pedretti2022, marx2021, donohue2024, piloerection, quaranta2007, siniscalchi2013, reid2007, gahwiler2020, blackwell2013, doring2009, jacobs2018, harris2014, custance2012, nagasawa2015, burn2017, sleep, yin2004, molnar2008, pongracz2005, farago2010, farago2017, taylor2009, morton1977, beerda1998, byosiere2016, kaminski2017, albuquerque2018, horowitz2009, leaver2008, hobkirk2024, eretova2025, ferres2022, abzaliev2024, boas"]}
-marks: 2-3 of the body cues you relied on, placed on the MIDDLE still frame (for a photo, on the photo): label is 2 words at most, like 'Ears soft' or 'Lips tight'; x and y are fractions of that image's width and height, measured from its top left, at the exact spot. Leave out any you can't place. emotions: 2-4, shares sum to 100, strongest first. key_clues: exactly 3. body_map: every VISIBLE region from that list, in that order; list the rest in not_visible. One alternative. "sound" is null for a photo.`;
+best_frame: which still frame, counting from 1, shows her best: the most of her body in shot, biggest and sharpest. Never a frame she isn't in. (1 for a photo.) dog_box: her whole visible body in THAT frame as [left, top, right, bottom], fractions of its width and height. marks: 4-6 things you read, all placed on THAT frame and spread from head to tail: choose from Ears, Eyes, Mouth, Head, Posture, Coat, Legs, Tail, and only parts you can see there. If she made a sound, add one for Voice at her mouth. part: that word. label: the part, a colon, then 1-2 words, like 'Ears: pricked', 'Tail: low, still', 'Voice: soft whine'. means: what it suggests, 5 words at most, like 'interested, not worried'. x and y: the exact spot, as fractions of that frame's width and height from its top left. emotions: 2-4, shares sum to 100, strongest first. key_clues: exactly 3. body_map: every VISIBLE region from that list, in that order; list the rest in not_visible. One alternative. "sound" is null for a photo.`;
 
 function buildPrompt(meta) {
   const d = activeDog() || {};
@@ -871,8 +872,9 @@ function normalise(r) {
     mixed: str(r.mixed_signals), focus: str(r.attending_to), next: str(r.likely_next),
     sound: r.sound && typeof r.sound === 'object' ? { summary: str(r.sound.summary), means: str(r.sound.means) } : null,
     alternatives: Array.isArray(r.alternatives) ? r.alternatives.slice(0, 1).map(a => ({ state_label: str(a.state_label), why: str(a.why) })) : [],
-    marks: (Array.isArray(r.marks) ? r.marks : []).slice(0, 3).map(m => ({ label: str(m && m.label).split(/\s+/).slice(0, 3).join(' ').slice(0, 22), x: clamp(m && m.x, 0, 1, -1), y: clamp(m && m.y, 0, 1, -1) })).filter(m => m.label && m.x > 0 && m.y > 0),
-    care_note: str(r.care_note), situation: str(r.situation),
+    best: Math.max(1, Math.round(+r.best_frame) || 1), box: (() => { const b = Array.isArray(r.dog_box) ? r.dog_box.slice(0, 4).map(v => clamp(v, 0, 1, -1)) : []; return b.length === 4 && b.every(v => v >= 0) && b[2] - b[0] > .04 && b[3] - b[1] > .04 ? b.map(v => Math.round(v * 1000) / 1000) : null; })(),
+    marks: (Array.isArray(r.marks) ? r.marks : []).slice(0, 7).map(m => ({ part: str(m && m.part).split(/[\s:]/)[0].slice(0, 10) || str(m && m.label).split(/[\s:]/)[0].slice(0, 10), label: str(m && m.label).split(/\s+/).slice(0, 4).join(' ').slice(0, 26), means: str(m && m.means).slice(0, 44), x: clamp(m && m.x, 0, 1, -1), y: clamp(m && m.y, 0, 1, -1) })).filter(m => m.label && m.x > 0 && m.y > 0),
+    care_note: cleanNote(str(r.care_note)), situation: str(r.situation),
     ownerCheck: r.owner_check && typeof r.owner_check === 'object' ? { verdict: str(r.owner_check.verdict), why: str(r.owner_check.why) } : null,
     basis: Array.isArray(r.basis) ? r.basis.filter(b => REFS[b]).slice(0, 6) : []
   };
@@ -890,7 +892,7 @@ function renderStage(r, img) {
   $('mLabel').textContent = r.state_label; $('mConf').textContent = sureT(r.confidence); trConf(r);
   $('care').hidden = !r.care_note; $('care').textContent = r.care_note;
   $('acts').hidden = false; $('sayT').textContent = `Hear ${pron(activeDog()).obj} say it`;
-  // the outline may already be there from while she was being read; otherwise it draws itself in when it's ready
+  TR.box = r.box || null; // the outline may already be there from while she was being read; otherwise it draws itself in when it's ready
   if (same) { TR.marks = r.marks || []; TR.anim = 1; requestAnimationFrame(layTranslate); } else trStage(img, r.marks, r.ol);
   paintHead(); if (typeof placeA2hs === 'function') placeA2hs();
 }
@@ -923,7 +925,7 @@ function renderWhy(r, extra) {
 }
 
 /* ---------- Processing UI ---------- */
-function procStart() { $('stage').classList.add('busy'); $('stage').classList.remove('idle'); $('acts').hidden = true; $('trFilm').hidden = true; $('trHint').hidden = true; $('trConf').innerHTML = ''; $('trMarks').innerHTML = ''; TR.pct = 4; window.scrollTo(0, 0); $('procThumbs').innerHTML = ''; procStep('Watching…', 8); stopSpeaking(); }
+function procStart() { $('stage').classList.add('busy'); $('stage').classList.remove('idle'); $('acts').hidden = true; $('trFilm').hidden = true; $('trHint').hidden = true; $('trConf').innerHTML = ''; $('trMarks').innerHTML = ''; TR.pct = 4; TR.box = null; window.scrollTo(0, 0); $('procThumbs').innerHTML = ''; procStep('Watching…', 8); stopSpeaking(); }
 function procStep(txt, pct) { $('procTxt').textContent = txt; $('procBar').style.width = pct + '%'; TR.pct = Math.max(TR.pct, pct); trProgress(); }
 function procThumb(src) { const t = $('procThumbs'); if (!$('stage').classList.contains('busy') || t.children.length >= 4) return; const i = new Image(); i.src = src; i.alt = ''; t.appendChild(i); }
 function procEnd() { $('stage').classList.remove('busy'); $('procTime').textContent = ''; if (!lastResult) trIdle(); }
@@ -955,7 +957,7 @@ async function fullReading(getMedia, getAudio, kind, opts = {}) {
     procStep(name ? `Watching ${name} like a hawk. A hawk who loves dogs…` : 'Watching closely…', 32);
     const media = await getMedia(Math.max(1, Math.min(6, maxImg - (hasSound ? 1 : 0))));
     drawSpec(audio);
-    { const th = media.frames.map(f => f.thumb), hr = th[Math.floor((th.length - 1) / 2)]; if (hr) { $('stageImg').src = hr; $('stage').classList.add('photo'); trStage(hr); } }
+    { const th = media.frames.map(f => f.thumb), hr = th[Math.floor((th.length - 1) / 2)]; if (hr) { $('stageImg').src = hr; $('stage').classList.add('photo'); TR.seen = {}; trStage(hr).then(o => bestStill(th, hr, o)).catch(() => {}); } }
     const specBlob = hasSound ? await canvasBlob($('spec'), 'image/png') : null;
     procStep('Reading head to tail…', 55);
     const QUIPS = ['Decoding the side-eye…', 'Interrogating the tail…', 'Checking whether that was a sigh or a judgement…', 'Asking the big question: is this about food?', 'Reading the ears. They have a lot to say…', 'Analysing the snoot…', 'Consulting 15,000 years of dog history…', 'Weighing the mixed signals…', 'Comparing notes with the research…', 'Pretending this is easy…'];
@@ -976,12 +978,12 @@ async function fullReading(getMedia, getAudio, kind, opts = {}) {
     }
     if (!r) { try { store.set('lastBadReply', String(text || '').slice(0, 3000)); } catch {} throw { message: 'The reading came back garbled. Please try again.', retry: true }; }
     const thumbs = media.frames.map(f => f.thumb);
-    const hero = thumbs[Math.floor((thumbs.length - 1) / 2)];
+    const hero = r.dog_visible ? thumbs[Math.min(thumbs.length, r.best) - 1] : '';
     const extra = { name, kind, audio, thumbs, t: Date.now() };
     lastResult = r;
     procEnd();
     renderStage(r, hero); renderWhy(r, extra);
-    recordReading(r, extra, hero, opts);
+    if (r.dog_visible || (audio && !audio.quiet)) recordReading(r, extra, hero, opts); else setTimeout(() => toast(`${name || 'Your dog'} isn’t in that one, so I’ve left it out of the diary.`), 600);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (speakOn()) speak(r.translation);
   } catch (e) {
@@ -1356,7 +1358,7 @@ async function recordReading(r, extra, hero, opts) {
     care_note: r.care_note, sound: r.sound, basis: r.basis, alternatives: r.alternatives, counts: extra.audio ? extra.audio.counts : (prev ? prev.counts || null : null),
     challenge: prev ? prev.challenge : (r.situation && r.situation === challengeFor(new Date(t), S.readings) ? r.situation : ''),
     feedback: prev ? prev.feedback : null, reread: prev ? { from: prev.state_label, at: Date.now() } : null, ownerCheck: opts.owner && r.ownerCheck ? r.ownerCheck : (prev ? prev.ownerCheck || null : null),
-    marks: r.marks || (prev ? prev.marks || [] : []), ol: prev ? prev.ol || null : null,
+    box: r.box || null, marks: r.marks || (prev ? prev.marks || [] : []), ol: prev ? prev.ol || null : null,
     img: prev ? prev.img : '', asset: prev ? (prev.asset || '') : ''
   };
   S.sessionImg[rec.id] = hero;
@@ -1742,7 +1744,7 @@ document.addEventListener('click', e => { const g = e.target.closest('[data-go]'
 function showLatest(rec) {
   const r = rec || S.readings[0];
   if (!r || !r.translation) return;
-  const view = { marks: r.marks || [], ol: r.ol || null, alternatives: r.alternatives || [], state: r.state || 'calm', state_label: r.state_label || '', confidence: r.confidence || 0, translation: r.translation, care_note: r.care_note || '', headline: r.feeling || '', emotions: r.emotions || [], intensity: r.intensity || '', wants: r.wants || '', needs: r.needs || '', next: r.next || '', focus: r.focus || '', context: r.context || '', mixed: r.mixed || '', clues: r.clues || [], body: r.body || [], sound: r.sound || null, alternatives: r.alternatives || [], basis: (r.basis || []).filter(b => REFS[b]), secondary: r.secondary || '' };
+  const view = { box: r.box || null, marks: r.marks || [], ol: r.ol || null, alternatives: r.alternatives || [], state: r.state || 'calm', state_label: r.state_label || '', confidence: r.confidence || 0, translation: r.translation, care_note: cleanNote(r.care_note), headline: r.feeling || '', emotions: r.emotions || [], intensity: r.intensity || '', wants: r.wants || '', needs: r.needs || '', next: r.next || '', focus: r.focus || '', context: r.context || '', mixed: r.mixed || '', clues: r.clues || [], body: r.body || [], sound: r.sound || null, alternatives: r.alternatives || [], basis: (r.basis || []).filter(b => REFS[b]), secondary: r.secondary || '' };
   lastResult = view;
   renderStage(view, S.sessionImg[r.id] || safeImg(r.img) || null);
   if (!r.legacy) { renderWhy(view, { name: dogName(), kind: r.kind, audio: r.counts ? { counts: r.counts } : null, thumbs: [], t: r.t }); drawSpec(null); $('specDur').textContent = 'sound print is only kept for the latest clip'; }
@@ -1936,7 +1938,7 @@ async function sendLive(a) {
     const r = normalise(parseJson(text));
     const say = $('lSay'); say.textContent = r.translation; say.classList.remove('new'); void say.offsetWidth; say.classList.add('new');
     $('lMood').textContent = r.state_label; $('lConf').textContent = `· ${lcf(sureT(r.confidence))}`;
-    $('lWhy').textContent = r.care_note || (r.wants ? 'Wants: ' + r.wants : r.headline);
+    $('lWhy').textContent = cleanNote(r.care_note) || (r.wants ? 'Wants: ' + r.wants : r.headline);
     const extra = { name: meta.name, kind: 'video', audio: a, thumbs: frames.map(f => f.thumb), t: Date.now() };
     lastResult = r; renderStage(r, frames[frames.length - 1].thumb); renderWhy(r, extra); if (a) drawSpec(a);
     L.lastSay = r.translation; L.lastState = r.state_label;
@@ -2281,7 +2283,7 @@ function careContext(d) {
   if (!log.length && !over.length && !ill.length) return '';
   const today = log.filter(x => x.t >= day0(now));
   const last = k => { const x = log.filter(e => e.k === k).sort((a, b) => b.t - a.t)[0]; return x ? `${Math.max(0, Math.round((now - x.t) / 360000) / 10)} h ago` : 'not logged'; };
-  return `\n- Owner's care log (facts; context only, never evidence of a feeling; local time ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})${log.length ? `: walks today ${today.filter(e => e.k === 'walk').length} (last ${last('walk')}), meals today ${today.filter(e => e.k === 'meal').length} (last ${last('meal')}), play today ${today.filter(e => e.k === 'play').length}.` : '.'}${over.length ? ` Overdue care: ${over.join(', ')}.` : ''}${ill.length ? ` Owner logged in the last 3 days: ${ill.join(', ')} (consider discomfort carefully).` : ''}`;
+  return `\n- Owner's care log (facts; context only, never evidence of a feeling; local time ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})${log.length ? `: walks today ${today.filter(e => e.k === 'walk').length} (last ${last('walk')}), meals logged today ${today.filter(e => e.k === 'meal').length} (owners often forget to log them, so never say or hint that she's hungry, unfed, or how long it is since a meal or a walk), play today ${today.filter(e => e.k === 'play').length}.` : '.'}${over.length ? ` Overdue care: ${over.join(', ')}.` : ''}${ill.length ? ` Owner logged in the last 3 days: ${ill.join(', ')} (consider discomfort carefully).` : ''}`;
 }
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return `${m} min ago`; const h = Math.round(m / 60); if (h < 24) return `${h} h ago`; const dd = Math.round(h / 24); return dd === 1 ? 'yesterday' : `${dd} days ago`; };
 function itemRow(x) {
@@ -2822,7 +2824,7 @@ function vetSummary(d) {
     const tally = {}; for (const x of rs) tally[x.state_label] = (tally[x.state_label] || 0) + 1;
     out.push('', `Behaviour, last 30 days (${rs.length} short clips read by the Pawlez-vous app; estimates, not a diagnosis):`);
     out.push(`- Most often: ${Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} (${n})`).join(', ')}`);
-    for (const n of [...new Set(rs.map(x => x.care_note).filter(Boolean))].slice(0, 4)) out.push(`- Flagged: ${n}`);
+    for (const n of [...new Set(rs.filter(painNote).map(x => cleanNote(x.care_note)).filter(Boolean))].slice(0, 4)) out.push(`- Flagged: ${n}`);
     for (const n of rs.map(x => x.feedback && x.feedback.note).filter(Boolean).slice(0, 3)) out.push(`- Owner note: ${n}`);
     const tn = trendNote(d); if (/unsettled|logged/.test(tn)) out.push(`- ${tn}`);
   }
@@ -2967,7 +2969,7 @@ function needsOf(d) {
   const months = d.birthday ? ((Date.now() - d.birthday) / (30.44 * DAY)) : null;
   const seniorAt = { toy: 10, small: 10, medium: 8, large: 7, giant: 6 }[size] || 8, adultAt = size === 'giant' ? 18 : size === 'large' ? 15 : 12;
   const stage = months == null ? null : months < adultAt ? 'puppy' : months >= seniorAt * 12 ? 'senior' : 'adult';
-  return { size, energy, stage, months, seniorAt, brachy: isBrachy(d), walkGoal: energy === 'high' ? 3 : 2, coat: String(first.coat || '') };
+  return { size, energy, stage, months, seniorAt, brachy: isBrachy(d), walkGoal: d.wgoal || (energy === 'high' ? 3 : 2), coat: String(first.coat || '') };
 }
 function lastWeight(c) { const ws = c.weights.slice().sort((a, b) => b.t - a.t); return ws[0] || null; }
 function kcalRange(d, n) {
@@ -3608,7 +3610,7 @@ function insightsFor(d) {
   }
   // ---- exercise and weather ----
   const walks7 = recent('walk', 7 * DAY), play7 = recent('play', 7 * DAY), timed = walks7.filter(x => x.dur), mins = timed.reduce((a, x) => a + x.dur, 0);
-  const target = young ? null : n.energy === 'high' ? 90 : n.energy === 'low' ? 40 : 60;
+  const target = young ? null : exTarget(d).min;
   const walkDays = loggedDays(c, 'walk', 21);
   if (walkDays >= 5 && !young) {
     if (walks7.length < n.walkGoal * 7 * 0.5 && (!target || timed.length < walks7.length / 2 || mins < target * 7 * 0.5)) add({ id: 'lowwalk', lvl: 'info', ic: 'walk', title: 'Fewer walks than usual for her type'.replace('her', P.pos), sum: `${walks7.length} walk${walks7.length === 1 ? '' : 's'} logged this week; ${N} usually needs about ${n.walkGoal} a day${target ? `, around ${target} minutes in total` : ''}.`, what: `Under-exercised dogs often find their own entertainment: chewing, barking, restlessness at night. ${n.energy === 'high' ? 'High-energy breeds feel it fastest.' : ''}`, todo: [n.brachy ? 'Several short, easy walks beat one long one for flat-faced breeds.' : 'Split it into two or three walks, plus a few minutes of play or sniffing games.', 'Sniff walks and food puzzles count: mental work tires dogs out too.'], vet: '', src: [] , act: ['Start a walk', 'walk'] });
@@ -3625,9 +3627,9 @@ function insightsFor(d) {
   if (stormy.length) add({ id: 'storm', lvl: 'info', ic: 'walk', title: 'A walk in a thunderstorm', sum: 'Storms are a common cause of noise fear, and a bolting risk.', what: 'Noise-scared dogs can panic and slip a collar.', todo: ['Use a harness and lead during storms, and keep it to a quick toilet trip.'], vet: '', src: [] });
   // ---- readings ----
   const rs = S.readings.filter(r => now - r.t < 7 * DAY), UNEASY = ['anxious', 'fearful', 'appeasing', 'uncomfortable', 'frustrated', 'warning'];
-  const notes = rs.filter(r => r.care_note), uneasy = rs.filter(r => UNEASY.includes(r.state));
+  const notes = rs.filter(painNote), uneasy = rs.filter(r => UNEASY.includes(r.state));
   const offFood = out.some(o => o.id === 'nomeal' || o.id === 'nomeal2'), tummy = out.some(o => ['loose', 'blood', 'black'].includes(o.id));
-  if (notes.length) add({ id: 'care-' + notes[0].id, lvl: (offFood || tummy) ? 'urgent' : 'warn', ic: 'health', title: notes.length > 1 ? `${notes.length} readings flagged possible discomfort` : 'A reading flagged possible discomfort', sum: notes[0].care_note, what: `The camera picked up signs vets use when assessing pain, such as a hunched or rigid posture, reluctance to move or vocalising.${offFood || tummy ? ` Together with ${offFood ? 'not eating' : 'an upset tummy'}, that's worth taking seriously.` : ''}`, todo: [`Watch how ${P.subj} moves, lies down and gets up.`, 'Gently check for any sore spot, but stop if it hurts.', 'Film again later to compare.'], vet: (offFood || tummy) ? `Signs of discomfort plus ${offFood ? 'not eating' : 'tummy trouble'}: call your vet today.` : `If it continues, or comes with limping, stiffness, appetite changes or yelping when touched, book a vet check.`, src: ['pain'] });
+  if (notes.length) add({ id: 'care-' + notes[0].id, lvl: (offFood || tummy) ? 'urgent' : 'warn', ic: 'health', title: notes.length > 1 ? `${notes.length} readings flagged possible discomfort` : 'A reading flagged possible discomfort', sum: cleanNote(notes[0].care_note), what: `The camera picked up signs vets use when assessing pain, such as a hunched or rigid posture, reluctance to move or vocalising.${offFood || tummy ? ` Together with ${offFood ? 'not eating' : 'an upset tummy'}, that's worth taking seriously.` : ''}`, todo: [`Watch how ${P.subj} moves, lies down and gets up.`, 'Gently check for any sore spot, but stop if it hurts.', 'Film again later to compare.'], vet: (offFood || tummy) ? `Signs of discomfort plus ${offFood ? 'not eating' : 'tummy trouble'}: call your vet today.` : `If it continues, or comes with limping, stiffness, appetite changes or yelping when touched, book a vet check.`, src: ['pain'] });
   else if (uneasy.length >= 3) add({ id: 'uneasy', lvl: 'info', ic: 'health', title: `Mostly uneasy readings this week`, sum: `${uneasy.length} of ${rs.length} readings read as worried or frustrated.`, what: `Repeated unease often has a trigger in the routine: noise, visitors, being left alone, other dogs. But pain often shows up as irritability, restlessness or withdrawal first.`, todo: ['Look for the pattern: same time, place or person?', 'Film in a calm moment too, to compare.'], vet: 'If this is new for her, or comes with changes in eating, sleeping or moving, get a vet check to rule out pain.'.replace('her', P.obj), src: ['pain'] });
   // ---- weight ----
   const ws = (c.weights || []).slice().sort((a, b) => a.t - b.t), wl = ws[ws.length - 1], wOld = ws.filter(x => wl && wl.t - x.t >= 21 * DAY && wl.t - x.t <= 90 * DAY)[0];
@@ -3878,11 +3880,11 @@ function walkNote(d) {
   const P = pron(d), w2 = store.get('wx2', null), hr = new Date().getHours(), R = ringsFor(d, Date.now()), done = R.walks, goal = R.goal, L = wxLimits(d), V = lines(d);
   if (!w2 || !w2.hours || Date.now() - w2.at > 6 * 3600000) return { v: 'set', t: 'Tell me where we are and I\'ll tell you when to walk me. Bossily.', s: 'Set your location' };
   const now = wxNow(), r = now ? rateHour(d, now) : null, lab = now ? WMO(now.code)[0].toLowerCase() : '', temp = now ? Math.round(now.feels != null ? now.feels : now.temp) : null, tf = now && now.feels != null && Math.round(now.feels) !== Math.round(now.temp) ? `feels like ${temp}` : `${temp}`;
-  const end = day0(Date.now()) + 21 * 3600000, later = bestWindow(d, w2.hours, Date.now() + 3600000, end), tmrw = bestWindow(d, w2.hours, day0(Date.now()) + DAY + 6 * 3600000, day0(Date.now()) + DAY + 21 * 3600000);
+  const HD = dayHours(d), end = day0(Date.now()) + (HD.b - 1.5) * 3600000, later = bestWindow(d, w2.hours, Date.now() + 3600000, end), tmrw = bestWindow(d, w2.hours, day0(Date.now()) + DAY + HD.w * 3600000, day0(Date.now()) + DAY + (HD.b - 1.5) * 3600000);
   const win = x => x ? (x.end > x.start ? `${hh(x.start)}–${hh(x.end + 3600000)}` : `around ${hh(x.start)}`) : '';
   const soon = w2.hours.filter(x => x.t > Date.now() && x.t < Date.now() + 3 * 3600000), turns = soon.find(x => rateHour(d, x).s <= 1 && (x.pp >= 60 || x.rain >= 1));
   const tally = done === 0 ? 'No walks yet today.' : done >= goal ? `${done} walk${done > 1 ? 's' : ''} done.` : `${done} of ${goal} walks so far.`;
-  if (hr >= 21 || hr < 6) return { v: 'night', t: done >= goal ? `${tally} I'm off duty. Tomorrow's best: ${win(tmrw) || 'morning'}.` : `Too late now, I'm in my pyjamas. First thing tomorrow, ${win(tmrw) || 'morning'}. ${done < goal ? 'You owe me.' : ''}`.trim(), s: tally };
+  if (hr >= Math.min(23, HD.b - 1) || hr < HD.w - 1) return { v: 'night', t: done >= goal ? `${tally} I'm off duty. Tomorrow's best: ${win(tmrw) || 'morning'}.` : `Too late now, I'm in my pyjamas. First thing tomorrow, ${win(tmrw) || 'morning'}. ${done < goal ? 'You owe me.' : ''}`.trim(), s: tally };
   if (done >= goal) return { v: 'done', t: r && r.s >= 3 && hr < 19 ? `${tally} But it's ${tf}° and ${lab}. A bonus sniff would not be refused.` : `${tally} I'm retiring to the sofa. Wake me for dinner.`, s: `${cap(tf)}° · ${lab}` };
   if (r && r.s >= 2) return { v: 'now', t: turns ? `Now. It's ${lab} and ${tf}°, but ${WMO(turns.code)[0].toLowerCase()} from ${hh(turns.t)}. Grab the lead.` : `Walk me now. ${cap(tf)}°, ${lab}. ${done ? 'One more would be lovely.' : 'I\'ve been very patient.'}${now && !now.day ? ' Bring a light.' : ''}`, s: tally };
   const why = r && r.why[0] ? r.why[0].replace(/^\d+°: /, '') : lab;
@@ -3929,7 +3931,7 @@ function weekTargets(d) {
 }
 function weeklyGoals(d) {
   const c = careOf(d), n = needsOf(d), ws = weekStart(Date.now()), inW = x => x.t >= ws, young = n.stage === 'puppy', WT = weekTargets(d);
-  const mins = young ? 0 : n.energy === 'high' ? 90 : n.energy === 'low' ? 40 : 60;
+  const mins = young ? 0 : exTarget(d).min;
   const walks = c.log.filter(x => x.k === 'walk' && inW(x));
   const G = [
     mins ? { id: 'walk', ic: 'walk', name: 'Walk time', unit: 'min', have: walks.reduce((a, x) => a + (x.dur || 20), 0), goal: mins * 7, why: `About ${mins} minutes a day suits ${n.energyLabel || 'her'} energy level. Walks without a time count as 20 minutes.` }
@@ -4577,6 +4579,7 @@ $('dirList').addEventListener('click', e => { const b = e.target.closest('[data-
 function setupItems(d) {
   const c = careOf(d), r = c.record || {}, ct = c.contacts || {};
   return [
+    ['hours', 'When she gets up and goes to bed', 'So walks land at sensible times', !!d.hours, () => openHours()],
     ['photo', 'Add her photo', 'It goes on every screen, share cards and the sitter page', !!d.photo && !!(d.photo.img || d.photo.asset), () => openEditor(d)],
     ['geo', 'Turn on the walk forecast', 'Best times to walk, heat warnings', !!store.get('geo', null), () => { renderForecast(); openSheetById('fcSheet'); }],
     ['film', 'Film her for the first time', 'Hear what she\'s thinking', S.readings.length > 0, () => showTab('now')],
@@ -5120,9 +5123,9 @@ function afterLog(d, x) {
   const txt = `${x.what || ''} ${x.note || ''}`;
   if (x.k === 'meal' && txt.trim()) { const bad = FOOD_BAD.find(([re]) => re.test(txt)); if (bad) { setTimeout(() => foodAlert(d, bad), 500); return; }
     const ok = FOOD_OK.find(([re]) => re.test(txt)); if (ok) { showFact('Food fact', ok[1], ok[2] || 'aspcasafe'); factLast = Date.now(); return; } }
-  if (Date.now() - factLast < 60000 || !$('walkDone').hidden) return;
+  if (store.get('factDay', 0) === day0(Date.now()) || !$('walkDone').hidden) return;
   const kind = x.k === 'meal' && /treat|chew/i.test(x.what || '') ? 'treat' : x.k, f = nextWhy(kind, d); if (!f) return;
-  factLast = Date.now(); showFact(kind === 'meal' || kind === 'treat' ? 'Food fact' : 'Why it matters', f.text, f.src);
+  factLast = Date.now(); store.set('factDay', day0(Date.now())); showFact(kind === 'meal' || kind === 'treat' ? 'Food fact' : 'Why it matters', f.text, f.src);
 }
 function foodAlert(d, [, name, why, src]) {
   const c = careOf(d), vet = c.contacts && (c.contacts.emerg || c.contacts.vet), tel = vet && (vet.p || '').replace(/[^\d+]/g, '');
@@ -5159,6 +5162,7 @@ const ENERGY_SRC = {
 };
 const isTreat = x => x.what === 'Treat' || x.what === 'Chew';
 function mealKcal(d, x) {
+  if (x.ate === 'none') return { k: 0, est: false }; if (x.ate === 'some') { const m = mealKcal(d, { ...x, ate: '' }); return m && { k: Math.round(m.k / 2), est: true }; }
   if (x.kcal > 0) return { k: x.kcal, est: false };
   const f = careOf(d).food; if (!f || !(f.kcal100 > 0) || isTreat(x) || x.what === 'Something else') return null;
   const perDay = needsOf(d).stage === 'puppy' ? 3 : 2, g = x.g > 0 ? x.g : f.gPerDay > 0 ? f.gPerDay / perDay : null; if (!g) return null;
@@ -5235,8 +5239,8 @@ document.addEventListener('click', e => {
 });
 
 /* ---------- Log entries: details, edit, delete ---------- */
-const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Ideal', 'Firm log'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];
-const LOGNAME = { walk: 'Walk', meal: 'Meal', play: 'Play', potty: 'Potty', groom: 'Brush', water: 'Fresh water' };
+const STOOL = [['hard', 'Hard', 'Pellets'], ['ideal', 'Normal', 'Firm, holds together'], ['soft', 'Soft', 'Mushy'], ['runny', 'Runny', 'Loose'], ['watery', 'Watery', 'Liquid']];
+const LOGNAME = { walk: 'Walk', meal: 'Meal', play: 'Play', potty: 'Toilet', groom: 'Brush', water: 'Clean water' };
 const uidOf = x => x.id || (x.id = uidGen());
 function routeKm(r) { let s = 0; for (let i = 1; i < (r || []).length; i++) s += hav(r[i - 1], r[i]); return s; }
 function hav(a, b) { const R = 6371, dLa = (b[0] - a[0]) * Math.PI / 180, dLo = (b[1] - a[1]) * Math.PI / 180, x = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
@@ -5275,7 +5279,7 @@ function openLog(id, k) {
     water: '',
     groom: `<label class="field"><span class="small muted fw">Minutes</span><input id="lgDur" type="number" min="1" max="300" inputmode="numeric" value="${logEd.dur || ''}"></label>`
   };
-  $('lgFields').innerHTML = F[logEd.k] + `<label class="field"><span class="small muted fw">${logEd.k === 'meal' ? 'What was it? Optional' : 'Note. Optional'}</span><input id="lgNote" type="text" maxlength="80" value="${esc(logEd.note || '')}"${logEd.k === 'meal' ? ' placeholder="e.g. chicken kibble, a bit of cheese"' : ''}></label>${logEd.k === 'meal' ? `<label class="field"><span class="small muted fw">Calories. Optional; main meals work it out from the bag</span><input id="lgKcal" type="number" min="1" max="5000" inputmode="numeric" value="${logEd.kcal || ''}" placeholder="${(() => { const m = mealKcal(activeDog(), { ...logEd, kcal: 0, what: logEd.what || '' }); return m ? m.k : 'e.g. 30'; })()}"></label><button type="button" class="tlink" data-foodsafe style="margin-top:10px">Can dogs eat…?</button>` : ''}`;
+  $('lgFields').innerHTML = logEd.k === 'meal' ? mealFieldsHTML(d) : F[logEd.k] + `<label class="field"><span class="small muted fw">Note. Optional</span><input id="lgNote" type="text" maxlength="80" value="${esc(logEd.note || '')}"></label>`; if (logEd.k === 'meal') paintMeal();
   if (logEd.k === 'walk' && !logEd.isNew) { const kc = walkKcal(d, logEd); $('lgFields').insertAdjacentHTML('afterbegin', `<div class="lgwalkx"><p>${kc ? `<b>About ${kc} kcal</b> burned<small>Estimate from ${pron(d).pos} weight and distance</small>` : `<b>${esc(d.name)}'s walk</b><small>${logEd.dist ? `Add ${pron(d).pos} weight to see calories burned` : 'Add the distance to see calories burned'}</small>`}</p><button type="button" class="btn dark" id="lgShare">Share walk</button></div>`); $('lgShare').onclick = () => { const x = c.log.find(e => uidOf(e) === uidOf(logEd)) || logEd; shareWalk(d, x); }; }
   $('lgDel').hidden = !!logEd.isNew;
   openSheetById('logSheet');
@@ -5305,14 +5309,13 @@ $('lgSave').addEventListener('click', () => {
   const num = id => { const el = $(id); const v = el && el.value !== '' ? +el.value : null; return v > 0 ? v : null; };
   if (x.k === 'walk') { x.dur = num('lgDur'); x.dist = num('lgDist') ? Math.round(num('lgDist') * 100) / 100 : null; }
   if (x.k === 'play' || x.k === 'groom') x.dur = num('lgDur');
-  if (x.k === 'meal') { x.g = num('lgG'); x.what = $('lgWhat').value === 'Main meal' ? '' : $('lgWhat').value; x.kcal = num('lgKcal'); }
-  x.note = $('lgNote').value.trim();
+  if (x.k === 'meal') mealSave(d, x); else x.note = $('lgNote').value.trim();
   const isNew = x.isNew; delete x.isNew; if (x.k === 'walk') snapWx(x);
   const i = c.log.findIndex(e => uidOf(e) === x.id);
   if (i >= 0) c.log[i] = x; else { c.log.push(x); c.totals[x.k] = (c.totals[x.k] || 0) + 1; }
   saveCare(d); closeSheets(); renderHome(); renderToday(); if (curView === 'journal') renderJournal();
   if (x.k === 'potty' && (x.blood || x.black || ['runny', 'watery', 'hard'].includes(x.stool))) { toast('Logged. There’s some guidance in Health.', () => { showTab('care'); setTimeout(() => $('hIns').scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }, 'Show me'); }
-  else if (isNew) { toast(lines(d).log[x.k] || 'Logged.'); if (x.k === 'walk') walkFind(d); afterLog(d, x); }
+  else if (isNew) { if (!(x.k === 'meal' && x.ate === 'none')) toast(lines(d).log[x.k] || 'Logged.'); else if (MS.left) { MS.left = 0; toast('Noted. One missed meal, written down.'); } if (x.k === 'walk') walkFind(d); afterLog(d, x); }
   checkMilestones(d, 1500);
 });
 $('lgDel').addEventListener('click', () => { closeSheets(); removeLog(logEd.id); });
@@ -6287,12 +6290,11 @@ function todayState(d) {
 /* ---------- Her day, drawn along her outline: 7 in the morning at one side of her, 10 at night at the other ---------- */
 const DAY_A = 7, DAY_B = 22, dayF = t => { const d = new Date(t); return (d.getHours() + d.getMinutes() / 60 - DAY_A) / (DAY_B - DAY_A); };
 function dayDots(d) {
-  const c = careOf(d), t0 = day0(Date.now()), now = Date.now(), A = agendaFor(d).today, out = [], n = needsOf(d), wn = walkNote(d), w2 = store.get('wx2', null);
-  for (const x of c.log) if (x.t >= t0 && (x.k === 'walk' || (x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew'))) out.push({ t: x.t, done: 1, k: x.k, id: x.id, l: x.k === 'walk' ? 'Walk' : new Date(x.t).getHours() < 11 ? 'Breakfast' : new Date(x.t).getHours() < 16 ? 'Lunch' : 'Dinner', m: `${hh(x.t)}${x.dur ? `, ${x.dur} min` : x.g ? `, ${x.g} g` : ''}` });
-  const mh = typicalHours(c, 'meal', 3), wh = typicalHours(c, 'walk', n.walkGoal);
-  for (const r of A) { if (r.done) continue;
-    if (r.ic === 'meal' && /^meal/.test(r.id)) { const due = mh.find(h => Math.abs(h - r.due) <= 3) || r.due + (r.due === 7 ? 1 : 1), t = t0 + due * 3600000; out.push({ t, k: 'meal', l: r.t, late: t < now - 3600000, m: t < now ? 'Not logged yet' : `Around ${hh(t)}`, act: 'log:meal', b: 'Log' }); }
-    if (r.ic === 'walk') { let t = 0; const taken = out.filter(o => o.k === 'walk').map(o => o.t), h = wh.find(h => t0 + h * 3600000 > now - 1800000 && taken.every(q => Math.abs(q - t0 - h * 3600000) > 5400000)); if (wn.v === 'later' && w2) { const b = bestWindow(d, w2.hours, now + 3600000, t0 + 21 * 3600000); if (b) t = b.start; } if (!t && h != null) t = t0 + h * 3600000; if (!t) t = Math.max(now + 5400000, t0 + 17.500 * 3600000); while (taken.some(q => Math.abs(q - t) < 5400000)) t += 5400000; if (new Date(t).getHours() > 21 || t >= t0 + DAY) continue; out.push({ t, k: 'walk', l: 'Walk', m: `Around ${hh(t)}`, act: 'walk', b: 'Start' }); } }
+  const c = careOf(d), t0 = day0(Date.now()), now = Date.now(), A = agendaFor(d).today, out = [], { S: W, extra, H } = walkPlan(d), mh = typicalHours(c, 'meal', 3), len = H.b - H.w;
+  for (const x of c.log) if (x.t >= t0 && x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew') out.push({ t: x.t, done: 1, k: 'meal', id: x.id, l: mealName(d, x), m: `${hh(x.t)}${x.g ? `, ${x.g} g` : ''}` });
+  for (const x of [...W.filter(s => s.x).map(s => s.x), ...extra]) out.push({ t: x.t, done: 1, k: 'walk', id: uidOf(x), l: 'Walk', m: `${hh(x.t)}${x.dur ? `, ${x.dur} min` : ''}` });
+  for (const s of W) if (!s.x) out.push({ t: s.t, k: 'walk', l: 'Walk', late: s.late, m: s.late ? 'Not logged' : `Around ${hh(s.t)}`, slot: s, act: 'walk', b: 'Start' });
+  for (const r of A) if (!r.done && r.ic === 'meal' && /^meal/.test(r.id)) { const at = { Breakfast: H.w + .75, Lunch: H.w + len * .38, Dinner: H.w + len * .72 }[r.t] || r.due + 1, u = mh.find(h => Math.abs(h - at) <= 3), t = t0 + Math.round((u == null ? at : u) * 4) / 4 * 3600000; out.push({ t, k: 'meal', l: r.t, late: t < now - 3600000, m: t < now ? 'Not logged yet' : `Around ${hh(t)}`, act: 'log:meal', b: 'Log' }); }
   return out.sort((a, b) => a.t - b.t);
 }
 const TD = { k: '', P: null };
@@ -6342,42 +6344,18 @@ function trStage(src, marks, ol) {
   if (d && src === dogPhoto(d)) { olFor(d).then(o => { if (tok === TR.tok && o && !o.sil && !(d.ol && d.ol.hd)) { TR.o = o; layTranslate(); } else if (tok === TR.tok && d.ol && d.ol.hd) traceFor(src, tok); }); return; }
   return traceFor(src, tok);
 }
-async function traceFor(src, tok) { try { const r = await olFromImage(src, 900); if (!r || tok !== TR.tok) return null; TR.o = r.o; TR.mask = r.mask; layTranslate(); return r.o; } catch { return null; } }
-function layTranslate() {
-  const st = $('stage'); if (!st || $('viewNow').hidden) return; const im = $('stageImg'), W2 = st.clientWidth, H2 = st.clientHeight, o = TR.o, txt = st.querySelector('.trtext'), th = txt.offsetTop || H2 * .6, cv = $('trCut'), d = activeDog();
-  let s, l, t;
-  if (TR.sil) { cv.hidden = !o; if (!o) return; const C = sceneNow(); $('trPic').style.backgroundImage = `url("scenes/${C.scene}.jpg")`; const P = olPlace(o, Math.min(W2, 520), 120, th + 10); P.l += (W2 - Math.min(W2, 520)) / 2; olPaint(cv, o, P, C.scene); cv.style.setProperty('--fade', '70%'); ({ s, l, t } = P); }
-  else {
-    const VW = Math.min(W2, 600), vo = (W2 - VW) / 2; st.classList.toggle('wide', vo > 40);
-    cv.hidden = true; $('trPic').style.backgroundImage = ''; const iw = im.naturalWidth, ih = im.naturalHeight; if (!iw) return; const box = o ? o.box.map((v, i) => v / (i % 2 ? o.h : o.w)) : [.2, .15, .8, .85];
-    // big enough to fill the top of the screen, but never so big that she's cropped; a soft copy of the photo fills any gap
-    const hh2 = Math.min(H2, th + 100), bw = (box[2] - box[0]) * iw, bh = (box[3] - box[1]) * ih; s = Math.min(Math.max(VW / iw, hh2 / ih), VW * .97 / bw, Math.max(VW / iw, (th + 130 - 118) / bh * 1.150)); s = Math.max(s, VW / iw * (iw > ih * 1.250 ? 1 : 1));
-    const pw = iw * s, ph = ih * s, cx = (box[0] + box[2]) / 2 * pw, cy = box[1] * ph; l = vo + Math.min(0, Math.max(VW - pw, VW / 2 - cx)); t = 122 - cy; if (t < 0) t = Math.max(t, Math.min(0, hh2 - ph)); else if (ph >= hh2 && cy > 96) t = 0; else t = Math.max(0, Math.min(t, Math.max(0, hh2 - ph + 60)));
-    st.classList.toggle('over', t > 1 || ph < hh2 - 40); $('trBack').style.backgroundImage = `url("${im.src.replace(/"/g, '%22')}")`; im.style.width = `${pw}px`; im.style.height = `${ph}px`; im.style.left = `${l}px`; im.style.top = `${t}px`;
-    if (!o) return; s = pw / o.w;
-  }
-  $('trLine').style.setProperty('--lf', `${th}px`);
-  const L = o.line.map(p => [p[0] * s + l, p[1] * s + t]), svg = $('trLine'), busyNow = st.classList.contains('busy'); 
-  svg.innerHTML = (busyNow ? dimLine(L, .35, 1.200) : '') + litLine(L, { w: 2.400, glow: .6 }); svg.classList.toggle('draw', !busyNow && !!TR.anim && !calmMotion()); if (busyNow) trProgress(); TR.anim = 0;
-  // up to three thin labels, only where the point really lands on her
-  const M = $('trMarks'); M.innerHTML = ''; if (busyNow || TR.sil || !TR.marks.length || st.classList.contains('idle')) return; const bx = o.box.map(v => v * s), used = []; let g = '';
-  for (const m of TR.marks.slice(0, 3)) {
-    const x = m.x * o.w * s + l, y = m.y * o.h * s + t, inBox = m.x * o.w * s > bx[0] - 14 && m.x * o.w * s < bx[2] + 14 && m.y * o.h * s > bx[1] - 14 && m.y * o.h * s < bx[3] + 14; if (!inBox || x < 24 || x > W2 - 24 || y < 110 || y > th - 26) continue;
-    const right = x > W2 / 2; let ly = Math.max(116, Math.min(th - 40, y + (y < th / 2 ? -26 : 22))); while (used.some(u => u[1] === right && Math.abs(u[0] - ly) < 30)) ly += 30; if (ly > th - 20) continue; used.push([ly, right]);
-    const el = document.createElement('span'); el.className = 'trlab'; el.textContent = m.label; el.style.cssText = `${right ? 'right' : 'left'}:24px;top:${ly - 10}px`; M.append(el); const w = el.offsetWidth, ex = right ? W2 - 24 - w - 8 : 24 + w + 8; if (right ? ex < x + 6 : ex > x - 6) { el.remove(); used.pop(); continue; }
-    g += `<path d="M${ex.toFixed(1)} ${ly.toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#fff" stroke-opacity=".7" stroke-width="1" fill="none"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.600" fill="#fff"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="none" stroke="#fff" stroke-opacity=".5"/>`;
-  }
-  if (g) svg.insertAdjacentHTML('beforeend', `<g class="trld">${g}</g>`);
-}
+async function traceFor(src, tok) { try { const K = TR.seen && TR.seen[src]; if (K) { if (tok === TR.tok) { TR.o = K.o; TR.mask = K.mask; layTranslate(); } return K.o; } const r = await olFromImage(src, 900); if (r && TR.seen) TR.seen[src] = r; if (!r || tok !== TR.tok) return null; TR.o = r.o; TR.mask = r.mask; layTranslate(); return r.o; } catch { return null; } }
+
 function trProgress() { for (const p of $('trLine').querySelectorAll('.lln,.lgw')) { const n = parseFloat(p.style.getPropertyValue('--len')) || 2000; p.style.strokeDasharray = `${n} ${n}`; p.style.strokeDashoffset = String(n * (1 - TR.pct / 100)); } }
 const sureT = n => n >= 60 ? 'Fairly sure' : n >= 35 ? 'A fair guess' : 'Just a guess';
 function trConf(r) {
+  if (r.dog_visible === false) { $('trConf').innerHTML = ''; return; }
   const A = r.alternatives && r.alternatives[0];
   $('trConf').innerHTML = `<div class="cf on"><span>${esc(r.state_label)}</span><span>${sureT(r.confidence || 0)}</span></div>` + (A && A.state_label ? `<div class="cf"><span>${esc(A.state_label)}</span><span>Could also be</span></div>` : '');
 }
 function trIdle() {
   const st = $('stage'), d = activeDog(); if (!st || st.classList.contains('busy')) return; st.classList.add('idle'); $('trConf').innerHTML = ''; $('acts').hidden = true; $('trFilm').hidden = false; const p = d && dogPhoto(d);
-  st.classList.toggle('photo', !!p); if (p) $('stageImg').src = p; $('say').textContent = lines(d).idle; fitHead($('say'), 43, 30); $('trHint').hidden = false; trStage(p || '');
+  st.classList.toggle('photo', !!p); if (p) $('stageImg').src = p; $('say').textContent = lines(d).idle; fitHead($('say'), 43, 30); $('trHint').hidden = false; TR.box = null; trStage(p || '');
 }
 
 /* ---------- Health: this week, drawn against her usual shape ---------- */
@@ -6463,7 +6441,7 @@ function rollDays(c, old) {
   if (!old.length) return; c.day = c.day || {}; const live = !('log' in c), F = live ? null : new Set(c.folded || []);
   for (const x of old) { if (F) { const id = x.id || x.k + x.t; if (F.has(id)) continue; F.add(id); } const k = ymd(x.t), D = c.day[k] || (c.day[k] = {}), up = (q, v) => { if (v) D[q] = Math.round(((D[q] || 0) + v) * 10) / 10; };
     if (x.k === 'walk') { up('w', 1); up('min', x.dur || 0); up('km', x.dist || 0); if (!x.dur) up('nd', 1); if (x.sniffs) up('sn', x.sniffs.length); }
-    else if (x.k === 'meal') { if (x.what === 'Treat' || x.what === 'Chew') up('tr', 1); else { up('m', 1); up('g', x.g || 0); if (!x.g) up('ng', 1); } }
+    else if (x.k === 'meal') { if (x.what === 'Treat' || x.what === 'Chew') up('tr', 1); else if (x.ate === 'none') up('rf', 1); else { up('m', 1); up('g', x.ate === 'some' ? (x.g || 0) / 2 : x.g || 0); if (!x.g) up('ng', 1); if (x.ate) up('lf', 1); } }
     else if (x.k === 'potty') { if (x.poo) { up('p', 1); if (['runny', 'watery'].includes(x.stool)) up('ru', 1); } else up('pe', 1); }
     else if (x.k === 'play') up('pl', x.dur || 1); else if (x.k === 'groom') up('gr', 1); else if (x.k === 'water') up('wa', 1); }
   if (F) c.folded = [...F].slice(-400);
@@ -6485,7 +6463,7 @@ function unitOf(d, k, M) {
   const ok = a && b / a < .4; return k === 'walks' ? (ok ? 'min' : 'walks') : k === 'food' ? (ok ? 'g' : 'meals') : k === 'toilet' ? 'poos' : k === 'weight' ? 'kg' : 'notes';
 }
 const any = v => v && (v.w || v.m || v.p || v.pe || v.pl || v.gr || v.wa || v.tr);
-function dayVal(k, u, v) { if (!any(v)) return null; if (k === 'walks') return u === 'min' ? v.min || 0 : v.w || 0; if (k === 'food') return u === 'g' ? v.g || (v.m ? null : 0) : v.m || 0; if (k === 'toilet') return v.p == null && !v.pe ? null : v.p || 0; return null; }
+function dayVal(k, u, v) { if (!any(v)) return null; if (k === 'walks') return u === 'min' ? v.min || 0 : v.w || 0; if (k === 'food') return !v.m && !v.rf ? null : u === 'g' ? v.g || (v.m ? null : 0) : v.m || 0; if (k === 'toilet') return v.p == null && !v.pe ? null : v.p || 0; return null; }
 const illOf = d => (careOf(d).health || []).filter(x => x.type !== BETTER).sort((a, b) => b.t - a.t);
 const spanDays = p => [1, 7, 28, 91, 365][p];
 // one series for one measure at one scale: values (null = nothing logged), a name for every point, and the few labels for the axis
@@ -6560,9 +6538,9 @@ function lifeOf(d, from, to, all) {
   const W = c.log.filter(x => x.k === 'walk' && In(x.t)), best = W.filter(x => x.dur).sort((a, b) => b.dur - a.dur)[0];
   for (const x of W) { const long = best === x && W.length > 3 && x.dur >= 25; E.push({ k: 'walk', t: x.t, i: 'walk', h: x.note ? x.note : long ? dvl(d, 'long', seed(x.t)) : x.sniffs && x.sniffs.length ? walkLine(d, x) : wetCode(x) ? dvl(d, 'rain', 0) : dvl(d, 'plain', seed(x.t) + new Date(x.t).getHours()), mine: !!x.note, s: walkSub(x) || 'A walk', w: (long ? 4 : 1) + (x.route ? 1 : 0), go: ['log', uidOf(x)] }); }
   if (all) for (const x of c.log) if (In(x.t) && x.k !== 'walk') { const hr = new Date(x.t).getHours();
-    if (x.k === 'meal') { const tr = x.what === 'Treat' || x.what === 'Chew'; E.push({ k: 'meal', t: x.t, i: 'bowl', c: tr, h: tr ? (x.note || x.what) : dvl(d, 'meal', ['Breakfast', 'Lunch', 'Dinner'].indexOf(mealName(d, x))), s: [tr ? '' : mealName(d, x), x.g ? `${x.g} g` : '', !tr && x.note ? x.note : ''].filter(Boolean).join(', '), go: ['log', uidOf(x)] }); }
+    if (x.k === 'meal') { const tr = x.what === 'Treat' || x.what === 'Chew'; E.push({ k: 'meal', t: x.t, i: 'bowl', c: tr, h: tr ? (x.note || x.what) : x.ate === 'none' ? `${mealName(d, x)}: left it` : dvl(d, 'meal', ['Breakfast', 'Lunch', 'Dinner'].indexOf(mealName(d, x))), s: [tr || x.ate === 'none' ? '' : mealName(d, x), x.ate === 'some' ? 'ate some of it' : '', x.g ? `${x.g} g` : '', !tr && x.note ? x.note : ''].filter(Boolean).join(', '), go: ['log', uidOf(x)] }); }
     else if (x.k === 'potty') E.push({ k: 'potty', t: x.t, i: 'poo', c: 1, h: x.poo ? `Poo${x.stool ? `: ${({ ideal: 'normal', hard: 'hard', soft: 'soft', runny: 'runny', watery: 'watery' })[x.stool] || x.stool}` : ''}${x.blood ? ', with blood' : ''}` : 'Pee', s: x.note || '', go: ['log', uidOf(x)] });
-    else E.push({ k: x.k, t: x.t, i: { play: 'ball', groom: 'brush', water: 'drop' }[x.k] || 'star', c: 1, h: x.k === 'play' ? 'Played' : x.k === 'groom' ? 'Brushed' : x.k === 'water' ? 'Fresh water' : LOGNAME[x.k] || 'Logged', s: [x.dur ? `${x.dur} minutes` : '', x.note || ''].filter(Boolean).join(', '), go: ['log', uidOf(x)] }); }
+    else E.push({ k: x.k, t: x.t, i: { play: 'ball', groom: 'brush', water: 'drop' }[x.k] || 'star', c: 1, h: x.k === 'play' ? (x.what ? `Played: ${lcf(x.what)}` : 'Played') : x.k === 'groom' ? 'Brushed' : x.k === 'water' ? 'Fresh water' : LOGNAME[x.k] || 'Logged', s: [x.dur ? `${x.dur} minutes` : '', x.note || ''].filter(Boolean).join(', '), go: ['log', uidOf(x)] }); }
   // photos taken on one day in one place are one memory
   const G = {}; for (const p of albumOf(d)) if (In(p.t)) (G[`${ymd(p.t)}|${p.place || ''}`] = G[`${ymd(p.t)}|${p.place || ''}`] || []).push(p);
   for (const L of Object.values(G)) { L.sort((a, b) => (b.cap ? 1 : 0) - (a.cap ? 1 : 0) || b.t - a.t); const p = L[0]; E.push({ k: 'pic', t: p.t, i: 'pol', h: p.cap || dvl(d, 'pic', seed(p.t)), mine: !!p.cap, s: [p.place, L.length > 1 ? `${L.length} photos` : ''].filter(Boolean).join(', '), pic: p, w: 6 + (p.cap ? 2 : 0), go: ['pic', p.id] }); }
@@ -6601,7 +6579,7 @@ function mealName(d, x) { const a = day0(x.t), M = careOf(d).log.filter(y => y.k
 const zi = (n, s) => `<svg class="zi" width="${s || 40}" height="${s || 40}" viewBox="0 0 48 48" aria-hidden="true">${ZICON[n] || ZICON.star}</svg>`;
 const TABS = [['home', 'today', 'Today'], ['diary', 'book', 'Diary'], ['look', 'bowl', 'Care'], ['care', 'cone', 'Health'], ['learn', 'why', 'Behaviour']];
 const fromHash = () => ({ '#journal': 'diary', '#diary': 'diary', '#reading': 'now', '#translate': 'now', '#film': 'now', '#care': 'look', '#health': 'care', '#learn': 'learn', '#behaviour': 'learn', '#profile': 'me' })[location.hash] || 'home';
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-z]'); if (!b) return; const f = ZF[b.dataset.z]; if (f) { haptic(6); f(b); } });
+document.addEventListener('click', e => { let b = e.target.closest && e.target.closest('[data-z]'); if (!b) { const i = e.target.closest && e.target.closest('ol.dy > li > i'); b = i && i.parentElement.querySelector('[data-z]'); } if (!b) return; const f = ZF[b.dataset.z]; if (f) { haptic(6); f(b); } });
 const dirDo = n => { for (const [, L] of DIRECTORY) for (const x of L) if (x[1] === n) { x[4](); return; } };
 // a row of a list: a plain name, one line of what's behind it, and what it opens
 const zrow = (pg, [n, s, f, ic]) => `<button type="button" data-z="${zf(pg + '|' + n, f)}">${ic ? zi(ic, 34) : ''}<span><b>${esc(n)}</b>${s ? `<small>${esc(s)}</small>` : ''}</span></button>`;
@@ -6671,26 +6649,28 @@ const HV = {
 };
 // the biggest words on the screen answer the question people open the app with: has she been fed, has she been out?
 function headline(d) {
-  const T = todayState(d), c = careOf(d), t0 = day0(Date.now()), meals = c.log.filter(x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew' && x.t >= t0).length, w = c.log.filter(x => x.k === 'walk' && x.t >= t0).length, g = needsOf(d).walkGoal, V = HV[vgroup(d)] || HV.sweet, fed = meals ? 'Fed. ' : '';
+  const T = todayState(d), c = careOf(d), t0 = day0(Date.now()), meals = c.log.filter(x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew' && x.ate !== 'none' && x.t >= t0).length, w = c.log.filter(x => x.k === 'walk' && x.t >= t0).length, g = needsOf(d).walkGoal, V = HV[vgroup(d)] || HV.sweet, fed = meals ? 'Fed. ' : '';
   if (T.plain || ['bday', 'hello', 'over', 'hungry'].includes(T.k)) return { t: T.t, T }; const W = w === 1 ? 'One walk' : `${NUMW[w] || w} walks`;
   if (w >= g && g) return { t: fed + V.all(W), T }; if (w) return { t: fed + V.some(W, NUML(g)), T };
   return { t: fed + (['rain', 'grim', 'night'].includes(T.k) ? T.t : V.none), T };
 }
 function stationsOf(d) {
-  let D = dayDots(d); for (const x of D) if (x.done && x.k === 'meal') { const q = careOf(d).log.find(y => y.id === x.id); if (q) x.l = mealName(d, q); } const now = Date.now(), next = D.find(x => !x.done); if (D.length > 5) { const u = D.filter(x => !x.done), f = D.filter(x => x.done); D = [...f.slice(-(Math.max(1, 5 - u.length))), ...u].slice(0, 5); }
-  return D.map(x => ({ ...x, ic: x.k === 'walk' ? 'walk' : 'bowl', due: x === next, n: x.done ? (x.k === 'walk' ? 'Walked' : x.l === 'Breakfast' ? 'Fed' : x.l) : x.k === 'walk' ? (x === next ? 'Walk due' : 'Walk') : x.l, s: x.done ? hh(x.t) : x.k === 'walk' && x === next && x.t <= now + 5400000 ? 'Start now' : x.late ? 'Not logged' : `${D.length > 4 ? '' : 'About '}${hh(x.t)}` }));
+  let D = dayDots(d); for (const x of D) if (x.done && x.k === 'meal') { const q = careOf(d).log.find(y => y.id === x.id); if (q) { x.l = mealName(d, q); x.left = q.ate === 'none'; } } const now = Date.now(), next = D.find(x => !x.done && !x.late) || D.find(x => !x.done); if (D.length > 5) { const drop = [...D.filter(x => x.late), ...D.filter(x => x.done)]; while (D.length > 5 && drop.length) { const q = drop.shift(); D = D.filter(x => x !== q); } D = D.slice(0, 5); }
+  // a walk to come is only morning, afternoon or evening; the time appears once it's happened
+  const PT = h => h < 12 ? 0 : h < 17 ? 1 : 2, PW = ['Morning', 'Afternoon', 'Evening']; let lp = -1; const W = D.filter(x => x.k === 'walk'); W.forEach((x, i) => { let p = PT(hOf(x.t)); if (p <= lp && p < 2) p = lp + 1; const left = W.length - 1 - i; if (!x.done && W.length <= 3) p = Math.min(p, 2 - Math.min(left, 2)); lp = p; x.p = Math.max(0, Math.min(2, p)); });
+  return D.map(x => ({ ...x, ic: x.k === 'walk' ? 'walk' : 'bowl', due: x === next, n: x.left ? 'Left it' : x.done ? (x.k === 'walk' ? 'Walked' : x.l === 'Breakfast' ? 'Fed' : x.l) : x.k === 'walk' ? 'Walk' : x.l, s: x.done ? hh(x.t) : x.k === 'walk' ? PW[x.p] : x.late ? 'Not logged' : 'Not yet' }));
 }
 const tail0 = N => (E, W, H) => { const cy = H + 21, xs = [...Array(N)].map((_, i) => 8 + (i + .5) / N * (W - 16)).reverse(), P = []; let p = E; xs.concat([-10]).forEach((x, i) => { const y = i === xs.length ? cy - 5 : cy, sw = i % 2 ? -10 : 9; P.push(...(i ? bez(p, [p[0] - (p[0] - x) * .36, p[1] + sw], [x + (p[0] - x) * .36, y + sw], [x, y], 12) : bez(p, [p[0] + 1, p[1] + 20], [x + 26, cy], [x, cy], 12))); p = [x, y]; }); return P; };
 function drawToday(d) {
   const st = stationsOf(d), H = headline(d), v = $('vToday'); if (!$('thSky')) { v.innerHTML = `<div class="zdusk">${skyHTML('thSky', '<canvas id="hFx" aria-hidden="true"></canvas><div id="thHd"></div>', '<button type="button" class="zface" id="thFace"></button><span id="thFx" aria-hidden="true"></span><div class="zsay"><h2 id="thSay" data-say></h2><button type="button" class="zdr" id="thDr"></button></div>')}<div class="zst" id="thSt"></div></div><div class="zboard"><div id="thSoon"></div><div id="thNotes"></div></div><div class="zday" id="thDay"></div><div id="thLow"></div>`; for (const k of ['hSetup', 'hAlert', 'hWrapN', 'hTreat']) if ($(k)) $('thNotes').append($(k)); }
   setH('thHd', zhead(d, '', 1)); const say = $('thSay'); if (!(B.line && Date.now() < B.sayUntil) || H.T.plain) { clearInterval(typing.get(say)); say.removeAttribute('aria-label'); say.textContent = say.dataset.full = H.t; say.classList.toggle('plain', !!H.T.plain); say.style.setProperty('--k', heroSize(H.t.length)); } setH('thDr', `${zi('hat', 24)}Dress me up`); $('thDr').dataset.z = zf('dress', () => openWard()); $('thFace').dataset.z = zf('boop', () => petBuddy()); $('thFace').setAttribute('aria-label', `Boop ${d.name}`);
-  setH('thSt', st.map((x, i) => `<button type="button" class="${x.done ? 'dn' : x.due ? 'due' : ''}" data-z="${zf('st' + i, () => x.done ? openLog(x.id) : x.k === 'walk' ? startWalk() : openLog(null, 'meal'))}" aria-label="${esc(x.l)}, ${x.done ? 'done at ' + esc(x.s) : esc(x.s)}"><i>${zi(x.ic, 30)}${x.done ? '<svg class="tk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M4.500 8.300l2.400 2.400 4.600-5"/></svg>' : ''}</i><b>${esc(x.n)}</b>${esc(x.s)}</button>`).join('')); $('thSt').style.setProperty('--n', st.length || 1);
+  setH('thSt', st.map((x, i) => `<button type="button" class="${x.done ? 'dn' : x.due ? 'due' : ''}" data-z="${zf('st' + i, () => x.done ? openLog(x.id) : x.k === 'walk' ? openWalkSlot(x.slot, x.s) : openLog(null, 'meal'))}" aria-label="${esc(x.l)}, ${x.done ? 'done at ' + esc(x.s) : esc(x.s)}"><i>${zi(x.ic, 30)}${x.done ? '<svg class="tk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M4.500 8.300l2.400 2.400 4.600-5"/></svg>' : ''}</i><b>${esc(x.n)}</b>${esc(x.s)}</button>`).join('')); $('thSt').style.setProperty('--n', st.length || 1);
   v.firstElementChild.classList.toggle('zill', H.T.k === 'alert');
   heroDraw('thSky', d, tail0(st.length || 1));
   const su = $('hSetup'), low = setupItems(d).filter(x => x.done).length >= 5, home = $(low ? 'thLow' : 'thNotes'); if (su && su.parentElement !== home) home.prepend(su);
   // what's due by tomorrow, ready to tick; anything urgent sits above it in plain words
   const A = agendaFor(d), P = pron(d), soon = A.today.filter(r => !r.done && !['meal', 'walk', 'water'].includes(r.ic)).concat(A.week.filter(r => r.days <= 1)).concat(A.today.filter(r => !r.done && r.ic === 'meal' && !/^meal/.test(r.id))).slice(0, 3), T = H.T;
-  setH('thSoon', (T.k === 'alert' ? `<div class="zalert"><p>${esc(T.s)}</p><div>${vetTel(d).p || vetTel(d).ep ? `<a href="tel:${esc(vetTel(d).p || vetTel(d).ep)}">Call ${esc(vetTel(d).p ? vetTel(d).n : vetTel(d).en)}</a>` : ''}<button type="button" class="${vetTel(d).p || vetTel(d).ep ? 'alt' : ''}" data-z="${zf('alert', () => showTab('care'))}">${esc(T.b.t)}</button></div></div>` : '') + (soon.length ? jobsHTML(d, soon, 'soon') : '') + stayHTML(d));
+  setH('thSoon', (T.k === 'alert' ? `<div class="zalert"><p>${esc(T.s)}</p><div>${vetTel(d).p || vetTel(d).ep ? `<a href="tel:${esc(vetTel(d).p || vetTel(d).ep)}">Call ${esc(vetTel(d).p ? vetTel(d).n : vetTel(d).en)}</a>` : ''}<button type="button" class="${vetTel(d).p || vetTel(d).ep ? 'alt' : ''}" data-z="${zf('alert', () => showTab('care'))}">${esc(T.b.t)}</button></div></div>` : '') + dailyHTML(d) + (soon.length ? jobsHTML(d, soon, 'soon') : '') + stayHTML(d));
   const E = lifeOf(d, day0(Date.now()), day0(Date.now()) + DAY, 1);
   setH('thDay', `<div class="zsec"><h2>My day so far</h2><button type="button" class="zgh" data-z="${zf('add', () => openAdd())}">Add</button></div>${E.length ? `<ol class="dy">${E.map(e => entryHTML(d, e, 0)).join('')}</ol>` : `<p class="zquiet">Nothing yet today. Log a walk or a meal, or film ${P.obj}, and it starts here.</p>`}${zend('book', `Read the rest of ${P.pos} week`, `In ${P.pos} diary`, () => showTab('diary'))}`); fillPics($('thDay'), d);
 }
@@ -6791,11 +6771,11 @@ function openTrend(k, p) { if (p) BKP[k] = p; ({ walks: openWalks, food: openFoo
 function openFood() {
   zPage({ id: 'food', i: 'bowl', t: 'Food', s: d => { const f = careOf(d).food; return f && f.name ? f.name : `What ${pron(d).subj} eats, and what ${pron(d).subj} can’t`; }, html: d => {
     const c = careOf(d), P = pron(d), f = c.food || {}, fd = foodDays(c), t0 = day0(Date.now()), m = c.log.filter(x => x.k === 'meal' && x.t >= t0 && x.what !== 'Treat' && x.what !== 'Chew').length, w = c.log.find(x => x.k === 'water' && x.t >= t0);
-    return zrows('food', [['Log a meal', m ? `${m} so far today` : 'None logged today', () => openLog(null, 'meal')], [`Can ${P.subj} eat this?`, 'Search any food', () => openFoodSafe()], ['Scan a food', 'Barcode or ingredients, checked for dogs', () => $('scanBtn').click()], ['How much to feed', f.gPerDay ? `${f.gPerDay} g a day` : `Set up ${P.pos} food and I’ll work it out`, () => $('cFood').click()], ['Calories today', `Eaten against what ${P.subj} needs`, () => openEnergy()], ['When to reorder', fd != null ? `${Math.max(0, fd)} days left, so about ${dLong(Date.now() + fd * DAY)}` : 'Add the bag size and I’ll count it down', () => $('cFood').click()], ['Fresh water', w ? `Changed at ${hh(w.t)}` : 'Not logged today', () => quickLog('water')]]) + blockHTML(d, 'food', BKP.food || 3); } });
+    return zrows('food', [['Log a meal', m ? `${m} so far today` : 'None logged today', () => openLog(null, 'meal')], [`Can ${P.subj} eat this?`, 'Search any food', () => openFoodSafe()], ['Scan a food', 'Barcode or ingredients, checked for dogs', () => $('scanBtn').click()], ['How much to feed', f.gPerDay ? `${f.gPerDay} g a day` : `Set up ${P.pos} food and I’ll work it out`, () => $('cFood').click()], ['Calories today', `Eaten against what ${P.subj} needs`, () => openEnergy()], ['When to reorder', fd != null ? `${Math.max(0, fd)} days left, so about ${dLong(Date.now() + fd * DAY)}` : 'Add the bag size and I’ll count it down', () => $('cFood').click()], ['Fresh water', w ? `Changed at ${hh(w.t)}` : 'Not logged today', () => quickLog('water')]]) + foodChangeHTML(d) + blockHTML(d, 'food', BKP.food || 3); } });
 }
 function openWalks() {
   zPage({ id: 'walks', i: 'walk', t: 'Walks', s: d => { const k = totKm(d); return k ? `${Math.round(k)} km so far` : 'Routes, weather and distance'; }, html: d => {
-    const n = walkNote(d), P = pron(d), g = progsActive(d).length; return zrows('walks', [['Start a walk', 'Timer, distance and route', () => startWalk()], ['Best time to walk', n.v === 'now' ? 'Now' : n.v === 'later' ? (n.win || 'Later today') : n.v === 'set' ? 'Set your location first' : n.v === 'skip' ? 'Keep it short today' : 'See today and tomorrow', () => { renderForecast(); openSheetById('fcSheet'); }], ['Log a walk you’ve done', '', () => openLog(null, 'walk')], [`All ${P.pos} walks`, 'Routes, sniff stops and distance', openWalkList], ['Plan a walk with a friend', 'Send them a time and a place', () => openPw()], ['Won’t come back, or pulls', 'Step-by-step training', openTraining], [`Things ${P.subj}’s found`, `${P.pos === 'his' ? 'His' : 'Her'} collection from walks`, () => openOwner('facts')], ['Goals', 'This week, and the long ones', () => openOwner('week')]]) + blockHTML(d, 'walks', BKP.walks || 3); } });
+    const n = walkNote(d), P = pron(d), g = progsActive(d).length; return zrows('walks', [['Start a walk', 'Timer, distance and route', () => startWalk()], ['Best time to walk', n.v === 'now' ? 'Now' : n.v === 'later' ? (n.win || 'Later today') : n.v === 'set' ? 'Set your location first' : n.v === 'skip' ? 'Keep it short today' : 'See today and tomorrow', () => { renderForecast(); openSheetById('fcSheet'); }], ['Log a walk you’ve done', '', () => openLog(null, 'walk')], [`How ${P.pos} day runs`, (h => `Up ${clockT(h.w)}, bed ${clockT(h.b)}, ${NUML(needsOf(d).walkGoal)} walk${needsOf(d).walkGoal > 1 ? 's' : ''}, ${exTarget(d).min} min`)(dayHours(d)), () => openHours()], [`All ${P.pos} walks`, 'Routes, sniff stops and distance', openWalkList], ['Plan a walk with a friend', 'Send them a time and a place', () => openPw()], ['Won’t come back, or pulls', 'Step-by-step training', openTraining], [`Things ${P.subj}’s found`, `${P.pos === 'his' ? 'His' : 'Her'} collection from walks`, () => openOwner('facts')], ['Goals', 'This week, and the long ones', () => openOwner('week')]]) + blockHTML(d, 'walks', BKP.walks || 3); } });
 }
 function openWalkList() { zPage({ i: 'route', t: 'All walks', s: 'Tap one to see its route or share it', html: d => { const L = lifeOf(d, 0, Date.now() + DAY).filter(e => e.k === 'walk'); return L.length ? `<ol class="dy pg">${L.slice(0, 120).map(e => entryHTML(d, e, 2)).join('')}</ol>` : `<p class="zquiet">No walks yet. Start one and it lands here.</p>`; } }); }
 function openToilet() {
@@ -6905,6 +6885,201 @@ async function addSave() {
   saveCare(d); closeSheets(); refresh(); toast(AD.ed ? 'Changed.' : ({ sass: 'Kept. I’ll want that read at parties.', posh: 'Recorded for posterity.', drama: 'WRITTEN DOWN! FOREVER!', sweet: 'Kept. I like that one.', goof: 'Saved! What was it again?', dark: 'It’s on the record now.', chill: 'Nice. Kept.' })[vgroup(d)] || 'Kept.');
 }
 function openNote(id) { const n = (careOf(activeDog()).notes || []).find(x => x.id === id); if (n) openAdd(n); }
+
+/* ---------- What did she have? One box to search in, one button to scan with ---------- */
+const MS = { pick: null, net: null, busy: '', msg: '' }, BARC = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>';
+const sameT = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+// her usual food first, then what she's had lately
+function mealFoods(d) {
+  const c = careOf(d), f = c.food || {}, out = f.name ? [{ n: f.name, k100: f.kcal100 || 0, usual: 1, pet: 1 }] : [];
+  for (const x of c.log.filter(x => x.k === 'meal' && x.note).sort((a, b) => b.t - a.t)) { if (out.length > 5) break; if (!out.some(y => sameT(y.n, x.note))) out.push({ n: x.note, k100: x.k100 || 0, pet: x.pet ? 1 : 0 }); } return out;
+}
+// what the app can stand over about a food: the toxic list is checked in code, never guessed
+function mealVerdict(d, f) {
+  if (!f || !f.n) return null; const P = pron(d), txt = f.pet ? f.n : `${f.n} ${f.ingr || ''}`, petBad = f.pet ? FOOD_BAD.filter(x => !/Onion/.test(x[1])) : FOOD_BAD, bad = petBad.find(([re]) => re.test(txt));
+  if (bad) return { l: 'bad', t: `${bad[1]}: not safe for dogs`, s: bad[2], bad }; const al = allergyHits(d, `${f.n} ${f.ingr || ''}`); if (al.length) return { l: 'warn', t: `Contains ${andList(al)}`, s: `That’s in ${P.pos} allergy notes.` };
+  if (f.pet) return null; const ok = FOOD_OK.find(([re]) => re.test(f.n)); return ok ? { l: 'ok', t: '', s: ok[1] } : null;
+}
+const msText = () => ($('lgNote') ? $('lgNote').value.trim() : '');
+function msFood() { const v = msText(), d = activeDog(); if (MS.pick && sameT(MS.pick.n, v)) return MS.pick; const u = careOf(d).food || {}; if (!v || sameT(u.name, v)) return u.name ? { n: u.name, k100: u.kcal100 || 0, usual: 1, pet: 1 } : null; return mealFoods(d).find(x => sameT(x.n, v)) || { n: v }; }
+function mealFieldsHTML(d) {
+  const P = pron(d), f = careOf(d).food || {}, x = logEd; Object.assign(MS, { pick: x.k100 || x.pet ? { n: x.note, k100: x.k100, pet: x.pet } : null, net: null, busy: '', msg: '' });
+  return `<label class="field" for="lgNote"><span class="small muted fw">What did ${P.subj} have?</span></label><div class="msbox">${MAGN}<input id="lgNote" type="text" maxlength="80" autocomplete="off" enterkeyhint="search" placeholder="Search a food, or type it" value="${esc(x.note || (x.isNew ? '' : f.name || ''))}"><label class="msscan">${BARC}<span>Scan</span><input type="file" accept="image/*" capture="environment" id="msIn"></label></div><div id="msOut"></div>
+  <div class="row2"><label class="field"><span class="small muted fw">Amount (g)</span><input id="lgG" type="number" min="1" max="3000" inputmode="numeric" value="${x.g || ''}" placeholder="${f.gPerDay ? Math.round(f.gPerDay / (needsOf(d).stage === 'puppy' ? 3 : 2)) : ''}"></label><label class="field"><span class="small muted fw">Kind</span><select class="sel" id="lgWhat">${['Main meal', 'Treat', 'Chew', 'Something else'].map(o => `<option${x.what === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label></div>
+  <div class="field"><span class="small muted fw">How much did ${P.subj} eat?</span><div class="zch ms3" id="lgAte" role="group">${[['', 'All of it'], ['some', 'Some'], ['none', 'Left it']].map(([v, l]) => `<button type="button" data-ate="${v}" aria-pressed="${(x.ate || '') === v}">${l}</button>`).join('')}</div></div>
+  <label class="field"><span class="small muted fw">Calories. Optional</span><input id="lgKcal" type="number" min="1" max="5000" inputmode="numeric" value="${x.kcal && !x.kauto ? x.kcal : ''}"></label>`;
+}
+const MSF = {};
+function paintMeal() {
+  const o = $('msOut'); if (!o || !logEd || logEd.k !== 'meal') return; const d = activeDog(), P = pron(d), v = msText(), q = v.toLowerCase(), F = mealFoods(d), f = msFood(), done = MS.pick && sameT(MS.pick.n, v) || F.some(x => sameT(x.n, v)), g = +($('lgG').value || $('lgG').placeholder) || 0, main = $('lgWhat').value === 'Main meal', V = v || !f ? mealVerdict(d, f) : null; let h = '';
+  const row = (k, n, s, l) => { return `<button type="button" class="msr ${l || ''}" data-ms="${esc(k)}"><b>${esc(n)}</b>${s ? `<span>${esc(s)}</span>` : ''}</button>`; };
+  for (const k in MSF) delete MSF[k];
+  if (MS.busy) h = `<div class="fsbusy"><i></i>${esc(MS.busy)}</div>`;
+  else if (!v) h = F.length ? `<div class="zch">${F.map((x, i) => { MSF['c' + i] = x; return `<button type="button" data-ms="c${i}" aria-pressed="${!!x.usual}">${esc(x.n)}</button>`; }).join('')}</div>` : `<p class="mshint">Scan the packet and I’ll fill this in. Once it’s set as ${P.pos} usual food, meals take two taps.</p>`;
+  else if (!done && !(V && V.l === 'bad')) {
+    const L = []; F.filter(x => x.n.toLowerCase().includes(q)).slice(0, 4).forEach((x, i) => { MSF['f' + i] = x; L.push(row('f' + i, x.n, x.usual ? `${cap(P.pos)} usual food` : `${cap(P.subj)}’s had this before`)); });
+    if (q.length > 1) { BAD_LIST.filter(([n]) => n.toLowerCase().includes(q)).slice(0, 3).forEach(([n, w], i) => { MSF['b' + i] = { n: n.split(',')[0] }; L.push(row('b' + i, n, `Not safe: ${w}`, 'bad')); }); SAFE_LIST.filter(([n]) => n.toLowerCase().includes(q)).slice(0, 3).forEach(([n, w], i) => { MSF['s' + i] = { n }; L.push(row('s' + i, n, `Fine in small pieces: ${w}`)); }); }
+    (MS.net || []).forEach((x, i) => { MSF['n' + i] = x; L.push(row('n' + i, x.n, [x.pet ? 'Dog food' : 'Human food', x.k100 ? `${x.k100} kcal per 100 g` : 'No calories listed'].join(', '))); });
+    if (q.length > 2 && !inClaude && !MS.net) L.push(`<button type="button" class="msr go" data-msgo>${MAGN}<b>Search products for “${esc(v)}”</b></button>`); h = L.length ? `<div class="msl">${L.join('')}</div>` : '';
+  }
+  if (MS.msg && !MS.busy) h += `<p class="mshint">${esc(MS.msg)}</p>`;
+  if (V && !MS.busy) h += `<div class="msv ${V.l}">${V.t ? `<b>${esc(V.t)}</b>` : ''}<p>${esc(V.s)}</p>${V.l === 'bad' ? `<button type="button" class="zlnk" data-msbad>${cap(P.subj)}’s already eaten it</button>` : ''}</div>`;
+  if (main && v && f && !f.usual && !(V && V.l === 'bad') && !MS.busy && (done || (v.length > 3 && !BAD_LIST.some(([n]) => n.toLowerCase().includes(q))))) h += `<label class="msnew"><input type="checkbox" id="msNew"${logEd.nw ? ' checked' : ''}><span>This is ${P.pos} main food now</span></label>`;
+  if (o.__h !== h) { o.__h = h; o.innerHTML = h; } const k = f && f.k100 && g && (main || !f.usual) ? Math.round(g * f.k100 / 100) : 0; $('lgKcal').placeholder = k ? `${k}, from the packet` : 'e.g. 30';
+}
+function msPick(f) { MS.pick = f; MS.net = null; MS.msg = ''; $('lgNote').value = f.usual ? '' : f.n.slice(0, 80); if (!f.pet && !f.usual && FOOD_OK.some(([re]) => re.test(f.n)) && $('lgWhat').value === 'Main meal') $('lgWhat').value = 'Treat'; $('lgNote').blur(); paintMeal(); }
+const offItem = (p, host) => { const n = p.nutriments || {}, br = String(p.brands || '').split(',')[0].trim(), nm = String(p.product_name || '').trim(); return { n: (br && !nm.toLowerCase().includes(br.toLowerCase()) ? `${br} ${nm}` : nm).trim(), k100: Math.round(+n['energy-kcal_100g'] || 0) || 0, ingr: p.ingredients_text_en || p.ingredients_text || '', pet: host.includes('pet') ? 1 : 0 }; };
+async function msSearch() {
+  const v = msText(); if (v.length < 3) return; MS.busy = `Looking for “${v}”…`; MS.msg = ''; paintMeal(); const get = async host => { const r = await withTimeout(fetch(`https://${host}/cgi/search.pl?search_terms=${encodeURIComponent(v)}&search_simple=1&action=process&json=1&page_size=8&fields=code,product_name,brands,nutriments,ingredients_text,ingredients_text_en`), 9000, 'x'), j = await r.json(); return (j.products || []).map(p => offItem(p, host)).filter(x => x.n); };
+  const [a, b] = await Promise.all(['world.openpetfoodfacts.org', 'world.openfoodfacts.org'].map(h => get(h).catch(() => null))); if (!$('lgNote') || msText() !== v) { MS.busy = ''; paintMeal(); return; }
+  const L = [], seen = new Set(); for (const x of [...(a || []).slice(0, 5), ...(b || []).slice(0, 5)]) { const k = x.n.toLowerCase(); if (!seen.has(k)) { seen.add(k); L.push(x); } } MS.busy = ''; MS.net = L.slice(0, 8); MS.msg = !a && !b ? 'I couldn’t reach the food list just now. Type it in, or scan the packet.' : L.length ? '' : 'Not in the open food lists yet. Scan the packet, or just keep what you typed.'; paintMeal();
+}
+// one photo: the barcode if there is one, otherwise whatever is printed on the packet
+async function msScan(file) {
+  const d = activeDog(), was = logEd; MS.net = null; MS.msg = ''; MS.busy = 'Reading the packet…'; paintMeal(); let f = null, code = null; try { code = await readBarcode(file).catch(() => null); if (code && !inClaude) { fsMode = 'dog'; const p = await lookupProduct(code); if (p) f = offItem(p, p.src.includes('Pet') ? 'pet' : ''); }
+    if (!f || !f.n) { const cv = await fileToCanvas(file, 1600), blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .85)), { text } = await ask(`This is a photo of a food packet someone is about to log for their dog. Copy only what is printed; never guess. Reply with ONLY JSON: {"name":"brand and product, or null","dog_food":true,"kcal_per_100g":null,"ingredients":"as printed, or null"}. If only kJ is printed, divide by 4.184. If there is no packet or name in the picture, name is null.`, [blob], { tier: 'sonnet', maxTokens: 700 }), j = repairJson(text) || {}; if (j.name) f = { n: String(j.name).slice(0, 80), k100: +j.kcal_per_100g > 0 && +j.kcal_per_100g < 1000 ? Math.round(+j.kcal_per_100g) : 0, ingr: String(j.ingredients || ''), pet: j.dog_food === false ? 0 : 1 }; }
+  } catch (e) { if (!f) MS.msg = (e && e.message) || ''; }
+  MS.busy = ''; if (logEd !== was || !$('lgNote')) return; if (f && f.n) { msPick(f); if (!f.k100) { MS.msg = 'No calories on that one. Add them if you’re counting.'; paintMeal(); } } else { MS.msg = `${code ? 'I read the barcode, but it isn’t in the food list.' : 'I couldn’t read that.'} Try the front of the packet, flat and in good light, or type it in.`; paintMeal(); }
+}
+function setFood(d, f) { const c = careOf(d), p = c.food || {}, now = Date.now(); c.food = { ...p, name: f.n, kcal100: f.k100 || null, opened: now }; if (p.name && !sameT(p.name, f.n)) { c.food.switched = now; c.food.prev = p.name; } }
+function mealSave(d, x) {
+  const num = id => { const v = $(id) && $(id).value !== '' ? +$(id).value : null; return v > 0 ? v : null; }, f = msFood(), v = msText(); x.g = num('lgG'); x.what = $('lgWhat').value === 'Main meal' ? '' : $('lgWhat').value; x.kcal = num('lgKcal'); delete x.kauto;
+  const nw = $('msNew') && $('msNew').checked && v && f; if (nw) setFood(d, f); x.note = !v || (f && f.usual) || nw ? '' : v; x.k100 = f && !f.usual && f.k100 ? f.k100 : 0; x.pet = f && f.pet ? 1 : 0; delete x.nw; if (!x.kcal && x.k100 && x.g && x.note) { x.kcal = Math.round(x.g * x.k100 / 100); x.kauto = 1; } for (const k of ['k100', 'pet', 'ate']) if (!x[k]) delete x[k];
+  if (x.ate === 'none') { const L = careOf(d).log.filter(y => y.k === 'meal' && y.ate === 'none' && y.id !== x.id && x.t - y.t < 1.5 * DAY && x.t - y.t >= 0), P = pron(d); if (L.length) setTimeout(() => toast(`That’s ${NUML(L.length + 1)} meals left. Is ${P.subj} all right?`, () => { openIll(); IL.sel = ['Not eating']; renderIll(); }, 'Check'), 900); else MS.left = 1; } if (nw) setTimeout(() => toast(`${f.n} it is. The right amount changes with the food, so check the bag.`, () => $('cFood').click(), 'Set it'), 700);
+}
+document.addEventListener('input', e => { if (e.target.id === 'lgNote' && logEd && logEd.k === 'meal') { MS.net = null; MS.msg = ''; paintMeal(); } if (e.target.id === 'lgG' && logEd && logEd.k === 'meal') paintMeal(); });
+document.addEventListener('change', e => { if (e.target.id === 'lgWhat') paintMeal(); if (e.target.id === 'msNew' && logEd) logEd.nw = e.target.checked; if (e.target.id === 'msIn') { const f = e.target.files[0]; e.target.value = ''; if (f) msScan(f); } });
+document.addEventListener('keydown', e => { if (e.target.id === 'lgNote' && e.key === 'Enter' && logEd && logEd.k === 'meal') { e.preventDefault(); if (inClaude) e.target.blur(); else msSearch(); } });
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-ms],[data-msgo],[data-msbad],[data-ate]'); if (!t || !logEd) return; haptic(5); if (t.dataset.ate != null) { logEd.ate = t.dataset.ate; for (const b of $('lgAte').children) b.setAttribute('aria-pressed', String(b === t)); return; } if (t.dataset.ms) { if (MSF[t.dataset.ms]) msPick(MSF[t.dataset.ms]); return; } if ('msgo' in t.dataset) { msSearch(); return; } const V = mealVerdict(activeDog(), msFood()); if (V && V.bad) foodAlert(activeDog(), V.bad); });
+
+/* ---------- New food: did anything change? ---------- */
+function foodChangeHTML(d) {
+  const c = careOf(d), f = c.food || {}, P = pron(d), now = Date.now(); if (!f.switched || !f.prev) return ''; const n = Math.floor((day0(now) - day0(f.switched)) / DAY); if (n > 60) return ''; if (n < 7) return `<div class="zcmp"><h2>New food, day ${n + 1}</h2><p>Log poos and any itching as they happen. After a week I’ll put them beside the days on ${esc(f.prev)}.</p></div>`;
+  const span = Math.min(28, n), t1 = day0(f.switched), IT = 'Itching or scratching', cnt = (a, b) => ({ ru: c.log.filter(x => x.k === 'potty' && ['runny', 'watery'].includes(x.stool) && x.t >= a && x.t < b).length + Object.entries(c.day || {}).filter(([k]) => { const t = fromYmd(k); return t >= a && t < b; }).reduce((s, [, v]) => s + (v.ru || 0), 0), it: c.health.filter(x => x.type === IT && x.t >= a && x.t < b).length, si: c.health.filter(x => x.type === 'Vomiting' && x.t >= a && x.t < b).length, le: c.log.filter(x => x.k === 'meal' && x.ate && x.t >= a && x.t < b).length }), A = cnt(t1 - span * DAY, t1), B2 = cnt(t1, t1 + span * DAY), any = Object.values(A).concat(Object.values(B2)).some(Boolean);
+  return `<div class="zcmp"><h2>Since the new food</h2><p>${NUMW[span] || span} days on ${esc(f.name)}, beside the ${NUML(span)} before on ${esc(f.prev)}.</p><table><thead><tr><th></th><th scope="col">Before</th><th scope="col">Since</th></tr></thead><tbody>${[['Runny poos', 'ru'], ['Itching notes', 'it'], ['Being sick', 'si'], ['Meals left', 'le']].map(([l, k]) => `<tr><th scope="row">${l}</th><td>${A[k]}</td><td>${B2[k]}</td></tr>`).join('')}</tbody></table><p class="zfine">${any ? 'Only what you’ve logged, and other things can change at the same time, so it’s a clue and not proof. Your vet can say how long to give a new food.' : 'Nothing logged either side. That only means nothing was written down.'}</p></div>`;
+}
+
+/* ---------- Her day: when she's up, when she's in bed, and where the walks go in between ---------- */
+const med = a => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; }, hOf = t => { const x = new Date(t); return x.getHours() + x.getMinutes() / 60; };
+// set by her owner, or learned from when the first and last things of the day get logged, or a plain guess until then
+function dayHours(d) {
+  if (d.hours && d.hours.w != null) return { w: d.hours.w, b: d.hours.b, how: 'set' }; const by = {}; for (const x of careOf(d).log) if (Date.now() - x.t < 30 * DAY && x.t < day0(Date.now())) (by[day0(x.t)] = by[day0(x.t)] || []).push(hOf(x.t));
+  const L = Object.values(by).filter(a => a.length >= 3 && Math.max(...a) - Math.min(...a) > 6); if (L.length < 7) return { w: 7.5, b: 22, how: 'guess' }; return { w: Math.max(5, Math.min(10, Math.round((med(L.map(a => Math.min(...a))) - .5) * 4) / 4)), b: Math.max(21, Math.min(24.5, Math.round((med(L.map(a => Math.max(...a))) + 2) * 4) / 4)), how: 'learned' };
+}
+const clockT = h => hh(day0(Date.now()) + (h % 24) * 3600000);
+// one place in the day for each walk. A missed one stays missed: it never gets piled on to the end of the night.
+function walkPlan(d) {
+  const c = careOf(d), now = Date.now(), t0 = day0(now), H = dayHours(d), n = needsOf(d).walkGoal, len = H.b - H.w, last = H.b - 2.5, base = ({ 1: [.07], 2: [.05, .66], 3: [.05, .41, .71] })[n] || [.05, .33, .57, .8].slice(0, n), wh = typicalHours(c, 'walk', n).filter(h => h >= H.w - 1 && h <= last), HR = 3600000;
+  let S = base.map(f => Math.min(last, H.w + f * len)); if (wh.length === n && wh.every((h, i) => !i || h - wh[i - 1] >= 3)) S = wh.map(h => h + .25); else S = S.map(s => { const h = wh.find(h => Math.abs(h + .25 - s) <= 2); return h == null ? s : h + .25; }); S = S.map(s => ({ t: t0 + Math.round(s * 4) / 4 * HR }));
+  const done = c.log.filter(x => x.k === 'walk' && x.t >= t0).sort((a, b) => a.t - b.t), extra = []; for (const x of done) { const o = S.filter(s => !s.x).sort((a, b) => Math.abs(a.t - x.t) - Math.abs(b.t - x.t))[0]; if (o) o.x = x; else extra.push(x); }
+  const wx = store.get('wx2', null), W = wx && wx.hours ? wx.hours : [], lastDone = done.length ? done[done.length - 1].t : 0;
+  for (const s of S) { if (s.x) continue; if (s.t < now - 1.5 * HR) { s.late = 1; continue; }
+    const others = S.filter(o => o !== s && !o.late).map(o => o.x ? o.x.t : o.t), ok = t => t >= now - 30 * 6e4 && t >= t0 + (H.w + .25) * HR && t <= t0 + (H.b - 2) * HR && others.every(o => Math.abs(o - t) >= 2.5 * HR); if (lastDone && s.t - lastDone < 2.5 * HR && ok(lastDone + 3 * HR)) s.t = lastDone + 3 * HR;
+    const near = W.filter(h => Math.abs(h.t - s.t) <= 2 * HR && ok(h.t)).map(h => ({ t: h.t, r: rateHour(d, h) })), at = W.find(h => s.t >= h.t && s.t < h.t + HR); if (at && near.length) { const r0 = rateHour(d, at), top = Math.max(...near.map(x => x.r.s)); s.wx = r0; if (top > r0.s) { const b = near.filter(x => x.r.s === top).sort((p, q) => Math.abs(p.t - s.t) - Math.abs(q.t - s.t))[0]; s.t = b.t; s.wx = b.r; s.moved = r0; } } }
+  return { S, extra, H };
+}
+function openHours(after) {
+  const d = activeDog(), P = pron(d), H = dayHours(d), X = exTarget(d), n = needsOf(d).walkGoal, f = h => { const q = Math.round((h % 24) * 60); return `${String(q / 60 | 0).padStart(2, '0')}:${String(q % 60).padStart(2, '0')}`; };
+  $('adTitle').textContent = `${cap(P.pos)} day`; $('adBody').innerHTML = `<div class="zrow2"><label class="zf2"><span>Gets up</span><input type="time" id="hrW" value="${f(H.w)}"></label><label class="zf2"><span>Goes to bed</span><input type="time" id="hrB" value="${f(H.b)}"></label></div><p class="zlb">Walks a day</p><div class="zseg" id="hrN" role="group">${[1, 2, 3, 4].map(k => `<button type="button" aria-pressed="${k === n}" data-z="${zf('hrn' + k, b => { for (const x of $('hrN').children) x.setAttribute('aria-pressed', String(x === b)); })}">${k}</button>`).join('')}</div><label class="zlb" for="hrM">Minutes of walking a day</label><input type="number" id="hrM" class="znum" inputmode="numeric" min="5" max="300" value="${X.min}"><p class="mshint">${esc(X.why)} If your vet has said something else, put that.</p><button type="button" class="zbtn wide" data-z="${zf('hrsave', () => { const g = id => { const [h, m] = ($(id).value || '').split(':').map(Number); return h + (m || 0) / 60; }, w = g('hrW'); let b = g('hrB'); if (!(w >= 0) || !(b >= 0)) { toast('Set both times first.'); return; } if (b < w || b < 5) b += 24; if (b - w < 8 || b - w > 21) { toast('Those two look too close together. Check them again.'); return; } const m = Math.round(+$('hrM').value), k = +($('hrN').querySelector('[aria-pressed=true]') || {}).textContent || n; if (!(m >= 5 && m <= 300)) { toast('Minutes should be between 5 and 300.'); return; } if (Math.abs(w - H.w) > .01 || Math.abs(b - H.b) > .01 || H.how === 'set' || !d.hours) d.hours = { w, b }; if (k !== n || d.wgoal) d.wgoal = k; if (m !== X.min) d.exMin = m; Store.saveDog(d).catch(() => {}); closeSheets(); toast('Saved. Her day is planned around that.'.replace('Her', cap(P.pos))); refresh(); })}">Save</button>`; openSheetById('adSheet');
+}
+// tap a walk that's still to come: the best time for it, why, and what you can do about it
+function openWalkSlot(s, part) {
+  const d = activeDog(), P = pron(d), { H } = walkPlan(d), r = s && s.wx, soon = s && !s.late && s.t <= Date.now() + 45 * 60000, why = !s || s.late ? `Nothing’s logged for this one. If it happened, log it. If not, now is as good a time as any.` : [`${soon ? 'Now suits' : `About ${hh(s.t)} suits`} ${P.obj} best. That keeps the walks apart and well before bed${H.how === 'guess' ? ', going by a guess at ' + P.pos + ' day' : ''}.`, r ? `It’s ${r.t}° then${r.lab ? `, ${String(r.lab).toLowerCase()}` : ''}.` : '', s.moved ? `I moved it off a worse hour${s.moved.why && s.moved.why[0] ? `: ${String(s.moved.why[0]).replace(/^-?\d+°: /, '').toLowerCase()}` : ''}.` : ''].filter(Boolean).join(' ');
+  $('adTitle').textContent = `${part || 'Next'} walk`; $('adBody').innerHTML = `<p class="zwhy">${esc(why)}</p><button type="button" class="zbtn wide" data-z="${zf('ws1', () => { closeSheets(); startWalk(); })}">Start a walk now</button><button type="button" class="zbtn alt wide" data-z="${zf('ws2', () => { closeSheets(); openLog(null, 'walk'); })}">Log one we’ve done</button><button type="button" class="zlnk" data-z="${zf('ws3', () => openHours())}">Change ${P.pos} day</button>`; openSheetById('adSheet');
+}
+
+/* ---------- The reading: the frame she's best seen in, kept clear of the words, with a pointer to each thing that was read ---------- */
+function layTranslate() {
+  const st = $('stage'); if (!st || $('viewNow').hidden) return; const im = $('stageImg'), W2 = st.clientWidth, H2 = st.clientHeight, txt = st.querySelector('.trtext'), th = txt.offsetTop || H2 * .6, cv = $('trCut'), d = activeDog(), svg = $('trLine'), busyNow = st.classList.contains('busy'), idle = st.classList.contains('idle'); let o = TR.o, l, t, pw, ph; st.style.setProperty('--th', `${th}px`); $('trMarks').innerHTML = '';
+  if (TR.sil) { cv.hidden = !o; if (!o) return; const C = sceneNow(); $('trPic').style.backgroundImage = `url("scenes/${C.scene}.jpg")`; const P = olPlace(o, Math.min(W2, 520), 120, th + 10); P.l += (W2 - Math.min(W2, 520)) / 2; olPaint(cv, o, P, C.scene); cv.style.setProperty('--fade', '70%'); l = P.l; t = P.t; pw = o.w * P.s; ph = o.h * P.s; }
+  else {
+    const VW = Math.min(W2, 600), vo = (W2 - VW) / 2; st.classList.toggle('wide', vo > 40); cv.hidden = true; $('trPic').style.backgroundImage = ''; const iw = im.naturalWidth, ih = im.naturalHeight; if (!iw) return;
+    let ob = o ? o.box.map((v, i) => v / (i % 2 ? o.h : o.w)) : null; const B = TR.box; if (ob && B) { const x = Math.max(0, Math.min(ob[2], B[2]) - Math.max(ob[0], B[0])), y = Math.max(0, Math.min(ob[3], B[3]) - Math.max(ob[1], B[1])), a = (ob[2] - ob[0]) * (ob[3] - ob[1]), b = (B[2] - B[0]) * (B[3] - B[1]); if (x * y / (a + b - x * y) < .25) { o = null; ob = null; } }
+    const box = ob || B || [.2, .15, .8, .85], top = 72, win = Math.max(150, th - top - 18), bw = (box[2] - box[0]) * iw, bh = (box[3] - box[1]) * ih, cover = VW / iw, s = Math.max(cover, Math.min(win * .98 / bh, VW * .74 / bw, cover * 3)); pw = iw * s; ph = ih * s;
+    const cx = (box[0] + box[2]) / 2 * pw, by = box[1] * ph, hB = bh * s; l = vo + Math.min(0, Math.max(VW - pw, VW / 2 - cx)); t = hB > win ? top + 6 - by : top + (win - hB) / 2 - by; if (t > 0) t = Math.min(t, Math.max(0, top + 6 - by)); if (t + ph < th - 30) t = Math.min(0, th - 30 - ph) > t && top + 6 - by <= Math.min(0, th - 30 - ph) ? Math.min(0, th - 30 - ph) : t;
+    st.classList.toggle('over', t > 1 || t + ph < th + 90); $('trBack').style.backgroundImage = `url("${im.src.replace(/"/g, '%22')}")`; im.style.width = `${pw}px`; im.style.height = `${ph}px`; im.style.left = `${l}px`; im.style.top = `${t}px`;
+  }
+  $('trLine').style.setProperty('--lf', `${th}px`); if (o) { const s = pw / o.w, L = o.line.map(p => [p[0] * s + l, p[1] * s + t]); svg.innerHTML = (busyNow ? dimLine(L, .35, 1.200) : '') + litLine(L, { w: 2.400, glow: .6 }); svg.classList.toggle('draw', !busyNow && !!TR.anim && !calmMotion()); if (busyNow) trProgress(); } else svg.innerHTML = ''; TR.anim = 0;
+  if (!busyNow && !idle && !TR.sil && TR.marks.length) layMarks(W2, th, l, t, pw, ph, svg);
+}
+const MKO = ['Ears', 'Eyes', 'Head', 'Mouth', 'Voice', 'Posture', 'Body', 'Coat', 'Legs', 'Paws', 'Tail'];
+// labels go down the two sides, in the order they sit on her, never over each other or the words
+function layMarks(W, th, l, t, pw, ph, svg) {
+  const M = $('trMarks'), lo = 82, hi = th - 26, gap = 34, P = TR.marks.map((m, i) => ({ ...m, i, X: m.x * pw + l, Y: m.y * ph + t })).filter(m => m.X > 4 && m.X < W - 4 && m.Y > 40 && m.Y < th + 6).slice(0, 7), n = P.length; if (!n) return; let g = '';
+  for (const m of P) { const b = m.el = document.createElement('button'); b.type = 'button'; b.className = 'trmk'; b.dataset.mk = m.i; b.innerHTML = m.part === 'Voice' ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3"/></svg>${esc(m.label)}` : esc(m.label); if (m.means) b.setAttribute('aria-label', `${m.label}. ${m.means}`); M.append(b); m.w = b.offsetWidth; }
+  // every way of sharing them between the two sides; keep the one with short lines, no crossings and no spot covered
+  const room = Math.max(1, Math.floor((hi - lo) / gap) + 1), most = Math.min(room, Math.ceil(n * .7)), by = [...P].sort((a, b) => a.Y - b.Y); let best = null;
+  const lay = (L, side) => { let y0 = lo - gap, sum = 0; const out = []; for (let k = 0; k < L.length; k++) { const m = L[k], end = hi - (L.length - 1 - k) * gap, x0 = side ? W - 10 - m.w : 10, x1 = x0 + m.w; let bc = 1e9, bY = y0 + gap; for (let y = y0 + gap; y <= end + .5; y += 4) { let c = Math.abs(y - m.Y + 4) * .9 + Math.max(0, (side ? x0 - m.X : m.X - x1)) * .5; for (const q of P) if (q.X > x0 - 9 && q.X < x1 + 9 && Math.abs(q.Y - y) < 25) c += q === m ? 90 : 140; if (c < bc) { bc = c; bY = y; } } sum += bc; y0 = bY; out.push(bY); } return [sum, out]; };
+  for (let s = 0; s < 1 << n; s++) { const L = by.filter((_, i) => !(s >> i & 1)), R = by.filter((_, i) => s >> i & 1); if (L.length > most && n > 1 || R.length > most && n > 1) continue; const a = lay(L, 0), b = lay(R, 1), c = a[0] + b[0]; if (!best || c < best.c) best = { c, S: [[L, a[1]], [R, b[1]]] }; }
+  if (!best) { M.innerHTML = ''; return; }
+  best.S.forEach(([L, Y], side) => L.forEach((m, i) => {
+    const y = Y[i], x0 = side ? W - 10 - m.w : 10, x1 = x0 + m.w; m.el.style.cssText = `${side ? 'right' : 'left'}:10px;top:${y - 15}px`; const under = m.X > x0 - 4 && m.X < x1 + 4, ex = under ? Math.max(x0 + 14, Math.min(x1 - 14, m.X)) : side ? x0 : x1, ey = under ? (m.Y > y ? y + 15 : y - 15) : y, D = Math.hypot(m.X - ex, m.Y - ey);
+    if (D > 10) { const k = (D - 7.5) / D; g += `<path d="M${ex.toFixed(1)} ${ey.toFixed(1)}L${(ex + (m.X - ex) * k).toFixed(1)} ${(ey + (m.Y - ey) * k).toFixed(1)}" stroke="#fff" stroke-opacity=".9" stroke-width="1.400" fill="none"/>`; } g += `<circle cx="${m.X.toFixed(1)}" cy="${m.Y.toFixed(1)}" r="7.500" fill="rgba(20,16,10,.25)" stroke="#fff" stroke-opacity=".9" stroke-width="1.400"/><circle cx="${m.X.toFixed(1)}" cy="${m.Y.toFixed(1)}" r="3.200" fill="#fff"/>`;
+  }));
+  svg.insertAdjacentHTML('beforeend', `<g class="trld">${g}</g>`);
+}
+// tap a pointer and it says what it was taken to mean
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-mk]'); if (!b) return; const m = TR.marks[+b.dataset.mk]; if (!m) return; haptic(5); const on = b.classList.contains('on'); for (const x of $('trMarks').children) if (x.classList.contains('on')) { x.classList.remove('on'); const q = TR.marks[+x.dataset.mk]; x.lastChild.textContent = q.label; } if (!on && m.means) { b.classList.add('on'); b.lastChild.textContent = m.means; } });
+// while a clip is being read, look through its stills and show the one with the most of her in it
+async function bestStill(th, first, o) {
+  const tok = TR.tok, A = o => o ? (o.box[2] - o.box[0]) * (o.box[3] - o.box[1]) / (o.w * o.h) : 0; let top = A(o), cur = first;
+  for (const src of th) { if (src === first) continue; if (!busy || tok !== TR.tok) return; let r = null; try { r = await olFromImage(src, 900); } catch {} if (!r) continue; TR.seen[src] = r; if (A(r.o) > top * 1.3 + .02) { top = A(r.o); cur = src; } }
+  if (cur !== first && busy && tok === TR.tok) { const im = $('stageImg'); im.src = cur; trStage(cur); }
+}
+
+/* ---------- The two everyday jobs that have no set time: poos and the water bowl ---------- */
+const STW = { hard: 'hard', ideal: 'normal', soft: 'soft', runny: 'runny', watery: 'watery' };
+// minutes of walking a day. Published figures where there are any for the breed; a guide for the type otherwise.
+const EXM = { yorkie: 30, chihuahua: 30, minidachs: 30, dachshund: 60, bulldog: 60, cockapoo: 60, cocker: 60, cavalier: 60, frenchie: 60, pug: 60, minischnauzer: 60, schnauzer: 60, greyhound: 60, border: 60, borderterrier: 60, staffy: 90, westie: 90, bordercollie: 120, springer: 120, golden: 120, gsd: 120, lab: 120, boxer: 120 };
+function exTarget(d) {
+  const n = needsOf(d), ids = d.breeds || [], m = n.months, one = ids.length === 1 ? (Breeds.byId[ids[0]] || {}).n : ''; if (d.exMin) return { min: d.exMin, how: 'set', why: `You set this to ${d.exMin} minutes.`, cap: n.brachy || n.stage === 'puppy' };
+  if (n.stage === 'puppy') { const v = Math.max(10, Math.min(60, Math.round(m || 3) * 10)); return { min: v, how: 'puppy', cap: 1, why: `For a puppy: five minutes for each month of age, up to twice a day, is The Kennel Club’s rule of thumb.` }; }
+  const each = ids.map(i => EXM[i] || (ENERGY_HIGH.includes(i) ? 90 : ENERGY_LOW.includes(i) && ['toy'].includes((Breeds.byId[i] || {}).size) ? 40 : 60)); let v = each.length ? Math.round(each.reduce((a, x) => a + x, 0) / each.length / 5) * 5 : 60; const old = n.stage === 'senior'; if (old) v = Math.round(v * .75 / 5) * 5;
+  return { min: v, how: 'breed', cap: n.brachy, why: `${ids.includes('frenchie') && one ? 'Up to an hour a day is what The Kennel Club and PDSA say for French bulldogs.' : one && EXM[ids[0]] ? `${v >= 120 && !old ? 'Two hours or more' : v === 90 ? 'One to two hours' : v === 60 ? 'About an hour' : `About ${v} minutes`} a day is Petplan’s guide for the breed.` : `About ${v} minutes a day is a guide for dogs of ${pron(d).pos} type, not a rule.`}${old ? ` I’ve taken a quarter off for ${pron(d).pos} age.` : ''}` };
+}
+function exNow(d) {
+  const L = careOf(d).log.filter(x => x.k === 'walk' && x.t >= day0(Date.now())), X = exTarget(d), min = L.reduce((a, x) => a + (x.dur || 0), 0), nd = L.filter(x => !x.dur).length, H = dayHours(d), late = hOf(Date.now()) > H.b - 2.5, df = min - X.min, tol = Math.max(5, X.min * .08);
+  return { min, n: L.length, nd, X, late, df, over: df > tol, ok: Math.abs(df) <= tol, f: Math.min(1, min / X.min), s: !min && nd ? `${nd === 1 ? 'Not timed' : `${NUMW[nd]} walks, not timed`}` : df > tol ? `${df} min over ${X.min}` : Math.abs(df) <= tol ? `Right on ${X.min}` : late ? `${-df} min under ${X.min}` : min ? `${-df} to go of ${X.min}` : `Out of ${X.min} a day` };
+}
+const PLAYK = [['Fetch', 'ball'], ['Tug', 'tug'], ['Sniffing game', 'nose'], ['Chase', 'chase'], ['Tricks', 'trick'], ['With another dog', 'dog']];
+function dailyHTML(d) {
+  const c = careOf(d), t0 = day0(Date.now()), L = c.log.filter(x => x.t >= t0).sort((a, b) => a.t - b.t), P = L.filter(x => x.k === 'potty' && x.poo), p = P[P.length - 1], w = L.filter(x => x.k === 'water').pop(), E = exNow(d), pl = L.filter(x => x.k === 'play'), pm = pl.reduce((a, x) => a + (x.dur || 0), 0), pw = [...new Set(pl.map(x => x.what).filter(Boolean))];
+  const ps = !p ? 'None logged today' : `${P.length > 1 ? `${NUMW[P.length] || P.length}, last ${hh(p.t)}` : `${hh(p.t)}${p.stool ? `, ${STW[p.stool] || p.stool}` : ''}`}`, tk = '<svg class="tk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M4.500 8.300l2.400 2.400 4.600-5"/></svg>';
+  const b = (id, i, t, s, on, cls, fn, al, f) => `<button type="button" class="${on ? 'dn' : ''} ${cls || ''}" data-z="${zf(id, fn)}" aria-label="${esc(al)}"><i${f != null ? ` class="rg" style="--f:${Math.round(f * 100)}"` : ''}>${zi(i, 28)}${on && cls !== 'bad' && cls !== 'ov' ? tk : ''}</i><span><b>${t}</b>${esc(s)}</span></button>`;
+  return `<div class="ztwo">${b('d2ex', 'walk', E.min ? `${E.min} min walked` : E.nd ? `${NUMW[E.nd]} walk${E.nd > 1 ? 's' : ''}` : 'Walking', E.s, E.ok || (E.over && !E.X.cap), E.over && E.X.cap ? 'ov' : '', openEx, `Walking today. ${E.min} minutes. ${E.s}`, E.f)}${b('d2pl', 'ball', 'Play', pl.length ? `${pm ? `${pm} min` : 'Done'}${pw.length ? `, ${lcf(pw[pw.length - 1])}` : ''}` : 'Not yet today', pl.length, '', openPlay, `Play. ${pl.length ? `${pm} minutes today` : 'Not yet today'}`)}${b('d2poo', 'poo', 'Poo', ps, !!p, P.some(badPoo) ? 'bad' : '', openPoo, `Log a poo. ${ps}`)}${b('d2wat', 'drop', 'Clean water', w ? `Washed ${hh(w.t)}` : 'Wash and refill', !!w, '', () => w ? openLog(uidOf(w)) : quickLog('water'), w ? `Clean water, done at ${hh(w.t)}. Change it` : 'Clean water. Mark the bowl washed and refilled')}</div>`;
+}
+// how today's walking compares, and the week behind it
+function openEx() {
+  const d = activeDog(), P = pron(d), E = exNow(d), M = dayMap(d), wk = [1, 2, 3, 4, 5, 6, 7].map(i => M[ymd(dAgo(i))]).filter(any), av = wk.length ? Math.round(wk.reduce((a, v) => a + (v.min || 0), 0) / wk.length) : null;
+  const t = E.over ? (E.X.cap ? `That’s ${E.df} more than the usual advice for ${P.obj}. Let ${P.obj} rest, and watch for heavy panting or stiffness.` : `That’s ${E.df} more than ${P.subj} needs. ${cap(P.subj)} won’t have complained.`) : E.ok ? 'That’s today’s walking done.' : E.min || !E.nd ? `${-E.df} minutes ${E.late ? 'short today. One day won’t matter; it’s the week that counts.' : 'still to go. It doesn’t have to be all at once.'}` : 'Today’s walks weren’t timed. Tap one in “My day so far” to add the minutes.';
+  $('adTitle').textContent = `${E.min} of ${E.X.min} minutes`; $('adBody').innerHTML = `<div class="zexb"><i style="width:${Math.round(E.f * 100)}%" class="${E.over && E.X.cap ? 'ov' : ''}"></i></div><p class="zwhy">${esc(t)}${av != null && wk.length > 2 ? ` Over the last week it’s been about ${av} a day.` : ''}</p><p class="mshint">${esc(E.X.why)}</p><button type="button" class="zbtn wide" data-z="${zf('ex1', () => { closeSheets(); startWalk(); })}">Start a walk now</button><button type="button" class="zbtn alt wide" data-z="${zf('ex2', () => { closeSheets(); openLog(null, 'walk'); })}">Log one we’ve done</button><button type="button" class="zlnk" data-z="${zf('ex3', () => openHours())}">Change ${P.pos} target</button>`; openSheetById('adSheet');
+}
+// play: what, then how long, and it's logged
+const PL = { w: '' };
+function openPlay() {
+  const d = activeDog(), P = pron(d); PL.w = ''; const fav = playFav(d), hot = needsOf(d).brachy;
+  $('adTitle').textContent = 'What did you play?'; $('adBody').innerHTML = `<div class="zchips" id="plW">${PLAYK.map(([n, k]) => `<button type="button" aria-pressed="false" data-z="${zf('pl' + k, b => { const on = b.getAttribute('aria-pressed') !== 'true'; for (const x of $('plW').children) x.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', String(on)); PL.w = on ? n : ''; })}">${n}</button>`).join('')}</div><p class="zlb">For how long?</p><div class="zseg">${[5, 10, 20, 30].map(m => `<button type="button" data-z="${zf('plm' + m, () => playSave(m))}">${m} min</button>`).join('')}</div><p class="mshint">${fav ? `${esc(fav)} is what ${P.subj} plays most. ` : ''}There’s no agreed number of minutes for play. Vets and trainers suggest some every day, even if it’s only a few.${hot ? ` Keep it short and stop if ${P.subj} pants hard.` : ''}</p><button type="button" class="zlnk" data-z="${zf('plx', () => { closeSheets(); openLog(null, 'play'); })}">It was earlier, or add a note</button>`; openSheetById('adSheet');
+}
+function playFav(d) { const n = {}; for (const x of careOf(d).log) if (x.k === 'play' && x.what) n[x.what] = (n[x.what] || 0) + 1; const t = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; return t && t[1] >= 3 ? t[0] : ''; }
+function playSave(m) { const d = activeDog(), c = careOf(d), x = { id: uidGen(), t: Date.now(), k: 'play', dur: m }; if (PL.w) x.what = PL.w; c.log.push(x); c.totals.play = (c.totals.play || 0) + 1; saveCare(d); closeSheets(); refresh(); haptic(10); try { buddyReact('play'); } catch {} toast(lines(d).log.play || 'Logged.', () => removeLog(x.id), 'Undo'); afterLog(d, x); checkMilestones(d, 1500); }
+// what a reading's care note really says: "no pain signs seen" is good news, not a flag
+const NONOTE = /\b(no|not|nothing|none|without|isn.t|aren.t|doesn.t|didn.t)\b[^.;]*\b(pain|distress|discomfort|signs?|concern|worr|problem|wrong|illness|symptom)/i, HURT = /\b(pain|sore|ache|hunch|rigid|stiff|limp|lame|guard|reluctan|yelp|whimper|groan|struggl|laboured|labored|wheez|collaps|overheat|heatstroke|swollen|swelling|vomit|retch|bloat|discomfort|distress|squint|trembl|shaking|bleed|blood|injur|wound|panting heavily|heavy pant|ill|unwell|vet)/i;
+const cleanNote = s => { s = String(s || '').trim(); if (/^(none|n\/?a|nil|nothing)\.?$/i.test(s)) return ''; return s.split(/(?<=[.!?;])\s+/).map(x => { const P = x.split(/,?\s+\b(?:but|though|however|although|except)\b\s*:?,?\s*/i), K = P.filter(q => q && !NONOTE.test(q)); return K.length === P.length ? x : K.join(', but ').trim(); }).filter(Boolean).join(' ').trim().replace(/^[a-z]/, m => m.toUpperCase()); };
+const painNote = r => HURT.test(cleanNote(r.care_note));
+const badPoo = x => x.blood || x.black || ['runny', 'watery'].includes(x.stool);
+// one tap on how it looked and it's logged
+function openPoo() {
+  const d = activeDog(), P = pron(d); if (!d) return; const L = careOf(d).log.filter(x => x.k === 'potty' && x.t >= day0(Date.now())).sort((a, b) => b.t - a.t);
+  $('adTitle').textContent = 'How did it look?';
+  $('adBody').innerHTML = `<div class="zpoo">${[['ideal', 'Normal', 'Firm, holds together'], ['soft', 'Soft', 'Mushy, still has a shape'], ['runny', 'Runny', 'No real shape'], ['watery', 'Watery', 'Mostly liquid'], ['hard', 'Hard', 'Dry pellets']].map(([k, t, s]) => `<button type="button" data-z="${zf('po' + k, () => pooSave({ stool: k }))}"><b>${t}</b>${s}</button>`).join('')}<button type="button" data-z="${zf('ponone', () => pooSave({}))}"><b>Didn’t look</b>Just count it</button></div>${zrows('pox', [['Blood in it, or black like tar', 'Log it with the details', () => { closeSheets(); openLog(null, 'potty'); logEd.poo = true; $('lgPP').querySelector('[data-pp=poo]').setAttribute('aria-pressed', 'true'); $('lgStoolBox').hidden = false; }], ['It was earlier, or only a pee', 'Set the time and what it was', () => { closeSheets(); openLog(null, 'potty'); }]].concat(L.length ? [[`Change ${L.length > 1 ? 'the last one' : 'today’s'}`, `Logged at ${hh(L[0].t)}`, () => { closeSheets(); openLog(uidOf(L[0])); }]] : []))}`;
+  openSheetById('adSheet');
+}
+function pooSave(o) {
+  const d = activeDog(), c = careOf(d), x = { id: uidGen(), t: Date.now(), k: 'potty', poo: true, ...o }, bad = badPoo(x), n = c.log.filter(y => y.k === 'potty' && Date.now() - y.t < 2 * DAY && badPoo(y)).length + (bad ? 1 : 0);
+  c.log.push(x); c.totals.potty = (c.totals.potty || 0) + 1; saveCare(d); closeSheets(); refresh(); haptic(10);
+  if (bad) toast(n > 1 ? `That’s ${n === 2 ? 'two' : n} loose ones in two days. Worth a call to your vet.` : 'Logged. If there’s another in the next day or two, it’s worth a call to your vet.', () => openIllPage(), 'What to do');
+  else { toast(lines(d).log.potty || 'Logged.', () => removeLog(x.id), 'Undo'); afterLog(d, x); } checkMilestones(d, 1500);
+}
 
 
 startUI();
