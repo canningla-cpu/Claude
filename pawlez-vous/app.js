@@ -1,5 +1,15 @@
 /* Pawlez-vous app logic */
 {
+const VIEWS = { home: 'vToday', diary: 'vDiary', look: 'vCare', care: 'vHealth', learn: 'vBehave', now: 'vFilm', read: 'viewNow' };
+const HASHES = { home: '', diary: '#diary', look: '#care', care: '#health', learn: '#behaviour', now: '#film', read: '#film' };
+let curView = 'home';
+const TAB_T = { home: 'Today', diary: 'Diary', look: 'Care', care: 'Health', learn: 'Behaviour', now: 'Film', read: 'Film' };
+const DP = { p: 1, b: 0, f: 'all' };
+const HP = { p: 1 }, BKP = {};
+let rfT = 0;
+const ZF = {}, zf = (k, f) => { ZF[k] = f; return esc(k); };
+const AD = { ed: null, f: null };
+const IL = { sel: [], more: null };
 /* ---------- The drawn dog: the same shape in the dusk, the same line, the same look ---------- */
 for (const c of Object.values(Breeds.colourById)) { c.stage = ['#262c2a', '#121513']; c.accent = '#f0b266'; }
 { const old = Breeds.dogSVG; Breeds.dogSVG = (art, pal) => { try { return dogVector(art, pal) || old(art, pal); } catch { return old(art, pal); } }; }
@@ -21,7 +31,7 @@ const ttsP = claudeUse('tts').then(async t => {
     try {
       const dark = true;
       $('ttsSlot').hidden = false;
-      hostBtn = await t.soundButton($('ttsSlot'), { tone: dark ? 'dark' : 'light' });
+      hostBtn = await t.soundButton($('ttsSlot'), { tone: 'light' });
       if (hostBtn) {
         $('voiceBtn').hidden = true; soundOn = false;
         t.onSound?.(e => {
@@ -877,7 +887,7 @@ function renderStage(r, img) {
   $('dog').dataset.mood = MOOD[r.state] || 'calm';
   const same = img && TR.src === img; if (img) { if (!same) $('stageImg').src = img; s.classList.add('photo'); } else s.classList.remove('photo');
   const say = $('say'); say.textContent = r.translation; say.dataset.full = r.translation; fitHead(say, 45, 26); say.classList.remove('new'); void say.offsetWidth; say.classList.add('new');
-  $('mLabel').textContent = r.state_label; $('mConf').textContent = `${r.confidence}% sure`; trConf(r);
+  $('mLabel').textContent = r.state_label; $('mConf').textContent = sureT(r.confidence); trConf(r);
   $('care').hidden = !r.care_note; $('care').textContent = r.care_note;
   $('acts').hidden = false; $('sayT').textContent = `Hear ${pron(activeDog()).obj} say it`;
   // the outline may already be there from while she was being read; otherwise it draws itself in when it's ready
@@ -894,12 +904,11 @@ function renderWhy(r, extra) {
   $('feeling').textContent = r.headline;
   const emos = r.emotions.length ? r.emotions : [{ name: r.state_label, share: 100 }];
   const tot = emos.reduce((s, x) => s + x.share, 0) || 1;
-  $('emotions').innerHTML = emos.map(x => { const p = Math.round(x.share / tot * 100); return `<div><span>${esc(x.name[0].toUpperCase() + x.name.slice(1))}</span><i><b style="width:${p}%"></b></i><span>${p}%</span></div>`; }).join('');
+  $('emotions').innerHTML = emos.map(x => { const p = Math.round(x.share / tot * 100); return `<div><span>${esc(x.name[0].toUpperCase() + x.name.slice(1))}</span><i><b style="width:${p}%"></b></i><span>${p >= 60 ? 'Mostly' : p >= 30 ? 'Partly' : 'A little'}</span></div>`; }).join('');
   $('wants').textContent = r.wants || r.focus || 'Not clear from the clip.';
   $('needs').textContent = r.needs || 'Nothing in particular.';
   $('next').textContent = r.next || 'Hard to say.';
-  $('confPct').textContent = r.confidence + '%';
-  $('confBar').style.width = (r.confidence / 80 * 100) + '%';
+  $('confPct').textContent = lcf(sureT(r.confidence));
   const clues = r.clues.length ? r.clues : r.body.filter(b => STR[b.strength] === 3).slice(0, 3).map(b => ({ clue: `${b.region}: ${b.seen}`, why: b.means }));
   $('clues').innerHTML = clues.map((c, i) => `<li><span>${i + 1}</span><div><p>${esc(c.clue)}</p><p>${esc(c.why)}</p></div></li>`).join('') || '<li><div><p class="muted">No single clue stood out.</p></div></li>';
   $('mixedWrap').hidden = !r.mixed || /^none/i.test(r.mixed); $('mixed').textContent = r.mixed;
@@ -989,7 +998,7 @@ function runCurrent() {
 function setFile(file) {
   if (!file) return;
   current = { file, kind: file.type.startsWith('image/') ? 'image' : 'video' };
-  showTab('now'); runCurrent();
+  showTab('read'); runCurrent();
 }
 for (const id of ['inVideo', 'inLib']) $(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; setFile(f); });
 
@@ -1009,7 +1018,7 @@ const uidGen = () => Date.now().toString(36) + Math.random().toString(36).slice(
 /* ---------- Storage: the platform database in Claude; this browser elsewhere ---------- */
 const Store = (() => {
   let mode = 'local', db = null, assets = null, base = '';
-  const queues = {};
+  const queues = {}, lifeSaved = {};
   const ready = (async () => {
     if (!inClaude || store.get('localMode', false)) return 'local';
     try {
@@ -1041,7 +1050,12 @@ const Store = (() => {
       if (mode === 'db') {
         const q = await withTimeout(db.collection(base).get(), 15000, 'Couldn\'t reach your saved dogs. Check your connection and reopen the app.');
         let settings = null; const dogs = [];
-        for (const d of q.docs) { if (d.id === 'settings') settings = { ...d.data() }; else if (d.id.startsWith('dog_')) dogs.push({ ...d.data(), id: d.id.slice(4) }); }
+        for (const d of q.docs) { if (d.id === 'settings') settings = strip(d.data()); else if (d.id.startsWith('dog_')) dogs.push({ ...strip(d.data()), id: d.id.slice(4) }); }
+        await Promise.all(dogs.map(async d => {
+          const L = await withTimeout(db.doc(`${base}/dog_${d.id}`).collection('life').get(), 15000, 'Couldn\'t reach your saved dogs. Check your connection and reopen the app.'), c = d.care = { ...(d.care || {}) }, have = lifeSaved[d.id] = {}, N = new Map((c.notes || []).map(n => [n.id, n])); c.day = { ...(c.day || {}) }; c.folded = (c.folded || []).slice();
+          for (const x of L.docs) { const v = JSON.parse(JSON.stringify(x.data() || {})); have[x.id] = JSON.stringify([v.day || {}, v.notes || []]); Object.assign(c.day, v.day || {}); for (const n of v.notes || []) N.set(n.id, n); c.folded.push(...(v.folded || [])); }
+          c.notes = [...N.values()].sort((a, b) => a.t - b.t); c.folded = [...new Set(c.folded)].slice(-400);
+        }));
         return { settings, dogs, fromCache: q.metadata && q.metadata.fromCache };
       }
       return { settings: store.get('settings2', null), dogs: store.get('dogs', []), fromCache: false };
@@ -1054,13 +1068,21 @@ const Store = (() => {
     saveDog(dog) {
       const { id, ...body } = dog;
       const local = () => { const list = store.get('dogs', []).filter(x => x.id !== id); list.push(dog); list.sort((a, b) => (a.created || 0) - (b.created || 0)); store.set('dogs', list); };
-      return mode === 'db' ? queued('dog_' + id, () => db.doc(`${base}/dog_${id}`).set(strip(body)), local) : Promise.resolve(local());
+      return mode === 'db' ? queued('dog_' + id, async () => {
+        const o = strip(body), c = o.care || {}, ref = db.doc(`${base}/dog_${id}`), Q = {}, qk = (y, m) => `${y}q${Math.floor((m - 1) / 3) + 1}`, at = k => Q[k] || (Q[k] = { day: {}, notes: [] }), have = lifeSaved[id] || (lifeSaved[id] = {});
+        for (const [k, v] of Object.entries(c.day || {})) at(qk(k.slice(0, 4), +k.slice(5, 7))).day[k] = v; for (const n of c.notes || []) { const t = new Date(n.t); at(qk(t.getFullYear(), t.getMonth() + 1)).notes.push(n); } for (const k in have) at(k);
+        // her history goes first: if the second save fails, the folded list stops the same walk being counted twice
+        for (const k in Q) { const s = JSON.stringify([Q[k].day, Q[k].notes]); if (have[k] === s) continue; await ref.collection('life').doc(k).set({ ...Q[k], folded: c.folded || [] }); have[k] = s; }
+        delete c.day; delete c.notes; delete c.folded;
+        if (Array.isArray(c.log)) { const old = c.log.filter(x => x.route).sort((a, b) => a.t - b.t); let n = JSON.stringify(o).length; while (n > 235000 && old.length) { const x = old.shift(); n -= JSON.stringify(x.route).length; delete x.route; } }
+        await ref.set(o);
+      }, local) : Promise.resolve(local());
     },
     async listReadings(dogId) {
       await ready;
       if (mode === 'db') {
         const q = await withTimeout(db.doc(`${base}/dog_${dogId}`).collection('readings').orderBy('t', 'desc').limit(500).get(), 15000, 'Couldn\'t load the diary.');
-        return q.docs.map(d => ({ ...d.data(), id: d.id }));
+        return q.docs.map(d => ({ ...strip(d.data()), id: d.id }));
       }
       return store.get('readings:' + dogId, []);
     },
@@ -1505,7 +1527,7 @@ Include all six traits in that order.`;
     d.profile = { ...p, v: 2, generatedAt: Date.now(), basedOn: S.readings.length, feedbackCount: S.readings.filter(r => r.feedback).length };
     await Store.saveDog(d);
     renderMe();
-    toast(`${d.name}'s profile has been updated.`);
+    if (curView !== 'read') toast(`${d.name}'s profile has been updated.`);
   } catch (e) {
     $('profAge').textContent = (e && e.message) ? `Couldn't update the profile: ${e.message}` : 'Couldn\'t update the profile just now.';
   } finally { profBusy = false; $('profRefresh').disabled = false; }
@@ -1704,28 +1726,7 @@ $('stage').addEventListener('pointerdown', e => lookAt(e.clientX, e.clientY));
 $('stage').addEventListener('pointerleave', () => { const eyes = $('dog').querySelector('.eyes'); if (eyes) eyes.style.translate = ''; });
 
 /* ---------- Tabs ---------- */
-const VIEWS = { home: 'viewHome', now: 'viewNow', care: 'viewCare', learn: 'viewLearn', me: 'viewMe' };
-const HASHES = { home: '', now: '#reading', care: '#health', learn: '#learn', me: '#profile' };
-const fromHash = () => ({ '#journal': 'journal', '#reading': 'now', '#translate': 'now', '#care': 'care', '#health': 'care', '#learn': 'learn', '#profile': 'me' })[location.hash] || 'home';
-let curView = 'home';
-function showTab(v) {
-  if (v === true) v = 'me'; if (v === false) v = 'now';
-  if (v === 'journal') { showTab('me'); openJournal(); return; }
-  if (!VIEWS[v]) v = 'home'; popAll(true);
-  const changed = v !== curView; if (v === 'now' && changed) backTo = curView; curView = v;
-  const swap = () => { for (const [k, id] of Object.entries(VIEWS)) $(id).hidden = k !== v; };
-  const settle = () => { paintHead(); const d = activeDog(); if (v === 'home' && d) paintToday(d); if (v === 'care') paintCareHero(d); if (v === 'learn') paintSignal(); if (v === 'me') paintMeHero(d); if (v === 'now') { if (!lastResult && !busy) trIdle(); else layTranslate(); } };
-  if (changed && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const vt = document.startViewTransition(swap); vt.updateCallbackDone.then(settle, settle); vt.finished.catch(() => {}); vt.ready.catch(() => {}); } else { swap(); settle(); }
-  for (const b of document.querySelectorAll('.tabbar [data-v]')) b.setAttribute('aria-selected', String(b.dataset.v === v));
-  if (v === 'me') { $('tabMe').classList.remove('new'); renderMe(); renderVoiceCard(); renderLists(); renderMilestones(); }
-  if (v === 'home') { renderHome(); renderToday(); }
-  if (v === 'care') { renderCare(); renderNeeds(); }
-  if (v === 'learn') { renderLesson(); renderCare(); }
-  if (v === 'now') renderTrList();
-  if (v === 'now') $('rdWhen').textContent = lastResult && currentRec ? new Date(currentRec.t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-  if ((location.hash || '') !== HASHES[v] && !/^#k=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + HASHES[v]);
-  if (changed) window.scrollTo({ top: 0 });
-}
+
 document.querySelector('.tabbar').addEventListener('click', e => {
   const b = e.target.closest('[data-v]'); if (!b) return;
   if (!activeDog() && b.dataset.v !== 'home') return openEditor(null);
@@ -1934,7 +1935,7 @@ async function sendLive(a) {
     L.cost += usd; $('lCost').textContent = '$' + L.cost.toFixed(3);
     const r = normalise(parseJson(text));
     const say = $('lSay'); say.textContent = r.translation; say.classList.remove('new'); void say.offsetWidth; say.classList.add('new');
-    $('lMood').textContent = r.state_label; $('lConf').textContent = `· ${r.confidence}% sure`;
+    $('lMood').textContent = r.state_label; $('lConf').textContent = `· ${lcf(sureT(r.confidence))}`;
     $('lWhy').textContent = r.care_note || (r.wants ? 'Wants: ' + r.wants : r.headline);
     const extra = { name: meta.name, kind: 'video', audio: a, thumbs: frames.map(f => f.thumb), t: Date.now() };
     lastResult = r; renderStage(r, frames[frames.length - 1].thumb); renderWhy(r, extra); if (a) drawSpec(a);
@@ -2027,10 +2028,10 @@ function careOf(d) {
 }
 let careSaveT = null;
 function saveCare(d) {
-  const c = careOf(d); const cut = Date.now() - 60 * DAY;
+  const c = careOf(d); const cut = day0(Date.now() - 60 * DAY);
   const old = c.log.filter(x => x.t <= cut && x.k === 'walk'); if (old.length) { c.arch = c.arch || { km: 0, min: 0, walks: 0 }; for (const x of old) { c.arch.km += x.dist || 0; c.arch.min += x.dur || 0; c.arch.walks++; } }
-  rollMonths(c, c.log.filter(x => x.t <= cut));
-  c.log = c.log.filter(x => x.t > cut); c.done = c.done.slice(-300); c.weights = c.weights.slice(-120); c.trainLog = c.trainLog.slice(-300); c.health = c.health.slice(-200); c.spend = c.spend.slice(-500); c.docs = c.docs.slice(-60);
+  rollMonths(c, c.log.filter(x => x.t <= cut)); rollDays(c, c.log.filter(x => x.t <= cut)); if (c.notes) c.notes = c.notes.slice(-1500); refresh();
+  c.log = c.log.filter(x => x.t > cut); c.done = c.done.slice(-300); c.weights = c.weights.slice(-120); c.trainLog = c.trainLog.slice(-300); c.health = c.health.slice(-600); c.spend = c.spend.slice(-500); c.docs = c.docs.slice(-60);
   clearTimeout(careSaveT); careSaveT = setTimeout(() => Store.saveDog(d).catch(() => toast('That didn\'t save. The internet had a little moment. Try again.')), 300);
 }
 function addEvery(t, n, u) {
@@ -2097,7 +2098,7 @@ Object.assign(LINES.posh, { away: h => `You were away ${h} hours. The staff shor
 Object.assign(LINES.drama, { away: h => `You left me for ${h} HOURS. I thought you'd moved away forever.`, walk: h => `${h} hours since my walk. My legs have forgotten how to work!`, low: (w, n) => `Only ${n} doses of ${w} left! Disaster looms!`, hello: (n, y) => `${y ? y + '! ' : ''}It's me, ${n}! This is the best day of my life!`, bday: 'IT\'S MY BIRTHDAY. Everyone stay calm. Actually, don\'t.', quips: ['I have never been touched before in my life.', 'Is it dinner? It feels like dinner.', 'The postman. Again. Unbelievable.', 'I simply adore you. That\'s all.', 'I heard a crisp packet three rooms away.'] });
 Object.assign(LINES.sweet, { away: h => `You were gone ${h} hours. I missed you the whole time.`, walk: h => `It's been ${h} hours since my walk. Maybe a little one soon?`, low: (w, n) => `${w}: only ${n} doses left. Can we get more?`, hello: (n, y) => `Hi${y ? ' ' + y : ''}! I'm ${n}. I'm so happy you're here.`, bday: 'It\'s my birthday! Thank you for every single day.', quips: ['Hello. I love you. That\'s it.', 'Can I sit with you?', 'You\'re my favourite person.', 'I like it when you talk to me.', 'Thank you for my bed.'] });
 Object.assign(LINES.goof, { away: h => `You were gone ${h} hours! I found a sock. Don't ask where.`, walk: h => `${h} hours since a walk. I've started chasing my own tail.`, low: (w, n) => `${w}: ${n} doses left. Are they treats? No? OK.`, hello: (n, y) => `${y ? y + '! ' : ''}It's me, ${n}! Do you have snacks? Hi!`, bday: 'MY BIRTHDAY! Is there cake? Can I have the cake?', quips: ['Boop me again.', 'I forgot what I came in here for.', 'Is that a squirrel? It\'s a leaf. Still.', 'I would do anything for a biscuit.', 'Wheeee.'] });
-Object.assign(LINES.dark, { away: h => `You were gone ${h} hours. I\'d started drafting my will. Everything goes to the sofa.`, walk: h => `${h} hours since my last walk. I\'ve started writing my memoirs.`, low: (w, n) => `${w}: ${n} doses left. Plan ahead. I can\'t drive to the pharmacy.`, hello: (n, y) => `${y ? y + '. ' : ''}I\'m ${n}. I\'ll be judging you quietly from now on.`, bday: 'It\'s my birthday. Another year closer to being a grumpy old dog. Cake, please.', quips: ['I\'m not ignoring you. I\'m choosing not to respond.', 'Every nap could be my last nap. So, another nap.', 'I\'ve seen things. Mostly the inside of the fridge.', 'It\'s always almost dinner. That\'s the tragedy.', 'I love you. Don\'t make it weird.'] });
+Object.assign(LINES.dark, { away: h => `You were gone ${h} hours. I\'ve given your side of the bed away.`, walk: h => `${h} hours since my last walk. I\'ve started writing my memoirs.`, low: (w, n) => `${w}: ${n} doses left. Plan ahead. I can\'t drive to the pharmacy.`, hello: (n, y) => `${y ? y + '. ' : ''}I\'m ${n}. I\'ll be judging you quietly from now on.`, bday: 'It\'s my birthday. Another year closer to being a grumpy old dog. Cake, please.', quips: ['I\'m not ignoring you. I\'m choosing not to respond.', 'Every nap could be my last nap. So, another nap.', 'I\'ve seen things. Mostly the inside of the fridge.', 'It\'s always almost dinner. That\'s the tragedy.', 'I love you. Don\'t make it weird.'] });
 Object.assign(LINES.chill, { away: h => `You were gone ${h} hours. I napped through most of it.`, walk: h => `${h} hours since a walk. Whenever you're ready.`, low: (w, n) => `${w}: ${n} doses left. Worth picking more up.`, hello: (n, y) => `Hey${y ? ' ' + y : ''}. I'm ${n}. This seems nice.`, bday: 'It\'s my birthday. A nap and a treat would be perfect.', quips: ['All good here.', 'Mm. Comfy.', 'No complaints.', 'Five more minutes.', 'Nice.'] });
 const lastSeen = +store.get('seen', 0); const awayH = lastSeen ? (Date.now() - lastSeen) / 3.6e6 : 0;
 store.set('seen', Date.now()); setInterval(() => store.set('seen', Date.now()), 60000);
@@ -2505,18 +2506,13 @@ function renderTrList() {
 }
 $('trList').addEventListener('click', e => { const b = e.target.closest('[data-tr]'); if (!b) return; const r = S.readings.find(x => x.id === b.dataset.tr); if (r) { showLatest(r); renderTrList(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
 $('trMore').addEventListener('click', () => { trShown += 20; renderTrList(); });
-function openReading(r) { showLatest(r); showTab('now'); renderTrList(); }
-$('rdBack').addEventListener('click', () => showTab(backTo || 'home'));
+function openReading(r) { showLatest(r); showTab('read'); renderTrList(); }
+$('rdBack').addEventListener('click', () => showTab(backTo || 'home')); $('rdOut').addEventListener('click', () => showTab(busy ? backTo || 'home' : 'now'));
 
 /* ---------- Care ---------- */
 let cPane = 'plan';
 const PANE_T = { plan: 'Reminders', needs: 'Food and needs', health: 'Log and records', contacts: 'Vet and sharing', spend: 'Insurance and costs' };
-function setPane(p) {
-  if (p === 'train') { showTab('learn'); return; }
-  const el = document.querySelector(`.cpane[data-c="${p}"]`); if (!el) return; cPane = p;
-  if (curView !== 'care') showTab('care'); popAll(true);
-  pushPage({ title: PANE_T[p] || 'Health', nodes: [el], back: 'Health' }); renderCare(); if (p === 'needs') renderNeeds();
-}
+
 document.addEventListener('click', e => { const g = e.target.closest('[data-pane]'); if (g) setTimeout(() => setPane(g.dataset.pane), 0); });
 function markDone(id) {
   const d = activeDog(); const c = careOf(d); const it = c.items.find(x => x.id === id); if (!it) return;
@@ -3054,7 +3050,7 @@ function renderToday() {
   const d = activeDog(); if (!d) return; const c = careOf(d), P = pron(d), R = ringsFor(d, Date.now()), g = game(S.readings, d);
   const all = R.walk >= 1 && R.bond >= 1 && R.care >= 1, key = ymd(Date.now());
   d.days = d.days || {};
-  if (all && !d.days[key]) { d.days[key] = 1; Store.saveDog(d).catch(() => {}); const q = lines(d).quips; setTimeout(() => { typeInto($('hSay'), q[Math.floor(Math.random() * q.length)]); $('hHero').classList.remove('party'); void $('hHero').offsetWidth; $('hHero').classList.add('party'); reward('All three rings closed', 200); buddyReact('party'); }, 300); }
+  if (all && !d.days[key]) { d.days[key] = 1; Store.saveDog(d).catch(() => {}); const q = lines(d).quips; setTimeout(() => { typeInto($('hSay'), q[Math.floor(Math.random() * q.length)]); $('hHero').classList.remove('party'); void $('hHero').offsetWidth; $('hHero').classList.add('party'); reward('Walked, fed and played with', 200); buddyReact('party'); }, 300); }
   const st = streakOf(d);
   const tr = SKILLS.find(s => (c.train[s[0]] || {}).sessions && !(c.train[s[0]] || {}).done);
   const bondHint = tr ? `Five minutes of ${tr[1].toLowerCase()}, or film ${P.obj}` : `Film ${P.obj}${g.challenge && !g.challengeDoneToday ? ` during ${SITS[g.challenge].toLowerCase()}` : ''}, or start a trick`;
@@ -3342,7 +3338,7 @@ Object.assign(LINES.posh, { wx: w => `I shall promenade ${w}. Do be ready.`, wxB
 Object.assign(LINES.drama, { wx: w => `${w} is THE moment for a walk. Don't you dare miss it!`, wxBad: 'The weather is a TRAGEDY today. Quick ones only!' });
 Object.assign(LINES.sweet, { wx: w => `${w} looks lovely for a walk together.`, wxBad: 'Not a nice day out. Short walks and cuddles, maybe?' });
 Object.assign(LINES.goof, { wx: w => `${w}! Walk o'clock! Bring treats!`, wxBad: 'Bad weather. Indoor zoomies it is!' });
-Object.assign(LINES.dark, { wx: w => `Best walk: ${w}. The rest of the day is cursed.`, wxBad: 'The weather has chosen violence today. Quick trips only.' });
+Object.assign(LINES.dark, { wx: w => `Best walk: ${w}. I don\'t repeat myself.`, wxBad: 'The weather has chosen violence today. Quick trips only.' });
 Object.assign(LINES.chill, { wx: w => `${w} looks nice for a stroll. No rush.`, wxBad: 'Rough out there. Quick trips, then nap.' });
 let fcDay = 0;
 function renderForecast() {
@@ -3417,7 +3413,7 @@ const MOODTXT = {
   flag: ['I\'ve flagged something above. Humour me and have a look.', 'Something\'s up. It\'s in the notes above. I\'d check, if I were you.'],
   overdue: ['Something on my plan is overdue. I\'m trying not to make it a thing.', 'Overdue thing. I\'m fine. I\'m being very brave.'],
   justwalked: ['Post-walk glow. Do not disturb the vibe.', 'I smelled everything. Everything.'],
-  allrings: ['All rings closed. I\'ll allow myself one smug lie-down.', 'Walked, fed, adored. Peak dog.'],
+  allrings: ['Full day. I\'ll allow myself one smug lie-down.', 'Walked, fed, adored. Peak dog.'],
   nowalk: ['No walk yet. I\'ve started eyeing the sofa cushions.', 'Still no walk. The lead is RIGHT THERE.'],
   nofood: ['Dinner? Just asking. Again.', 'I can hear my own stomach. It\'s judging you.'],
   morning: ['Up. Barely.', 'Morning. Coffee for you, breakfast for me.'],
@@ -3467,7 +3463,9 @@ function setMood(d, force) {
   $('tdChip').dataset.m = m || 'ok';
   if (Date.now() > B.sayUntil && (why !== B.why || force)) { B.why = why; typeInto($('tdSay'), pick(MOODTXT[why])); }
 }
-function say(text, ms) { B.sayUntil = Date.now() + (ms || 6000); typeInto($('tdSay'), text); clearTimeout(B.sayT); B.sayT = setTimeout(() => { const d = activeDog(); if (d) { B.why = ''; setMood(d); } }, (ms || 6000) + 50); }
+function say(text, ms) {
+  const d = activeDog(), e = $('thSay'); if (!d || !e || curView !== 'home' || headline(d).T.plain) return; B.line = text; B.sayUntil = Date.now() + (ms || 6000); e.style.setProperty('--k', heroSize(text.length)); typeInto(e, text); clearTimeout(B.sayT); B.sayT = setTimeout(() => { B.line = ''; refresh(); }, (ms || 6000) + 50);
+}
 function holdMood(m, ms) {
   for (const s of document.querySelectorAll('.buddy')) { s.dataset.mood = m; s.dataset.hold = '1'; }
   clearTimeout(B.holdT); B.holdT = setTimeout(() => { for (const s of document.querySelectorAll('.buddy')) delete s.dataset.hold; const d = activeDog(); if (d) setMood(d); }, ms);
@@ -3480,7 +3478,7 @@ const FX = {
   ball: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#c7e04a"/><path d="M4 9c5 1 9 5 9 12M11 3c1 6 5 9 10 9" stroke="#fff" stroke-width="1.6" fill="none"/></svg>'
 };
 function burst(kind, n, opts) {
-  if (calmMotion()) return; const fx = $('tdFx'); if (!fx || !fx.offsetParent) return;
+  if (calmMotion()) return; const fx = $('thFx'); if (!fx || !fx.offsetParent) return;
   for (let i = 0; i < n; i++) {
     const s = document.createElement('span'); s.className = `bp bp-${kind}`; s.innerHTML = FX[kind];
     const a = (opts && opts.angle != null ? opts.angle : -90) + (Math.random() - .5) * (opts && opts.spread || 120);
@@ -3491,7 +3489,7 @@ function burst(kind, n, opts) {
   }
 }
 function pawTrail() {
-  if (calmMotion()) return; const fx = $('tdFx'); if (!fx || !fx.offsetParent) return;
+  if (calmMotion()) return; const fx = $('thFx'); if (!fx || !fx.offsetParent) return;
   for (let i = 0; i < 6; i++) { const s = document.createElement('span'); s.className = 'bp bp-trail'; s.innerHTML = FX.paw; s.style.left = `${-40 + i * 34}px`; s.style.top = `${i % 2 ? 6 : -8}px`; s.style.animationDelay = `${i * 110}ms`; fx.appendChild(s); setTimeout(() => s.remove(), 1800 + i * 110); }
 }
 function animBuddy(cls) {
@@ -3640,7 +3638,7 @@ function insightsFor(d) {
     if (old.length && policyOf(d)) add({ id: 'claims', lvl: 'info', ic: 'doc', title: `${money(amt, 2)} of vet bills not claimed yet`, sum: `${old.length} bill${old.length === 1 ? '' : 's'} older than two weeks. Most insurers set a time limit for claims.`, what: 'Check your policy for the claim deadline: it\'s often a few months from treatment.', todo: ['Export the claim PDF from Care > Spending > Bills and export.', 'Mark them as sent once you\'ve submitted.'], vet: '', src: [], act: ['Open bills', 'ins'] }); }
   // ---- dog licence ----
   { const li = licenceInfo(d); if (li && li.days != null && li.days < 0) add({ id: 'licence', lvl: 'info', ic: 'doc', title: 'Dog licence has expired', sum: IRL ? 'Every dog in Ireland needs a licence: €20 a year or €140 for life, at licences.ie or any post office.' : 'Renew it with your local council or licensing body.', what: IRL ? 'Dog wardens check licences, and having no licence can mean an on-the-spot fine.' : '', todo: IRL ? ['Renew online at licences.ie, or at any post office.', 'A lifetime licence costs the same as 7 years of annual ones.'] : ['Renew with your local licensing body.'], vet: '', src: IRL ? ['govlic'] : [] });
-  else if (IRL && !careOf(d).record.licNo && !careOf(d).record.licType && (careOf(d).totals.walk || 0) > 10) add({ id: 'nolicence', lvl: 'info', ic: 'doc', title: 'Add her dog licence'.replace('her', P.pos), sum: `Keep the number here so you, and anyone minding ${N}, always have it.`, what: 'Every dog in Ireland over four months old needs a licence: €20 a year or €140 for the dog\'s lifetime.', todo: ['Find the licence number on the licence An Post sent you.', 'Add it under Health record in Care.'], vet: '', src: ['govlic'], act: ['Add licence', 'lic'] }); }
+  else if (IRL && !careOf(d).record.licNo && !careOf(d).record.licType && (careOf(d).totals.walk || 0) > 10) add({ id: 'nolicence', lvl: 'info', ic: 'doc', title: 'Add her dog licence'.replace('her', P.pos), sum: `Keep the number here so you, and anyone minding ${N}, always have it.`, what: 'Every dog in Ireland over four months old needs a licence: €20 a year or €140 for the dog\'s lifetime.', todo: ['Find the licence number on the licence An Post sent you.', 'Add it under Vet, in Health.'], vet: '', src: ['govlic'], act: ['Add licence', 'lic'] }); }
   // ---- against her own normal ----
   { let walkFlag = out.some(o => o.id === 'lowwalk'); for (const f of normalFlags(d)) { const isWalk = ['base-walks', 'base-walkMin', 'base-km'].includes(f.id); if (isWalk && walkFlag) continue; if (isWalk) walkFlag = true; add(f); } }
   // ---- good news, only when nothing else is going on ----
@@ -3681,9 +3679,9 @@ function tourCards(d, phase) {
   ];
   const P = pron(d), N = d.name, seen = store.get('introSeen', 0);
   return [
-    { dog: d, m: 'happy', t: `Hi. I'm ${N}. I live here now.`, s: `Tap my words to hear me say them. Hold my face for a passing thought.` },
+    { dog: d, m: 'happy', t: `Hi. I'm ${N}. I live here now.`, s: `Tap my words to hear me say them. Tap my name for everything about me. Tap my nose and see what happens.` },
     ...(seen ? [] : [{ dog: d, m: 'alert', t: `Film me and I'll tell you what I'm thinking.`, s: `Translate reads posture, face and sounds, using animal-behaviour research. Tell me when I've got it wrong and I get better.` }]),
-    { dog: d, m: 'calm', t: `Log my day. I'll do the worrying.`, s: `Tap the plus on Today. The line round me is my day: bright is done, the open dots are still to come.`, cta: 'Let\'s go' }
+    { dog: d, m: 'calm', t: `Log my day. I'll do the worrying.`, s: `Meals and walks sit in a row under me. Tap one when it’s done. The rest of my life goes in the diary.`, cta: 'Let\'s go' }
   ];
 }
 let tourI = 0, tourPhase = 'hello', tourList = [];
@@ -3749,7 +3747,7 @@ function tracksOf(d) {
   const walkDays = new Set(c.log.filter(x => x.k === 'walk').map(x => ymd(x.t)));
   const utd = upToDate(d);
   return [
-    { id: 'care', ic: 'star', n: streakOf(d).n, u: 'day', name: 'Daily care', hint: 'Close all three rings' },
+    { id: 'care', ic: 'star', n: streakOf(d).n, u: 'day', name: 'Daily care', hint: 'Walks, meals, water and some play' },
     { id: 'walk', ic: 'walk', n: runStreak(walkDays, (d.prog && d.prog.shields) || 0), u: 'day', name: 'Walks', hint: 'At least one walk a day' },
     { id: 'vet', ic: 'health', n: utd, u: 'day', name: 'Up to date', hint: utd == null ? 'Add a care plan to start' : 'Nothing on the care plan overdue' },
     { id: 'train', ic: 'train', n: weekStreak(c.trainLog.filter(x => x.reps).map(x => x.t), 2), u: 'week', name: 'Training', hint: 'Two sessions a week' },
@@ -3936,7 +3934,7 @@ function weeklyGoals(d) {
   const G = [
     mins ? { id: 'walk', ic: 'walk', name: 'Walk time', unit: 'min', have: walks.reduce((a, x) => a + (x.dur || 20), 0), goal: mins * 7, why: `About ${mins} minutes a day suits ${n.energyLabel || 'her'} energy level. Walks without a time count as 20 minutes.` }
       : { id: 'walk', ic: 'walk', name: 'Walks', unit: '', have: walks.length, goal: n.walkGoal * 7, why: 'Short, frequent outings suit growing joints.' },
-    { id: 'train', ic: 'train', name: 'Training', unit: '', have: c.trainLog.filter(x => x.reps && inW(x)).length, goal: WT.train, why: 'Short, frequent sessions beat one long one. Use the guided tricks in Care.' },
+    { id: 'train', ic: 'train', name: 'Training', unit: '', have: c.trainLog.filter(x => x.reps && inW(x)).length, goal: WT.train, why: 'Short, frequent sessions beat one long one. Use the guided tricks in Behaviour.' },
     { id: 'play', ic: 'play', name: 'Play', unit: '', have: c.log.filter(x => x.k === 'play' && inW(x)).length, goal: WT.play, why: 'Play and sniffing games tire the brain as well as the legs.' },
     { id: 'bond', ic: 'chat', name: 'Check-ins', unit: '', have: S.readings.filter(inW).length, goal: WT.bond, why: 'Regular check-ins build the picture of how she\'s really feeling, and make changes easier to spot.' }
   ];
@@ -4053,7 +4051,7 @@ function openTreat() {
 async function exportRitual(hour) {
   const d = activeDog(); if (!d) return; const t = new Date(); t.setHours(hour, 0, 0, 0); if (t < new Date()) t.setDate(t.getDate() + 1);
   const p2 = n => String(n).padStart(2, '0'), dt = `${t.getFullYear()}${p2(t.getMonth() + 1)}${p2(t.getDate())}T${p2(hour)}0000`, stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const msg = hour < 11 ? `${d.name} has thoughts about today's walk. Check the note.` : hour < 15 ? `Lunchtime check-in: how's ${d.name}'s day going?` : `Close ${d.name}'s rings and open today's treat.`;
+  const msg = hour < 11 ? `${d.name} has thoughts about today's walk. Check the note.` : hour < 15 ? `Lunchtime check-in: how's ${d.name}'s day going?` : `Finish ${d.name}'s day, and open today's surprise.`;
   const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LaurCan//Pawlez-vous//EN', 'BEGIN:VEVENT', `UID:ritual-${d.id}@pawlez-vous`, `DTSTAMP:${stamp}`, `DTSTART:${dt}`, 'DURATION:PT5M', 'RRULE:FREQ=DAILY', `SUMMARY:${d.name} 🐾`, `DESCRIPTION:${msg}`, `URL:${location.origin + location.pathname}`, 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', `DESCRIPTION:${msg}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   if (inClaude) { const dl = await claudeUse('downloads').catch(() => null); if (dl) { try { await dl.save({ filename: `${d.name} daily check-in.ics`, data: text }); return; } catch {} } toast('Open Pawlez-vous in Safari to add this to your calendar.'); return; }
   const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' })), a = document.createElement('a'); a.href = url; a.download = `${d.name} daily check-in.ics`.replace(/[^\w .-]/g, ''); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -4112,7 +4110,7 @@ function ownPane(d, tab) {
   return `<div class="wardcta"><span>${BONE}<b>${bonesOf(d)} bones</b><small>Earned by looking after ${esc(d.name)}, and from walk finds.</small></span><button type="button" class="btn dark" data-ward>Wardrobe</button></div>
   <div class="ghead" style="margin-top:18px"><h3 class="owh" style="margin:0">Walk finds · ${Object.keys(F).length} of ${FINDS.length}</h3>${Object.keys(F).length ? '<button type="button" class="tlink" data-stashcard>Share</button>' : ''}</div><p class="small muted" style="margin:-4px 0 10px">${esc(d.name)} brings something back from every walk, up to three a day.</p>
   <div class="finds">${tiers.map(([t, l]) => FINDS.filter(f => f[0] === t).map(f => F[f[1]] ? `<div class="find r-${t}"><b>${esc(f[1])}</b><small>${l}${F[f[1]] > 1 ? ` · ×${F[f[1]]}` : ''}</small></div>` : `<div class="find locked r-${t}"><b>?</b><small>${l}</small></div>`).join('')).join('')}</div>
-  <h3 class="owh">Facts · ${(prog.facts || []).length} of ${FACTS.length}</h3><p class="small muted" style="margin:-4px 0 12px">Open ${esc(d.name)}'s daily treat on Home to collect these. ${got.length} of ${FACTS.length} found.</p>
+  <h3 class="owh">Facts · ${(prog.facts || []).length} of ${FACTS.length}</h3><p class="small muted" style="margin:-4px 0 12px">Open ${esc(d.name)}'s daily surprise to collect these. It\'s under ${pron(d).pos} name. ${got.length} of ${FACTS.length} found.</p>
   <div class="facts">${FACTS.map((f, i) => got.includes(f[0]) ? `<div class="fact"><span>${i + 1}</span><p>${esc(f[1])}</p></div>` : `<div class="fact locked"><span>${i + 1}</span><p>Not found yet</p></div>`).join('')}</div>
   ${months.length ? `<h3 class="owh">Monthly badges</h3><div class="pickchips">${months.map(k => `<span class="badge">${esc(MONTHS[+k.slice(5) - 1][0])} · ${k.slice(0, 4)}</span>`).join('')}</div>` : ''}`;
 }
@@ -4485,7 +4483,7 @@ $('inSave').addEventListener('click', () => { const d = activeDog(), r = careOf(
 
 
 /* ---------- Discoverability: search + directory, setup checklist, shortcuts ---------- */
-function goCare(pane, then) { showTab('care'); setTimeout(() => { setPane(pane); if (then) setTimeout(then, 80); }, 60); }
+
 const scrollTo2 = id => { const el = $(id); el && el.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth', block: 'center' }); };
 const DIRECTORY = [
   ['Every day', [
@@ -4493,6 +4491,7 @@ const DIRECTORY = [
     ['sun', 'Walk forecast', 'Best times to walk today and tomorrow', 'weather rain heat cold', () => { renderForecast(); openSheetById('fcSheet'); }],
     ['meal', 'Check a food', 'Scan a barcode: is it safe, and how much to feed', 'barcode toxic chocolate grapes portions kibble', () => $('scanBtn').click()],
     ['chat', 'Translate', 'Film her and hear what she\'s thinking', 'video camera reading mood', () => showTab('now')],
+    ['book2', 'Her diary', 'Walks, photos, firsts and notes, by week, month or year', 'journal history timeline diary memory trends', () => showTab('diary')],
     ['water', 'Log fresh water', 'Washed and refilled the bowl', 'bowl drink', () => quickLog('water')],
     ['potty', 'Log a poo', 'With consistency, so I can spot problems', 'stool diarrhoea toilet', () => openLog(null, 'potty')],
     ['star', 'Today\'s treat', 'A daily surprise: facts, points, shields', 'gift reward', () => treatReady(activeDog()) ? openTreat() : toast('Already opened today. Back tomorrow.')]
@@ -4503,7 +4502,9 @@ const DIRECTORY = [
     ['doc', 'Microchip and dog licence', 'Numbers, expiry and photos', 'chip licence certificate registration', () => goCare('health', () => $('cRecEdit').click())],
     ['doc', 'Scan a vet document', 'Vaccination cards, bills, prescriptions, in plain English', 'vaccine card prescription lab report', () => goCare('health', () => $('scanIn').click())],
     ['doc', 'Vet summary', 'Everything the vet needs, ready to share', 'appointment history', () => goCare('plan', () => $('cVet').click())],
-    ['heart', 'What she needs', 'Exercise, food, coat and mind for her breed and age', 'needs breed life stage puppy senior education', () => goCare('needs')]
+    ['health', 'Not well', 'What to do, and who to ring', 'sick ill vomit limp unwell symptom', () => openIll()],
+    ['heart', 'What she needs', 'Exercise, food, coat and mind for her breed and age', 'needs breed life stage puppy senior education', () => goCare('needs')],
+    ['health', 'How she\'s been', 'Weight, food, walks, toilet and notes, over a week or a year', 'trend chart history progress numbers', () => openHow()]
   ]],
   ['Plan and money', [
     ['doc', 'Reminders', 'Flea, worming, vaccines, medication', 'care plan schedule due calendar', () => goCare('plan', () => $('cAdd').click())],
@@ -4513,7 +4514,7 @@ const DIRECTORY = [
     ['doc', 'Spending', 'What she costs you, by month and category', 'money budget', () => goCare('spend')]
   ]],
   ['Training', [
-    ['train', 'Guided tricks', 'Step-by-step courses with a clicker and progress', 'sit stay paw recall lessons', () => goCare('train')]
+    ['train', 'Guided tricks', 'Step-by-step courses with a clicker and progress', 'sit stay paw recall lessons', () => openTraining()]
   ]],
   ['Food', [
     ['meal', 'Food energy', 'Calories eaten today against her target', 'calories kcal energy diet weight target apple health', () => openEnergy()],
@@ -4526,31 +4527,32 @@ const DIRECTORY = [
     ['star', 'Wardrobe', 'Spend bones on bandanas, hats and glasses', 'clothes outfit accessories bones dress up', () => openWard()]
   ]],
   ['Share', [
-    ['walk', 'Share a walk', 'Her route, distance and calories, as a picture to share', 'strava walk route map share instagram distance calories', () => { const d = activeDog(), w = careOf(d).log.filter(x => x.k === 'walk').sort((p, q) => q.t - p.t)[0]; if (w) shareWalk(d, w); else toast('Go for a walk first. Tap Walk on Home and I\'ll track the route.'); }],
+    ['walk', 'Share a walk', 'Her route, distance and calories, as a picture to share', 'strava walk route map share instagram distance calories', () => { const d = activeDog(), w = careOf(d).log.filter(x => x.k === 'walk').sort((p, q) => q.t - p.t)[0]; if (w) shareWalk(d, w); else toast('Go for a walk first. Start one from Walks and I\'ll track the route.'); }],
     ['chat', 'Why does she do that?', 'Common dog behaviours, what they mean, when to call the vet', 'behaviour behavior habits weird normal meaning why does my dog guide body language', () => openBehav()],
     ['health', 'Emergency and first aid', 'Poisoning, heatstroke, choking, bleeding, seizures; vet numbers', 'emergency first aid poison heatstroke choking bleeding seizure fit bloat accident vet number', () => openAid()],
     ['chat', 'Ask about her', 'Questions about her health, food or a vet report', 'ask question chat ai assistant help symptom report blood test results', () => openAsk()],
-    ['train', 'Training programmes', 'Toilet training, puppy biting, home alone, jumping up, reactivity', 'programme program toilet potty house training biting nipping alone separation jumping reactive lunging barking dogs', () => goCare('train')],
+    ['train', 'Training programmes', 'Toilet training, puppy biting, home alone, jumping up, reactivity', 'programme program toilet potty house training biting nipping alone separation jumping reactive lunging barking dogs', () => openTraining()],
     ['star', 'Wrapped', 'Her year in walks, photos, moods and milestones', 'wrapped year review recap annual spotify', () => openWrap()],
-    ['star', 'Today\'s dog lesson', 'One quick question a day about how dogs think', 'quiz lesson learn daily streak duolingo body language', () => { showTab('home'); setTimeout(() => { const l = $('hLesson'); if (l && !l.hidden) { l.scrollIntoView({ block: 'center', inline: 'center' }); } }, 300); }],
-    ['health', 'Normal for her', 'This week against her own usual', 'baseline normal usual change pattern trend different', () => { showTab('journal'); setTimeout(() => $('jNormal').scrollIntoView({ block: 'start' }), 300); }],
+    ['star', 'Today\'s dog lesson', 'One quick question a day about how dogs think', 'quiz lesson learn daily streak duolingo body language', () => { showTab('learn'); setTimeout(() => scrollTo2('hLesson'), 300); }],
+    ['health', 'Normal for her', 'This week against her own usual', 'baseline normal usual change pattern trend different', () => openHow(1)],
     ['photo', 'Her photos', 'An album of her, tagged by where you were', 'album pictures gallery camera places locations', () => openAlbum()],
     ['star', 'Her look', 'A picture of her in her outfit', 'outfit wardrobe share instagram', () => shareCardOf(lookCard(activeDog()))],
     ['walk', 'Her walk finds', 'Her stash, as a picture to share', 'finds stash share instagram', () => shareCardOf(stashCard(activeDog()))],
     ['doc', 'Sitter handover', 'A link with her routine, meds and a daily checklist', 'dog sitter minder holiday kennel share', () => $('cSitter').click()],
     ['doc', 'Lost-dog poster', 'Print or share in seconds', 'missing lost', () => $('cLost').click()],
-    ['chat', 'Share a thought', 'Turn a translation into an Instagram Story', 'instagram story post photo share card', () => { showTab('journal'); toast('Open any translation and tap Share.'); }],
-    ['star', 'Week recap', 'Her week, ready to share', 'summary weekly', () => { showTab('journal'); }]
+    ['chat', 'Share a thought', 'Turn a translation into an Instagram Story', 'instagram story post photo share card', () => { openSaid(); toast('Open any line, then tap Share.'); }],
+    ['star', 'Week recap', 'Her week, ready to share', 'summary weekly', () => $('hRecapShare').click()],
+    ['pack', 'Her pack', 'Family, sitters and dog friends in one place', 'family sitter minder friends nana holiday', () => openPackPage()]
   ]],
   ['Progress', [
     ['star', 'Goals and this week', 'Weekly targets, long-term goals, monthly challenge', 'targets challenge km', () => openOwner('week')],
     ['star', 'Streaks and owner type', 'What kind of owner you are', 'streak shield', () => openOwner('streaks')],
     ['walk', 'Walk finds and facts', 'Everything she\'s brought back, and facts from treats', 'finds collection stash facts', () => openOwner('facts')],
     ['doc', 'Daily reminder in your calendar', 'A nudge to check in each day', 'notification reminder calendar alarm', () => openOwner('week')],
-    ['star', 'Milestones', 'Badges she\'s earned', 'badges achievements', () => { showTab('me'); setTimeout(() => scrollTo2('msGrid'), 200); }]
+    ['star', 'Milestones', 'Badges she\'s earned', 'badges achievements', () => openDays()]
   ]],
   ['Her and the app', [
-    ['heart', 'Who she is', 'Her personality and voice, in her words', 'profile personality voice traits', () => showTab('me')],
+    ['heart', 'Who she is', 'Her personality and voice, in her words', 'profile personality voice traits', () => openLike()],
     ['heart', 'Edit her details', 'Photo, breed, colour, traits, birthday', 'photo name breed colour birthday', () => openEditor(activeDog())],
     ['heart', 'Add another dog', 'Each dog gets its own app', 'second dog multiple', () => openEditor(null)],
     ['doc', 'Settings', 'Voice, speaking aloud, connection', 'settings voice speak', () => $('setBtn').click()],
@@ -4575,7 +4577,7 @@ $('dirList').addEventListener('click', e => { const b = e.target.closest('[data-
 function setupItems(d) {
   const c = careOf(d), r = c.record || {}, ct = c.contacts || {};
   return [
-    ['photo', 'Add her photo', 'It goes on Home, share cards and the sitter page', !!d.photo && !!(d.photo.img || d.photo.asset), () => openEditor(d)],
+    ['photo', 'Add her photo', 'It goes on every screen, share cards and the sitter page', !!d.photo && !!(d.photo.img || d.photo.asset), () => openEditor(d)],
     ['geo', 'Turn on the walk forecast', 'Best times to walk, heat warnings', !!store.get('geo', null), () => { renderForecast(); openSheetById('fcSheet'); }],
     ['film', 'Film her for the first time', 'Hear what she\'s thinking', S.readings.length > 0, () => showTab('now')],
     ['food', 'Set up her food', 'Daily amount and reorder reminders', !!(c.food && c.food.gPerDay), () => $('cFood').click()],
@@ -4590,7 +4592,7 @@ function renderSetup(d) {
   const box = $('hSetup'); if (!box) return; if (!d || (d.prog && d.prog.setupHidden)) { box.hidden = true; return; }
   const P = pron(d), items = setupItems(d), left = items.filter(x => !x.done), n = items.length - left.length;
   if (!left.length) { box.hidden = true; return; }
-  const fix = s => s.replace(/\bher\b/g, P.pos === 'his' ? (s.startsWith('Weigh') ? 'him' : 'his') : 'her').replace(/\bshe\b/g, P.subj);
+  const fix = s => s.replace(/\bher\b/g, P.pos === 'his' ? (/^(Weigh|Film)/.test(s) ? 'him' : 'his') : 'her').replace(/\bshe\b/g, P.subj);
   box.hidden = false; const all = !!box.dataset.all, show = all ? left : left.slice(0, 3);
   box.innerHTML = `<div class="head"><h3>Finish setting up ${esc(d.name)}</h3><button class="tlink" data-setuphide>Hide</button></div>
   <div class="supbar"><span class="gbar"><i style="width:${Math.round(n / items.length * 100)}%"></i></span><small>${n} of ${items.length}</small></div>
@@ -4641,6 +4643,7 @@ function paintWard() {
   const d = activeDog(), p = d.prog, b = bonesOf(d);
   $('wdBones').textContent = b;
   const preview = { ...d, prog: { ...p, wear: { ...p.wear, ...(wardPick ? { [wardById[wardPick][1]]: wardPick } : {}) } } };
+  $('wdNote').hidden = !dogPhoto(d); $('wdNote').textContent = `${pron(d).Subj} wears it in ${pron(d).pos} portrait and on shared cards. ${cap(pron(d).pos)} photo stays as it is.`;
   $('wdPrev').innerHTML = buddySVG(preview).replace('class="dog buddy"', 'class="dog buddy" data-mood="happy"');
   $('wdTabs').innerHTML = [['neck', 'Neck'], ['head', 'Head'], ['face', 'Face']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === wardTab}" data-wtab="${k}">${l}</button>`).join('');
   const items = WARD.filter(w => w[1] === wardTab && (wardAvail(w) || p.own.includes(w[0])));
@@ -4686,7 +4689,7 @@ function walkFind(d) {
 
 /* ---------- Pack: friends' dogs, pack walks and photo of the month, shared through links ---------- */
 // There's no server yet, so a pack lives in your group chat: each person posts a link, and tapping it adds or refreshes their dog.
-ICONS.pack = '<circle cx="8" cy="8.5" r="2.6"/><circle cx="16.5" cy="7.5" r="2.2"/><path d="M3.5 19c0-3 2-5.2 4.5-5.2S12.5 16 12.5 19"/><path d="M13.5 13.6c.9-.7 1.9-1.1 3-1.1 2.3 0 4 2 4 4.9"/>';
+ICONS.book2 = '<path d="M12 6.500C9.500 5 6.500 4.800 4 5.300v13c2.500-.5 5.500-.3 8 1.200 2.500-1.500 5.500-1.700 8-1.200v-13c-2.500-.5-5.500-.3-8 1.200zM12 6.500v13"/>'; ICONS.pack = '<circle cx="8" cy="8.5" r="2.6"/><circle cx="16.5" cy="7.5" r="2.2"/><path d="M3.5 19c0-3 2-5.2 4.5-5.2S12.5 16 12.5 19"/><path d="M13.5 13.6c.9-.7 1.9-1.1 3-1.1 2.3 0 4 2 4 4.9"/>';
 ICONS.photo = '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M8.5 6l1.6-2.5h3.8L15.5 6"/><circle cx="12" cy="13" r="3.6"/>';
 const POM_THEMES = ['Cosiest nap', 'Best side-eye', 'Muddiest paws', 'Spring sniffs', 'Zoomies', 'Sun lounger', 'Beach or bust', 'Tongue out', 'Best boop', 'Spookiest look', 'Rainy-day face', 'Festive'];
 const mKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
@@ -4906,39 +4909,20 @@ document.addEventListener('click', e => { if (e.target.closest('[data-stashcard]
 
 /* ---------- Home layout: hero, plan, meters, today, quick log, then one note at a time ---------- */
 function composeHome() {
-  const box = $('hUp'); if (!box) return;
-  if (!$('hHi')) {
-    const mk = (tag, id, cls) => { const e = document.createElement(tag); e.id = id; if (cls) e.className = cls; return e; }, logBox = mk('div', 'hLogBox'), hi = mk('div', 'hHi', 'hhi');
-    // straight after her: log something, then the plan for today, then one thing worth knowing
-    const home = document.querySelector('#viewHome .home'); home.prepend(logBox); logBox.append($('qlog'), $('hLog')); logBox.after(box); box.after(hi); hi.after($('hToday')); $('hToday').after($('hFuel'));
-    for (const id of ['hAlert', 'hSetup', 'hWrapN', 'hTeaser']) if ($(id)) hi.append($(id));
-    if ($('hLast')) $('hLast').classList.add('hiout');
-  }
-  { const t = box.querySelector('.agtop'); if (t) t.remove(); }
-  const d = activeDog(); renderTeaser(d);
-  const al = $('hAlert'), urgent = al && !al.hidden && /\bstock\b/.test(al.className);
-  const order = [urgent ? 'hAlert' : '', 'hSetup', 'hWrapN', 'hTeaser:warn', urgent ? '' : 'hAlert', 'hTeaser'].filter(Boolean);
-  let shown = ''; for (const k of order) { const [id, lv] = k.split(':'), el = $(id); if (!el || el.hidden || shown) continue; if (lv && el.dataset.lvl !== lv) continue; shown = id; }
-  for (const id of ['hAlert', 'hSetup', 'hWrapN', 'hTeaser']) if ($(id)) $(id).classList.toggle('hiout', id !== shown);
+  // one note at a time on Today: running out of something, then setting up, then the season, then her year
+  const al = $('hAlert'), urgent = al && !al.hidden && /\bstock\b/.test(al.className), order = [urgent ? 'hAlert' : '', 'hSetup', 'hWrapN', 'hAlert'].filter(Boolean); let shown = '';
+  for (const id of order) { const el = $(id); if (el && !el.hidden && !shown) shown = id; } for (const id of ['hAlert', 'hSetup', 'hWrapN']) if ($(id)) $(id).classList.toggle('hiout', id !== shown); refresh();
 }
-function renderTeaser(d) {
-  let t = $('hTeaser'); if (!t) { t = document.createElement('button'); t.type = 'button'; t.id = 'hTeaser'; t.className = 'card navrow teaser'; ($('hHi') || document.body).append(t); }
-  if (!d) { t.hidden = true; return; }
-  const ins = insightsFor(d), warn = ins.find(o => o.lvl === 'warn'), L = lesState(), lesDone = L.today && L.today.day === ymd(Date.now()) && L.today.pick != null;
-  const ic = k => `<i>${icon(k)}</i>`;
-  if (warn || ins.length) { const o = warn || ins[0]; t.dataset.lvl = warn ? 'warn' : 'info'; t.dataset.to = 'care'; t.innerHTML = `${ic(o.ic || 'health')}<span><b>${esc(o.title)}</b><small>${ins.length > 1 ? `${ins.length} things noticed · ` : ''}See it in Health</small></span><em>›</em>`; t.hidden = false; return; }
-  if (!lesDone) { t.dataset.lvl = 'info'; t.dataset.to = 'learn'; t.innerHTML = `${ic('train')}<span><b>Today's dog lesson</b><small>One quick question${L.streak ? ` · ${L.streak}-day streak` : ''}</small></span><em>›</em>`; t.hidden = false; return; }
-  t.hidden = true;
-}
+function renderTeaser() {}
+
 document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#hTeaser'); if (t) showTab(t.dataset.to || 'care'); });
 
 /* ---------- Pages: drill-down screens you can swipe back from, like iOS ---------- */
 const PG = [];
-const TAB_T = { home: 'Today', care: 'Health', now: 'Translate', learn: 'Learn', me: 'Annie' };
 function pushPage({ title, nodes = [], back, titleNode, acts = [], onPop }) {
   const el = document.createElement('section'); el.className = 'npage'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title || '');
-  const prev = PG.length ? PG[PG.length - 1].title : (curView === 'me' && activeDog() ? activeDog().name : TAB_T[curView] || 'Back');
-  el.innerHTML = `<header class="npbar"><button type="button" class="npback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span></span></button><div class="nptitle"></div><span class="npact"></span></header><div class="npbody"></div>`;
+  const prev = PG.length ? PG[PG.length - 1].title : (TAB_T[curView] || 'Back');
+  el.innerHTML = `<header class="npbar"><button type="button" class="npback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span></span></button><span class="npact"></span></header><div class="nptitle"></div><div class="npbody"></div>`;
   const ttl = title || (titleNode && titleNode.textContent) || ''; const bl = (back || prev).length + ttl.length > 28 ? 'Back' : (back || prev);
   el.querySelector('.npback span').textContent = bl; el.querySelector('.npback').setAttribute('aria-label', `Back to ${back || prev}`);
   const moved = [], move = (n, into) => { const ph = document.createComment('pg'); n.parentNode.insertBefore(ph, n); moved.push({ n, ph, hidden: n.hidden }); n.hidden = false; into.append(n); };
@@ -4957,7 +4941,7 @@ function pushPage({ title, nodes = [], back, titleNode, acts = [], onPop }) {
 }
 function popPage(instant) {
   const rec = PG.pop(); if (!rec) return; let gone = false;
-  const done = () => { if (gone) return; gone = true; for (const m of rec.moved.reverse()) { m.ph.parentNode.insertBefore(m.n, m.ph); m.ph.remove(); m.n.hidden = m.hidden; } rec.el.remove(); if (!PG.length) document.body.classList.remove('paged'); };
+  const done = () => { if (gone) return; gone = true; for (const m of rec.moved.reverse()) { m.ph.parentNode.insertBefore(m.n, m.ph); m.ph.remove(); m.n.hidden = m.hidden; if (m.n.dataset && m.n.dataset.tmp) m.n.remove(); } rec.el.remove(); if (!PG.length) document.body.classList.remove('paged'); };
   try { rec.onPop && rec.onPop(); } catch {}
   if (instant || calmMotion()) done(); else { rec.el.classList.remove('in'); rec.el.addEventListener('transitionend', done, { once: true }); setTimeout(done, 450); }
 }
@@ -4970,7 +4954,7 @@ function sheetAsPage(id) {
   const nodes = [...sh.children].filter(c => !c.classList.contains('grab') && !c.classList.contains('shead'));
   const rec = pushPage({ title: h2 ? h2.textContent : '', titleNode: h2, nodes, acts }); rec.sheet = id; rec.el.classList.add('pg-' + id);
 }
-function openJournal() { const s = document.querySelector('#viewJournal .journal'); if (!s) return; pushPage({ title: 'Journal', nodes: [s] }); renderJournal(); }
+
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-journal]')) { if (curView !== 'me') showTab('me'); openJournal(); } });
 
 /* ---------- Health: a short summary, then browse by category ---------- */
@@ -5327,7 +5311,7 @@ $('lgSave').addEventListener('click', () => {
   const i = c.log.findIndex(e => uidOf(e) === x.id);
   if (i >= 0) c.log[i] = x; else { c.log.push(x); c.totals[x.k] = (c.totals[x.k] || 0) + 1; }
   saveCare(d); closeSheets(); renderHome(); renderToday(); if (curView === 'journal') renderJournal();
-  if (x.k === 'potty' && (x.blood || x.black || ['runny', 'watery', 'hard'].includes(x.stool))) { toast('Logged. I\'ve added some guidance on Home.', () => { showTab('home'); setTimeout(() => $('hIns').scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }, 'Show me'); }
+  if (x.k === 'potty' && (x.blood || x.black || ['runny', 'watery', 'hard'].includes(x.stool))) { toast('Logged. There’s some guidance in Health.', () => { showTab('care'); setTimeout(() => $('hIns').scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }, 'Show me'); }
   else if (isNew) { toast(lines(d).log[x.k] || 'Logged.'); if (x.k === 'walk') walkFind(d); afterLog(d, x); }
   checkMilestones(d, 1500);
 });
@@ -5843,10 +5827,11 @@ const pgFill = (s, d) => { const P = pron(d); return s.replace(/\{she\}/g, P.sub
 function progState(d, id) { const c = careOf(d); c.progs = c.progs || {}; return c.progs[id] || null; }
 function progsActive(d) { if (!d) return []; const c = careOf(d); return Object.entries(c.progs || {}).filter(([, s]) => !s.done).map(([id, st]) => ({ p: PROGS.find(p => p.id === id), st })).filter(x => x.p); }
 function progReady(p, st) { const days = Object.entries(st.days || {}).filter(([k, v]) => v.stage === st.stage && v.r).sort((x, y) => x[0].localeCompare(y[0])).slice(-4).map(([, v]) => v.r); return { ready: days.length >= 3 && days.filter(r => r === 'better').length >= 3, stuck: days.length >= 3 && days.filter(r => r === 'worse').length >= 2, n: days.length }; }
+const ageMo = d => { if (!d || !d.birthday) return null; const b = new Date(d.birthday), n = new Date(); return (n.getFullYear() - b.getFullYear()) * 12 + n.getMonth() - b.getMonth(); };
 function renderProgs() {
-  const box = $('cProgs'), d = activeDog(); if (!box || !d) return;
-  box.innerHTML = PROGS.map(p => { const st = progState(d, p.id), n = p.st.length, pct = st ? (st.done ? 100 : Math.round(st.stage / n * 100)) : 0;
-    return `<button type="button" class="pgcard" data-prog="${p.id}"><b>${esc(p.t)}</b><small>${esc(p.sub)}</small><em>${st ? (st.done ? 'Done' : `Stage ${st.stage + 1} of ${n}`) : 'Start'}</em>${st ? `<span class="pgbar"><i style="width:${Math.max(6, pct)}%"></i></span>` : ''}</button>`; }).join('');
+  const box = $('cProgs'), d = activeDog(); if (!box || !d) return; const m = ageMo(d), pup = m == null || m < 12, card = p => { const st = progState(d, p.id), n = p.st.length, pct = st ? (st.done ? 100 : Math.round(st.stage / n * 100)) : 0;
+    return `<button type="button" class="pgcard" data-prog="${p.id}"><b>${esc(p.t)}</b><small>${esc(p.sub)}</small><em>${st ? (st.done ? 'Done' : `Stage ${st.stage + 1} of ${n}`) : 'Start'}</em>${st ? `<span class="pgbar"><i style="width:${Math.max(6, pct)}%"></i></span>` : ''}</button>`; }, late = p => !pup && ['toilet', 'bite'].includes(p.id) && !progState(d, p.id);
+  const L = PROGS.filter(p => !late(p)), Y = PROGS.filter(late); box.innerHTML = L.map(card).join('') + (Y.length ? `<details class="zmore"><summary>For puppies, or accidents indoors</summary>${Y.map(card).join('')}</details>` : '');
 }
 let pgOpen = null;
 function openProg(id) { const p = PROGS.find(x => x.id === id), d = activeDog(); if (!p || !d) return; pgOpen = id; paintProg(); openSheetById('pgSheet'); }
@@ -6312,22 +6297,7 @@ function dayDots(d) {
 }
 const TD = { k: '', P: null };
 function stageBox(el) { const w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight; return { W: Math.min(w, 520), ox: (w - Math.min(w, 520)) / 2, w, h }; }
-async function paintToday(d) {
-  const st = $('hHero'); if (!st || !d) return; const C = sceneNow(), o = olNow(d); st.dataset.scene = C.scene; st.dataset.tone = C.tone;
-  const sc = `url("scenes/${C.scene}.jpg")`; if ($('hScene').dataset.s !== C.scene) { $('hScene').dataset.s = C.scene; $('hScene').style.backgroundImage = sc; }
-  // while her outline is being worked out for the first time, show the photo softly
-  const ph = dogPhoto(d); $('hPh').hidden = !!(o && !o.photoOnly) || !ph; if (ph && !$('hPh').hidden) $('hPh').style.backgroundImage = `url("${ph.replace(/"/g, '%22')}")`; st.classList.toggle('tracing', !o && !!ph); $('hTrace').hidden = o || !ph; $('hTrace').textContent = `Tracing ${d.name}…`;
-  if (!o) { $('hLine').innerHTML = ''; $('hDots').innerHTML = ''; $('hCut').hidden = true; olFor(d).then(r => { if (r && activeDog() === d) { TD.k = ''; paintToday(d); if (curView === 'me') paintMeHero(d); if (curView === 'care') paintCareHero(d); } }); return; }
-  const B = stageBox(st), txt = st.querySelector('.tdtext').getBoundingClientRect(), sb = st.getBoundingClientRect(), bot = Math.max(260, txt.top - sb.top + 14), top = Math.max(112, bot * .27), P = olPlace(o, B.W, top, bot); P.l += B.ox; const L = olCss(o, P); $('hLine').style.setProperty('--lf', `${bot - 10}px`);
-  $('hCut').hidden = !!o.photoOnly; if (!o.photoOnly) olPaint($('hCut'), o, P, C.scene); $('hCut').style.setProperty('--fade', `${Math.max(40, Math.min(92, (bot - 60 - P.t) / (o.h * P.s) * 100)).toFixed(0)}%`);
-  const D = dayDots(d), now = Date.now(), f = Math.max(0, Math.min(1, dayF(now))), hr = new Date().getHours(), asleep = hr >= DAY_B || hr < DAY_A - 1, tone = C.tone === 'cool' ? 'cool' : 'warm', nowP = ptAt(L, f);
-  // keep the dots a thumb's width apart
-  const F = D.map(x => Math.max(.02, Math.min(.98, dayF(x.t)))); for (let i = 1; i < F.length; i++) if (F[i] - F[i - 1] < .045) F[i] = Math.min(.985, F[i - 1] + .045);
-  const key = JSON.stringify([o.k, C.scene, Math.round(f * 200), F, D.map(x => !!x.done), B.w, Math.round(bot)]); if (TD.k !== key) { const first = !TD.k; TD.k = key;
-    $('hLine').innerHTML = dimLine(L, asleep ? .34 : .6, 1.400) + (asleep && hr < DAY_A ? '' : litLine(seg01(L, 0, asleep ? 1 : f), { tone, w: 3, glow: asleep ? .3 : tone === 'cool' ? .55 : .9 })) + (asleep ? '' : `<g class="nowdot"><defs><radialGradient id="ndg"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset=".32" stop-color="${LT[tone][2]}" stop-opacity=".5"/><stop offset="1" stop-color="${LT[tone][2]}" stop-opacity="0"/></radialGradient></defs><circle cx="${nowP[0].toFixed(1)}" cy="${nowP[1].toFixed(1)}" r="28" fill="url(#ndg)" class="nd1"/><circle cx="${nowP[0].toFixed(1)}" cy="${nowP[1].toFixed(1)}" r="6.500" fill="#fff"/></g>`);
-    $('hDots').innerHTML = D.map((x, i) => { const p = ptAt(L, F[i]); return `<button type="button" class="ddot${x.done ? ' fin' : ''}${x.late ? ' late' : ''}" style="left:${p[0].toFixed(1)}px;top:${p[1].toFixed(1)}px" data-dd="${i}" aria-label="${esc(x.l)}, ${esc(x.m)}"><i></i></button>`; }).join(''); TD.D = D; TD.pts = F.map(q => ptAt(L, q));
-    if (first && !calmMotion()) { st.classList.remove('draw'); void st.offsetWidth; st.classList.add('draw'); } }
-}
+
 function ddClose() { const t = $('hTip'); if (t) t.hidden = true; }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-dd]'); if (!b) { if (!(e.target.closest && e.target.closest('#hTip'))) ddClose(); return; }
@@ -6352,15 +6322,7 @@ function paintLogPick() {
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-lg]'); if (!b) return; const k = b.dataset.lg; closeSheets(); if (k === 'photo') $('alIn').click(); else if (k === 'water') quickLog('water'); else { const q = document.querySelector(`#qlog [data-log="${k}"]`); q && q.click(); } });
 // the header: her name on the left, one fact on the right
-function paintHead() {
-  const R = $('hdR'), d = activeDog(); if (!R) return; document.body.dataset.v = curView; const plain = t => `<span>${esc(t)}</span>`; R.hidden = false; R.className = 'hdr'; delete R.dataset.ag; delete R.dataset.aid; delete R.dataset.bguide;
-  if (!d) { R.hidden = true; return; }
-  if (curView === 'home') { R.innerHTML = plain(skyLine()); R.dataset.ag = 'fc'; }
-  else if (curView === 'care') { R.className = 'hdr emg'; R.innerHTML = '<i></i>Emergency'; R.dataset.aid = '1'; }
-  else if (curView === 'learn') { R.innerHTML = plain(`${seenSigs(d).length} of ${pron(d).pos} ${BHV.length} signals`); R.dataset.bguide = '1'; }
-  else if (curView === 'now') { R.innerHTML = plain(lastResult && currentRec ? agoShort(currentRec.t) : S.readings.length ? `${S.readings.length} so far` : ''); }
-  else R.hidden = true;
-}
+
 const agoShort = t => { const m = (Date.now() - t) / 60000; return m < 3 ? 'Just now' : cap(ago(t)); };
 $('hdR').addEventListener('click', () => { if (curView === 'now') { const l = document.querySelector('#viewNow .trlist'); if (l && S.readings.length) l.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth' }); } });
 addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => { const d = activeDog(); if (d && curView === 'home') paintToday(d); if (d && curView === 'care') paintCareHero(d); if (d && curView === 'learn') paintSignal(); if (d && curView === 'me') paintMeHero(d); if (curView === 'now') layTranslate(); }, 180); });
@@ -6408,10 +6370,10 @@ function layTranslate() {
   if (g) svg.insertAdjacentHTML('beforeend', `<g class="trld">${g}</g>`);
 }
 function trProgress() { for (const p of $('trLine').querySelectorAll('.lln,.lgw')) { const n = parseFloat(p.style.getPropertyValue('--len')) || 2000; p.style.strokeDasharray = `${n} ${n}`; p.style.strokeDashoffset = String(n * (1 - TR.pct / 100)); } }
+const sureT = n => n >= 60 ? 'Fairly sure' : n >= 35 ? 'A fair guess' : 'Just a guess';
 function trConf(r) {
-  const A = r.alternatives && r.alternatives[0], c = Math.max(0, Math.min(80, r.confidence || 0)), alt = A ? Math.max(5, Math.min(c - 5 > 5 ? c - 5 : c, Math.round((100 - c) * .55))) : 0;
-  const row = (l, n, on) => `<div class="cf${on ? ' on' : ''}"><span>${esc(l)}</span><span>${on ? `${n}% sure` : 'Could also be'}</span><i><b style="width:${n}%"></b></i></div>`;
-  $('trConf').innerHTML = row(r.state_label, c, 1) + (A ? row(A.state_label, alt, 0) : '');
+  const A = r.alternatives && r.alternatives[0];
+  $('trConf').innerHTML = `<div class="cf on"><span>${esc(r.state_label)}</span><span>${sureT(r.confidence || 0)}</span></div>` + (A && A.state_label ? `<div class="cf"><span>${esc(A.state_label)}</span><span>Could also be</span></div>` : '');
 }
 function trIdle() {
   const st = $('stage'), d = activeDog(); if (!st || st.classList.contains('busy')) return; st.classList.add('idle'); $('trConf').innerHTML = ''; $('acts').hidden = true; $('trFilm').hidden = false; const p = d && dogPhoto(d);
@@ -6431,28 +6393,7 @@ function careFive(d) {
   if (lw) { const rel = ref ? (lw.kg - ref.kg) / ref.kg : 0; Object.assign(out[3], { v: Math.max(-1.700, Math.min(1.700, rel / .05 * .62)), off: Math.abs(rel) >= .05, w: lw, ref, rel, txt: `${lw.kg} kg` }); }
   return { N, five: out };
 }
-function paintCareHero(d) {
-  const st = $('chHero'); if (!st || $('viewCare').hidden) return; if (!d) return; const o = olNow(d); if (!o) { olFor(d).then(() => { if (activeDog() === d) paintCareHero(d); }); return; }
-  const { N, five } = careFive(d), learn = !N.rows.length, have = N.base + N.rec, off = five.filter(x => x.off), P = pron(d), voice = CARE_SAY[vgroup(d)] || CARE_SAY.sweet, warn = insightsFor(d).find(x => x.lvl === 'urgent' || x.lvl === 'warn'), sick = sickNow(d);
-  const W2 = Math.min(st.clientWidth, 460), ox = (st.clientWidth - W2) / 2, H2 = 430, w0 = o.line.reduce((a, p) => [Math.min(a[0], p[0]), Math.max(a[1], p[0]), Math.min(a[2], p[1]), Math.max(a[3], p[1])], [1e9, -1e9, 1e9, -1e9]), lw = w0[1] - w0[0], lh = w0[3] - w0[2], s = Math.min((W2 - 158) / lw, 262 / lh), l = ox + W2 / 2 - (w0[0] + lw / 2) * s, t = 146 + (262 - lh * s) / 2 - w0[2] * s;
-  const L = resamp(o.line.map(p => [p[0] * s + l, p[1] * s + t]), 240), n = L.length;
-  // five points round her: both ends, and the high and low points between
-  const mid = n >> 1, lo = (a, b) => { let k = a; for (let i = a; i < b; i++) if (L[i][1] < L[k][1]) k = i; return k; }, e1 = lo(Math.round(n * .12), Math.round(n * .46)), e2 = lo(Math.round(n * .54), Math.round(n * .88)); let dp = e1; for (let i = e1; i <= e2; i++) if (L[i][1] > L[dp][1]) dp = i; const eared = L[dp][1] - Math.max(L[e1][1], L[e2][1]) > 26 && dp > e1 + 8 && dp < e2 - 8;
-  const fr = eared ? [.12, e1 / (n - 1), dp / (n - 1), e2 / (n - 1), .88] : [.1, .3, .5, .7, .9], nrm = L.map((p, i) => { const a = L[Math.max(0, i - 3)], b = L[Math.min(n - 1, i + 3)], dx = b[0] - a[0], dy = b[1] - a[1], q = Math.hypot(dx, dy) || 1; return [dy / q, -dx / q]; });
-  const at = fr.map(f => Math.round(f * (n - 1))), val = five.map(x => (x.v || 0) * 11), wk = L.map((p, i) => { let a = 0; while (a < 4 && at[a + 1] < i) a++; const u = i <= at[0] ? 0 : i >= at[4] ? 1 : (i - at[a]) / (at[a + 1] - at[a]), e = u * u * (3 - 2 * u), v = i <= at[0] ? val[0] * Math.max(0, i / at[0]) : i >= at[4] ? val[4] * Math.max(0, (n - 1 - i) / (n - 1 - at[4])) : val[a] + (val[a + 1] - val[a]) * e; return [p[0] + nrm[i][0] * v, p[1] + nrm[i][1] * v]; });
-  const cxm = ox + W2 / 2, svg = $('chLine'); 
-  svg.innerHTML = `<path d="${pth(L)}" fill="none" stroke="#a9bccd" stroke-opacity=".17" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>` + (learn ? litLine(seg01(L, 0, Math.max(.03, have / 18)), { w: 2.600, glow: .6 }) : litLine(wk, { w: 2.600, glow: .6, tone: sick && sick.lvl !== 'note' ? 'coral' : undefined })) + (learn ? '' : at.map((i, k) => `<circle cx="${wk[i][0].toFixed(1)}" cy="${wk[i][1].toFixed(1)}" r="${five[k].off ? 6 : 4.600}" fill="${five[k].v == null ? '#2a312e' : five[k].off ? '#ffb08a' : '#fff'}" ${five[k].v == null ? 'stroke="#fff" stroke-opacity=".6"' : ''}/>`).join(''));
-  $('chLabs').innerHTML = learn ? '' : at.map((i, k) => { const p = wk[i], q = nrm[i], up = q[1] < -.6 || (eared && k > 0 && k < 4), lft = p[0] < cxm, x = five[k]; return up ? `<button type="button" data-ch="${x.k}" class="up${x.off ? ' off' : ''}" style="left:${p[0].toFixed(0)}px;top:${(p[1] - 40).toFixed(0)}px">${x.l}</button>` : `<button type="button" data-ch="${x.k}" class="${lft ? 'lf' : 'rt'}${x.off ? ' off' : ''}" style="${lft ? `right:${(st.clientWidth - p[0] + 16).toFixed(0)}px` : `left:${(p[0] + 16).toFixed(0)}px`};top:${(p[1] - 11).toFixed(0)}px">${x.l}</button>`; }).join('');
-  const f0 = off[0], big = sick ? sick.big : learn ? `${have} of 18` : f0 ? (f0.r && f0.r.k === 'stool' ? 'Softer poos' : DIFF_T[f0.k][f0.v > 0 ? 0 : 1]) : 'As usual';
-  $('chMid').innerHTML = `<b>${esc(big)}</b><small>${sick ? sick.small : learn ? 'days learned' : f0 ? 'than usual' : `${P.pos} routine this week`}</small>`; $('chMid').style.top = `${Math.round(t + (w0[2] + lh * .62) * s)}px`; $('chMid').style.left = `${cxm}px`;
-  const say = $('chSay'); if (sick) { say.className = 'voice plain'; say.textContent = sick.t; $('chSub').innerHTML = `${esc(sick.s)}<span class="sickact">${sick.lvl === 'note' ? '' : sick.tel ? `<a class="btn dark" href="tel:${esc(sick.tel)}">Call ${esc(sick.vet || 'the vet')}</a>` : '<button type="button" class="btn dark" data-sickvet>Add your vet’s number</button>'}<button type="button" class="btn" data-better>${cap(P.subj)}’s better now</button></span>`; }
-  else if (f0 || warn) { say.className = 'voice plain'; const T = f0 && f0.r ? NRM_TXT[f0.r.k] : null; say.textContent = f0 ? (f0.k === 'weight' ? `${Math.abs(f0.rel * 100).toFixed(0)}% ${f0.v > 0 ? 'heavier' : 'lighter'} than ${fmtDate(f0.ref.t)}` : T ? T[0] : big) : warn.title; $('chSub').textContent = f0 ? (f0.k === 'weight' ? `If you didn’t plan that, mention it to your vet.` : T ? bhFill(T[1], d) : '') : warn.sum || ''; }
-  else { const wasIll = (careOf(d).health || []).some(x => Date.now() - x.t < 7 * DAY && x.type !== BETTER); say.className = wasIll ? 'voice plain' : 'voice'; say.textContent = wasIll ? `Back to ${P.pos} usual routine` : voice[learn ? 1 : 0]; $('chSub').textContent = learn ? `After about three weeks of logging I’ll know ${P.pos} normal, and tell you when a week looks different.` : `This only compares walks, food, weight and poos. If ${P.subj} seems off to you, trust that and call your vet.`; } fitHead(say, 38, 27);
-  // the numbers behind the line
-  const v = (r, x) => r.u === '%' ? `${Math.round(x)}%` : `${fmtNr(x, r.u)}${r.u ? ' ' + r.u : ''}`, rows = N.rows.slice().sort((a, b) => (b.moved && b.concern) - (a.moved && a.concern));
-  const rh = r => `<div class="hrow${r.moved && r.concern ? ' off' : ''}"><span>${esc(r.l)}</span><b>${v(r, r.r)}${r.u === '%' ? '' : ' a day'}<small>usually ${v(r, r.m)}</small></b></div>`;
-  $('jNormal').innerHTML = learn ? '' : rows.slice(0, 4).map(rh).join('') + (rows.length > 4 ? `<details class="hmore"><summary>${rows.length - 4} more</summary>${rows.slice(4).map(rh).join('')}</details>` : '') + `<p class="fine">This week against the five weeks before. Only days you logged something count, and changes show once they’re clearly outside ${P.pos} usual range.</p>`;
-}
+
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ch]'); if (!b) return; const k = b.dataset.ch, d = activeDog(); if (k === 'weight') { $('cWeight').click(); return; } const x = careFive(d).five.find(q => q.k === k), r = x && x.r; toast(r ? `${r.l}: ${r.u === '%' ? Math.round(r.r) + '%' : fmtNr(r.r, r.u) + (r.u ? ' ' + r.u : '') + ' a day'} this week, usually ${r.u === '%' ? Math.round(r.m) + '%' : fmtNr(r.m, r.u) + (r.u ? ' ' + r.u : '')}.` : `Not enough logged yet to know ${pron(d).pos} usual ${x ? x.l.toLowerCase() : ''}.`); });
 
 /* ---------- Learn: one signal at a time, asked by the dog ---------- */
@@ -6463,12 +6404,12 @@ const seenSigs = d => Object.keys((store.get('sigs', {}) || {})[d.id] || {}).fil
 const SG = { i: -1 };
 function sigStart() { const d = activeDog(), s = new Set(seenSigs(d)), T = lesState().today, f = BHV.findIndex(b => !s.has(b.id) && !(T && T.day === ymd(Date.now()) && T.pick == null && T.id === b.id)); SG.i = f >= 0 ? f : new Date().getDate() % BHV.length; SG.d = d.id; }
 function paintSignal(dir) {
-  const st = $('lnHero'), d = activeDog(); if (!st || $('viewLearn').hidden || !d) return; if (SG.i < 0 || SG.d !== d.id) sigStart(); const b = BHV[SG.i], vet = b.v === 'vet' || b.v === 'now', cool = b.v === 'watch' || vet;
+  const st = $('lnHero'), d = activeDog(); if (!st || !st.clientWidth || !d) return; if (SG.i < 0 || SG.d !== d.id) sigStart(); const b = BHV[SG.i], vet = b.v === 'vet' || b.v === 'now', cool = b.v === 'watch' || vet;
   const all = store.get('sigs', {}) || {}; (all[d.id] = all[d.id] || {})[b.id] = 1; store.set('sigs', all); if (curView === 'learn') paintHead();
   $('lnTag').className = 'vtag ' + b.v; $('lnTag').innerHTML = `<i></i>${esc({ ok: 'Perfectly normal', mostly: 'Usually normal' }[b.v] || BV[b.v])}`; const q = SIGQ[b.id] || bhFill(SIGP[b.id] || b.t, d); $('lnQ').textContent = q; $('lnQ').classList.toggle('plain', !SIGQ[b.id]); fitHead($('lnQ'), 43, 30);
   const ss = bhFill(b.m, d).split(/(?<=[.!?])\s+/); let a = ''; for (const x of ss) { if (a && (a + ' ' + x).length > 176) break; a = a ? a + ' ' + x : x; } $('lnA').textContent = a; $('lnMore').dataset.id = b.id; $('lnMore').textContent = b.v === 'now' ? 'What to do' : 'More';
   if (dir && !calmMotion()) { st.classList.remove('swap'); void st.offsetWidth; st.classList.add('swap'); }
-  const o = olNow(d); if (!o) { olFor(d).then(() => { if (activeDog() === d && curView === 'learn') paintSignal(); }); return; }
+  const o = olNow(d); if (!o) { olFor(d).then(() => { if (activeDog() === d) paintSignal(); }); return; }
   const W2 = Math.min(st.clientWidth, 480), ox = (st.clientWidth - W2) / 2, bot = st.querySelector('.lntext').offsetTop + 6, P = olPlace(o, W2, 128, bot, { w: o.sil ? .9 : .72 }); P.l += ox; const L = olCss(o, P); olPaint($('lnCut'), o, P, 'studio'); $('lnCut').style.setProperty('--fade', `${Math.max(40, Math.min(90, (bot - 56 - P.t) / (o.h * P.s) * 100)).toFixed(0)}%`); $('lnCut').hidden = !!o.photoOnly;
   const s = $('lnLine'); s.style.setProperty('--lf', `${bot - 6}px`); s.innerHTML = litLine(L, { tone: cool ? 'coral' : 'amber', w: 2.800, glow: b.v === 'mostly' ? .5 : .8 });
 }
@@ -6477,7 +6418,7 @@ $('lnMore').addEventListener('click', e => openBehav(e.currentTarget.dataset.id)
 
 /* ---------- Her own page: her name, and her in front of it ---------- */
 function paintMeHero(d) {
-  const st = $('meHero'); if (!st || $('viewMe').hidden || !d) return; $('meBig').textContent = d.name; $('meBig').style.setProperty('--n', Math.max(3, d.name.length)); const o = olNow(d); if (!o) { olFor(d).then(() => { if (activeDog() === d) paintMeHero(d); }); return; }
+  const st = $('meHero'); if (!st || !st.clientWidth || !d) return; $('meBig').textContent = d.name; $('meBig').style.setProperty('--n', Math.max(3, d.name.length)); const o = olNow(d); if (!o) { olFor(d).then(() => { if (activeDog() === d) paintMeHero(d); }); return; }
   const W2 = Math.min(st.clientWidth, 480), ox = (st.clientWidth - W2) / 2, H2 = st.clientHeight, bot = st.querySelector('.metext').offsetTop + 8, nb = $('meBig').offsetTop + $('meBig').offsetHeight * .84, P = olPlace(o, W2, Math.max(150, nb), bot, { w: o.sil ? .94 : .84 }); P.l += ox; const L = olCss(o, P); olPaint($('meCut'), o, P, 'studio'); $('meCut').hidden = !!o.photoOnly; $('meCut').style.setProperty('--fade', `${Math.max(40, Math.min(90, (bot - 56 - P.t) / (o.h * P.s) * 100)).toFixed(0)}%`);
   $('meLine').style.setProperty('--lf', `${bot - 8}px`); $('meLine').innerHTML = litLine(L, { w: 2.600, glow: .7 });
 }
@@ -6511,6 +6452,455 @@ $('weShare').addEventListener('click', () => { const w = WD; if (w) { closeWalkD
 $('weClose').addEventListener('click', closeWalkDone);
 $('wePoo').addEventListener('click', () => { const w = WD, c = w && careOf(w.d); closeWalkDone(); const p = c && c.log.filter(e => e.k === 'potty' && e.t >= w.x.t).pop(); if (p) openLog(uidOf(p)); });
 function toastOff() { $('toast').hidden = true; }
+
+/* ---------- One set of pictures, all drawn from her: ears where you would expect corners ---------- */
+const ZICON={today:'<circle cx="24" cy="27" r="9.500"/><path d="M16.500 20.500L14.500 8l8.500 7M31.500 20.500L33.500 8 25 15M7 27h3.500M37.500 27H41M11.500 39.500l2.500-2.500M36.500 39.500L34 37M24 41v3.500"/>',kennel:'<path d="M7 25L24 10l17 15M12 21v19h24V21"/><path d="M18.500 40v-8a5.500 5.500 0 0 1 11 0v8"/>',bowl:'<path d="M14 19h20l6 17H8z"/><path d="M16 19c1-6 5-3 7-6 3-3 5 2 7 1 2 0 2 3 2 5"/><path d="M19 28h10"/><circle cx="18.500" cy="28" r="1.200"/><circle cx="29.500" cy="28" r="1.200"/>',head:'<path d="M10 40C8 31 8 15 10.700 9.500c2.400-3.300 5.800-.9 8.200 6.300 3-.9 7.200-.9 10.200 0 2.400-7.200 5.800-9.600 8.200-6.300C40 15 40 31 38 40"/><path d="M18.900 26v.1M29.100 26v.1M22 33h4"/>',ball:'<circle cx="24" cy="25" r="14"/><path d="M14 15.500c7 4.500 8 13 1.500 19.500M34 15.500c-7 4.500-8 13-1.500 19.500"/>',tag:'<path d="M7 9c3 16 31 16 34 0"/><path d="M24 21v4"/><circle cx="24" cy="33" r="8"/><path d="M21 34.500l3-5 3 5"/>',cone:'<path d="M8 8l9 24q7 4 14 0L40 8Q24 16 8 8Z"/><path d="M17 13c-2-9 2.500-11 4.500-3M26.500 10c2-8 6.500-6 4.500 3"/><path d="M20.500 20v.1M27.500 20v.1M22.500 25h3"/>',cheese:'<path d="M6 30L30 13c7 1 11 7 12 17zM6 30v9h36v-9"/><rect x="21" y="19.500" width="12" height="6" rx="3" transform="rotate(-20 27 22)"/><path d="M14 35v.1M30 35v.1"/>',scales:'<path d="M9 24h30v16H9z"/><path d="M16 24c-1-10 1-16 5-9h6c4-7 6-1 5 9"/><path d="M21 19v.1M27 19v.1"/><path d="M24 35l5-5"/>',folder:'<path d="M7 14h12l4 5h18v21H7z"/><path d="M24 25v9M19.500 29.500h9"/>',purse:'<path d="M8 19h32v20H8z"/><path d="M8 19l7-8h18l7 8"/><path d="M19 29h10"/><circle cx="18.500" cy="27.700" r="1.400"/><circle cx="18.500" cy="30.300" r="1.400"/><circle cx="29.500" cy="27.700" r="1.400"/><circle cx="29.500" cy="30.300" r="1.400"/>',brush:'<path d="M9 18h30v8H9z"/><path d="M14 26v10M21 26v12M28 26v12M34 26v10"/><path d="M19 18c0-8 10-8 10 0"/>',family:'<circle cx="13" cy="14" r="5"/><circle cx="35" cy="14" r="5"/><path d="M5 39c0-11 4-15 8-15M43 39c0-11-4-15-8-15"/><path d="M17 39c-1-9 0-16 4-10h6c4-6 5 1 4 10"/><path d="M21.500 34v.1M26.500 34v.1"/>',cam:'<path d="M7 18h34v21H7z"/><circle cx="24" cy="28.500" r="6.500"/><path d="M12 18c-2-9 3-10 5-2M31 16c2-8 7-7 5 2"/>',why:'<path d="M10 40C8 31 8 15 10.700 9.500c2.400-3.300 5.800-.9 8.200 6.300 3-.9 7.200-.9 10.200 0 2.400-7.200 5.800-9.600 8.200-6.300C40 15 40 31 38 40"/><path d="M20.500 26c0-5 7-5 7 0 0 3.500-3.500 3-3.500 6M24 37v.1"/>',said:'<path d="M7 11h34v21H23l-8 7v-7H7z"/><path d="M15 19h18M15 25h11"/>',ears:'<path d="M9 38C7 20 10 6 17 14c3 3 4 8 4 12M39 38C41 20 38 6 31 14c-3 3-4 8-4 12"/><path d="M14 34c-1-8 0-14 2-13M34 34c1-8 0-14-2-13"/>',route:'<path d="M10 39c-4-8 6-9 4-16S6 12 16 9s16 4 13 11 12 5 9 13-12 7-15 2"/><circle cx="14" cy="23" r="2.500"/><circle cx="29.500" cy="19" r="2.500"/>',book:'<path d="M24 14c-4-3-10-3-17-2v25c7-1 13-1 17 2 4-3 10-3 17-2V12c-7-1-13-1-17 2zM24 14v25"/><path d="M12 20h6M12 26h6M30 20h6"/>',cake:'<path d="M9 27h30v12H9z"/><path d="M9 32c4 4 6-1 10 1s6 2 10 0 6 3 10-1"/><path d="M24 27v-6M24 15v.1"/><path d="M17 21c4 1.500 10 1.500 14 0"/>',pol:'<path d="M9 7h30v34H9z"/><path d="M14 12h20v18H14z"/><path d="M19 27c-2-8 0-12 2.500-6h5c2.500-6 4.500-2 2.500 6"/>',hat:'<path d="M12 37L24 10l12 27c-7 4-17 4-24 0z"/><path d="M17 27c5 3 9 3 14 0"/><circle cx="24" cy="8.500" r="2.500"/>',pack:'<path d="M5 38c-1-10 0-19 4-12h6c4-7 5 2 4 12M29 38c-1-10 0-19 4-12h6c4-7 5 2 4 12"/><path d="M10 32v.1M14 32v.1M34 32v.1M38 32v.1"/>',star:'<path d="M24 9l4.500 10 10.500 1-8 7.500L33.500 38 24 32.500 14.500 38 17 27.500 9 20l10.500-1z"/>',share:'<path d="M12 23v16h24V23M24 30V9M16 16l8-7 8 7"/>',set:'<path d="M8 15h20M36 15h4M8 33h4M20 33h20"/><circle cx="32" cy="15" r="4"/><circle cx="16" cy="33" r="4"/>',door:'<path d="M13 40V8h22v32M7 40h34"/><path d="M18 40v-9h10v9"/><path d="M30 23v.1"/>',umb:'<path d="M7 25C9 8 39 8 41 25z"/><path d="M24 25v11c0 5-7 5-7 0"/>',gift:'<path d="M9 20h30v20H9zM6 14h36v6H6zM24 14v26"/><path d="M24 14c-4-9-13-6-9 0M24 14c4-9 13-6 9 0"/>',bone:'<path d="M16 21l12 12a5 5 0 1 0 7-3 5 5 0 1 0 0-7L23 11"/><path d="M16 21a5 5 0 1 1-2-7 5 5 0 1 1 9-3"/>',walk:'<path d="M15 7c-5 6-4 12 3 13s14 3 13 11-9 8-14 8"/><circle cx="14" cy="39" r="2.500"/><path d="M12 8c1-4 9-4 8 1"/>',drop:'<path d="M24 8c8 10 12 15 12 21a12 12 0 0 1-24 0c0-6 4-11 12-21z"/>',poo:'<path d="M24 9c5 3 6 6 3 9 6 0 8 6 4 9 7 1 8 12-1 12H16c-9 0-9-10-1-12-3-5 0-9 5-9 4-2 5-5 4-9z"/>'};
+
+/* ---------- Her history: one small summary per day, kept for good ----------
+   The full detail of a walk or a meal (routes, exact times) is kept for 60 days. After that each day is
+   folded into a line of about 40 bytes, so a week in March can still be looked at next March. */
+function rollDays(c, old) {
+  if (!old.length) return; c.day = c.day || {}; const live = !('log' in c), F = live ? null : new Set(c.folded || []);
+  for (const x of old) { if (F) { const id = x.id || x.k + x.t; if (F.has(id)) continue; F.add(id); } const k = ymd(x.t), D = c.day[k] || (c.day[k] = {}), up = (q, v) => { if (v) D[q] = Math.round(((D[q] || 0) + v) * 10) / 10; };
+    if (x.k === 'walk') { up('w', 1); up('min', x.dur || 0); up('km', x.dist || 0); if (!x.dur) up('nd', 1); if (x.sniffs) up('sn', x.sniffs.length); }
+    else if (x.k === 'meal') { if (x.what === 'Treat' || x.what === 'Chew') up('tr', 1); else { up('m', 1); up('g', x.g || 0); if (!x.g) up('ng', 1); } }
+    else if (x.k === 'potty') { if (x.poo) { up('p', 1); if (['runny', 'watery'].includes(x.stool)) up('ru', 1); } else up('pe', 1); }
+    else if (x.k === 'play') up('pl', x.dur || 1); else if (x.k === 'groom') up('gr', 1); else if (x.k === 'water') up('wa', 1); }
+  if (F) c.folded = [...F].slice(-400);
+}
+// every day we know about: the folded ones, plus the live log
+function dayMap(d) {
+  const c = careOf(d), live = {}; rollDays({ get day() { return live; }, set day(v) {} }, c.log); const M = { ...(c.day || {}) };
+  for (const [k, v] of Object.entries(live)) { const o = M[k]; if (!o) M[k] = v; else { const n = { ...o }; for (const q in v) n[q] = (n[q] || 0) + v[q]; M[k] = n; } } return M;
+}
+const PN = ['Today', 'Week', 'Month', '3 months', 'Year', 'Life'], PWAS = ['', 'the week before', 'the four weeks before', 'the three months before', 'the year before'];
+const HK = { walks: { n: 'Walks', i: 'walk', f: 'line' }, food: { n: 'Food', i: 'bowl', f: 'bar' }, weight: { n: 'Weight', i: 'scales', f: 'line' }, toilet: { n: 'Toilet', i: 'poo', f: 'bar' }, ill: { n: 'Not-well notes', i: 'cone', f: 'dot' } };
+const dAgo = n => { const x = new Date(); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - n); return x; };
+const dLong = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'long' }), mLong = t => new Date(t).toLocaleDateString([], { month: 'long' }), mShort = t => new Date(t).toLocaleDateString([], { month: 'short' });
+const avg = a => { const b = a.filter(x => x != null && !isNaN(x)); return b.length ? b.reduce((s, x) => s + x, 0) / b.length : null; };
+const kgT = v => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '') + ' kg';
+// minutes when walks are timed, otherwise the number of walks; grams when they're weighed, otherwise the number of meals
+function unitOf(d, k, M) {
+  M = M || dayMap(d); let a = 0, b = 0; for (const [q, v] of Object.entries(M)) if (Date.now() - Date.parse(q + 'T12:00') < 95 * DAY) { if (k === 'walks') { a += v.w || 0; b += v.nd || 0; } else { a += v.m || 0; b += v.ng || 0; } }
+  const ok = a && b / a < .4; return k === 'walks' ? (ok ? 'min' : 'walks') : k === 'food' ? (ok ? 'g' : 'meals') : k === 'toilet' ? 'poos' : k === 'weight' ? 'kg' : 'notes';
+}
+const any = v => v && (v.w || v.m || v.p || v.pe || v.pl || v.gr || v.wa || v.tr);
+function dayVal(k, u, v) { if (!any(v)) return null; if (k === 'walks') return u === 'min' ? v.min || 0 : v.w || 0; if (k === 'food') return u === 'g' ? v.g || (v.m ? null : 0) : v.m || 0; if (k === 'toilet') return v.p == null && !v.pe ? null : v.p || 0; return null; }
+const illOf = d => (careOf(d).health || []).filter(x => x.type !== BETTER).sort((a, b) => b.t - a.t);
+const spanDays = p => [1, 7, 28, 91, 365][p];
+// one series for one measure at one scale: values (null = nothing logged), a name for every point, and the few labels for the axis
+// where a point sits along the bottom: weigh-ins go by their dates, everything else is evenly spaced
+const fx = (s, i) => { const n = s.v.length; return n < 2 ? 1 : s.t && s.t[n - 1] > s.t[0] ? (s.t[i] - s.t[0]) / (s.t[n - 1] - s.t[0]) : i / (n - 1); };
+function ser(d, k, p, M) {
+  const now = Date.now(), c = careOf(d);
+  if (k === 'weight') { const W = c.weights.slice().sort((a, b) => a.t - b.t); let L = p === 5 ? W : W.filter(x => now - x.t < [0, 8, 62, 105, 372][p] * DAY);
+    if (p >= 4 && L.length > 14) { const by = {}; for (const x of L) by[p === 5 ? Math.floor(x.t / (91 * DAY)) : ymd(x.t).slice(0, 7)] = x; L = Object.values(by); }
+    return { v: L.map(x => x.kg), l: L.map(x => fmtDate(x.t, true)), x: L.map((x, i) => i === 0 || i === L.length - 1 || (L.length < 7 && p < 5) ? p === 5 ? (new Date(L[0].t).getFullYear() === new Date(L[L.length - 1].t).getFullYear() ? mShort(x.t) : String(new Date(x.t).getFullYear())) : p === 4 ? mShort(x.t) : fmtDate(x.t) : ''), t: L.map(x => x.t), u: 'kg' }; }
+  const days = spanDays(p), n = p === 4 ? 12 : p === 3 ? 13 : days, m0 = new Date(), mon = i => new Date(m0.getFullYear(), m0.getMonth() - (11 - i), 15);
+  const l = p === 4 ? [...Array(12)].map((_, i) => mon(i).toLocaleDateString([], { month: 'long', year: 'numeric' })) : p === 3 ? [...Array(13)].map((_, i) => 'Week of ' + dLong(dAgo(7 * (12 - i) + 6))) : [...Array(n)].map((_, i) => i === n - 1 ? 'Today so far' : new Date(dAgo(n - 1 - i)).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }));
+  const x = p === 4 ? [...Array(12)].map((_, i) => mon(i).toLocaleDateString([], { month: 'narrow' })) : p === 3 ? (() => { let last = ''; return [...Array(13)].map((_, i) => { const m = mShort(dAgo(7 * (12 - i) + 3)), s = m !== last && i > 0 && i < 12 ? m : ''; last = m; return s; }); })() : p === 2 ? [...Array(n)].map((_, i) => i % 7 === 0 ? fmtDate(dAgo(n - 1 - i)) : '') : [...Array(n)].map((_, i) => dAgo(n - 1 - i).toLocaleDateString([], { weekday: 'narrow' }));
+  if (k === 'ill') { const v = Array(n).fill(0), L = illOf(d).filter(e => p === 4 ? e.t >= new Date(m0.getFullYear(), m0.getMonth() - 11, 1).getTime() : day0(now) - day0(e.t) < days * DAY - 1); for (const e of L) { const ag = Math.round((day0(now) - day0(e.t)) / DAY); const i = p === 4 ? 11 - ((m0.getFullYear() - new Date(e.t).getFullYear()) * 12 + m0.getMonth() - new Date(e.t).getMonth()) : p === 3 ? 12 - Math.floor(ag / 7) : n - 1 - ag; if (i >= 0 && i < n) v[i]++; } return { v, l, x, c: L, u: 'notes' }; }
+  M = M || dayMap(d); const u = unitOf(d, k, M), val = i => dayVal(k, u, M[ymd(dAgo(i))]);
+  if (p < 3) return { v: [...Array(n)].map((_, i) => val(n - 1 - i)), l, x, open: 1, u };
+  if (p === 3) return { v: [...Array(13)].map((_, i) => avg([...Array(7)].map((_, j) => { const a = 7 * (12 - i) + (6 - j); return a ? val(a) : null; }))), l, x, u };
+  const by = {}; for (const [q, v] of Object.entries(M)) if (q !== ymd(now)) (by[q.slice(0, 7)] = by[q.slice(0, 7)] || []).push(dayVal(k, u, v));
+  return { v: [...Array(12)].map((_, i) => avg(by[ymd(mon(i)).slice(0, 7)] || [])), l, x, u };
+}
+const nf = (u, v) => v == null ? '–' : u === 'kg' ? (Math.round(v * 10) / 10).toFixed(1) : (u === 'poos' || u === 'walks' || u === 'meals') && v % 1 ? (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '') : String(Math.round(v));
+const un = (u, v) => { const one = +nf(u, v) === 1; return u === 'poos' ? (one ? ' poo' : ' poos') : u === 'walks' ? (one ? ' walk' : ' walks') : u === 'meals' ? (one ? ' meal' : ' meals') : u === 'notes' ? (one ? ' note' : ' notes') : ' ' + u; };
+// the average of finished days in this stretch, and of the same length of time before it. Too few logged days on either side: no comparison.
+function meanOver(d, k, from, to, M) { const u = unitOf(d, k, M), a = []; for (let i = from; i < to; i++) a.push(dayVal(k, u, M[ymd(dAgo(i))])); const b = a.filter(x => x != null); return { m: avg(b), n: b.length, of: to - from }; }
+function facts(d, k, p, M) {
+  M = M || dayMap(d); const D = spanDays(p), a = meanOver(d, k, 1, D, M), b = meanOver(d, k, D, 2 * D - 1, M), need = p === 1 ? 4 : D * .4, u = unitOf(d, k, M);
+  const ok = a.n >= need && b.n >= need && b.m; return { u, now: a.m, n: a.n, was: ok ? b.m : null, ch: ok ? (a.m - b.m) / b.m : null };
+}
+function saySer(d, k, p, M) {
+  const c = careOf(d), P = pron(d);
+  if (k === 'weight') { const W = c.weights.slice().sort((a, b) => a.t - b.t), w = W[W.length - 1]; if (!w) return ['Not weighed yet', 'Add the first one and it starts here']; const ref = W.find(x => Date.now() - x.t < [0, 8, 62, 105, 372][p] * DAY) || w, df = w.kg - ref.kg;
+    if (ref === w) return [kgT(w.kg), `Weighed ${ago(w.t)}. One weigh-in can’t show a trend.`]; return [kgT(w.kg), Math.abs(df) < .05 ? `Same as on ${dLong(ref.t)}` : `${df > 0 ? 'Up' : 'Down'} ${kgT(Math.abs(df))} since ${p === 4 ? mLong(ref.t) : dLong(ref.t)}`]; }
+  if (k === 'ill') { const L = ser(d, 'ill', p).c, g = {}; for (const x of L) g[x.type] = (g[x.type] || 0) + 1; const top = Object.entries(g).sort((a, b) => b[1] - a[1])[0]; return [L.length ? `${L.length}${un('notes', L.length)}` : 'No notes', !L.length ? 'Nothing written down' : L.length === 1 ? `${L[0].type}, ${dLong(L[0].t)}` : top[1] > 1 ? `${top[1]} for ${lcf(top[0])}` : `Last: ${lcf(L[0].type)}, ${dLong(L[0].t)}`]; }
+  const f = facts(d, k, p, M); if (f.now == null) return ['Nothing logged', { walks: 'Log or start a walk and it shows here', food: 'Log a meal and it shows here', toilet: `Log ${P.pos} poos and I can spot a change` }[k]];
+  const g = c.food && c.food.gPerDay, head = `${nf(f.u, f.now)}${k === 'toilet' ? '' : un(f.u, f.now)} a day`;
+  if (k === 'food' && f.u === 'g' && g && Math.abs(f.now - g) / g < .08) return [head, `On target, ${g} g`]; if (f.ch == null) return [head, f.n < 3 ? `From ${f.n} day${f.n === 1 ? '' : 's'} logged` : `Over ${f.n} days logged`];
+  return [head, Math.abs(f.ch) < .1 ? `About the same as ${PWAS[p]}` : `${nf(f.u, Math.abs(f.now - f.was))}${un(f.u, 2)} ${f.ch > 0 ? 'more' : 'less'} than ${PWAS[p]}`];
+}
+// how she's been, in one plain sentence. Never says she's well: it only knows what was logged.
+function howBeen(d, p, body) {
+  const P = pron(d), M = dayMap(d), sk = sickNow(d), L = ser(d, 'ill', p).c, W = careOf(d).weights.slice().sort((a, b) => a.t - b.t), w = W[W.length - 1], logged = Object.entries(M).filter(([k, v]) => any(v) && Date.now() - Date.parse(k + 'T12:00') < spanDays(p) * DAY).length;
+  if (sk && sk.lvl !== 'note') return { t: sk.t, s: sk.s, l: sk.lvl };
+  const ins = p === 1 && insightsFor(d).find(x => x.lvl === 'urgent' || x.lvl === 'warn'); if (ins) return { t: ins.title, s: ins.sum, l: ins.lvl };
+  const g = {}; for (const x of L) (g[x.type] = g[x.type] || []).push(x); const top = Object.entries(g).filter(e => e[0] !== 'Other').sort((a, b) => b[1].length - a[1].length)[0];
+  if (top && top[1].length > 2 && p > 1) return { t: `${top[0]} keeps coming back`, s: `${NUMW[top[1].length] || top[1].length} notes: ${[...new Set(top[1].map(x => p > 2 ? mLong(x.t) : fmtDate(x.t)))].reverse().slice(0, 4).join(', ')}. Worth mentioning to your vet.`, l: 'info' };
+  const ref = w && W.find(x => w.t - x.t >= 14 * DAY && Date.now() - x.t < [0, 0, 62, 105, 372][p] * DAY), wr = ref ? (w.kg - ref.kg) / ref.kg : 0;
+  if (Math.abs(wr) >= .05) return { t: `${Math.round(Math.abs(wr) * 100)}% ${wr > 0 ? 'heavier' : 'lighter'}`, s: `${kgT(ref.kg)} on ${dLong(ref.t)}, ${kgT(w.kg)} now. If you didn’t plan that, mention it to your vet.`, l: 'info' };
+  if (L.length) return { t: L.length === 1 ? 'One thing noted' : `${NUMW[L.length] || L.length} things noted`, s: L.slice(0, 3).map(x => `${x.type}, ${dLong(x.t)}`).join('. ') + '.', l: 'info' };
+  if (logged < (p === 1 ? 3 : 6)) return { t: 'Still getting to know her'.replace('her', P.obj), s: `Log a few days of walks and meals and this fills in.`, l: 'new' };
+  if (!body) { const f = facts(d, 'walks', p, M); if (f.ch != null && Math.abs(f.ch) >= .15) return { t: `${cap(P.pos)} walks have got ${f.ch > 0 ? 'longer' : 'shorter'}`, s: `${nf(f.u, f.now)}${un(f.u, f.now)} a day, against ${nf(f.u, f.was)} over ${PWAS[p]}.`, l: 'info' }; }
+  return { t: `An ordinary ${['', 'week', 'month', 'three months', 'year'][p]}`, s: `Nothing you’ve logged is outside ${P.pos} usual.`, l: 'ok' };
+}
+
+/* ---------- Her diary: walks, friends, firsts, photos, what the family wrote, and care, all on one line ----------
+   Her lines are opinions, not facts: anything factual in the small print comes from what was logged. Care entries stay plain. */
+const DV = {
+  sass: { long: ['Longest one yet. You kept up. Mostly.', 'We went far. I chose the route.'], rain: ['It rained. We agreed not to discuss it.'], plain: ['Every lamppost, inspected.', 'I walked. You followed.', 'Same streets. New smells.'], pic: ['I looked good. As usual.', 'My good side. Both of them.'], meal: ['What breakfast?', 'That was lunch? That?', 'Dinner. Gone. Next question.'], skill: s => `I can do “${s}” now. I always could.`, hello: 'I moved in. You’re welcome.' },
+  posh: { long: ['A proper constitutional. At last.', 'We went some distance. I approved.'], rain: ['Drizzle. One persevered.'], plain: ['A turn about the neighbourhood.', 'The usual route. Acceptable.', 'One must be seen.'], pic: ['A tasteful portrait.', 'They captured my bone structure.'], meal: ['A modest breakfast.', 'A light lunch.', 'Dinner was served.'], skill: s => `“${cap(s)}”. A trifle, really.`, hello: 'I took up residence.' },
+  drama: { long: ['The longest walk in HISTORY.', 'We crossed the whole world today.'], rain: ['It RAINED on me. On ME.'], plain: ['A walk! The best one ever!', 'I saw a bin. It was incredible.', 'I will remember this always.'], pic: ['My most beautiful moment!', 'Frame this. Now.'], meal: ['BREAKFAST! I was fading!', 'Lunch saved my life.', 'DINNER! Finally! I’d given up!'], skill: s => `I LEARNED “${s.toUpperCase()}”!`, hello: 'The day everything changed!' },
+  sweet: { long: ['Our longest walk. I loved it.', 'We were out for ages, together.'], rain: ['Rainy, but we were together.'], plain: ['A nice walk with you.', 'Our usual way. My favourite.', 'I like when it’s just us.'], pic: ['You took this one. I remember.', 'A nice day.'], meal: ['Breakfast. Thank you.', 'Lunch together.', 'Dinner. Thank you for that.'], skill: s => `I learned “${s}”. You were so pleased.`, hello: 'The day I met you.' },
+  goof: { long: ['SO MANY STEPS.', 'My legs did all of it!'], rain: ['Puddles! So many puddles!'], plain: ['Walk! We did a walk!', 'I sniffed a wall for ages!', 'I forgot where we went. Loved it.'], pic: ['That’s me! Look! Me!', 'I wasn’t ready. Good though.'], meal: ['Breakfast! Again soon?', 'Lunch! I love lunch!', 'Dinner! Already forgot it!'], skill: s => `I did “${s}”! On purpose!`, hello: 'My first day! There were snacks!' },
+  dark: { long: ['We walked until I ran out of enemies.', 'The longest patrol so far.'], rain: ['Rain. The streets were mine.'], plain: ['The neighbourhood has been warned.', 'I left some messages. They’ll know.', 'Patrol complete. Nothing to report. Yet.'], pic: ['Evidence.', 'They caught me smiling. Delete it.'], meal: ['Breakfast. It didn’t suffer.', 'Lunch has been dealt with.', 'Dinner is gone. No witnesses.'], skill: s => `I know “${s}” now. Be afraid.`, hello: 'I arrived. The sofa fell first.' },
+  chill: { long: ['Long one. Good one.', 'We just kept going. Nice.'], rain: ['Bit wet. Still fine.'], plain: ['Easy walk.', 'Round the block. No rush.', 'Good air.'], pic: ['Nice light.', 'Decent photo.'], meal: ['Breakfast. Solid.', 'Lunch. Nice.', 'Dinner. No notes.'], skill: s => `“${cap(s)}”. Yeah, got it.`, hello: 'Moved in. Nice place.' }
+};
+const dvl = (d, k, seed) => { const v = (DV[vgroup(d)] || DV.sweet)[k]; return Array.isArray(v) ? v[Math.abs(seed | 0) % v.length] : v; };
+const wetCode = x => x.wx && ((x.wx.code >= 51 && x.wx.code <= 67) || (x.wx.code >= 80 && x.wx.code <= 82) || x.wx.code >= 95);
+const walkSub = x => [x.dur ? `${x.dur} minutes` : '', x.dist ? `${(+x.dist).toFixed(1).replace(/\.0$/, '')} km` : '', x.sniffs && x.sniffs.length ? `${x.sniffs.length} sniff stop${x.sniffs.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
+// everything that happened between two times. `all` also brings in the ordinary things: every meal and toilet trip.
+function lifeOf(d, from, to, all) {
+  const c = careOf(d), E = [], In = t => t >= from && t < to, seed = t => Math.floor(t / DAY) % 9973, g = vgroup(d), P = pron(d);
+  for (const r of S.readings) if (In(r.t) && r.translation) E.push({ k: 'said', t: r.t, i: 'said', h: r.translation, s: [r.state_label ? `Looked ${lcf(r.state_label)}` : 'Filmed', r.situation && SITS[r.situation] && r.situation !== 'other' ? lcf(SITS[r.situation]) : ''].filter(Boolean).join(', '), img: S.sessionImg[r.id] || safeImg(r.img), w: 3 + (r.feedback && r.feedback.rating === 'spot' ? 3 : 0) + (r.img ? 1 : 0), go: ['read', r.id] });
+  const W = c.log.filter(x => x.k === 'walk' && In(x.t)), best = W.filter(x => x.dur).sort((a, b) => b.dur - a.dur)[0];
+  for (const x of W) { const long = best === x && W.length > 3 && x.dur >= 25; E.push({ k: 'walk', t: x.t, i: 'walk', h: x.note ? x.note : long ? dvl(d, 'long', seed(x.t)) : x.sniffs && x.sniffs.length ? walkLine(d, x) : wetCode(x) ? dvl(d, 'rain', 0) : dvl(d, 'plain', seed(x.t) + new Date(x.t).getHours()), mine: !!x.note, s: walkSub(x) || 'A walk', w: (long ? 4 : 1) + (x.route ? 1 : 0), go: ['log', uidOf(x)] }); }
+  if (all) for (const x of c.log) if (In(x.t) && x.k !== 'walk') { const hr = new Date(x.t).getHours();
+    if (x.k === 'meal') { const tr = x.what === 'Treat' || x.what === 'Chew'; E.push({ k: 'meal', t: x.t, i: 'bowl', c: tr, h: tr ? (x.note || x.what) : dvl(d, 'meal', ['Breakfast', 'Lunch', 'Dinner'].indexOf(mealName(d, x))), s: [tr ? '' : mealName(d, x), x.g ? `${x.g} g` : '', !tr && x.note ? x.note : ''].filter(Boolean).join(', '), go: ['log', uidOf(x)] }); }
+    else if (x.k === 'potty') E.push({ k: 'potty', t: x.t, i: 'poo', c: 1, h: x.poo ? `Poo${x.stool ? `: ${({ ideal: 'normal', hard: 'hard', soft: 'soft', runny: 'runny', watery: 'watery' })[x.stool] || x.stool}` : ''}${x.blood ? ', with blood' : ''}` : 'Pee', s: x.note || '', go: ['log', uidOf(x)] });
+    else E.push({ k: x.k, t: x.t, i: { play: 'ball', groom: 'brush', water: 'drop' }[x.k] || 'star', c: 1, h: x.k === 'play' ? 'Played' : x.k === 'groom' ? 'Brushed' : x.k === 'water' ? 'Fresh water' : LOGNAME[x.k] || 'Logged', s: [x.dur ? `${x.dur} minutes` : '', x.note || ''].filter(Boolean).join(', '), go: ['log', uidOf(x)] }); }
+  // photos taken on one day in one place are one memory
+  const G = {}; for (const p of albumOf(d)) if (In(p.t)) (G[`${ymd(p.t)}|${p.place || ''}`] = G[`${ymd(p.t)}|${p.place || ''}`] || []).push(p);
+  for (const L of Object.values(G)) { L.sort((a, b) => (b.cap ? 1 : 0) - (a.cap ? 1 : 0) || b.t - a.t); const p = L[0]; E.push({ k: 'pic', t: p.t, i: 'pol', h: p.cap || dvl(d, 'pic', seed(p.t)), mine: !!p.cap, s: [p.place, L.length > 1 ? `${L.length} photos` : ''].filter(Boolean).join(', '), pic: p, w: 6 + (p.cap ? 2 : 0), go: ['pic', p.id] }); }
+  for (const n of c.notes || []) if (In(n.t)) E.push({ k: 'note', t: n.t, i: 'family', o: n.by || 'you', h: n.text, w: 7, pic: n.pid ? albumOf(d).find(p => p.id === n.pid) : null, go: ['note', n.id] });
+  for (const x of c.health || []) if (In(x.t)) E.push({ k: 'ill', t: x.t, i: 'cone', c: 1, h: x.type === 'Other' ? 'Something noted' : x.type, s: x.note || '', w: x.type === BETTER ? 2 : 8, go: ['ill', x.id] });
+  for (const x of c.weights) if (In(x.t)) E.push({ k: 'kg', t: x.t, i: 'scales', c: 1, h: `Weighed: ${kgT(x.kg)}`, w: 2 });
+  for (const x of c.docs || []) if (In(x.t)) E.push({ k: 'doc', t: x.t, i: 'folder', c: 1, h: x.title || 'Vet document', s: 'Kept in her records'.replace('her', P.pos), w: 3 });
+  for (const x of c.done || []) if (In(x.t)) { const it = c.items.find(i => i.id === x.id); if (it && it.u !== 'd') E.push({ k: 'care', t: x.t, i: { flea: 'cheese', worm: 'cheese', meds: 'cheese', vacc: 'folder', check: 'folder' }[it.kind] || 'brush', c: 1, h: `${it.label}: done`, w: 1 }); }
+  const own = new Set(['r1', 'walk1', 'weigh1', 'rate1', 'plan', 'done1']); for (const [id, t] of Object.entries(d.ms || {})) if (In(t)) { const m = MILESTONES.find(x => x[0] === id); if (m && !(own.has(id) && all)) E.push({ k: 'ms', t: t + 1, i: 'star', h: m[3], s: m[1], w: own.has(id) ? 2 : 5 }); }
+  for (const x of c.trainLog || []) if (x.learned && In(x.t)) { const s = SKILLS.find(k => k[0] === x.id); if (s) E.push({ k: 'skill', t: x.t, i: 'bone', h: dvl(d, 'skill')(s[1].toLowerCase()), s: 'A new trick', w: 6 }); }
+  for (const [k, M] of Object.entries(c.mon || {})) if (M.lw && In(M.lw.t) && !W.some(x => Math.abs(x.t - M.lw.t) < 6e4)) E.push({ k: 'walk', t: M.lw.t, i: 'walk', h: dvl(d, 'long', seed(M.lw.t)), s: walkSub({ dur: M.lw.min, dist: M.lw.km }), w: 3 });
+  const born = d.home || d.created; if (d.home && In(d.home)) E.push({ k: 'home', t: d.home, i: 'cake', h: dvl(d, 'hello'), s: 'The day she came home'.replace('she', P.subj), w: 9 });
+  if (d.birthday) { const b = new Date(d.birthday); for (let y = new Date(from).getFullYear(); y <= new Date(to).getFullYear(); y++) { const t = new Date(y, b.getMonth(), b.getDate(), 9).getTime(); if (In(t) && t <= Date.now() && y > b.getFullYear() && t >= (born || 0)) { const n = y - b.getFullYear(); E.push({ k: 'bday', t, i: 'cake', h: lines(d).bday, s: `Turned ${n}`, w: 9 }); } } }
+  return E.sort((a, b) => b.t - a.t);
+}
+// zoomed out, only the best of each stretch stays: her own words and yours first, routine last
+function thin(E, key, max) { const G = {}; for (const e of E) (G[key(e.t)] = G[key(e.t)] || []).push(e); const keep = new Set(); for (const L of Object.values(G)) { let n = 0; const seen = {}; for (const e of L.slice().sort((a, b) => (b.w || 0) - (a.w || 0) || b.t - a.t)) { if (e.c && e.k !== 'ill') { if ((seen.c = (seen.c || 0) + 1) > 1) continue; } else if (e.k !== 'ill') { if ((seen[e.k] = (seen[e.k] || 0) + 1) > (e.k === 'note' || e.k === 'pic' ? 3 : 1)) continue; if (n >= max) continue; n++; } keep.add(e); } } return E.filter(e => keep.has(e)); }
+function diaryOf(d, p, back) {
+  const now = Date.now(), n = new Date(), b = back || 0; let from, to, E;
+  if (p === 1) { to = day0(now) + DAY - b * 7 * DAY; from = to - 7 * DAY; return thin(lifeOf(d, from, to), t => ymd(t), 2); }
+  if (p === 2) { to = day0(now) + DAY - b * 28 * DAY; from = to - 28 * DAY; return thin(lifeOf(d, from, to), t => Math.floor((to - t) / (7 * DAY)), 3); }
+  if (p === 3) { to = day0(now) + DAY - b * 91 * DAY; from = to - 91 * DAY; return thin(lifeOf(d, from, to), t => Math.floor((to - t) / (15 * DAY)), 3); }
+  if (p === 4) { const y = n.getFullYear() - b; from = new Date(y, 0, 1).getTime(); to = new Date(y + 1, 0, 1).getTime(); E = lifeOf(d, from, to); const M = {}; for (const e of E) if (e.k === 'ill') (M[`${new Date(e.t).getMonth()}|${e.h}`] = M[`${new Date(e.t).getMonth()}|${e.h}`] || []).push(e);
+    const drop = new Set(); for (const L of Object.values(M)) if (L.length > 1) { L.slice(1).forEach(e => drop.add(e)); L[0] = Object.assign(L[0], { h: `${L[0].h}, ${L.length === 2 ? 'twice' : `${(NUMW[L.length] || String(L.length)).toLowerCase()} times`}`, s: '' }); } return thin(E.filter(e => !drop.has(e)), t => new Date(t).getMonth(), 3); }
+  return thin(lifeOf(d, 0, now + DAY), t => new Date(t).getFullYear(), 4);
+}
+const spanT = (d, p, back) => { const b = back || 0, n = new Date(); if (p === 4) return String(n.getFullYear() - b); if (p === 5) { const t = bornOf(d); return t ? `Since ${new Date(t).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}` : ''; } const D = spanDays(p), to = dAgo(b * D), from = dAgo(b * D + D - 1), sm = from.getMonth() === to.getMonth(); const f = (x, m) => x.toLocaleDateString([], m ? { day: 'numeric', month: m } : { day: 'numeric' }), mf = /^\D/.test(f(to, 'long')); return sm ? (mf ? `${f(from, 'long')} to ${f(to)}` : `${f(from)} to ${f(to, 'long')}`) : `${f(from, 'short')} to ${f(to, 'short')}`; };
+const bornOf = d => d.home || Math.min(d.created || Date.now(), ...careOf(d).log.slice(0, 1).map(x => x.t), ...careOf(d).weights.map(x => x.t), ...albumOf(d).map(p => p.t));
+const whenT = (t, p) => { const n = Math.round((day0(Date.now()) - day0(t)) / DAY); if (p === 0) return hh(t); if (p === 1 && n < 7) return n === 0 ? `Today, ${hh(t)}` : n === 1 ? 'Yesterday' : new Date(t).toLocaleDateString([], { weekday: 'long' }); if (p === 5) return new Date(t).toLocaleDateString([], { month: 'long', year: 'numeric' }); return p === 4 ? dLong(t) : dLong(t); };
+// the second of two meals is dinner, even at three in the afternoon
+function mealName(d, x) { const a = day0(x.t), M = careOf(d).log.filter(y => y.k === 'meal' && y.what !== 'Treat' && y.what !== 'Chew' && y.t >= a && y.t < a + DAY).sort((p, q) => p.t - q.t), h = new Date(x.t).getHours(); if (M.length === 2 && M[1] === x && h >= 13) return 'Dinner'; return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : 'Dinner'; }
+
+/* ---------- The front of the app ----------
+   Today: what's happened and what's due. Diary: her life. Care: what we do for her. Health: how she is. Behaviour: why she does it.
+   The bar is for places. Filming is something you do, so its button floats over all of them. */
+const zi = (n, s) => `<svg class="zi" width="${s || 40}" height="${s || 40}" viewBox="0 0 48 48" aria-hidden="true">${ZICON[n] || ZICON.star}</svg>`;
+const TABS = [['home', 'today', 'Today'], ['diary', 'book', 'Diary'], ['look', 'bowl', 'Care'], ['care', 'cone', 'Health'], ['learn', 'why', 'Behaviour']];
+const fromHash = () => ({ '#journal': 'diary', '#diary': 'diary', '#reading': 'now', '#translate': 'now', '#film': 'now', '#care': 'look', '#health': 'care', '#learn': 'learn', '#behaviour': 'learn', '#profile': 'me' })[location.hash] || 'home';
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-z]'); if (!b) return; const f = ZF[b.dataset.z]; if (f) { haptic(6); f(b); } });
+const dirDo = n => { for (const [, L] of DIRECTORY) for (const x of L) if (x[1] === n) { x[4](); return; } };
+// a row of a list: a plain name, one line of what's behind it, and what it opens
+const zrow = (pg, [n, s, f, ic]) => `<button type="button" data-z="${zf(pg + '|' + n, f)}">${ic ? zi(ic, 34) : ''}<span><b>${esc(n)}</b>${s ? `<small>${esc(s)}</small>` : ''}</span></button>`;
+const zrows = (pg, L) => `<div class="zrows${L.some(x => x && x[3]) ? ' ic' : ''}">${L.filter(Boolean).map(x => zrow(pg, x)).join('')}</div>`;
+const zend = (ic, n, s, f) => `<button type="button" class="zend" data-z="${zf('end|' + n, f)}">${zi(ic, 44)}<span><b>${esc(n)}</b>${esc(s)}</span></button>`;
+const zsix = (pg, L) => `<div class="zsix">${L.map(([ic, n, s, f, hot, tag]) => `<button type="button"${hot ? ' class="hot"' : ''} data-z="${zf(pg + '|' + n, f)}">${zi(ic, 36)}<b>${esc(n)}</b><span>${esc(s)}</span>${tag ? `<u>${esc(tag)}</u>` : ''}</button>`).join('')}</div>`;
+const MAGN = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L20 20"/></svg>', CHEV = '<svg width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.500 2l7 7-7 7"/></svg>';
+const notWell = d => `${cap(pron(d).subj)}’s not well`;
+function zhead(d, t, dark) {
+  const many = S.dogs.length > 1, nm = `<button type="button" class="znm" data-z="${zf('name', () => many ? $('dogChip').click() : openAbout())}" aria-label="${esc(d.name)}: ${many ? 'switch dog, details' : 'details, dressing up, settings'}">${esc(d.name)} <i aria-hidden="true">${many ? '▾' : '›'}</i></button>`;
+  return `<header class="zhd${dark ? ' dk' : ''}">${t ? `<h1>${esc(t)}</h1>` : nm}<button type="button" class="zic" data-z="${zf('find', openDir)}" aria-label="Search">${MAGN}</button><button type="button" class="zoff" data-z="${zf('ill', () => openIll())}">${esc(notWell(d))}</button></header>`;
+}
+function paintNav() {
+  const d = activeDog(), n = $('nav'); if (!n) return; n.hidden = !d; document.body.classList.toggle('nodogyet', !d); if (!d) return; const on = curView === 'read' ? 'now' : curView;
+  const h = TABS.map(([v, i, t]) => `<button type="button" data-tab="${v}" class="${v === on ? 'on' : ''}"${v === on ? ' aria-current="page"' : ''}>${zi(i, 30)}<span>${t}</span></button>`).join('') + (on === 'now' ? '' : `<button type="button" class="zfab" data-tab="now">${zi('cam', 30)}<span>Film ${pron(d).obj}</span></button>`);
+  if (n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; }
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-tab]'); if (!b) return; if (!activeDog()) return openEditor(null); haptic(5); unlockSpeech(); if (b.dataset.tab === curView && PG.length) { popAll(); return; } if (b.dataset.tab === curView) { window.scrollTo({ top: 0, behavior: calmMotion() ? 'auto' : 'smooth' }); return; } showTab(b.dataset.tab); });
+function showTab(v) {
+  if (v === true) v = 'me'; if (v === false) v = 'now'; if (v === 'journal') v = 'diary'; if (v === 'me') { if (activeDog()) { if (!VIEWS[curView]) curView = 'home'; openAbout(); } else showTab('home'); return; }
+  if (v === 'now' && busy) v = 'read'; if (v === 'read' && !busy && !lastResult) v = 'now';
+  if (!VIEWS[v]) v = 'home'; popAll(true); closeSheets();
+  const changed = v !== curView; if ((v === 'now' || v === 'read') && changed && curView !== 'now' && curView !== 'read') backTo = curView; if (v === 'diary' && changed) { DP.p = 1; DP.b = 0; DP.f = 'all'; } curView = v;
+  const nod = !activeDog(), swap = () => { for (const [k, id] of Object.entries(VIEWS)) $(id).hidden = nod || k !== v; $('viewHome').hidden = !nod; paintNav(); drawView(); };
+  const settle = () => { document.body.dataset.v = curView; if (nod) { renderHome(); return; } if (v === 'read') { layTranslate(); $('rdWhen').textContent = lastResult && currentRec ? new Date(currentRec.t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; } if (v === 'home') renderHome(); if (v === 'care' || v === 'look') { renderCare(); renderInsights(activeDog()); } if (v === 'learn') renderLesson(); if (v === 'now') renderTrList(); };
+  if (changed && document.startViewTransition && !calmMotion()) { const vt = document.startViewTransition(swap); vt.updateCallbackDone.then(settle, settle); vt.finished.catch(() => {}); vt.ready.catch(() => {}); } else { swap(); settle(); }
+  if ((location.hash || '') !== HASHES[v] && !/^#k=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + HASHES[v]);
+  if (changed) window.scrollTo({ top: 0 });
+}
+// anything that changes her data ends up here: the screen you're on, and the page on top of it, redraw once
+function refresh() { if (rfT) return; rfT = requestAnimationFrame(() => { rfT = 0; paintNav(); if (activeDog()) drawView(); const p = PG[PG.length - 1]; if (p && p.redraw) { const y = p.el.scrollTop; p.redraw(); p.el.scrollTop = y; } }); }
+function drawView() { const d = activeDog(); if (!d) return; try { ({ home: drawToday, diary: drawDiary, look: drawCare, care: drawHealth, learn: drawBehave, now: drawFilm })[curView]?.(d); } catch (e) { console.error(e); } }
+function paintHead() { document.body.dataset.v = curView; }
+function paintToday() { refresh(); }
+function paintCareHero() { refresh(); }
+
+/* ---------- Her, under her own sky, with the line that starts at her ears and runs into the day ---------- */
+const bez = (a, b, c, d, n) => [...Array(n)].map((_, i) => { const t = (i + 1) / n, u = 1 - t; return [u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0], u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]]; });
+// a curve through points that never overshoots them, so a chart can't show a value that wasn't there
+function monoPts(P, k) { const n = P.length; if (n < 3) return P.slice(); const D = [], m = []; for (let i = 0; i < n - 1; i++) D[i] = (P[i + 1][1] - P[i][1]) / ((P[i + 1][0] - P[i][0]) || 1); m[0] = D[0]; m[n - 1] = D[n - 2]; for (let i = 1; i < n - 1; i++) m[i] = D[i - 1] * D[i] <= 0 ? 0 : 2 * D[i - 1] * D[i] / (D[i - 1] + D[i]); const o = [P[0]]; for (let i = 0; i < n - 1; i++) { const h = (P[i + 1][0] - P[i][0]) / 3; o.push(...bez(P[i], [P[i][0] + h, P[i][1] + m[i] * h], [P[i + 1][0] - h, P[i + 1][1] - m[i + 1] * h], P[i + 1], k || 8)); } return o; }
+const HZ = {};
+function heroDraw(id, d, tail) {
+  const sky = $(id); if (!sky || !sky.clientWidth) return; const W = sky.clientWidth, st = sky.parentElement.querySelector('.zst'), H = sky.clientHeight, C = sceneNow(), o = olNow(d), sc = sky.querySelector('.zscene'), cv = sky.querySelector('.zcut'), ln = sky.querySelector('.zline'), ph = sky.querySelector('.zph'), src = dogPhoto(d);
+  if (sc.dataset.s !== C.scene) { sc.dataset.s = C.scene; sc.style.backgroundImage = `url("scenes/${C.scene}.jpg")`; }
+  const E = [W * .955, H - 14], tone = C.tone === 'cool' ? 'cool' : 'warm'; ph.hidden = !!o || !src; if (!ph.hidden) ph.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
+  if (!o) { cv.hidden = true; ln.innerHTML = litLine(tail(E, W, H), { tone, w: 3, glow: .8 }); olFor(d).then(r => { if (r && activeDog() === d) refresh(); }); return; }
+  const X = o.line.map(p => p[0]), Y = o.line.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), top = Math.max(58, H * .2), s = Math.min(W * .43 / (x1 - x0), (H - top + 6) / Math.max(1, Math.min(y1, o.box[3]) - y0) * 1.04), P = { s, l: W * .972 - x1 * s, t: top - y0 * s };
+  const L = olCss(o, P); let a = 0, b = L.length - 1; const cut = H - 26; while (b > L.length * .5 && L[b][1] > cut) b--; while (a < L.length * .4 && L[a][1] > H - 40) a++; const Q = L.slice(a, b + 1), e = Q[Q.length - 1], pr = Q[Math.max(0, Q.length - 6)], dx = e[0] - pr[0], dy = e[1] - pr[1], q = Math.hypot(dx, dy) || 1, r = Math.max(14, Math.hypot(E[0] - e[0], E[1] - e[1]) * .5);
+  const all = Q.concat(bez(e, [e[0] + dx / q * r, e[1] + dy / q * r], [E[0] + 2, E[1] - r * .7], E, 14), tail(E, W, H)), key = [o.k, C.scene, W, H, Math.round(s * 1e4), JSON.stringify(tail(E, W, H).map(p => [p[0] | 0, p[1] | 0]).filter((_, i) => i % 4 === 0))].join('|');
+  cv.hidden = !!o.photoOnly; if (HZ[id] === key && ln.childNodes.length) return; const first = !HZ[id]; HZ[id] = key;
+  if (!o.photoOnly) { olPaint(cv, o, P, C.scene); cv.style.setProperty('--fade', `${Math.max(46, Math.min(94, (H - 40 - P.t) / (o.h * s) * 100)).toFixed(0)}%`); }
+  ln.setAttribute('viewBox', `0 0 ${W} ${H + (st ? st.clientHeight : 0)}`); ln.style.height = `${H + (st ? st.clientHeight : 0)}px`; ln.innerHTML = litLine(all, { tone, w: 3, glow: tone === 'cool' ? .6 : .9 }); ln.classList.toggle('draw', first && !calmMotion()); if (first) setTimeout(() => ln.classList.remove('draw'), 2200);
+}
+const heroSize = n => n <= 32 ? 1 : n <= 46 ? .9 : n <= 64 ? .77 : .66;
+const skyHTML = (id, h, inner) => `<section class="zsky" id="${id}"><div class="zscene"></div><div class="zph" hidden></div><canvas class="cutc zcut" hidden></canvas><svg class="zline lineart" aria-hidden="true"></svg>${h}${inner}</section>`;
+
+/* ---------- Today ---------- */
+const NUML = n => (NUMW[n] || String(n)).toLowerCase();
+const HV = {
+  sass: { none: 'No walk yet. I’ve noticed.', some: (w, g) => `${w}. I was promised ${g}.`, all: w => `${w}. A contract is a contract.` },
+  posh: { none: 'One has yet to be walked.', some: (w, g) => `${w}. I was led to expect ${g}.`, all: w => `${w}. Most satisfactory.` },
+  drama: { none: 'NO walk. I’m fading.', some: (w, g) => `${w}. I was promised ${g}! ${cap(g)}!`, all: w => `${w}! Best day of my life!` },
+  sweet: { none: 'Is it walk time soon?', some: w => `${w}. Another one later?`, all: w => `${w}. Thank you for today.` },
+  goof: { none: 'Walk? Did somebody say walk?', some: w => `${w}! Again! Again!`, all: w => `${w}! Legs empty. Heart full.` },
+  dark: { none: 'No walk yet. I’m keeping a list.', some: (w, g) => `${w}. I was promised ${g}. I keep records.`, all: w => `${w}. The slippers live.` },
+  chill: { none: 'No walk yet. No rush.', some: w => `${w}. Maybe one more.`, all: w => `${w}. All good here.` }
+};
+// the biggest words on the screen answer the question people open the app with: has she been fed, has she been out?
+function headline(d) {
+  const T = todayState(d), c = careOf(d), t0 = day0(Date.now()), meals = c.log.filter(x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew' && x.t >= t0).length, w = c.log.filter(x => x.k === 'walk' && x.t >= t0).length, g = needsOf(d).walkGoal, V = HV[vgroup(d)] || HV.sweet, fed = meals ? 'Fed. ' : '';
+  if (T.plain || ['bday', 'hello', 'over', 'hungry'].includes(T.k)) return { t: T.t, T }; const W = w === 1 ? 'One walk' : `${NUMW[w] || w} walks`;
+  if (w >= g && g) return { t: fed + V.all(W), T }; if (w) return { t: fed + V.some(W, NUML(g)), T };
+  return { t: fed + (['rain', 'grim', 'night'].includes(T.k) ? T.t : V.none), T };
+}
+function stationsOf(d) {
+  let D = dayDots(d); for (const x of D) if (x.done && x.k === 'meal') { const q = careOf(d).log.find(y => y.id === x.id); if (q) x.l = mealName(d, q); } const now = Date.now(), next = D.find(x => !x.done); if (D.length > 5) { const u = D.filter(x => !x.done), f = D.filter(x => x.done); D = [...f.slice(-(Math.max(1, 5 - u.length))), ...u].slice(0, 5); }
+  return D.map(x => ({ ...x, ic: x.k === 'walk' ? 'walk' : 'bowl', due: x === next, n: x.done ? (x.k === 'walk' ? 'Walked' : x.l === 'Breakfast' ? 'Fed' : x.l) : x.k === 'walk' ? (x === next ? 'Walk due' : 'Walk') : x.l, s: x.done ? hh(x.t) : x.k === 'walk' && x === next && x.t <= now + 5400000 ? 'Start now' : x.late ? 'Not logged' : `${D.length > 4 ? '' : 'About '}${hh(x.t)}` }));
+}
+const tail0 = N => (E, W, H) => { const cy = H + 21, xs = [...Array(N)].map((_, i) => 8 + (i + .5) / N * (W - 16)).reverse(), P = []; let p = E; xs.concat([-10]).forEach((x, i) => { const y = i === xs.length ? cy - 5 : cy, sw = i % 2 ? -10 : 9; P.push(...(i ? bez(p, [p[0] - (p[0] - x) * .36, p[1] + sw], [x + (p[0] - x) * .36, y + sw], [x, y], 12) : bez(p, [p[0] + 1, p[1] + 20], [x + 26, cy], [x, cy], 12))); p = [x, y]; }); return P; };
+function drawToday(d) {
+  const st = stationsOf(d), H = headline(d), v = $('vToday'); if (!$('thSky')) { v.innerHTML = `<div class="zdusk">${skyHTML('thSky', '<canvas id="hFx" aria-hidden="true"></canvas><div id="thHd"></div>', '<button type="button" class="zface" id="thFace"></button><span id="thFx" aria-hidden="true"></span><div class="zsay"><h2 id="thSay" data-say></h2><button type="button" class="zdr" id="thDr"></button></div>')}<div class="zst" id="thSt"></div></div><div class="zboard"><div id="thSoon"></div><div id="thNotes"></div></div><div class="zday" id="thDay"></div><div id="thLow"></div>`; for (const k of ['hSetup', 'hAlert', 'hWrapN', 'hTreat']) if ($(k)) $('thNotes').append($(k)); }
+  setH('thHd', zhead(d, '', 1)); const say = $('thSay'); if (!(B.line && Date.now() < B.sayUntil) || H.T.plain) { clearInterval(typing.get(say)); say.removeAttribute('aria-label'); say.textContent = say.dataset.full = H.t; say.classList.toggle('plain', !!H.T.plain); say.style.setProperty('--k', heroSize(H.t.length)); } setH('thDr', `${zi('hat', 24)}Dress me up`); $('thDr').dataset.z = zf('dress', () => openWard()); $('thFace').dataset.z = zf('boop', () => petBuddy()); $('thFace').setAttribute('aria-label', `Boop ${d.name}`);
+  setH('thSt', st.map((x, i) => `<button type="button" class="${x.done ? 'dn' : x.due ? 'due' : ''}" data-z="${zf('st' + i, () => x.done ? openLog(x.id) : x.k === 'walk' ? startWalk() : openLog(null, 'meal'))}" aria-label="${esc(x.l)}, ${x.done ? 'done at ' + esc(x.s) : esc(x.s)}"><i>${zi(x.ic, 30)}${x.done ? '<svg class="tk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M4.500 8.300l2.400 2.400 4.600-5"/></svg>' : ''}</i><b>${esc(x.n)}</b>${esc(x.s)}</button>`).join('')); $('thSt').style.setProperty('--n', st.length || 1);
+  v.firstElementChild.classList.toggle('zill', H.T.k === 'alert');
+  heroDraw('thSky', d, tail0(st.length || 1));
+  const su = $('hSetup'), low = setupItems(d).filter(x => x.done).length >= 5, home = $(low ? 'thLow' : 'thNotes'); if (su && su.parentElement !== home) home.prepend(su);
+  // what's due by tomorrow, ready to tick; anything urgent sits above it in plain words
+  const A = agendaFor(d), P = pron(d), soon = A.today.filter(r => !r.done && !['meal', 'walk', 'water'].includes(r.ic)).concat(A.week.filter(r => r.days <= 1)).concat(A.today.filter(r => !r.done && r.ic === 'meal' && !/^meal/.test(r.id))).slice(0, 3), T = H.T;
+  setH('thSoon', (T.k === 'alert' ? `<div class="zalert"><p>${esc(T.s)}</p><div>${vetTel(d).p || vetTel(d).ep ? `<a href="tel:${esc(vetTel(d).p || vetTel(d).ep)}">Call ${esc(vetTel(d).p ? vetTel(d).n : vetTel(d).en)}</a>` : ''}<button type="button" class="${vetTel(d).p || vetTel(d).ep ? 'alt' : ''}" data-z="${zf('alert', () => showTab('care'))}">${esc(T.b.t)}</button></div></div>` : '') + (soon.length ? jobsHTML(d, soon, 'soon') : ''));
+  const E = lifeOf(d, day0(Date.now()), day0(Date.now()) + DAY, 1);
+  setH('thDay', `<div class="zsec"><h2>My day so far</h2><button type="button" class="zgh" data-z="${zf('add', () => openAdd())}">Add</button></div><div class="zppl"><button type="button" class="k" data-z="${zf('sit', () => openPackPage())}">Sitter coming?</button><button type="button" data-z="${zf('pack', () => openPackPage())}">${cap(P.pos)} pack</button></div>${E.length ? `<ol class="dy">${E.map(e => entryHTML(d, e, 0)).join('')}</ol>` : `<p class="zquiet">Nothing yet today. Log a walk or a meal, or film ${P.obj}, and it starts here.</p>`}${zend('book', `Read the rest of ${P.pos} week`, `In ${P.pos} diary`, () => showTab('diary'))}`); fillPics($('thDay'), d);
+}
+document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-say]'); if (q && activeDog()) { unlockSpeech(); haptic(5); speak(q.dataset.full || q.textContent); } });
+const setH = (id, h) => { const e = $(id); if (e && e.__h !== h) { e.__h = h; e.innerHTML = h; return 1; } };
+// jobs: the circle ticks it off, the words open it
+function jobsHTML(d, L, cls) {
+  return `<div class="znx ${cls || ''}">${L.map(r => { const id = (r.act || '').startsWith('done:') ? r.act.slice(5) : '', IC = { flea: 'cheese', worm: 'cheese', meds: 'cheese', vacc: 'folder', check: 'folder', nails: 'brush', groom: 'brush', teeth: 'brush', meal: 'bowl', train: 'bone', pack: 'pack', doc: 'folder', star: 'cake' }; return `<div class="${r.warn ? 'late' : ''}"><button type="button" class="jb" data-z="${zf('job' + r.id, () => id ? openCareItem(id) : r.act ? doAct(r.act) : 0)}">${zi(IC[r.ic] || 'star', 34)}<span><b>${esc(r.t)}</b>${esc(r.meta || '')}</span></button>${id ? `<button type="button" class="tkb" data-z="${zf('tick' + r.id, b => { b.classList.add('on'); setTimeout(() => markDone(id), 260); })}" aria-label="Mark ${esc(r.t)} done"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.300l2.700 2.700L12 5.400"/></svg></button>` : `<i>${CHEV}</i>`}</div>`; }).join('')}</div>`;
+}
+
+/* ---------- One entry on the line ---------- */
+function entryHTML(d, e, p) {
+  const go = e.go ? zf(`e|${e.go[0]}|${e.go[1]}`, () => ({ read: () => { const r = S.readings.find(x => x.id === e.go[1]); if (r) openReading(r); }, log: () => openLog(e.go[1]), pic: () => openPic(e.go[1]), ill: () => openIllPage(), note: () => openNote(e.go[1]) })[e.go[0]]()) : '';
+  const im = e.pic ? `<img alt="" data-pf="${esc(e.pic.id)}">` : e.img ? `<img alt="" src="${esc(e.img)}">` : '', w = esc(whenT(e.t, p)) + (e.o ? `, from ${esc(e.o === 'you' ? 'you' : e.o)}` : '');
+  const body = `<small>${w}</small>${e.o || e.mine ? `<blockquote>${esc(e.h)}</blockquote>` : `<h3>${esc(e.h)}</h3>`}${e.s ? `<p>${esc(e.s)}</p>` : ''}${im}`;
+  return `<li class="${e.c ? 'ca' : ''}${e.k === 'ill' ? ' il' : ''}"><i>${zi(e.i, 26)}</i>${go ? `<button type="button" data-z="${go}">${body}</button>` : `<div>${body}</div>`}</li>`;
+}
+async function fillPics(root, d) { const A = albumOf(d); for (const im of root.querySelectorAll('img[data-pf]:not([src])')) { const p = A.find(x => x.id === im.dataset.pf); if (p) { const s = await picSrc(p, true) || await picSrc(p); if (s) im.src = s; else im.remove(); } else im.remove(); } }
+
+/* ---------- Diary ---------- */
+const FLT = [['all', 'All', () => 1], ['pics', 'Photos', e => e.k === 'pic' || e.pic], ['walks', 'Walks', e => e.k === 'walk'], ['care', 'Health', e => e.c]];
+const HEADD = {
+  sass: [(n, g) => n >= g ? `${NUMW[n] || n} walks. We’re even.` : `${NUMW[n] || n} walk${n === 1 ? '' : 's'}. I’m owed ${NUML(g)}.`, n => `${n} walks in four weeks. I counted.`, 'You were more fun before.', 'I’ve seen you at your best. Lately.', 'A whole year of me. You’re welcome.', 'I was small once. Briefly.', 'Everything so far. You’re welcome.'],
+  posh: [(n, g) => `${NUMW[n] || n} outing${n === 1 ? '' : 's'} this week.`, n => `${n} outings in four weeks. Quite.`, 'The season has quietened.', 'A most active season.', 'A year of distinction.', 'I was once quite small.', 'One’s life, so far.'],
+  drama: [(n, g) => n >= g ? `${NUMW[n] || n} walks! I’m a LEGEND!` : `ONLY ${NUML(n)} walk${n === 1 ? '' : 's'}!`, n => `${n} walks! In ONE month!`, 'What happened to us?!', 'The walks! They got LONGER!', 'What a YEAR! Hold me!', 'I was TINY! Can you believe it?!', 'My whole LIFE! So far!'],
+  sweet: [(n, g) => `${NUMW[n] || n} walk${n === 1 ? '' : 's'} together this week.`, n => `${n} walks together this month.`, 'Shorter walks, but still ours.', 'We’ve been out more. I love it.', 'A whole year with you.', 'I was so little. You stayed.', 'All our days so far.'],
+  goof: [(n, g) => `${NUMW[n] || n} walk${n === 1 ? '' : 's'}! Or more! I lost count!`, n => `${n} walks! That’s a lot of legs!`, 'Less walking! More sofa! OK!', 'More walks! MORE!', 'A year! Is that long?', 'I used to fit in a shoe!', 'These are all the days!'],
+  dark: [(n, g) => n >= g ? `${NUMW[n] || n} patrols. As agreed.` : `${NUMW[n] || n} walk${n === 1 ? '' : 's'}. It’s been noted.`, n => `${n} patrols this month. The area is secure.`, 'The walks are getting shorter. Interesting.', 'More patrols. They fear me.', 'A year. I remember all of it.', 'I was small. Then I grew.', 'The full file.'],
+  chill: [(n, g) => `${NUMW[n] || n} walk${n === 1 ? '' : 's'}. Good week.`, n => `${n} walks. Decent month.`, 'Slower lately. Suits me.', 'Been getting out more. Nice.', 'Good year, all in.', 'Used to be smaller.', 'The whole story, so far.']
+};
+function diaryHead(d, p, b) {
+  if (!b && !careOf(d).log.length && !Object.keys(careOf(d).day || {}).length && !S.readings.length && !(careOf(d).notes || []).length) return { sass: 'Page one. Make me look good.', posh: 'One’s memoirs begin here.', drama: 'CHAPTER ONE! It’s about ME!', sweet: 'Our first page.', goof: 'I’m in a book! Is this a book?', dark: 'The record opens today.', chill: 'Page one. No rush.' }[vgroup(d)] || 'Our first page.';
+  const c = careOf(d), V = HEADD[vgroup(d)] || HEADD.sweet, M = dayMap(d), D = spanDays(p); if (p === 5) { const w = c.weights || []; return w.length > 1 && w[0].kg < w[w.length - 1].kg * .75 ? V[5] : V[6]; } if (p === 4) return V[4];
+  let n = 0; for (let i = b * D; i < (b + 1) * D; i++) n += (M[ymd(dAgo(i))] || {}).w || 0; if (!n) return { sass: 'Quiet, isn’t it. Suspicious.', posh: 'Nothing of note was recorded.', drama: 'NOTHING was written down!', sweet: 'A quiet stretch.', goof: 'I don’t remember this bit!', dark: 'No records. How convenient.', chill: 'Nothing here. That’s fine.' }[vgroup(d)] || 'A quiet stretch.';
+  if (p === 1) return V[0](n, needsOf(d).walkGoal * 7); if (p === 3) { const f = facts(d, 'walks', 3, M); if (f.ch != null && Math.abs(f.ch) >= .15) return f.ch < 0 ? V[2] : V[3]; } const t = V[1](n); return p === 3 ? t.replace('four weeks', 'three months').replace('ONE month', 'THREE months').replace(' this month', ' in three months').replace('Decent month', 'Decent stretch') : t;
+}
+const chartOf = (d, p, M) => p === 5 ? ser(d, 'weight', 5) : ser(d, 'walks', p, M);
+function tailC(s) { const V = s.v, ok = V.filter(x => x != null).length > 1; return (E, W, H) => { const B = H + 58, x0 = 24, x1 = W - 66, n = V.length, mx = Math.max(...V.filter(x => x != null), 1e-6), pts = []; V.forEach((v, i) => { if (v != null) pts.push([x0 + (x1 - x0) * fx(s, i), B - v / mx * 58]); }); tailC.pts = V.map((v, i) => [x0 + (x1 - x0) * fx(s, i), v == null ? B : B - v / mx * 58]); tailC.B = B; const P = ok ? monoPts(pts, 6).reverse() : [[x1, B - 22], [x0, B - 22]], a = P[0]; return bez(E, [E[0] + 1, Math.max(E[1] + 12, a[1])], [a[0] + 24, a[1]], a, 14).concat(P); }; }
+function drawDiary(d) {
+  const { p, b, f } = DP, v = $('vDiary'), M = dayMap(d), P = pron(d), s = chartOf(d, p, M), n = s.v.length, unit = p === 5 ? 'kg' : s.u, cnt = s.v.filter(x => x != null).length;
+  if (!$('dhSky')) v.innerHTML = `<div class="zdusk di">${skyHTML('dhSky', '<div id="dhHd"></div>', '<button type="button" class="zface" id="dhFace"></button><div class="zsay"><h2 id="dhSay" data-say></h2><p id="dhCap" role="status"></p></div>')}<div class="zst ch" id="dhSt" tabindex="0" role="img"></div></div><div class="zboard" id="dhB"></div>`;
+  setH('dhHd', zhead(d, `${cap(P.pos)} diary`, 1)); $('dhFace').dataset.z = zf('face', openAbout); $('dhFace').setAttribute('aria-label', d.name); const h = diaryHead(d, p, b); $('dhSay').textContent = h; $('dhSay').style.setProperty('--k', heroSize(h.length));
+  const capT = b ? '' : p === 5 ? (cnt > 1 ? `From ${kgT(s.v[0])} to ${kgT(s.v[n - 1])}` : 'Weigh-ins draw this line') : cnt > 1 ? `Walks: ${saySer(d, 'walks', p, M)[0]}` : 'Walks draw this line as you log them'; $('dhCap').textContent = capT; $('dhCap').dataset.t = capT;
+  const tl = tailC(b ? { v: [] } : s); heroDraw('dhSky', d, tl); const W = $('dhSky').clientWidth, H = $('dhSky').clientHeight; tl([W * .955, H - 14], W, H); const pts = tailC.pts, st = $('dhSt'); st.dataset.n = b ? 0 : n; st.setAttribute('aria-label', capT || 'Chart'); st.__s = s; st.__p = pts.map(q => [q[0], q[1] - H]); st.__u = unit; st.__per = p >= 3 && p < 5 && unit !== 'kg';
+  setH('dhSt', b ? '' : `<svg viewBox="0 0 ${W} ${st.clientHeight || 92}" aria-hidden="true"><path d="M24 58H${W - 66}" stroke="#fff3dd" stroke-opacity=".22"/>${p === 1 && cnt > 1 ? pts.map((q, i) => s.v[i] == null ? '' : `<circle cx="${q[0].toFixed(1)}" cy="${(q[1] - H).toFixed(1)}" r="4.500" fill="${i === n - 1 ? '#241d13' : '#fff3dd'}" stroke="${i === n - 1 ? '#fff3dd' : '#241d13'}" stroke-width="2"/>`).join('') : ''}<g class="pk"></g>${s.x.map((t, i) => t ? `<text x="${pts[i][0].toFixed(1)}" y="80" text-anchor="${i === 0 && t.length > 1 ? 'start' : i === n - 1 && t.length > 3 ? 'end' : 'middle'}">${esc(t)}</text>` : '').join('')}</svg>`);
+  const hb = p < 5 && !b ? howBeen(d, p) : null, L = diaryOf(d, p, b).filter((FLT.find(x => x[0] === f) || FLT[0])[2]), old = b || p === 5 ? 0 : 1, back = p < 5, nxt = b > 0;
+  const five = p < 5 && !b ? `<div class="zfive">${Object.keys(HK).map(k => { const q = saySer(d, k, p, M)[0], sm = k === 'ill' ? (ser(d, 'ill', p).c.length || 'None') : /^(Nothing|Not weighed)/.test(q) ? '–' : q.replace(' a day', '').replace('No notes', 'None'); return `<button type="button" data-z="${zf('five' + k, () => openTrend(k, p))}">${zi(HK[k].i, 28)}<b>${esc(sm)}</b><small>${k === 'ill' ? 'Notes' : HK[k].n}</small></button>`; }).join('')}</div>` : '';
+  setH('dhB', `${perHTML(p, 'dp', 1, 5)}<div class="zpgr">${back ? `<button type="button" data-z="${zf('dback', () => { DP.b++; refresh(); })}" aria-label="Earlier">‹</button>` : '<i></i>'}<h2>${esc(spanT(d, p, b))}</h2>${back ? `<button type="button" data-z="${zf('dnext', () => { DP.b = Math.max(0, DP.b - 1); refresh(); })}" aria-label="Later"${nxt ? '' : ' disabled'}>›</button>` : '<i></i>'}</div>${five}<div class="zflt" role="group" aria-label="Show">${FLT.map(x => `<button type="button" data-df="${x[0]}" aria-pressed="${x[0] === f}">${x[1]}</button>`).join('')}</div><ol class="dy">${b ? '' : `<li class="ad"><i><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" aria-hidden="true"><path d="M11 3v16M3 11h16"/></svg></i><button type="button" data-z="${zf('add', () => openAdd())}">Add to ${P.pos} diary</button></li>`}${hb && (f === 'all' || f === 'care') ? `<li class="hw"><i>${zi('scales', 26)}</i><button type="button" data-z="${zf('how', () => openHow(p))}"><small>How ${P.subj}’s been</small><h3>${esc(hb.t)}</h3><p>${esc(hb.s)}</p></button></li>` : ''}${L.map(e => entryHTML(d, e, p)).join('') || `<li class="ca nil"><i></i><div><h3>${b ? 'Nothing kept from then' : f === 'all' ? 'Nothing here yet' : 'Nothing like that here'}</h3><p>${f === 'all' && !b ? `Walks, clips, photos and anything you write land here on their own.` : ''}</p></div></li>`}</ol>${f === 'pics' ? zend('pol', `All ${P.pos} photos`, 'By place. Add more here', openAlbum) : p === 4 && !b ? zend('star', `${d.name}’s ${new Date().getFullYear()}, as a story`, 'Walks, moods and photos', () => openWrap()) : p === 1 && !b ? zend('said', `Share ${P.pos} week`, 'As a card or a story', () => { const x = $('hRecapShare'); x && x.click(); }) : ''}`); fillPics($('dhB'), d);
+}
+const perHTML = (p, a, from, to) => `<div class="zper" role="group" aria-label="How far back">${PN.map((t, i) => i < from || i > to ? '' : `<button type="button" data-${a}="${i}" aria-pressed="${i === p}">${t}</button>`).join('')}</div>`;
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-dp],[data-df],[data-hp],[data-bp]'); if (!t) return; haptic(5); if (t.dataset.dp) { DP.p = +t.dataset.dp; DP.b = 0; refresh(); } if (t.dataset.df) { DP.f = t.dataset.df; refresh(); } if (t.dataset.hp) { HP.p = +t.dataset.hp; refresh(); } if (t.dataset.bp) { const k = t.closest('[data-bk]').dataset.bk; BKP[k] = +t.dataset.bp; refresh(); } });
+
+/* ---------- Numbers over time ---------- */
+function sparkHTML(d, k, p, M) {
+  const s = ser(d, k, p, M), V = s.v, n = V.length, W = 104, H = 40, real = V.filter(x => x != null); if (real.length < 2 || (k === 'ill' && !s.c.length)) return '<i class="nos"></i>'; const lo = k === 'weight' ? Math.min(...real) * .985 : 0, hi = k === 'weight' ? Math.max(...real) * 1.005 : Math.max(...real, 1e-6), y = v => H - 3 - (v - lo) / ((hi - lo) || 1) * (H - 8);
+  if (HK[k].f === 'line') { const P = []; V.forEach((v, i) => { if (v != null) P.push([4 + (W - 10) * fx(s, i), y(v)]); }); const L = P[P.length - 1]; return `<svg class="zsp" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${pth(monoPts(P, 5))}" fill="none" stroke="#a4541f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${L[0].toFixed(1)}" cy="${L[1].toFixed(1)}" r="4" fill="#a4541f" stroke="#fffaf0" stroke-width="2"/></svg>`; }
+  const st = W / n, bw = Math.min(9, st - (n > 20 ? 1.3 : 2)); return `<svg class="zsp" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="M0 ${H - 1.5}H${W}" stroke="#5a3c14" stroke-opacity=".25"/>${V.map((v, i) => k === 'ill' ? [...Array(Math.min(3, v))].map((_, j) => `<circle cx="${((i + .5) * st).toFixed(1)}" cy="${H - 8 - j * 11}" r="4.500" fill="#a4541f"/>`).join('') : v ? `<rect x="${(i * st + (st - bw) / 2).toFixed(1)}" y="${y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - 2 - y(v)).toFixed(1)}" rx="${Math.min(2, bw / 2)}" fill="#a4541f"${s.open && i === n - 1 ? ' fill-opacity=".4"' : ''}/>` : '').join('')}</svg>`;
+}
+const trsHTML = (d, L, p, M) => `<div class="ztrs">${L.map(k => { const s = saySer(d, k, p, M); return `<button type="button" data-z="${zf('tr' + k, () => openTrend(k, p))}">${zi(HK[k].i, 34)}<span><small>${HK[k].n}</small><b>${esc(s[0])}</b><em>${esc(s[1])}</em></span>${sparkHTML(d, k, p, M)}</button>`; }).join('')}</div>`;
+const soHTML = h => `<div class="zso ${h.l}"><b>${esc(h.t)}</b><p>${esc(h.s)}</p></div>`;
+// one measure, bigger: an axis, a value for any point you touch, and the numbers as a list
+function blockHTML(d, k, p) {
+  const M = dayMap(d), s = ser(d, k, p, M), T = saySer(d, k, p, M), V = s.v, n = V.length, real = V.filter(x => x != null), W = Math.min(document.documentElement.clientWidth, 520) - 64, H = 150, B = H - 24, u = s.u, X0 = 34, tgt = k === 'food' && u === 'g' && (careOf(d).food || {}).gPerDay, hiR = Math.max(...real, tgt || 0, 0), nice = v => { const q = Math.pow(10, Math.floor(Math.log10(v || 1))); return [1, 2, 2.5, 4, 5, 8, 10].map(x => x * q).find(x => x >= v) || v; };
+  let lo = 0, hi = k === 'ill' ? Math.max(2, hiR) : u === 'poos' || u === 'walks' || u === 'meals' ? Math.max(2, Math.ceil(hiR)) : nice(hiR || 1), tk = u === 'poos' || u === 'walks' || u === 'meals' || k === 'ill' ? (hi <= 4 ? [...Array(hi + 1)].map((_, i) => i) : [0, Math.round(hi / 2), hi]) : [0, hi / 2, hi];
+  if (k === 'weight' && real.length) { const a = Math.min(...real), b = Math.max(...real), r = Math.max(.5, Math.ceil((b - a) * 1.5) / 2); lo = Math.max(0, Math.floor((a + b - 2 * r + .5)) / 2); while (lo + 2 * r < b) lo += .5; hi = lo + 2 * r; tk = [lo, lo + r, hi]; }
+  const y = v => B - (v - lo) / ((hi - lo) || 1) * (B - 12), st = (W - X0) / n, line = HK[k].f === 'line', x = i => line ? X0 + 8 + (W - X0 - 16) * (n > 1 ? fx(s, i) : .5) : X0 + st * (i + .5), bw = Math.max(2, Math.min(24, st - 2)), P = V.map((v, i) => [x(i), v == null ? B : y(v)]), LP = P.filter((_, i) => V[i] != null), draw = k === 'ill' ? s.c.length > 0 : real.length > 1;
+  const id = `bk_${k}`; BKS[k] = { s, P, u, per: p >= 3 && u !== 'kg' && u !== 'notes' };
+  return `<div class="zbk" data-bk="${k}">${perHTML(p, 'bp', 1, k === 'weight' ? 5 : 4)}<div class="fig"><b>${esc(T[0])}</b><p>${esc(T[1])}</p></div>${!draw ? '' : `<svg class="zbig" id="${id}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" tabindex="0" aria-label="${HK[k].n}: ${esc(T.join('. '))}">${tk.map(v => `<path d="M${X0} ${y(v).toFixed(1)}H${W}" stroke="#5a3c14" stroke-opacity="${v === lo ? .35 : .13}"/><text x="${X0 - 7}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${k === 'weight' ? (+v).toFixed(1) : +(+v).toFixed(1)}</text>`).join('')}${line ? `<path d="${pth(monoPts(LP, 8))}" fill="none" stroke="#a4541f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${(LP.length <= 16 ? LP : LP.slice(-1)).map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4" fill="#a4541f" stroke="#fffaf0" stroke-width="2"/>`).join('')}` : k === 'ill' ? V.map((v, i) => [...Array(v)].map((_, j) => `<circle cx="${x(i).toFixed(1)}" cy="${y(j + 1).toFixed(1)}" r="${Math.min(6, st / 2)}" fill="#a4541f"/>`).join('')).join('') : V.map((v, i) => { if (!v) return ''; const h = B - y(v), r = Math.min(4, bw / 2, h); return `<path d="M${(x(i) - bw / 2).toFixed(1)} ${B}v${(-h + r).toFixed(1)}q0 ${-r} ${r} ${-r}h${(bw - 2 * r).toFixed(1)}q${r} 0 ${r} ${r}v${(h - r).toFixed(1)}z" fill="#a4541f"${s.open && i === n - 1 ? ' fill-opacity=".4"' : ''}/>`; }).join('')}${tgt ? `<path d="M${X0} ${y(tgt).toFixed(1)}H${W}" stroke="#231c10" stroke-width="1.5" stroke-dasharray="6 4"/>` : ''}<g class="pk"></g>${s.x.map((t, i) => t ? `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="${i === 0 && t.length > 3 ? 'start' : i === n - 1 && t.length > 3 ? 'end' : 'middle'}">${esc(t)}</text>` : '').join('')}</svg><p class="rd" role="status">${tgt ? `Dashed line: target, ${tgt} g. ` : ''}${s.open ? 'Today isn’t over, so it’s not in the average. ' : ''}Touch the chart for any ${k === 'weight' ? 'weigh-in' : p === 4 ? 'month' : p === 3 ? 'week' : 'day'}.</p>`}${!draw ? '' : `<details><summary>See the numbers</summary><table>${V.map((v, i) => v == null || (k === 'ill' && !v) ? '' : `<tr><td>${esc(s.l[i])}</td><td>${nf(u, v)}${un(u, v)}</td></tr>`).reverse().join('')}</table></details>`}</div>`;
+}
+const BKS = {};
+// touch, mouse or arrow keys: the nearest point, in words
+function probeAt(el, cx, step) {
+  const big = el.classList.contains('zbig'), q = big ? BKS[el.id.slice(3)] : { s: el.__s, P: el.__p, u: el.__u, per: el.__per }; if (!q || !q.s) return; const V = q.s.v, idx = V.map((v, i) => v == null ? -1 : i).filter(i => i >= 0); if (!idx.length) return; let i;
+  if (step) { const at = idx.indexOf(el.__i == null ? idx[idx.length - 1] : el.__i); i = idx[Math.max(0, Math.min(idx.length - 1, at + step))]; } else { const r = el.getBoundingClientRect(), X = (cx - r.left) * (big ? el.viewBox.baseVal.width / r.width : 1); i = idx.reduce((a, b) => Math.abs(q.P[b][0] - X) < Math.abs(q.P[a][0] - X) ? b : a); }
+  el.__i = i; const g = el.querySelector('.pk'), c = big ? ['#231c10', '#fffaf0'] : ['#f3b368', '#241d13'], p = q.P[i]; if (g) g.innerHTML = `<path d="M${p[0].toFixed(1)} ${big ? 8 : Math.min(p[1], 0).toFixed(1)}V${big ? 126 : 58}" stroke="${c[0]}" stroke-opacity=".5"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="6" fill="${c[0]}" stroke="${c[1]}" stroke-width="2"/>`;
+  const t = `${q.s.l[i]}: ${nf(q.u, V[i])}${un(q.u, V[i])}${q.per ? ' a day' : ''}`; (big ? el.nextElementSibling : $('dhCap')).textContent = t;
+}
+for (const ev of ['pointerdown', 'pointermove']) document.addEventListener(ev, e => { const el = e.target.closest && e.target.closest('.zbig,.zst.ch'); if (el && (ev === 'pointerdown' || e.pointerType === 'mouse' || e.buttons)) probeAt(el, e.clientX); });
+document.addEventListener('keydown', e => { const el = document.activeElement; if (el && el.matches && el.matches('.zbig,.zst.ch') && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); probeAt(el, 0, e.key === 'ArrowLeft' ? -1 : 1); } });
+
+/* ---------- Pages behind the tiles ---------- */
+function zPage(o) {
+  const el = document.createElement('section'); el.className = 'zpg'; el.dataset.tmp = '1'; $('attic').append(el); const rec = pushPage({ title: o.t, nodes: [el].concat(o.nodes || []) }); rec.el.classList.add('zp'); if (o.id) rec.id = o.id;
+  rec.redraw = () => { const d = activeDog(); if (!d) return; const s = typeof o.s === 'function' ? o.s(d) : o.s, h = `<div class="zpgh">${zi(o.i, 52)}<div><h1>${esc(o.t)}</h1>${s ? `<p>${esc(s)}</p>` : ''}</div></div>${o.html(d)}`; if (el.__h !== h) { el.__h = h; el.innerHTML = h; } fillPics(el, d); }; rec.redraw(); return rec;
+}
+const h2z = t => `<h2 class="zh2">${esc(t)}</h2>`, totKm = d => { const c = careOf(d), a = c.arch || { km: 0 }; return (a.km || 0) + c.log.filter(x => x.k === 'walk').reduce((s, x) => s + (+x.dist || 0), 0); };
+const KINDI = { flea: 'cheese', worm: 'cheese', meds: 'cheese', vacc: 'folder', check: 'folder', nails: 'brush', groom: 'brush', teeth: 'brush' };
+const itemJob = it => { const due = dueOf(it), days = Math.round((day0(due) - day0(Date.now())) / DAY), today = it.last && it.last >= day0(Date.now()); return { id: 'it-' + it.id, ic: it.kind, t: it.label, meta: `${it.u === 'd' && today ? 'Done today' : cap(dueText(due))}${it.last && !today ? `. Last done ${dLong(it.last)}` : ''}${it.left != null ? `. ${it.left} left` : ''}`, warn: days < 0, act: 'done:' + it.id, days }; };
+const itemsOf = (d, kinds) => sortedItems(careOf(d)).filter(x => !kinds || kinds.includes(x.it.kind)).map(x => itemJob(x.it));
+const vetTel = d => { const c = careOf(d).contacts || {}, t = x => x && (x.p || '').replace(/[^\d+]/g, ''); return { n: c.vet && (c.vet.n || (t(c.vet) && 'your vet')), p: t(c.vet), en: c.emerg && (c.emerg.n || (t(c.emerg) && 'out of hours')), ep: t(c.emerg) }; };
+const hrNow = () => new Date().getHours();
+function openTrend(k, p) { if (p) BKP[k] = p; ({ walks: openWalks, food: openFood, weight: openWeight, toilet: openToilet, ill: openIllPage })[k](); }
+function openFood() {
+  zPage({ id: 'food', i: 'bowl', t: 'Food', s: d => { const f = careOf(d).food; return f && f.name ? f.name : `What ${pron(d).subj} eats, and what ${pron(d).subj} can’t`; }, html: d => {
+    const c = careOf(d), P = pron(d), f = c.food || {}, fd = foodDays(c), t0 = day0(Date.now()), m = c.log.filter(x => x.k === 'meal' && x.t >= t0 && x.what !== 'Treat' && x.what !== 'Chew').length, w = c.log.find(x => x.k === 'water' && x.t >= t0);
+    return zrows('food', [['Log a meal', m ? `${m} so far today` : 'None logged today', () => openLog(null, 'meal')], [`Can ${P.subj} eat this?`, 'Search any food', () => openFoodSafe()], ['Scan a food', 'Barcode or ingredients, checked for dogs', () => $('scanBtn').click()], ['How much to feed', f.gPerDay ? `${f.gPerDay} g a day` : `Set up ${P.pos} food and I’ll work it out`, () => $('cFood').click()], ['Calories today', `Eaten against what ${P.subj} needs`, () => openEnergy()], ['When to reorder', fd != null ? `${Math.max(0, fd)} days left, so about ${dLong(Date.now() + fd * DAY)}` : 'Add the bag size and I’ll count it down', () => $('cFood').click()], ['Fresh water', w ? `Changed at ${hh(w.t)}` : 'Not logged today', () => quickLog('water')]]) + blockHTML(d, 'food', BKP.food || 3); } });
+}
+function openWalks() {
+  zPage({ id: 'walks', i: 'walk', t: 'Walks', s: d => { const k = totKm(d); return k ? `${Math.round(k)} km so far` : 'Routes, weather and distance'; }, html: d => {
+    const n = walkNote(d), P = pron(d), g = progsActive(d).length; return zrows('walks', [['Start a walk', 'Timer, distance and route', () => startWalk()], ['Best time to walk', n.v === 'now' ? 'Now' : n.v === 'later' ? (n.win || 'Later today') : n.v === 'set' ? 'Set your location first' : n.v === 'skip' ? 'Keep it short today' : 'See today and tomorrow', () => { renderForecast(); openSheetById('fcSheet'); }], ['Log a walk you’ve done', '', () => openLog(null, 'walk')], [`All ${P.pos} walks`, 'Routes, sniff stops and distance', openWalkList], ['Plan a walk with a friend', 'Send them a time and a place', () => openPw()], ['Won’t come back, or pulls', 'Step-by-step training', openTraining], [`Things ${P.subj}’s found`, `${P.pos === 'his' ? 'His' : 'Her'} collection from walks`, () => openOwner('facts')], ['Goals', 'This week, and the long ones', () => openOwner('week')]]) + blockHTML(d, 'walks', BKP.walks || 3); } });
+}
+function openWalkList() { zPage({ i: 'route', t: 'All walks', s: 'Tap one to see its route or share it', html: d => { const L = lifeOf(d, 0, Date.now() + DAY).filter(e => e.k === 'walk'); return L.length ? `<ol class="dy pg">${L.slice(0, 120).map(e => entryHTML(d, e, 2)).join('')}</ol>` : `<p class="zquiet">No walks yet. Start one and it lands here.</p>`; } }); }
+function openToilet() {
+  zPage({ id: 'toilet', i: 'poo', t: 'Toilet', s: d => { const n = careOf(d).log.filter(x => x.k === 'potty' && x.poo && x.t >= day0(Date.now())).length; return n ? `${n} poo${n > 1 ? 's' : ''} today` : 'None logged today'; }, html: d => { const P = pron(d), L = lifeOf(d, Date.now() - 14 * DAY, Date.now() + DAY, 1).filter(e => e.k === 'potty').slice(0, 12); return zrows('wc', [['Log a poo', 'Two taps, with how it looked', () => openLog(null, 'potty')], ['What’s normal, what isn’t', 'And when to ring the vet', () => openBehav()], ['Toilet training', 'For puppies, or accidents', () => openProg('toilet')]]) + blockHTML(d, 'toilet', BKP.toilet || 3) + (L.length ? h2z('Lately') + `<ol class="dy pg">${L.map(e => entryHTML(d, e, 1)).join('')}</ol>` : ''); } });
+}
+function openWeight() { zPage({ id: 'weight', i: 'scales', t: 'Weight and shape', s: d => { const w = lastWeight(careOf(d)); return w ? `${kgT(w.kg)}, ${ago(w.t)}` : 'Not weighed yet'; }, html: d => blockHTML(d, 'weight', BKP.weight || 4) + zrows('kg', [[`Weigh ${pron(d).obj}`, 'Or check the shape by hand', () => $('cWeight').click()], ['What the vet will see', 'One page, ready to show', () => $('cVet').click()]]) }); }
+function openGroom() {
+  zPage({ id: 'groom', i: 'brush', t: 'Grooming', s: 'Nails, coat, teeth, ears', html: d => { const c = careOf(d), J = itemsOf(d, ['nails', 'groom', 'teeth']), has = new Set(c.items.map(x => x.kind)), lb = c.log.filter(x => x.k === 'groom').sort((a, b) => b.t - a.t)[0], miss = [['nails', 'Nails', 'Every few weeks'], ['teeth', 'Teeth', 'Daily, if you can'], ['groom', 'Bath or groomer', 'Every couple of months']].filter(x => !has.has(x[0]));
+    return (J.length ? jobsHTML(d, J) : '') + zrows('groom', [['Log a brush', lb ? `Last brushed ${ago(lb.t)}` : 'Not logged yet', () => openLog(null, 'groom')], ...miss.map(x => [`Remind me: ${x[1].toLowerCase()}`, x[2], () => openCareItem(null, x[0])]), ['What this coat needs', 'For the breed, season and age', () => setPane('needs')]]); } });
+}
+function openMeds() {
+  zPage({ id: 'meds', i: 'cheese', t: 'Medicines', s: 'What’s due, and what’s been given', html: d => { const J = itemsOf(d, ['flea', 'worm', 'meds', 'vacc', 'check', 'custom']), E = lifeOf(d, Date.now() - 400 * DAY, Date.now() + DAY).filter(e => e.k === 'care').slice(0, 12), has = new Set(careOf(d).items.map(x => x.kind));
+    return (J.length ? jobsHTML(d, J) : `<p class="zquiet">Nothing set up yet. Add flea and worming treatment, vaccines or tablets once, and they’ll come up on their own.</p>`) + zrows('meds', [...(has.has('flea') ? [] : [['Add flea and tick treatment', 'Usually monthly', () => openCareItem(null, 'flea')]]), ...(has.has('worm') ? [] : [['Add worming', 'Usually every three months', () => openCareItem(null, 'worm')]]), ...(has.has('vacc') ? [] : [['Add vaccines', 'Go by the vaccination card', () => openCareItem(null, 'vacc')]]), ['Add tablets or something else', '', () => openCareItem(null, 'meds')], ['Scan a card or prescription', 'I’ll read the dates and set them up', () => $('scanIn').click()], ['Put a daily reminder in your calendar', 'So your phone tells you', () => openOwner('week')]]) + (E.length ? h2z('Given so far') + `<ol class="dy pg">${E.map(e => entryHTML(d, e, 2)).join('')}</ol>` : ''); } });
+}
+function openVet() {
+  zPage({ id: 'vet', i: 'folder', t: 'Vet', s: d => { const v = vetTel(d); return v.n && v.n !== 'your vet' ? v.n : 'Records, microchip, visits'; }, html: d => { const v = vetTel(d), P = pron(d), c = careOf(d), J = itemsOf(d, ['vacc', 'check']), r = c.record || {}, n = (c.docs || []).length;
+    return `${v.p ? `<a class="zcall" href="tel:${esc(v.p)}">Call ${esc(v.n)}</a>` : `<button type="button" class="zcall" data-z="${zf('addvet', () => $('ctEdit').click())}">Add your vet’s number</button>`}${v.ep ? `<a class="zcall alt" href="tel:${esc(v.ep)}">Out of hours: ${esc(v.en)}</a>` : ''}` + zrows('vet', [[`${cap(P.subj)}’s eaten something bad`, 'What to do right now', () => openAid('poison')], ['Emergency and first aid', 'Choking, heatstroke, fits, bleeding', () => openAid()], ['Summary for the vet', 'One page, ready to show', () => $('cVet').click()], ['Ask about a report or a symptom', 'Plain English, not a diagnosis', () => openAsk()], ['Scan a vet document', 'Put into plain English', () => $('scanIn').click()], ['Microchip and licence', r.chip ? `Chip ${r.chip}` : 'Numbers, photos, expiry dates', () => $('cRecEdit').click()], ['Records and notes', n ? `${n} document${n > 1 ? 's' : ''}` : 'Documents, notes and numbers', () => setPane('health')], ['Phone numbers', 'Vet, out of hours, groomer, sitter', () => $('ctEdit').click()]]) + (J.length ? h2z('Coming up at the vet') + jobsHTML(d, J) : ''); } });
+}
+function openIllPage() {
+  zPage({ id: 'ill', i: 'cone', t: 'Not-well notes', s: 'Everything you’ve written down', html: d => { const L = lifeOf(d, 0, Date.now() + DAY).filter(e => e.k === 'ill'); return blockHTML(d, 'ill', BKP.ill || 4) + `<button type="button" class="zcall alt" data-z="${zf('illnew', () => openIll())}">Note something new</button>` + (L.length ? `<ol class="dy pg">${L.map(e => entryHTML(d, { ...e, go: ['pane', 'health'] }, 5).replace(/data-z="[^"]*"/, `data-z="${zf('illpane', () => setPane('health'))}"`)).join('')}</ol>` : `<p class="zquiet">Nothing written down. If something seems off, note it, even if it passes: a pattern over months is what a vet can use.</p>`); } });
+}
+function openHow(p) { if (p && p < 5) HP.p = p; zPage({ id: 'how', i: 'scales', t: `How ${pron(activeDog()).subj}’s been`, s: 'Worked out from what you’ve logged', html: d => { const M = dayMap(d), P = pron(d); return perHTML(HP.p, 'hp', 1, 4) + soHTML(howBeen(d, HP.p)) + `<h3 class="zgl">${cap(P.obj)}</h3>` + trsHTML(d, ['weight', 'toilet', 'ill'], HP.p, M) + '<h3 class="zgl">What we did</h3>' + trsHTML(d, ['walks', 'food'], HP.p, M) + zend('folder', 'Take this to the vet', 'One page: weight, food, walks and every note', () => $('cVet').click()); } }); }
+
+/* ---------- Her pack: everyone in her life, people and dogs ---------- */
+function openPackPage() {
+  zPage({ id: 'pack', i: 'family', t: `${cap(pron(activeDog()).pos)} pack`, s: d => `Everyone in ${pron(d).pos} life`, html: d => {
+    const P = pron(d), c = careOf(d).contacts || {}, p = packGet(), fr = Object.values(p.members || {}), W = [['You', '', () => openSheetById('sheet')]], me = voiceOf(d).callsYou;
+    W[0][1] = me ? me : ''; for (const [k, l] of [['sitter', 'Sitter'], ['groomer', 'Groomer'], ['vet', 'Vet']]) if (c[k] && c[k].n) W.push([c[k].n, l, () => { const t = (c[k].p || '').replace(/[^\d+]/g, ''); t ? (location.href = 'tel:' + t) : $('ctEdit').click(); }]); for (const m of S.dogs) if (m.id !== d.id) W.push([m.name, 'Lives here too', () => $('dogChip').click(), 1]); for (const f of fr) for (const g of (f.dogs || []).slice(0, 2)) W.push([g.n || g.name || 'A friend', f.who ? `${f.who}’s dog` : 'A friend', () => openPack(), 1]);
+    return `<div class="zwho">${W.slice(0, 8).map(([n, s, f, dog], i) => `<button type="button" data-z="${zf('who' + i, f)}"><i class="${dog ? 'd' : ''}">${dog ? zi('head', 34) : esc(n[0].toUpperCase())}</i><b>${esc(n)}</b><span>${esc(s)}</span></button>`).join('')}</div>` + h2z(`When someone’s minding ${P.obj}`) + zrows('pack', [[`Hand ${P.obj} over to a sitter`, `${cap(P.pos)} routine, food, medicines and numbers, in one link`, () => $('cSitter').click()], ['Phone numbers', 'Sitter, groomer, kennels, vet', () => $('ctEdit').click()], ['Lost-dog poster', 'Ready to share in seconds', () => $('cLost').click()]]) + h2z(`${cap(P.pos)} dog friends`) + zrows('pack2', [['What the others are up to', fr.length ? `${fr.length} friend${fr.length > 1 ? 's' : ''} so far` : 'Invite the first one', () => openPack()], ['Plan a walk together', 'Pick a time and a place', () => openPw()], ['Photo of the month', 'A theme each month, voted on by the pack', () => openPom()]]); } });
+}
+
+/* ---------- About her ---------- */
+function openAbout() {
+  if (PG.some(r => r.id === 'about')) return; const d0 = activeDog(); if (!d0) return;
+  zPage({ id: 'about', i: 'head', t: d0.name, s: d => [breedLine(d), ageText(d)].filter(Boolean).join(', '), html: d => { const P = pron(d), n = Object.keys(d.ms || {}).length, A = albumOf(d).length;
+    return zrows('about', [[`${cap(P.pos)} details`, 'Photo, breed, birthday, how to talk', () => openEditor(d), 'tag'], [`Dress ${P.obj} up`, `${bonesOf(d)} bones to spend`, () => openWard(), 'hat'], [`${cap(P.pos)} photos`, A ? `${A}, by place` : 'Add the first', () => openAlbum(), 'pol'], [`What ${P.subj}’s like`, `Built from ${P.pos} clips and what you tell me`, openLike, 'head'], ['Big days and firsts', d.home ? `Home since ${dLong(d.home)}` : `${n} so far. Add the day ${P.subj} came home`, openDays, 'cake'], [`${cap(P.pos)} pack`, 'Family, sitters and dog friends', openPackPage, 'family'], [`${cap(P.pos)} year`, 'Walks, moods and photos, as a story', () => openWrap(), 'star'], ['Goals and streaks', 'And what kind of owner you are', () => openOwner('week'), 'route'], ...(treatReady(d) ? [['Today’s surprise', 'One a day', () => openTreat(), 'gift']] : [])]) + h2z('The app') + zrows('about2', [S.dogs.length > 1 ? ['Switch dog', S.dogs.map(x => x.name).join(', '), () => $('dogChip').click(), 'pack'] : ['Add another dog', 'Each one gets their own diary', () => openEditor(null), 'pack'], ['Settings', 'Voice, sound, connection', () => $('setBtn').click(), 'set'], ...(a2hsOK ? [['Add to your Home Screen', 'Opens full screen, like any app', () => openA2hs(), 'kennel']] : []), ['Find anything', 'Everything the app does, in one list', openDir, 'said'], ['Show me round again', '', () => openTour('hello'), 'door']]) + '<p class="zby">Pawlez-vous by LaurCan</p>'; } });
+}
+function openLike() { const s = document.querySelector('#viewMe .me'); if (!s) return; const r = pushPage({ title: `What ${pron(activeDog()).subj}’s like`, nodes: [s] }); r.el.classList.add('like'); renderMe(); renderVoiceCard(); renderLists(); renderMilestones(); }
+function openDays() {
+  zPage({ i: 'cake', t: 'Big days and firsts', html: d => { const P = pron(d), v = d.home ? ymd(d.home) : '', got = MILESTONES.filter(m => (d.ms || {})[m[0]]).sort((a, b) => d.ms[b[0]] - d.ms[a[0]]);
+    return `<div class="zform"><label for="hmDay">The day ${P.subj} came home</label><div><input type="date" id="hmDay" value="${v}" max="${ymd(Date.now())}"><button type="button" class="zbtn" data-z="${zf('home', () => { const t = fromYmd($('hmDay').value); if (!t) { toast('Pick the date first. A guess is fine.'); return; } activeDog().home = t + 12 * 3600000; Store.saveDog(activeDog()).catch(() => {}); toast(`Kept. ${cap(P.pos)} diary starts there now.`); refresh(); })}">Keep</button></div><p>${cap(P.pos)} diary counts ${P.pos} life from here, and it won’t forget the date again.</p></div>` + zrows('days', [[`${cap(P.pos)} birthday`, d.birthday ? dLong(d.birthday) : 'Add it, or your best guess', () => openEditor(d)]]) + (got.length ? h2z('Firsts') + `<ol class="dy pg">${got.map(m => entryHTML(d, { t: d.ms[m[0]], i: 'star', h: m[3], s: m[1] }, 5)).join('')}</ol>` : ''); } });
+}
+function openSaid() { zPage({ i: 'said', t: 'Things said', s: `${S.readings.length} so far`, html: d => S.readings.length ? `<ol class="dy pg">${S.readings.filter(r => r.translation).slice(0, 150).map(r => entryHTML(d, { t: r.t, i: 'said', h: r.translation, s: r.state_label ? `Looked ${lcf(r.state_label)}` : '', img: S.sessionImg[r.id] || safeImg(r.img), go: ['read', r.id] }, 2)).join('')}</ol>` : `<p class="zquiet">Nothing yet. Film ${pron(d).obj} and the first line lands here.</p>` }); }
+function openTraining() {
+  if (PG.some(r => r.id === 'train')) return; const A = $('cProgs').closest('.card'), B = $('cSkills').closest('.card'), r = pushPage({ title: 'Training', nodes: [A, B] }); r.id = 'train'; renderCare(); renderProgs();
+}
+function openSignals() { const s = $('lnHero'), r = pushPage({ title: 'Read the signals', nodes: [s] }); r.el.classList.add('sig'); requestAnimationFrame(() => paintSignal()); }
+// the older screens open on top of wherever you are, and go back there
+function setPane(p) { if (p === 'train') { openTraining(); return; } const el = document.querySelector(`.cpane[data-c="${p}"]`); if (!el || PG.some(r => r.pane === p)) return; cPane = p; const r = pushPage({ title: PANE_T[p] || 'Health', nodes: [el] }); r.pane = p; renderCare(); if (p === 'needs') renderNeeds(); }
+function goCare(pane, then) { setPane(pane); if (then) setTimeout(then, 90); }
+function openJournal() { showTab('diary'); }
+
+/* ---------- Care ---------- */
+function drawCare(d) {
+  const c = careOf(d), P = pron(d), n = c.log.filter(x => x.k === 'potty' && x.poo && x.t >= day0(Date.now())), bad = n.some(x => x.blood || x.black || ['runny', 'watery'].includes(x.stool)), fd = foodDays(c), J = itemsOf(d).filter(j => j.days <= 120 && !(j.meta || '').startsWith('Done today')).slice(0, 6); if (fd != null && fd <= 21) J.push({ id: 'order', ic: 'meal', t: `Order ${P.pos} food`, meta: `${Math.max(0, fd)} days left. By ${dLong(Date.now() + Math.max(0, fd - 2) * DAY)}`, act: 'fuelinfo', warn: fd <= 3 });
+  setH('vCare', zhead(d, 'Care') + zsix('care', [['bowl', 'Food', 'What’s safe to eat', openFood], ['walk', 'Walks', 'Routes and weather', openWalks], ['poo', 'Toilet', n.length ? `${NUMW[n.length] || n.length} today${bad ? '' : ', normal'}` : 'None logged today', openToilet], ['brush', 'Grooming', 'Nails, coat, teeth', openGroom], ['family', `${cap(P.pos)} pack`, 'Family, sitters, friends', openPackPage], ['umb', `${cap(P.pos)} breed`, isBrachy(d) ? 'Heat, breathing, coat' : 'Coat, exercise, age', () => setPane('needs')]]) + `<div class="zsec ttl"><h2>Coming up</h2><button type="button" class="zgh" data-z="${zf('remind', () => openCareItem(null, 'custom'))}">Add</button></div>` + (J.length ? jobsHTML(d, J) : zrows('care0', [['Flea and tick treatment', 'Set it once, and I’ll keep count', () => openCareItem(null, 'flea'), 'cheese'], ['Worming', 'Usually every three months', () => openCareItem(null, 'worm'), 'cheese'], ['Vaccines', 'Scan the card, or type the date', () => openCareItem(null, 'vacc'), 'folder']])));
+}
+
+/* ---------- Health ---------- */
+function drawHealth(d) {
+  const v = $('vHealth'), P = pron(d), c = careOf(d), sk = sickNow(d), M = dayMap(d), pol = policyOf(d), T = vetTel(d); if (!$('vhA')) { v.innerHTML = '<div id="vhA"></div><div id="vhIns"></div><div id="vhB"></div>'; $('vhIns').append($('hIns')); }
+  setH('vhA', zhead(d, 'Health') + (sk ? `<div class="zalert zfull"><h2>${esc(sk.t)}</h2><p>${esc(sk.s)}</p><div>${sk.lvl === 'note' ? '' : sk.tel ? `<a href="tel:${esc(sk.tel)}">Call ${esc(sk.vet || 'the vet')}</a>` : '<button type="button" data-sickvet>Add your vet’s number</button>'}<button type="button" class="alt" data-better>${cap(P.subj)}’s better now</button></div></div>` : '') + zsix('health', [['cone', 'Not well', 'What to do, who to ring', () => openIll(), 1], ['folder', 'Vet', 'Records, microchip', openVet], ['cheese', 'Medicines', `What ${P.subj}’s had`, openMeds], ['purse', 'Insurance', pol && pol.renew ? `Renews ${dLong(policyYear(pol, Date.now()).to)}` : 'Bills and claims', () => setPane('spend')]]));
+  setH('vhB', h2z(`How ${P.subj}’s been`) + perHTML(HP.p, 'hp', 1, 4) + (sk ? '' : soHTML(howBeen(d, HP.p, 1))) + trsHTML(d, ['weight', 'toilet', 'ill'], HP.p, M) + zend('scales', `See this next to ${P.pos} walks and food`, 'It often explains the numbers', () => openHow()) + zend('folder', 'Take this to the vet', 'One page, ready to show', () => $('cVet').click()));
+}
+
+/* ---------- Behaviour ---------- */
+function drawBehave(d) {
+  const v = $('vBehave'), P = pron(d), learned = Object.values(careOf(d).train || {}).filter(t => t.done).length, act = progsActive(d), pick = ['circle', 'grass', isBrachy(d) ? 'revsneeze' : 'zoom', 'paws', 'pull'].map(k => BHV.find(b => b.id === k)).filter(Boolean); if (!$('vbA')) { v.innerHTML = '<div id="vbA"></div><div id="vbL"></div><div id="vbB"></div>'; $('vbL').append($('hLesson')); }
+  setH('vbA', zhead(d, 'Behaviour') + `<button type="button" class="zdue" data-tab="now">${zi('cam', 44)}<span><b>What’s that look about?</b>Film ${P.obj} and find out</span></button>` + zsix('beh', [['bone', 'Training', act.length ? `${act[0].p.t}: stage ${act[0].st.stage + 1}` : learned ? `${learned} trick${learned > 1 ? 's' : ''} learned` : 'Recall, lead, tricks', openTraining], ['ears', `Read ${P.pos} body`, 'Ears, eyes, tail, weight', openSignals]]));
+  setH('vbB', h2z(`Why does ${P.subj} do that?`) + zrows('why', [...pick.map(b => [bhFill(b.t, d), { ok: 'Normal', mostly: 'Usually normal' }[b.v] || BV[b.v] || '', () => openBehav(b.id)]), [`See all ${BHV.length}`, '', () => openBehav()]]) + zend('said', 'Ask me anything', `About ${P.pos} habits, health or food`, () => openAsk()));
+}
+
+/* ---------- Film ---------- */
+function drawFilm(d) {
+  const v = $('vFilm'), P = pron(d), r = S.readings[0]; if (!$('vfC')) { v.innerHTML = '<div id="vfA"></div><div class="zfilm"><canvas class="cutc" id="vfC"></canvas><svg class="lineart" id="vfL" aria-hidden="true"></svg><h2 id="vfS"></h2><div><label class="zbtn" for="inVideo" id="vfB"></label><label class="zbtn alt" for="inLib">From your photos</label></div></div><div id="vfD"></div>'; }
+  setH('vfA', zhead(d, `Film ${P.obj}`)); $('vfS').textContent = lines(d).idle; $('vfS').style.setProperty('--k', heroSize(lines(d).idle.length)); $('vfB').textContent = `Film ${d.name}`;
+  setH('vfD', `<p class="zhint">Five seconds is plenty. Ears, eyes and tail in the shot if you can.</p>` + (r && r.translation ? h2z('Last time') + `<ol class="dy pg">${entryHTML(d, { t: r.t, i: 'said', h: r.translation, s: r.state_label ? `Looked ${lcf(r.state_label)}` : '', img: S.sessionImg[r.id] || safeImg(r.img), go: ['read', r.id] }, 2)}</ol>` : '') + zsix('film', [['said', `Things ${P.subj}’s said`, `${S.readings.length} so far`, openSaid], ['head', `What ${P.subj}’s like`, `Built from ${P.pos} clips`, openLike]]));
+  const box = v.querySelector('.zfilm'), o = olNow(d); if (!o) { olFor(d).then(q => q && refresh()); return; } const W = box.clientWidth, H = box.clientHeight; if (!W) return; const X = o.line.map(p => p[0]), Y = o.line.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), s = Math.min(W * .5 / (x1 - x0), (H - 76) / (Math.max(...Y) - y0)), Q = { s, l: W - 14 - x1 * s, t: H - o.box[3] * s }; if (Q.t + y0 * s < 62) Q.t = 62 - y0 * s; $('vfC').hidden = !!o.photoOnly; if (!o.photoOnly) { olPaint($('vfC'), o, Q, 'day'); $('vfC').style.setProperty('--fade', '96%'); } $('vfL').innerHTML = o.sil ? litLine(olCss(o, Q).filter(p => p[1] < H - 8), { w: 2.600, glow: .5 }) : '';
+}
+
+/* ---------- When she's not well: plain answers, no jokes ---------- */
+const ILC = [['Being sick', 'Vomiting'], ['Runny poo', 'Diarrhoea'], ['Not eating', 'Not eating'], ['Low energy', 'Low energy'], ['Limping', 'Limping'], ['Coughing', 'Coughing or sneezing'], ['Scratching', 'Itching or scratching'], ['Drinking a lot', 'Drinking a lot'], ['Something else', 'Other']];
+function openIll() { IL.sel = []; IL.more = null; renderIll(); openSheetById('illSheet'); $('illSheet').scrollTop = 0; }
+function illVerdict(d) { const c = careOf(d), n = Date.now(), T = IL.sel.map(t => ({ t: n, at: n, type: t, note: '' })); if (IL.more === 'y') T.push({ t: n, at: n, type: 'Vomiting', note: '' }); c.health.push(...T); let r; try { r = sickNow(d); } finally { c.health.splice(c.health.length - T.length, T.length); } return r; }
+function renderIll() {
+  const d = activeDog(), P = pron(d), v = vetTel(d), S2 = IL.sel, V = S2.length ? illVerdict(d) : null, num = v.p || v.ep, call = num ? `<a class="zcall red" href="tel:${esc(num)}">Call ${esc(v.p ? v.n : v.en)}</a>` : `<button type="button" class="zcall red" data-z="${zf('illvet', () => $('ctEdit').click())}">Add your vet’s number</button>`;
+  $('ilBody').innerHTML = `<div class="znow"><h3>Call the vet now if ${P.subj}</h3><ul><li>can’t breathe properly, or collapses</li><li>is having a fit</li><li>has a swollen belly, or keeps retching with nothing coming up</li><li>may have eaten something poisonous</li></ul>${call}<button type="button" class="zlnk" data-z="${zf('illaid', () => openAid())}">First aid while you ring</button></div><h3 class="zgl">Or tell me what you’ve seen</h3><div class="zch">${ILC.map(([l, t]) => `<button type="button" data-il="${esc(t)}" aria-pressed="${S2.includes(t)}">${l}</button>`).join('')}</div>${S2.includes('Vomiting') ? `<h3 class="zgl">More than once?</h3><div class="zch"><button type="button" data-ilm="y" aria-pressed="${IL.more === 'y'}">Yes</button><button type="button" data-ilm="n" aria-pressed="${IL.more === 'n'}">No</button></div>` : ''}${V ? `<div class="zans ${V.lvl}" role="status"><h3>${esc(V.t)}</h3><p>${esc(V.s)}</p>${V.lvl === 'urgent' ? call : ''}<button type="button" class="zcall" data-z="${zf('illsave', illSave)}">Save to ${P.pos} notes</button><button type="button" class="zlnk" data-z="${zf('illnote', () => { const t = S2[0]; $('hlAdd').click(); const b = [...$('hlTypes').children].find(x => x.dataset.t === t); b && b.click(); })}">Add a photo or a detail instead</button></div>` : ''}<p class="zfine">Based on PDSA advice about when to call. It can’t examine ${P.obj}, so if you’re worried, ring anyway.</p>`;
+}
+function illSave() {
+  const d = activeDog(), c = careOf(d), n = Date.now(), add = IL.sel.map((t, i) => ({ id: uidGen(), t: n - i, at: n, type: t, note: '', img: '' })); if (IL.more === 'y') add.push({ id: uidGen(), t: n - 9, at: n, type: 'Vomiting', note: 'More than once', img: '' });
+  c.health.push(...add); saveCare(d); closeSheets(); popAll(true); showTab('care'); renderCare(); refresh(); toast(`Noted, with the time. It’s in ${d.name}’s vet summary.`, () => { c.health = c.health.filter(x => !add.includes(x)); saveCare(d); renderCare(); refresh(); }, 'Undo');
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-il],[data-ilm]'); if (!b) return; haptic(5); if (b.dataset.il) { const i = IL.sel.indexOf(b.dataset.il); i < 0 ? IL.sel.push(b.dataset.il) : IL.sel.splice(i, 1); if (!IL.sel.includes('Vomiting')) IL.more = null; } else IL.more = b.dataset.ilm; renderIll(); const a = document.querySelector('#ilBody .zans'); if (a) a.scrollIntoView({ block: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' }); });
+
+/* ---------- Add to her day: log something, write something, or keep a photo ---------- */
+function openAdd(ed) {
+  const d = activeDog(), P = pron(d); if (!d) return; AD.ed = ed || null; AD.f = null; const who = [...new Set((careOf(d).notes || []).map(n => n.by).filter(b => b && b !== 'you'))].slice(0, 4), t = new Date(ed ? ed.t : Date.now()); t.setMinutes(t.getMinutes() - t.getTimezoneOffset());
+  $('adTitle').textContent = ed ? 'Change this' : `Add to ${P.pos} day`; $('adBody').innerHTML = (ed ? '' : `<div class="zlog">${[['walk', 'walk', 'Walk'], ['bowl', 'meal', 'Food'], ['poo', 'potty', 'Toilet'], ['ball', 'play', 'Play'], ['brush', 'groom', 'Brush'], ['drop', 'water', 'Water']].map(([i, k, l]) => `<button type="button" data-z="${zf('lg' + k, () => { closeSheets(); k === 'water' ? quickLog('water') : openLog(null, k); })}">${zi(i, 32)}<span>${l}</span></button>`).join('')}</div>`) + `<label class="zlb" for="adText">${ed ? 'What happened' : 'Or write it down'}</label><textarea id="adText" rows="3" maxlength="400" placeholder="A line is plenty.">${ed ? esc(ed.text) : ''}</textarea>
+  <div class="zrow2"><label class="zf2"><span>When</span><input type="datetime-local" id="adWhen" value="${t.toISOString().slice(0, 16)}"></label><label class="zf2"><span>From</span><input type="text" id="adBy" list="adWho" maxlength="24" placeholder="You" value="${ed && ed.by && ed.by !== 'you' ? esc(ed.by) : ''}"><datalist id="adWho">${who.map(w => `<option value="${esc(w)}">`).join('')}</datalist></label></div>
+  ${ed ? '' : `<label class="zbtn alt wide" id="adPicL"><input type="file" accept="image/*" id="adPic" class="vh"><span>Add a photo</span></label>`}<button type="button" class="zbtn wide" data-z="${zf('adsave', addSave)}">Keep it</button>${ed ? `<button type="button" class="zlnk red" data-z="${zf('addel', () => { const c = careOf(d), i = c.notes.indexOf(ed); if (i >= 0) c.notes.splice(i, 1); saveCare(d); closeSheets(); refresh(); toast('Gone.', () => { c.notes.push(ed); saveCare(d); refresh(); }, 'Undo'); })}">Delete this</button>` : ''}`;
+  openSheetById('adSheet');
+}
+document.addEventListener('change', e => { if (e.target.id === 'adPic') { AD.f = e.target.files[0] || null; $('adPicL').querySelector('span').textContent = AD.f ? 'Photo added. Tap to change' : 'Add a photo'; } });
+async function addSave() {
+  const d = activeDog(), c = careOf(d), text = $('adText').value.trim(), by = $('adBy').value.trim() || 'you', t = Math.min(Date.now(), $('adWhen').value ? new Date($('adWhen').value).getTime() : Date.now()); if (!text && !AD.f) { $('adText').focus(); toast('Write a line or add a photo first.'); return; }
+  if (AD.ed) { Object.assign(AD.ed, { text: text || AD.ed.text, by, t }); } else { let pid = ''; if (AD.f) { const out = await addPics(d, [AD.f], { cap: text && by === 'you' ? text : '' }); if (!out.length) { toast('That photo wouldn’t open. Try another one.'); return; } out[0].t = t; pid = out[0].id; albumOf(d).sort((a, b) => b.t - a.t); await Store.saveDog(d).catch(() => {}); } if (text && !(pid && by === 'you')) { (c.notes = c.notes || []).push({ id: uidGen(), t, text, by }); } }
+  saveCare(d); closeSheets(); refresh(); toast(AD.ed ? 'Changed.' : ({ sass: 'Kept. I’ll want that read at parties.', posh: 'Recorded for posterity.', drama: 'WRITTEN DOWN! FOREVER!', sweet: 'Kept. I like that one.', goof: 'Saved! What was it again?', dark: 'It’s on the record now.', chill: 'Nice. Kept.' })[vgroup(d)] || 'Kept.');
+}
+function openNote(id) { const n = (careOf(activeDog()).notes || []).find(x => x.id === id); if (n) openAdd(n); }
+
 
 startUI();
 }
