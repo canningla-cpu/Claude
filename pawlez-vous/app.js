@@ -2576,14 +2576,16 @@ function trendNote(d) {
   const c = careOf(d), now = Date.now();
   const recent = S.readings.filter(r => now - r.t < 7 * DAY), base = S.readings.filter(r => now - r.t >= 7 * DAY && now - r.t < 37 * DAY);
   const avg = a => a.reduce((t, r) => t + (+r.valence || 0), 0) / a.length;
-  const types = {}; for (const x of c.health.filter(x => now - x.t < 7 * DAY)) types[x.type] = (types[x.type] || 0) + 1;
+  const sk = sickNow(d); if (sk) return `${sk.t}. ${sk.s}`;
+  const types = {}; for (const x of c.health.filter(x => now - x.t < 7 * DAY && x.type !== BETTER && x.type !== 'Other')) types[x.type] = (types[x.type] || 0) + 1;
   const rep = Object.entries(types).find(([, n]) => n >= 2);
   if (rep) return `${rep[0]} logged ${rep[1]} times this week. Worth a call to your vet, especially with any change in appetite or energy.`;
   const st = c.log.filter(x => x.k === 'potty' && now - x.t < 7 * DAY); const blood = st.some(x => x.blood), loose = st.filter(x => ['runny', 'watery'].includes(x.stool) && now - x.t < 3 * DAY).length;
   if (blood) return `Blood logged in ${pron(d).pos} poo this week. Worth a call to your vet, sooner if it repeats or ${pron(d).subj} seems unwell.`;
   if (loose >= 2) return `${loose} runny or watery poos in the last few days. If it carries on past a day or two, or ${pron(d).subj}'s off food or low on energy, call your vet.`;
   if (recent.length >= 3 && base.length >= 5 && avg(recent) < avg(base) - 0.3) return `This week's readings look more unsettled than ${d.name}'s usual. Think about what's changed; if appetite, energy or toilet habits have changed too, talk to your vet.`;
-  return recent.length || c.health.length ? `Nothing unusual in ${d.name}'s readings or notes this week.` : `Readings and health notes are compared with ${d.name}'s usual, so changes stand out.`;
+  const hn = c.health.filter(x => now - x.t < 7 * DAY && x.type !== BETTER); if (hn.length) return `Noted this week: ${[...new Set(hn.map(x => lcf(x.type === 'Other' ? x.note || 'something else' : x.type)))].join(', ')}. If it comes back or you're worried, call your vet.`;
+  return recent.length ? `${d.name}'s readings this week look like ${pron(d).pos} usual ones. They can't tell you ${pron(d).subj}'s well, so go by what you see.` : `Readings and health notes are compared with ${d.name}'s usual, so changes stand out.`;
 }
 function sparkPath(v) {
   if (v.length < 2) return '';
@@ -2737,19 +2739,19 @@ const HL_TYPES = ['Vomiting', 'Diarrhoea', 'Not eating', 'Low energy', 'Limping'
 let hlImg = null;
 $('hlAdd').addEventListener('click', () => {
   hlImg = null; $('hlNote').value = ''; $('hlPhotoName').textContent = 'Add a photo. Optional';
-  $('hlTypes').innerHTML = HL_TYPES.map((k, i) => `<button type="button" data-t="${esc(k)}" aria-pressed="${i === 0}">${esc(k)}</button>`).join('');
+  $('hlTypes').innerHTML = HL_TYPES.map((k, i) => `<button type="button" data-t="${esc(k)}" aria-pressed="false">${esc(k)}</button>`).join('');
   const n = new Date(); n.setMinutes(n.getMinutes() - n.getTimezoneOffset()); $('hlWhen').value = n.toISOString().slice(0, 16);
   openSheetById('hlSheet');
 });
 $('hlTypes').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; for (const x of $('hlTypes').children) x.setAttribute('aria-pressed', String(x === b)); });
 $('hlPhoto').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { hlImg = (await fileToCanvas(f, 900)).toDataURL('image/jpeg', 0.82); $('hlPhotoName').textContent = 'Photo added'; } catch (er) { toast(er.message); } });
 $('hlSave').addEventListener('click', async () => {
-  const d = activeDog(), type = ($('hlTypes').querySelector('[aria-pressed=true]') || {}).dataset?.t || 'Other';
+  const d = activeDog(), pt = $('hlTypes').querySelector('[aria-pressed=true]'), type = pt ? pt.dataset.t : $('hlNote').value.trim() ? 'Other' : ''; if (!type) { toast('Pick what you noticed first.'); return; }
   const t = $('hlWhen').value ? new Date($('hlWhen').value).getTime() : Date.now();
   const entry = { id: uidGen(), t: Math.min(t, Date.now()), type, note: $('hlNote').value.trim(), img: '' };
   $('hlSave').disabled = true;
   try { if (hlImg) { const im = await Store.saveImage(hlImg); entry.img = im.img || ''; } } catch {} finally { $('hlSave').disabled = false; }
-  careOf(d).health.push(entry); saveCare(d); closeSheets(); renderCare(); toast(`Noted. It's in ${d.name}'s vet summary.`);
+  careOf(d).health.push(entry); saveCare(d); closeSheets(); renderCare(); entry.at = Date.now(); const sk = sickNow(d); if (typeof paintCareHero === 'function') { paintCareHero(d); paintToday(); } if (sk && sk.lvl === 'urgent') { popAll(true); showTab('care'); } else toast(`Noted. It's in ${d.name}'s vet summary.`);
 });
 
 /* scan a vaccination card, invoice, prescription or report */
@@ -3538,6 +3540,7 @@ function skyFor(hour) { return hour < 6 || hour >= 21 ? 'night' : hour < 9 ? 'da
 
 /* ---------- Second brain: stitches logs, readings, weather, food and plan into guidance ---------- */
 const SRC = {
+  pdsaV: ['PDSA: vomiting in dogs', 'https://www.pdsa.org.uk/pet-help-and-advice/pet-health-hub/symptoms/vomiting-in-dogs'],
   pdsaD: ['PDSA: diarrhoea in dogs', 'https://www.pdsa.org.uk/diarrhoea-in-dogs'],
   pdsaE: ['PDSA: my dog isn\'t eating properly', 'https://pdsa.org.uk/pet-help-and-advice/pet-health-hub/symptoms/my-dog-isn-t-eating-properly'],
   pdsaC: ['PDSA: dog constipation', 'https://pdsa.org.uk/pet-help-and-advice/pet-health-hub/conditions/dog-constipation'],
@@ -3567,6 +3570,7 @@ function insightsFor(d) {
   const recent = (k, ms, pred) => c.log.filter(x => x.k === k && now - x.t < ms && (!pred || pred(x)));
   const add = o => out.push(o);
   const poos = recent('potty', 3 * DAY, x => x.poo);
+  { const s = sickInsight(d); if (s) add(s); }
   // ---- poo ----
   const blood = poos.filter(x => x.blood && now - x.t < 2 * DAY), black = poos.filter(x => x.black && now - x.t < 2 * DAY);
   if (black.length) add({ id: 'black', lvl: 'urgent', ic: 'health', title: `Black, tarry poo logged`, sum: `This can mean bleeding higher up in ${P.pos} gut. Call your vet today.`, what: `Very dark, sticky, tar-like poo can be digested blood. Some foods, supplements and medicines darken poo too, so tell the vet anything new ${P.subj}'s had.`, todo: ['Take a photo, or bag a sample in case the vet asks for it.', `Note whether ${P.subj}'s eating, drinking and behaving normally.`], vet: 'Call your vet today. Go straight away if she\'s weak, pale, vomiting or collapses.'.replace(/she/g, P.subj), src: ['pdsaD'], act: ['Vet summary', 'vet'] });
@@ -6215,6 +6219,23 @@ function wearFit(slot, d) {
   const at = y => { let b = R[0]; for (const p of R) if (p[1] > 160 && Math.abs(p[1] - y) < Math.abs(b[1] - y)) b = p; return b[0] - 130; }, low = Math.max(...R.map(p => p[1])), y = Math.min(204, low - 6), k = clamp(at(y + 4) / 60, .62, 1.300);
   return `translate(130 ${y.toFixed(1)}) scale(${k.toFixed(3)} ${clamp(k, .70, .94).toFixed(3)}) translate(-130 -212)`;
 }
+/* ---------- When she's unwell: anything you've noted in the last two days outranks every cheerful headline ---------- */
+const ILL_ACUTE = ['Vomiting', 'Diarrhoea', 'Not eating', 'Low energy', 'Limping', 'Coughing or sneezing', 'Drinking a lot'], BETTER = 'Feeling better';
+function sickNow(d) {
+  const c = careOf(d), now = Date.now(), all = (c.health || []).filter(x => now - x.t < 2 * DAY && x.t <= now + 6e4), okAt = Math.max(0, ...all.filter(x => x.type === BETTER).map(x => x.at || x.t)), list = all.filter(x => x.type !== BETTER && (x.at || x.t) > okAt).sort((a, b) => b.t - a.t); if (!list.length) return null;
+  const P = pron(d), kinds = [...new Set(list.map(x => x.type))], real = kinds.filter(k => k !== 'Other'), acute = real.filter(k => ILL_ACUTE.includes(k)), age = monthsOld(d), st = needsOf(d).stage, frail = st === 'puppy' || st === 'senior' || (age != null && age < 6), gut = acute.some(k => ['Vomiting', 'Diarrhoea', 'Not eating'].includes(k)), sickTwice = list.filter(x => x.type === 'Vomiting').length > 1;
+  const names = real.map(lcf), said = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || '', when = list.every(x => x.t >= day0(now)) ? 'today' : 'in the last two days', num = (c.contacts && (c.contacts.emerg || c.contacts.vet)) || null, tel = num && (num.p || '').replace(/[^\d+]/g, '');
+  const base = { list, kinds: real, said, when, tel, vet: num && num.n };
+  if (!real.length) return { ...base, lvl: 'note', big: 'You noted something', small: when, t: `You noted something about ${P.obj} ${when}`, s: `${list[0].note ? `“${list[0].note.slice(0, 90)}”. ` : ''}If ${P.subj} seems unwell or you’re worried, call your vet.` };
+  if (acute.length > 1 || sickTwice || (frail && gut)) return { ...base, lvl: 'urgent', big: real.length > 1 ? `${real.length} signs` : real[0], small: `noted ${when}`, t: 'Ring your vet today', s: `You’ve noted ${said}${sickTwice && real.length === 1 ? ' more than once' : ''} ${when}.${frail && acute.length < 2 && !sickTwice ? ` ${st === 'senior' ? 'Older dogs' : 'Puppies'} can get worse quickly.` : ''} Ring now if ${P.subj} collapses, struggles to breathe or keeps getting worse.` };
+  return { ...base, lvl: 'warn', big: real[0], small: `noted ${when}`, t: `Keep a close eye on ${P.obj}`, s: `You’ve noted ${said} ${when}. Call your vet if it happens again, ${P.subj} has any other signs, or you’re worried.` };
+}
+function sickInsight(d) {
+  const s = sickNow(d); if (!s || s.lvl === 'note') return null; const P = pron(d), v = s.kinds.includes('Vomiting');
+  return { id: 'symptoms', lvl: s.lvl, ic: 'health', title: s.lvl === 'urgent' ? 'Ring your vet today' : `${s.kinds[0]} noted ${s.when}`, sum: s.s, what: '', todo: ['Tell the vet what you saw, how often and when. It’s all in the vet summary.', `Note whether ${P.subj}’s eating, drinking and going to the toilet as usual.`].concat(v || s.kinds.includes('Diarrhoea') ? ['Offer small amounts of water often. Ask your vet before giving any medicine or stopping food.'] : []), vet: `Straight away if ${P.subj} collapses, struggles to breathe, has a fit, has a swollen belly, keeps retching with nothing coming up, or may have eaten something poisonous.`, src: v ? ['pdsaV'] : s.kinds.includes('Diarrhoea') ? ['pdsaD'] : [], act: ['Add another sign', 'health'] };
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-better],[data-sickvet]'); if (!b) return; const d = activeDog(); if (!d) return; if ('sickvet' in b.dataset) { $('ctEdit').click(); return; }
+  const n = Date.now(), en = { id: uidGen(), t: n, at: n, type: BETTER, note: '', img: '' }, c = careOf(d); c.health.push(en); const paint = () => { saveCare(d); renderCare(); paintCareHero(d); paintToday(); }; paint(); toast(`Good. It stays in ${d.name}’s notes in case the vet asks.`, () => { const i = c.health.indexOf(en); if (i >= 0) c.health.splice(i, 1); paint(); }, 'Undo'); });
 
 /* ---------- The sky she's standing under: real sunrise, sunset and weather pick the scene ---------- */
 const MARK = 'M7.4 19.2C5.1 17.7 4.2 15.2 4.6 12.5 3.2 9.3 2.9 5.5 4.4 3.9 6.3 2.7 8.4 5.6 9.4 8.3 11 7.8 13 7.8 14.6 8.3 15.6 5.6 17.7 2.7 19.6 3.9 21.1 5.5 20.8 9.3 19.4 12.5 19.8 15.2 18.9 17.7 16.6 19.200M11.2 14.600h1.6';
@@ -6264,6 +6285,7 @@ function todayState(d) {
   const ins = insightsFor(d)[0], over = T.find(r => r.warn && r.act && r.act.startsWith('done:')), hungry = T.find(r => r.ic === 'meal' && r.warn && !r.done), w = C.w, tf = w ? String(Math.round(w.feels != null ? w.feels : w.temp)).replace('-', '−') : null, tn = w ? (w.feels != null ? w.feels : w.temp) : 0;
   const wx = w ? `${C.wet ? cap(WMO(w.code)[0].toLowerCase()) : C.kind === 'snow' ? 'Snow' : w.code >= 45 && w.code <= 48 ? 'Foggy' : 'Dry'} and ${tf}°.` : '', walked = c.log.filter(x => x.k === 'walk' && x.t >= day0(Date.now())), mins = walked.reduce((a, x) => a + (x.dur || 0), 0);
   const film = { t: `Film ${d.name}`, a: 'film' }, go = { t: 'Start the walk', a: 'walk' }, fc = { t: w ? 'See the forecast' : 'Set your location', a: 'fc' };
+  const sk = sickNow(d); if (sk && sk.lvl !== 'note') return { k: 'alert', plain: 1, t: sk.t, s: sk.s, b: { t: 'See what to do', a: 'insgo:symptoms' } };
   if (ins && ins.lvl === 'urgent') return { k: 'alert', plain: 1, t: ins.title, s: ins.sum, b: { t: 'See what to do', a: 'insgo:' + ins.id } };
   if (isBirthday(d)) return { k: 'bday', t: L.bday, s: ageText(d) ? `${cap(d.name)} is ${ageText(d).replace(' old', '')} today.` : 'Happy birthday.', b: left ? go : film };
   if (Date.now() - (d.created || 0) < 12 * 3600000 && !S.readings.length && !walked.length) return { k: 'hello', t: L.hello(d.name, voiceOf(d).callsYou), s: `Film ${P.obj} for a few seconds and I’ll read the rest.`, b: film };
@@ -6397,9 +6419,10 @@ function trIdle() {
 }
 
 /* ---------- Health: this week, drawn against her usual shape ---------- */
+// she can talk about her routine, never about being well: the app only sees walks, food, weight and poos
 const CARE_SAY = {
-  sass: ['I’m exactly as I was. Do stop looking.', 'I’m studying you too, you know.'], posh: ['In perfect order. Naturally.', 'Do take notes. I’m fascinating.'], drama: ['I’m FINE. For once. Tell everyone.', 'Watch me closely. Adoringly.'], sweet: ['All good. Thank you for checking.', 'You’re getting to know me.'],
-  goof: ['All systems go! What’s a system?', 'Still working me out? Same.'], dark: ['Nothing’s wrong. Suspicious, isn’t it.', 'I’m being watched. I approve.'], chill: ['All normal. As you were.', 'Take your time.']
+  sass: ['Same walks. Same dinners. Do stop looking.', 'I’m studying you too, you know.'], posh: ['One’s routine is just as it should be.', 'Do take notes. I’m fascinating.'], drama: ['NOTHING has changed. Tell everyone.', 'Watch me closely. Adoringly.'], sweet: ['A very ordinary week. My favourite.', 'You’re getting to know me.'],
+  goof: ['Same walks! Same snacks! Same me!', 'Still working me out? Same.'], dark: ['Same routine as ever. Suspicious, isn’t it.', 'I’m being watched. I approve.'], chill: ['Usual routine. As you were.', 'Take your time.']
 };
 const DIFF_T = { walks: ['More walks', 'Fewer walks'], km: ['Going further', 'Less distance'], food: ['Eating more', 'Eating less'], weight: ['Heavier', 'Lighter'], poos: ['More poos', 'Fewer poos'] };
 function careFive(d) {
@@ -6410,7 +6433,7 @@ function careFive(d) {
 }
 function paintCareHero(d) {
   const st = $('chHero'); if (!st || $('viewCare').hidden) return; if (!d) return; const o = olNow(d); if (!o) { olFor(d).then(() => { if (activeDog() === d) paintCareHero(d); }); return; }
-  const { N, five } = careFive(d), learn = !N.rows.length, have = N.base + N.rec, off = five.filter(x => x.off), P = pron(d), voice = CARE_SAY[vgroup(d)] || CARE_SAY.sweet, warn = insightsFor(d).find(x => x.lvl === 'urgent' || x.lvl === 'warn');
+  const { N, five } = careFive(d), learn = !N.rows.length, have = N.base + N.rec, off = five.filter(x => x.off), P = pron(d), voice = CARE_SAY[vgroup(d)] || CARE_SAY.sweet, warn = insightsFor(d).find(x => x.lvl === 'urgent' || x.lvl === 'warn'), sick = sickNow(d);
   const W2 = Math.min(st.clientWidth, 460), ox = (st.clientWidth - W2) / 2, H2 = 430, w0 = o.line.reduce((a, p) => [Math.min(a[0], p[0]), Math.max(a[1], p[0]), Math.min(a[2], p[1]), Math.max(a[3], p[1])], [1e9, -1e9, 1e9, -1e9]), lw = w0[1] - w0[0], lh = w0[3] - w0[2], s = Math.min((W2 - 158) / lw, 262 / lh), l = ox + W2 / 2 - (w0[0] + lw / 2) * s, t = 146 + (262 - lh * s) / 2 - w0[2] * s;
   const L = resamp(o.line.map(p => [p[0] * s + l, p[1] * s + t]), 240), n = L.length;
   // five points round her: both ends, and the high and low points between
@@ -6418,12 +6441,13 @@ function paintCareHero(d) {
   const fr = eared ? [.12, e1 / (n - 1), dp / (n - 1), e2 / (n - 1), .88] : [.1, .3, .5, .7, .9], nrm = L.map((p, i) => { const a = L[Math.max(0, i - 3)], b = L[Math.min(n - 1, i + 3)], dx = b[0] - a[0], dy = b[1] - a[1], q = Math.hypot(dx, dy) || 1; return [dy / q, -dx / q]; });
   const at = fr.map(f => Math.round(f * (n - 1))), val = five.map(x => (x.v || 0) * 11), wk = L.map((p, i) => { let a = 0; while (a < 4 && at[a + 1] < i) a++; const u = i <= at[0] ? 0 : i >= at[4] ? 1 : (i - at[a]) / (at[a + 1] - at[a]), e = u * u * (3 - 2 * u), v = i <= at[0] ? val[0] * Math.max(0, i / at[0]) : i >= at[4] ? val[4] * Math.max(0, (n - 1 - i) / (n - 1 - at[4])) : val[a] + (val[a + 1] - val[a]) * e; return [p[0] + nrm[i][0] * v, p[1] + nrm[i][1] * v]; });
   const cxm = ox + W2 / 2, svg = $('chLine'); 
-  svg.innerHTML = `<path d="${pth(L)}" fill="none" stroke="#a9bccd" stroke-opacity=".17" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>` + (learn ? litLine(seg01(L, 0, Math.max(.03, have / 18)), { w: 2.600, glow: .6 }) : litLine(wk, { w: 2.600, glow: .6 })) + (learn ? '' : at.map((i, k) => `<circle cx="${wk[i][0].toFixed(1)}" cy="${wk[i][1].toFixed(1)}" r="${five[k].off ? 6 : 4.600}" fill="${five[k].v == null ? '#2a312e' : five[k].off ? '#ffb08a' : '#fff'}" ${five[k].v == null ? 'stroke="#fff" stroke-opacity=".6"' : ''}/>`).join(''));
+  svg.innerHTML = `<path d="${pth(L)}" fill="none" stroke="#a9bccd" stroke-opacity=".17" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>` + (learn ? litLine(seg01(L, 0, Math.max(.03, have / 18)), { w: 2.600, glow: .6 }) : litLine(wk, { w: 2.600, glow: .6, tone: sick && sick.lvl !== 'note' ? 'coral' : undefined })) + (learn ? '' : at.map((i, k) => `<circle cx="${wk[i][0].toFixed(1)}" cy="${wk[i][1].toFixed(1)}" r="${five[k].off ? 6 : 4.600}" fill="${five[k].v == null ? '#2a312e' : five[k].off ? '#ffb08a' : '#fff'}" ${five[k].v == null ? 'stroke="#fff" stroke-opacity=".6"' : ''}/>`).join(''));
   $('chLabs').innerHTML = learn ? '' : at.map((i, k) => { const p = wk[i], q = nrm[i], up = q[1] < -.6 || (eared && k > 0 && k < 4), lft = p[0] < cxm, x = five[k]; return up ? `<button type="button" data-ch="${x.k}" class="up${x.off ? ' off' : ''}" style="left:${p[0].toFixed(0)}px;top:${(p[1] - 40).toFixed(0)}px">${x.l}</button>` : `<button type="button" data-ch="${x.k}" class="${lft ? 'lf' : 'rt'}${x.off ? ' off' : ''}" style="${lft ? `right:${(st.clientWidth - p[0] + 16).toFixed(0)}px` : `left:${(p[0] + 16).toFixed(0)}px`};top:${(p[1] - 11).toFixed(0)}px">${x.l}</button>`; }).join('');
-  const f0 = off[0], big = learn ? `${have} of 18` : f0 ? (f0.r && f0.r.k === 'stool' ? 'Softer poos' : DIFF_T[f0.k][f0.v > 0 ? 0 : 1]) : 'Normal';
-  $('chMid').innerHTML = `<b>${esc(big)}</b><small>${learn ? 'days learned' : f0 ? 'than usual' : `for ${esc(d.name)}`}</small>`; $('chMid').style.top = `${Math.round(t + (w0[2] + lh * .62) * s)}px`; $('chMid').style.left = `${cxm}px`;
-  const say = $('chSay'); if (f0 || warn) { say.className = 'voice plain'; const T = f0 && f0.r ? NRM_TXT[f0.r.k] : null; say.textContent = f0 ? (f0.k === 'weight' ? `${Math.abs(f0.rel * 100).toFixed(0)}% ${f0.v > 0 ? 'heavier' : 'lighter'} than ${fmtDate(f0.ref.t)}` : T ? T[0] : big) : warn.title; $('chSub').textContent = f0 ? (f0.k === 'weight' ? `If you didn’t plan that, mention it to your vet.` : T ? bhFill(T[1], d) : '') : warn.sum || ''; }
-  else { say.className = 'voice'; say.textContent = voice[learn ? 1 : 0]; $('chSub').textContent = learn ? `After about three weeks of logging I’ll know ${P.pos} normal, and tell you when a week looks different.` : ''; } fitHead(say, 38, 27);
+  const f0 = off[0], big = sick ? sick.big : learn ? `${have} of 18` : f0 ? (f0.r && f0.r.k === 'stool' ? 'Softer poos' : DIFF_T[f0.k][f0.v > 0 ? 0 : 1]) : 'As usual';
+  $('chMid').innerHTML = `<b>${esc(big)}</b><small>${sick ? sick.small : learn ? 'days learned' : f0 ? 'than usual' : `${P.pos} routine this week`}</small>`; $('chMid').style.top = `${Math.round(t + (w0[2] + lh * .62) * s)}px`; $('chMid').style.left = `${cxm}px`;
+  const say = $('chSay'); if (sick) { say.className = 'voice plain'; say.textContent = sick.t; $('chSub').innerHTML = `${esc(sick.s)}<span class="sickact">${sick.lvl === 'note' ? '' : sick.tel ? `<a class="btn dark" href="tel:${esc(sick.tel)}">Call ${esc(sick.vet || 'the vet')}</a>` : '<button type="button" class="btn dark" data-sickvet>Add your vet’s number</button>'}<button type="button" class="btn" data-better>${cap(P.subj)}’s better now</button></span>`; }
+  else if (f0 || warn) { say.className = 'voice plain'; const T = f0 && f0.r ? NRM_TXT[f0.r.k] : null; say.textContent = f0 ? (f0.k === 'weight' ? `${Math.abs(f0.rel * 100).toFixed(0)}% ${f0.v > 0 ? 'heavier' : 'lighter'} than ${fmtDate(f0.ref.t)}` : T ? T[0] : big) : warn.title; $('chSub').textContent = f0 ? (f0.k === 'weight' ? `If you didn’t plan that, mention it to your vet.` : T ? bhFill(T[1], d) : '') : warn.sum || ''; }
+  else { const wasIll = (careOf(d).health || []).some(x => Date.now() - x.t < 7 * DAY && x.type !== BETTER); say.className = wasIll ? 'voice plain' : 'voice'; say.textContent = wasIll ? `Back to ${P.pos} usual routine` : voice[learn ? 1 : 0]; $('chSub').textContent = learn ? `After about three weeks of logging I’ll know ${P.pos} normal, and tell you when a week looks different.` : `This only compares walks, food, weight and poos. If ${P.subj} seems off to you, trust that and call your vet.`; } fitHead(say, 38, 27);
   // the numbers behind the line
   const v = (r, x) => r.u === '%' ? `${Math.round(x)}%` : `${fmtNr(x, r.u)}${r.u ? ' ' + r.u : ''}`, rows = N.rows.slice().sort((a, b) => (b.moved && b.concern) - (a.moved && a.concern));
   const rh = r => `<div class="hrow${r.moved && r.concern ? ' off' : ''}"><span>${esc(r.l)}</span><b>${v(r, r.r)}${r.u === '%' ? '' : ' a day'}<small>usually ${v(r, r.m)}</small></b></div>`;
