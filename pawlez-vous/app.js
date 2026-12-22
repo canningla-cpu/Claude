@@ -4282,19 +4282,19 @@ function openHandover() {
 }
 function readHandover() {
   const d = activeDog(); d.house = { food: $('hoFood').value.trim(), walk: $('hoWalk').value.trim(), bed: $('hoBed').value.trim(), rules: $('hoRules').value.trim(), other: $('hoOther').value.trim(), backN: $('hoBackN').value.trim(), backP: $('hoBackP').value.trim() };
-  d.stay = { who: $('hoWho').value.trim(), from: fromYmd($('hoFrom').value) || day0(Date.now()), to: fromYmd($('hoTo').value) || day0(Date.now()) + 7 * DAY };
+  d.stay = { who: $('hoWho').value.trim(), from: fromYmd($('hoFrom').value) || day0(Date.now()), to: fromYmd($('hoTo').value) || day0(Date.now()) + 7 * DAY, sent: (d.stay || {}).sent || 0 };
   if (d.stay.to < d.stay.from) d.stay.to = d.stay.from; Store.saveDog(d).catch(() => {}); return d;
 }
 $('cSitter').addEventListener('click', openHandover);
 document.addEventListener('click', e => { if (e.target.closest('#hoFix')) { closeSheets(); setTimeout(() => $('cRecEdit').click(), 350); } });
 $('hoPreview').addEventListener('click', async () => { const d = readHandover(); const D = await handoverData(d, d.stay); closeSheets(); renderSitter(D, true); });
 $('hoShare').addEventListener('click', async () => {
-  const d = readHandover(), D = await handoverData(d, d.stay), code = await packStay(D), base = inClaude ? PUBLIC_URL : location.origin + location.pathname, url = `${base}#sit=${code}`;
+  const d = readHandover(); d.stay.sent = Date.now(); Store.saveDog(d).catch(() => {}); refresh(); const D = await handoverData(d, d.stay), code = await packStay(D), base = inClaude ? PUBLIC_URL : location.origin + location.pathname, url = `${base}#sit=${code}`;
   const text = `Here's everything you need for looking after ${d.name}${D.stay.who ? `, ${D.stay.who}` : ''}: routine, food, medication, emergency numbers and a daily checklist.`;
   if (navigator.share && !inClaude) { try { await navigator.share({ title: `Looking after ${d.name}`, text, url }); return; } catch (er) { if (er && er.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Link copied. Paste it into a message to your sitter.'); } catch { showDocSheet('Sitter link', `${text}\n\n${url}`); }
 });
-$('hoText').addEventListener('click', async () => { const d = readHandover(); const D = await handoverData(d, d.stay); closeSheets(); setTimeout(() => showDocSheet('Sitter handover', handoverText(D)), 350); });
+$('hoText').addEventListener('click', async () => { const d = readHandover(); d.stay.sent = Date.now(); Store.saveDog(d).catch(() => {}); refresh(); const D = await handoverData(d, d.stay); closeSheets(); setTimeout(() => showDocSheet('Sitter handover', handoverText(D)), 350); });
 
 // ---- the sitter's side
 function sitKey(D) { return `pv:sit:${D.name}:${D.stay.from}`; }
@@ -6690,11 +6690,16 @@ function drawToday(d) {
   const su = $('hSetup'), low = setupItems(d).filter(x => x.done).length >= 5, home = $(low ? 'thLow' : 'thNotes'); if (su && su.parentElement !== home) home.prepend(su);
   // what's due by tomorrow, ready to tick; anything urgent sits above it in plain words
   const A = agendaFor(d), P = pron(d), soon = A.today.filter(r => !r.done && !['meal', 'walk', 'water'].includes(r.ic)).concat(A.week.filter(r => r.days <= 1)).concat(A.today.filter(r => !r.done && r.ic === 'meal' && !/^meal/.test(r.id))).slice(0, 3), T = H.T;
-  setH('thSoon', (T.k === 'alert' ? `<div class="zalert"><p>${esc(T.s)}</p><div>${vetTel(d).p || vetTel(d).ep ? `<a href="tel:${esc(vetTel(d).p || vetTel(d).ep)}">Call ${esc(vetTel(d).p ? vetTel(d).n : vetTel(d).en)}</a>` : ''}<button type="button" class="${vetTel(d).p || vetTel(d).ep ? 'alt' : ''}" data-z="${zf('alert', () => showTab('care'))}">${esc(T.b.t)}</button></div></div>` : '') + (soon.length ? jobsHTML(d, soon, 'soon') : ''));
+  setH('thSoon', (T.k === 'alert' ? `<div class="zalert"><p>${esc(T.s)}</p><div>${vetTel(d).p || vetTel(d).ep ? `<a href="tel:${esc(vetTel(d).p || vetTel(d).ep)}">Call ${esc(vetTel(d).p ? vetTel(d).n : vetTel(d).en)}</a>` : ''}<button type="button" class="${vetTel(d).p || vetTel(d).ep ? 'alt' : ''}" data-z="${zf('alert', () => showTab('care'))}">${esc(T.b.t)}</button></div></div>` : '') + (soon.length ? jobsHTML(d, soon, 'soon') : '') + stayHTML(d));
   const E = lifeOf(d, day0(Date.now()), day0(Date.now()) + DAY, 1);
-  setH('thDay', `<div class="zsec"><h2>My day so far</h2><button type="button" class="zgh" data-z="${zf('add', () => openAdd())}">Add</button></div><div class="zppl"><button type="button" class="k" data-z="${zf('sit', () => openPackPage())}">Sitter coming?</button><button type="button" data-z="${zf('pack', () => openPackPage())}">${cap(P.pos)} pack</button></div>${E.length ? `<ol class="dy">${E.map(e => entryHTML(d, e, 0)).join('')}</ol>` : `<p class="zquiet">Nothing yet today. Log a walk or a meal, or film ${P.obj}, and it starts here.</p>`}${zend('book', `Read the rest of ${P.pos} week`, `In ${P.pos} diary`, () => showTab('diary'))}`); fillPics($('thDay'), d);
+  setH('thDay', `<div class="zsec"><h2>My day so far</h2><button type="button" class="zgh" data-z="${zf('add', () => openAdd())}">Add</button></div>${E.length ? `<ol class="dy">${E.map(e => entryHTML(d, e, 0)).join('')}</ol>` : `<p class="zquiet">Nothing yet today. Log a walk or a meal, or film ${P.obj}, and it starts here.</p>`}${zend('book', `Read the rest of ${P.pos} week`, `In ${P.pos} diary`, () => showTab('diary'))}`); fillPics($('thDay'), d);
 }
 document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-say]'); if (q && activeDog()) { unlockSpeech(); haptic(5); speak(q.dataset.full || q.textContent); } });
+// a sitter only shows up here once notes have been sent, from the day before until the day they leave
+function stayHTML(d) {
+  const s = d.stay, t0 = day0(Date.now()), P = pron(d); if (!s || !s.sent || t0 < day0(s.from) - DAY || t0 > day0(s.to)) return ''; const who = s.who || 'The sitter', on = t0 >= day0(s.from), last = t0 === day0(s.to), day = t => new Date(t).toLocaleDateString([], { weekday: 'long' });
+  return `<div class="zstay"><button type="button" data-z="${zf('stay', () => openHandover())}">${zi('family', 34)}<span><b>${esc(!on ? `${who} has ${P.obj} from tomorrow` : last ? `Last day with ${s.who || 'the sitter'}` : `With ${s.who || 'the sitter'} until ${s.to - t0 < 6.5 * DAY ? day(s.to) : dLong(s.to)}`)}</b>Change or resend the notes</span></button><button type="button" class="x" data-z="${zf('stayx', () => { d.stay.sent = 0; Store.saveDog(d).catch(() => {}); refresh(); })}" aria-label="Hide this">×</button></div>`;
+}
 const setH = (id, h) => { const e = $(id); if (e && e.__h !== h) { e.__h = h; e.innerHTML = h; return 1; } };
 // jobs: the circle ticks it off, the words open it
 function jobsHTML(d, L, cls) {
@@ -6846,7 +6851,7 @@ function openJournal() { showTab('diary'); }
 /* ---------- Care ---------- */
 function drawCare(d) {
   const c = careOf(d), P = pron(d), n = c.log.filter(x => x.k === 'potty' && x.poo && x.t >= day0(Date.now())), bad = n.some(x => x.blood || x.black || ['runny', 'watery'].includes(x.stool)), fd = foodDays(c), J = itemsOf(d).filter(j => j.days <= 120 && !(j.meta || '').startsWith('Done today')).slice(0, 6); if (fd != null && fd <= 21) J.push({ id: 'order', ic: 'meal', t: `Order ${P.pos} food`, meta: `${Math.max(0, fd)} days left. By ${dLong(Date.now() + Math.max(0, fd - 2) * DAY)}`, act: 'fuelinfo', warn: fd <= 3 });
-  setH('vCare', zhead(d, 'Care') + zsix('care', [['bowl', 'Food', 'What’s safe to eat', openFood], ['walk', 'Walks', 'Routes and weather', openWalks], ['poo', 'Toilet', n.length ? `${NUMW[n.length] || n.length} today${bad ? '' : ', normal'}` : 'None logged today', openToilet], ['brush', 'Grooming', 'Nails, coat, teeth', openGroom], ['family', `${cap(P.pos)} pack`, 'Family, sitters, friends', openPackPage], ['umb', `${cap(P.pos)} breed`, isBrachy(d) ? 'Heat, breathing, coat' : 'Coat, exercise, age', () => setPane('needs')]]) + `<div class="zsec ttl"><h2>Coming up</h2><button type="button" class="zgh" data-z="${zf('remind', () => openCareItem(null, 'custom'))}">Add</button></div>` + (J.length ? jobsHTML(d, J) : zrows('care0', [['Flea and tick treatment', 'Set it once, and I’ll keep count', () => openCareItem(null, 'flea'), 'cheese'], ['Worming', 'Usually every three months', () => openCareItem(null, 'worm'), 'cheese'], ['Vaccines', 'Scan the card, or type the date', () => openCareItem(null, 'vacc'), 'folder']])));
+  setH('vCare', zhead(d, 'Care') + zsix('care', [['bowl', 'Food', 'What’s safe to eat', openFood], ['walk', 'Walks', 'Routes and weather', openWalks], ['poo', 'Toilet', n.length ? `${NUMW[n.length] || n.length} today${bad ? '' : ', normal'}` : 'None logged today', openToilet], ['brush', 'Grooming', 'Nails, coat, teeth', openGroom], ['family', `${cap(P.pos)} pack`, 'Sitters, family, friends', openPackPage], ['umb', `${cap(P.pos)} breed`, isBrachy(d) ? 'Heat, breathing, coat' : 'Coat, exercise, age', () => setPane('needs')]]) + `<div class="zsec ttl"><h2>Coming up</h2><button type="button" class="zgh" data-z="${zf('remind', () => openCareItem(null, 'custom'))}">Add</button></div>` + (J.length ? jobsHTML(d, J) : zrows('care0', [['Flea and tick treatment', 'Set it once, and I’ll keep count', () => openCareItem(null, 'flea'), 'cheese'], ['Worming', 'Usually every three months', () => openCareItem(null, 'worm'), 'cheese'], ['Vaccines', 'Scan the card, or type the date', () => openCareItem(null, 'vacc'), 'folder']])));
 }
 
 /* ---------- Health ---------- */

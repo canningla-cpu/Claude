@@ -1148,10 +1148,10 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   </div>
 </div>
 
-<script src="dsp.js?v=1797954069"></script>
-<script src="breeds.js?v=1797954069"></script>
-<script src="config.js?v=1797954069"></script>
-<script src="app.js?v=1797954069"></script>
+<script src="dsp.js?v=1797954401"></script>
+<script src="breeds.js?v=1797954401"></script>
+<script src="config.js?v=1797954401"></script>
+<script src="app.js?v=1797954401"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>.top .wrap{height:60px}
 .reward{position:fixed;left:50%;right:auto;top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);margin:0}
@@ -3448,7 +3448,6 @@ html,body{background:#f4ebda!important}body::before{display:none!important}
 #thNotes{padding:0 8px}#thLow{padding:0 16px;background:var(--oat)}#thNotes>*{margin-top:8px!important}#thLow>*{margin-top:12px!important}#thNotes>.hiout,#thLow>.hiout{display:none!important}#thNotes .card,#thLow .card{background:var(--card)!important;border-radius:26px!important;padding:16px 18px!important}#thNotes .wrapnote{padding:0!important;background:none!important}
 .zday{position:relative;background:linear-gradient(#f6dcb2 0,#f1e6cd 300px,var(--oat) 700px);border-radius:30px 30px 0 0;margin-top:4px;padding:20px 0 10px}
 .zsec{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 16px 0 22px}.zsec h2,.zh2{font-size:23px;line-height:1.12}.zh2{margin:24px 22px 10px!important}.zpg .zh2{margin:22px 6px 10px!important}.zsec.ttl{margin:22px 0 10px}.zgh{height:44px;padding:0 20px!important;border-radius:22px;background:var(--card)!important;font-weight:500!important;font-size:16px!important}
-.zppl{display:flex;gap:8px;padding:10px 20px 0}.zppl button{height:46px;padding:0 18px!important;border-radius:23px;background:var(--card)!important;font-weight:500!important;font-size:16px!important}.zppl .k{background:var(--ink)!important;color:var(--cream)!important}
 .zquiet{color:var(--muted);padding:18px 22px;line-height:1.45;font-size:16px}.zpg .zquiet{padding:12px 6px}
 .zend{display:flex!important;gap:12px;align-items:center;width:calc(100% - 32px);margin:10px 16px 0!important;padding:14px 16px!important;border-radius:26px;background:var(--card)!important;color:var(--muted)!important;line-height:1.32!important;font-size:15px!important;text-align:left}.zboard .zend{width:calc(100% - 16px);margin:10px 8px 0!important}.zpg .zend{width:100%;margin:12px 0 0!important}.zend b{display:block;font-size:18px;line-height:1.16;color:var(--ink);margin-bottom:2px}
 .zdue{display:flex!important;gap:12px;align-items:center;width:calc(100% - 32px);margin:14px 16px 0!important;padding:14px 16px!important;border-radius:26px;background:var(--sun)!important;color:#1f1a10!important;font-size:16px!important}.zdue .zi{stroke:#1f1a10}.zdue b{display:block;font-size:19px;line-height:1.15}
@@ -3513,6 +3512,7 @@ html,body{overflow-x:hidden;overflow-x:clip}
 .zill .zdr{display:none!important}.zill~.zboard #hTreat{display:none!important}
 .zscene[data-s=dawn]{transform:scaleX(-1)}
 .zsky:before{height:100%;background:linear-gradient(rgba(14,16,18,.42),transparent 120px),linear-gradient(90deg,rgba(14,16,18,.36),transparent 60%)}
+.zstay{display:flex;align-items:center;margin:0 8px 6px;background:var(--card);border-radius:26px;padding:0 6px 0 16px}.zstay>button:first-child{flex:1;min-width:0;display:grid!important;grid-template-columns:34px 1fr;gap:12px;align-items:center;min-height:62px;padding:8px 0!important;color:var(--muted)!important;font-size:15px!important;line-height:1.3}.zstay b{display:block;font-size:18px;line-height:1.2;color:var(--ink)}.zstay .x{flex:none;width:44px;height:44px;text-align:center!important;font-size:24px!important;color:var(--muted)!important}
 
 /* older sheets, in the paper look */
 .nptitle,.nptitle h2{max-width:none!important;text-wrap:balance}.nptitle h2{padding-right:70px}
