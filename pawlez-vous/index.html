@@ -683,7 +683,7 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   <div class="edots" id="deDots"><i></i><i></i><i></i><i></i></div>
   <div class="estep" data-s="1">
     <h3 class="eq">Who's this?</h3>
-    <label class="facepick"><span class="face" id="deFace"><svg class="prev" id="dePrev" viewBox="20 0 220 250" aria-hidden="true"></svg><img id="deFaceImg" alt="" hidden></span><span class="small muted" id="deFaceTxt">Add a photo of their face</span><input id="deFaceIn" type="file" accept="image/*"></label>
+    <label class="facepick"><span class="face" id="deFace"><svg class="prev" id="dePrev" viewBox="20 0 220 250" aria-hidden="true"></svg><img id="deFaceImg" alt="" hidden></span><span class="small muted" id="deFaceTxt">Add a photo of their face</span><input id="deFaceIn" type="file" accept="image/*"></label><p class="decheck" id="deCheck" role="status" hidden></p><div class="deguide" id="deGuide"></div>
     <label class="field"><span class="small muted" style="font-weight:600">Name</span><input id="deName" type="text" maxlength="24" autocomplete="off" placeholder="e.g. Annie"></label>
     <div class="field"><span class="small muted" style="font-weight:600">Girl or boy</span><div class="seg" id="dePron" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div></div>
   </div>
@@ -702,7 +702,7 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
     <div class="vprev" id="deVoicePrev"></div>
   </div>
   <div class="estep" data-s="4">
-    <h3 class="eq">The little things</h3>
+    <h3 class="eq">Where are you with them?</h3><div class="pickchips" id="deHow" style="margin-top:10px"></div><label class="field" id="deHomeL" hidden><span class="small muted" style="font-weight:600">Came home on</span><input id="deHome" type="date"></label>
     <label class="field"><span class="small muted" style="font-weight:600">What do they call you? Optional</span><input id="deCalls" type="text" maxlength="24" autocomplete="off" placeholder="e.g. Mum, Dad, my human"></label>
     <label class="field"><span class="small muted" style="font-weight:600">Obsessions, pet hates, catchphrases. Optional</span><textarea id="deQuirks" maxlength="240" rows="3" placeholder="e.g. Lives for cheese. Hates the hoover. Thinks the cat next door is plotting something."></textarea></label>
     <label class="field"><span class="small muted" style="font-weight:600">Birthday, or best guess. Optional</span><input id="deBday" type="date"></label>
@@ -719,6 +719,7 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
     <label class="field"><span class="small muted" style="font-weight:600">&nbsp;</span><select class="sel" id="csU"><option value="d">days</option><option value="w">weeks</option><option value="m">months</option><option value="y">years</option></select></label></div>
   <div class="row2" id="csMeds" hidden><label class="field"><span class="small muted" style="font-weight:600">Dose</span><input id="csDose" type="text" maxlength="40" placeholder="e.g. 1 tablet"></label>
     <label class="field"><span class="small muted" style="font-weight:600">Doses left</span><input id="csLeft" type="number" min="0" max="999" inputmode="numeric"></label></div>
+  <label class="field" id="csHowL" hidden><span class="small muted" style="font-weight:600">How they take it. Optional</span><input id="csHow" type="text" maxlength="90" placeholder="e.g. in a bit of chicken, plain one first"><span class="small muted" style="display:block;margin-top:6px">Your sitter and vet see this too. Ask your vet or pharmacist before crushing a tablet or hiding it in food: it can change how some work.</span></label>
   <label class="field"><span class="small muted" style="font-weight:600">Last done. Leave empty if it's due now</span><input id="csLast" type="date"></label>
   <p class="small muted" id="csHint" style="margin:10px 0 0"></p>
   <button class="btn dark wide" id="csSave" style="margin-top:16px">Save</button>
@@ -975,7 +976,7 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
 <div class="sheet tall" id="wardSheet" role="dialog" aria-label="Wardrobe">
   <div class="grab"></div>
   <div class="shead"><h2>Wardrobe</h2><span class="bones big"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.2 4.5a2.6 2.6 0 0 0-2.3 3.8 2.6 2.6 0 0 0 .3 5.1c1 .1 1.8-.4 2.3-1.1l5.9 5.9c-.7.5-1.2 1.3-1.1 2.3a2.6 2.6 0 0 0 5.1.3 2.6 2.6 0 0 0 3.8-2.3 2.6 2.6 0 0 0-3.2-2.5l-6-6a2.6 2.6 0 0 0-2.5-3.2 2.6 2.6 0 0 0-2.3-2.3z"/></svg><b id="wdBones">0</b></span></div>
-  <div class="wdprev" id="wdPrev"></div><p class="wdnote" id="wdNote" hidden></p>
+  <div class="wdprev" id="wdPrev"></div><div class="wdfix" id="wdFix" hidden></div><p class="wdnote" id="wdNote" hidden></p>
   <div class="otabs" id="wdTabs" role="tablist"></div>
   <div class="wdgrid" id="wdGrid"></div>
   <div class="wdbar"><button class="btn dark wide" id="wdAct" hidden>Buy</button><div class="wdrow"><button class="btn" id="wdLook">Share her look</button><button class="btn" data-close>Done</button></div></div>
@@ -1148,10 +1149,10 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   </div>
 </div>
 
-<script src="dsp.js?v=1797959004"></script>
-<script src="breeds.js?v=1797959004"></script>
-<script src="config.js?v=1797959004"></script>
-<script src="app.js?v=1797959004"></script>
+<script src="dsp.js?v=1797960526"></script>
+<script src="breeds.js?v=1797960526"></script>
+<script src="config.js?v=1797960526"></script>
+<script src="app.js?v=1797960526"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>.top .wrap{height:60px}
 .reward{position:fixed;left:50%;right:auto;top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);margin:0}
@@ -3541,7 +3542,7 @@ body:has(#viewNow:not([hidden])) .toast{bottom:calc(12px + env(safe-area-inset-b
 .zseg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-bottom:12px}.zseg button,.zchips button{min-height:48px;border-radius:24px;background:var(--card)!important;font-size:16px!important;font-weight:500!important;padding:0 14px!important;border:1.5px solid transparent!important}.zseg [aria-pressed=true],.zchips [aria-pressed=true]{background:#231c10!important;color:#fff8ea!important}.zchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.znum{width:100%;box-sizing:border-box;height:52px;border-radius:18px;border:1.5px solid var(--line);background:var(--card);padding:0 16px;font:500 17px var(--ui);color:var(--ink)}
 ol.dy>li>i{cursor:pointer}
 .zseg button{text-align:center!important}
-.ztint{display:grid;grid-template-columns:repeat(5,1fr);gap:10px 4px;margin:4px 0 14px}.ztint button{display:flex!important;flex-direction:column;align-items:center;gap:5px;font-size:14px!important;font-weight:500!important;padding:4px 0!important;text-align:center!important}.ztint i{width:46px;height:46px;border-radius:23px;background:var(--c);border:3px solid var(--card);box-shadow:0 0 0 1.5px rgba(90,60,20,.18)}.ztint [aria-checked=true] i{border-color:var(--n);box-shadow:0 0 0 2px var(--n)}
+.ztint{display:grid;grid-template-columns:repeat(6,1fr);gap:10px 4px;margin:4px 0 14px}.ztint button{display:flex!important;flex-direction:column;align-items:center;gap:5px;font-size:14px!important;font-weight:500!important;padding:4px 0!important;text-align:center!important}.ztint i{width:46px;height:46px;border-radius:23px;background:var(--c);border:3px solid var(--card);box-shadow:0 0 0 1.5px rgba(90,60,20,.18)}.ztint [aria-checked=true] i{border-color:var(--n);box-shadow:0 0 0 2px var(--n)}
 @media (max-width:560px){html,body{background:var(--topc,#f4ebda)!important}.zv{background:var(--oat)}#vToday,#vDiary{background:linear-gradient(var(--night) 0 340px,var(--oat) 340px)}}
 html:not([data-tint=honey]):not([data-tint=gold]) .zscene:before{content:"";position:absolute;inset:0;background:var(--sun);mix-blend-mode:color;opacity:.42}
 .mind{padding-bottom:30px}.mind .zhd{padding-bottom:0}.mttl{padding:0 22px;font-size:16.500px;color:#eadfca;margin-top:-2px!important}.mbox{position:relative;height:min(400px,54vh);margin:8px 8px 0;overflow:hidden;-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)}.mbox svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -3572,6 +3573,19 @@ html:not([data-tint=honey]):not([data-tint=gold]) .zscene:before{content:"";posi
 .insvet,.wnote{background:#fbe0d4!important;color:#4e1a0c!important}.insvet :is(b,p),.wnote *{color:#4e1a0c!important}.insvet b{font-size:.94rem!important}
 #topStrip{position:fixed;top:0;left:0;right:0;height:4px;z-index:29;pointer-events:none}@media (min-width:561px){#topStrip{display:none}}
 .mw .w-ch{color:var(--sun)!important}.mw .w-told{color:#f5ead4!important}.zport{margin:0 16px;padding:18px 20px;background:var(--card);border-radius:26px}.zport p{font:400 19px/1.4 var(--dog)!important;letter-spacing:-.012em;color:var(--ink)}
+.zstg{margin:0 8px 8px;border-radius:26px;background:var(--night);color:#d9cdb5}.zstg .hd{display:block!important;width:100%;padding:15px 18px 11px!important;font-size:15px!important;line-height:1.35!important;color:#d9cdb5!important}.zstg b{display:block;font-size:19px;line-height:1.2;color:var(--cream)}.zstg .hd small{font-size:15px}.zstg .zseg{padding:0 10px 11px;margin:0;gap:6px}.zstg .zseg button{background:rgba(255,248,234,.13)!important;color:var(--cream)!important;font-size:15.500px!important;padding:0 6px!important}.zstg .zseg [aria-pressed=true]{background:var(--sun)!important;color:#1f1a10!important}
+.zstg.one{display:grid!important;grid-template-columns:1fr 58px;gap:14px;align-items:center;width:calc(100% - 16px);margin:0 8px 8px!important;padding:14px 14px 14px 18px!important;background:var(--night)!important;color:#d9cdb5!important;font-size:15px!important;line-height:1.35!important}.zstg.one small{display:block;color:var(--sun);font-size:14.500px;font-weight:500}.zstg.one>i{width:58px;height:58px;border-radius:29px;display:grid;place-items:center;background:radial-gradient(closest-side,var(--night) 82%,transparent 84%),conic-gradient(var(--sun) calc(var(--f)*1%),rgba(255,248,234,.18) 0)}.zstg.one em{font:500 19px var(--dog);color:var(--cream)}.zstg.one em small{display:inline;font-size:12.500px;color:#d9cdb5;font-weight:400}
+.zchk{margin:0 0 12px;padding:4px 16px 4px 10px;background:var(--card);border-radius:26px}.zchk>div{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;min-height:58px}.zchk>div+div{border-top:1px solid var(--line)}.zchk .tkb{margin:0!important}.zchk .tx{display:flex!important;justify-content:space-between;align-items:center;gap:12px;font-size:16.500px!important;line-height:1.3!important;padding:12px 0!important;color:var(--ink)}.zchk .tx svg{flex:none;color:#a08a63}.zchk .on .tx{color:var(--muted)!important}
+.zsoc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 14px}.zsoc button{display:grid!important;gap:7px;min-height:66px;padding:11px 15px!important;border-radius:22px;background:var(--card)!important;font-size:15px!important}.zsoc b{font:500 16px/1.2 var(--ui)!important;letter-spacing:0!important}.zsoc i{display:flex;gap:5px}.zsoc u{width:20px;height:6px;border-radius:3px;background:#e4d7ba}.zsoc .x{background:var(--lead)}.zsoc .on{background:var(--softc)!important}
+.zcf{display:grid;grid-template-columns:repeat(14,1fr);gap:5px;margin:0 0 10px;padding:16px;background:var(--card);border-radius:26px}.zcf i{aspect-ratio:1;border-radius:6px;background:#ece0c8}.zcf .c2{background:var(--lead)}.zcf .c1{background:var(--sun)}.zcf .c0{background:#c2371f}
+.zwear{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;overflow:visible}
+.wdprev.ph{width:100%!important;height:min(300px,38vh)!important;margin:6px 0 8px!important;border-radius:26px;background:linear-gradient(var(--sand),var(--sand2));touch-action:none;cursor:grab;overflow:hidden}.wfig{width:100%;height:100%;display:block;overflow:visible}.wi .wfig{overflow:hidden}
+.wdfix p{text-align:center;color:var(--muted);font-size:14.500px;margin:0 0 6px}.wdfix div{display:flex;gap:7px;justify-content:center;margin-bottom:12px}.wdfix button{min-width:46px;height:44px;border-radius:22px;border:0;background:var(--card);color:var(--ink);font:500 19px var(--ui);padding:0 14px;cursor:pointer}.wdfix button:last-child{font-size:15px}.wdnote button{border:0;background:none;color:var(--lead);font:500 15px var(--ui);min-height:44px;padding:0 4px;cursor:pointer;text-decoration:underline}
+.deguide{margin:12px 0 14px;padding:14px 16px;border-radius:22px;background:var(--card)}.deguide>b{font:500 17px var(--dog)}.deguide>div{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin:10px 0 8px}.deguide figure{margin:0}.deguide figure svg{display:block;width:100%;aspect-ratio:1;border-radius:16px;background:#23291f;overflow:hidden;box-shadow:0 0 0 2px #e4d7ba}.deguide .ok svg{box-shadow:0 0 0 3px #2f7a4d}.deguide figcaption{display:grid;grid-template-columns:16px 1fr;gap:4px;font-size:13.500px;line-height:1.25;color:var(--muted);padding-top:7px}.deguide figcaption i{font-style:normal;font-weight:700;color:#a5301c}.deguide .ok i{color:#2f7a4d}.deguide p{font-size:14.500px;line-height:1.4;color:var(--muted);margin:0}
+.decheck{margin:4px 0 0;padding:11px 15px;border-radius:18px;background:var(--card);font-size:15px;line-height:1.38;color:var(--ink)}.decheck.no{background:#fbe6cf}.decheck.yes{background:#dcebdc}
+img.chipface,.pkav img,.face img,.chipav img,.mini img{object-fit:cover;object-position:50% 32%}
+.zmlist.odd li{position:relative;padding-right:44px}.zmlist.odd button{position:absolute;right:-12px;top:6px;width:44px;height:44px;text-align:center!important;font-size:21px!important;color:var(--muted)!important}.ztop .zh2{margin-top:4px!important}
+.ztop .mshint{margin:10px 6px 20px}
 
 /* older sheets, in the paper look */
 .nptitle,.nptitle h2{max-width:none!important;text-wrap:balance}.nptitle h2{padding-right:70px}

@@ -9,11 +9,13 @@ const HP = { p: 1 }, BKP = {};
 let rfT = 0;
 const ZF = {}, zf = (k, f) => { ZF[k] = f; return esc(k); };
 const TINT = { k: 'honey', sun: '#f3b368', lead: '#a4541f', core: '#fff3dd', glow: '#ff9f3d', sand: '#f6dcb2', night: '#241d13' };
-const TINTS = { honey: ['Honey', 70, 1], gold: ['Gold', 92, 1], copper: ['Copper', 47, 1.050], coral: ['Coral', 27, 1], rose: ['Rose', 5, .95], plum: ['Plum', 338, .9], iris: ['Iris', 302, .95], indigo: ['Indigo', 278, .95], slate: ['Slate', 252, .5], sky: ['Sky', 236, .85], sea: ['Sea', 200, .8], fern: ['Fern', 152, .85], moss: ['Moss', 118, .85], cocoa: ['Cocoa', 40, .5] };
-const COAT_TINT = { fawn: 'honey', cream: 'gold', golden: 'gold', red: 'copper', white: 'sky', black: 'indigo', chocolate: 'cocoa', grey: 'slate', brindle: 'moss', blackwhite: 'iris', greywhite: 'sea', tricolour: 'coral', blacktan: 'copper', redwhite: 'coral', merle: 'plum', sable: 'fern' };
+const TINTS = { honey: ['Honey', 70, 1], butter: ['Butter', 95, .55], gold: ['Gold', 90, 1.150], copper: ['Copper', 48, 1.100], coral: ['Coral', 28, 1.050], rose: ['Rose', 6, 1], blossom: ['Blossom', 346, .9], orchid: ['Orchid', 324, .95], iris: ['Iris', 302, 1], indigo: ['Indigo', 277, 1.050], slate: ['Slate', 252, .45], sky: ['Sky', 236, .95], sea: ['Sea', 208, .85], jade: ['Jade', 178, .85], fern: ['Fern', 152, .95], leaf: ['Leaf', 134, 1], moss: ['Moss', 114, .95], cocoa: ['Cocoa', 42, .5] };
+const COAT_TINT = { fawn: 'honey', cream: 'butter', golden: 'gold', red: 'copper', white: 'sky', black: 'indigo', chocolate: 'rose', grey: 'slate', brindle: 'moss', blackwhite: 'iris', greywhite: 'jade', tricolour: 'fern', blacktan: 'cocoa', redwhite: 'coral', merle: 'orchid', sable: 'leaf' };
 const HZ = {};
 const MIND = { sel: '' };
 let stripT = 0, stripK = '';
+const DRX = { cut: {} }, fitKey = (d, o) => `${o.k || ''}|${Math.round(o.w)}x${Math.round(o.h)}`;
+let drT = 0; const dressSave = d => { clearTimeout(drT); drT = setTimeout(() => { Store.saveDog(d).catch(() => {}); refresh(); }, 500); };
 const AD = { ed: null, f: null };
 const IL = { sel: [], more: null };
 /* ---------- The drawn dog: the same shape in the dusk, the same line, the same look ---------- */
@@ -1227,7 +1229,7 @@ function edDraft() {
   return { name: $('deName').value.trim(), pronoun: document.querySelector('input[name=depron]:checked')?.value || 'she',
     breeds: [$('deBreed1').value || 'mixed'].concat($('deMix').checked && $('deBreed2').value ? [$('deBreed2').value] : []),
     colour: document.querySelector('input[name=decol]:checked')?.value || 'fawn',
-    traits: [...$('deTraits').querySelectorAll('[aria-pressed=true]')].map(b => b.dataset.t), callsYou: $('deCalls').value.trim(), quirks: $('deQuirks').value.trim(), birthday: fromYmd($('deBday').value) };
+    traits: [...$('deTraits').querySelectorAll('[aria-pressed=true]')].map(b => b.dataset.t), callsYou: $('deCalls').value.trim(), quirks: $('deQuirks').value.trim(), birthday: fromYmd($('deBday').value), ...(q => q ? { how: q.dataset.how, ...(!$('deHomeL').hidden && fromYmd($('deHome').value) ? { home: fromYmd($('deHome').value) } : {}) } : {})($('deHow').querySelector('[aria-pressed=true]')) };
 }
 function edPreview() { const d = edDraft(); const pal = palOf(d); $('dePrev').style.setProperty('--pst1', pal.stage[0]); $('dePrev').style.setProperty('--pst2', pal.stage[1]); $('dePrev').innerHTML = Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', ''); }
 function openEditor(dog, jump) {
@@ -1243,11 +1245,11 @@ function openEditor(dog, jump) {
   const v = voiceOf(d);
   $('deTraits').innerHTML = VOICE_TRAITS.map(([k, l]) => `<button type="button" data-t="${k}" aria-pressed="${v.traits.includes(k) && (dog || d.pers) ? 'true' : 'false'}">${esc(l)}</button>`).join('');
   $('deCalls').value = v.callsYou; $('deQuirks').value = v.quirks;
-  $('deBday').value = d.birthday ? ymd(d.birthday) : ''; $('deBday').max = ymd(Date.now());
+  $('deBday').value = d.birthday ? ymd(d.birthday) : ''; $('deBday').max = ymd(Date.now()); $('deHow').innerHTML = HOWL.map(([k, l]) => `<button type="button" data-how="${k}" aria-pressed="${d.how === k}">${l}</button>`).join(''); $('deHomeL').hidden = !['puppy', 'rescue', 'new'].includes(d.how); $('deHome').value = d.home ? ymd(d.home) : dog ? '' : ymd(Date.now()); $('deHome').max = ymd(Date.now());
   edPhoto = undefined; const ph = dog ? dogPhoto(dog) : '';
   $('deFaceImg').hidden = !ph; if (ph) $('deFaceImg').src = ph; $('deFaceTxt').textContent = ph ? 'Change photo' : 'Add a photo of their face';
   $('dogEdit').classList.toggle('wizard', !dog);
-  edPreview(); voicePreview(); edGo(1);
+  $('deCheck').hidden = true; edPreview(); photoGuide(); voicePreview(); edGo(1);
   $('deSave').textContent = dog ? 'Save' : 'Done';
   openSheetById('dogEdit');
   if (dog && jump) setTimeout(() => { const s = document.querySelector(`#dogEdit .estep[data-s="${jump}"]`); if (s) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 350);
@@ -1270,7 +1272,7 @@ $('deNext').addEventListener('click', () => {
 $('deBack').addEventListener('click', () => edGo(Math.max(1, edStep - 1)));
 $('deFaceIn').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { edPhoto = (await fileToCanvas(f, 600, true)).toDataURL('image/jpeg', 0.86); $('deFaceImg').src = edPhoto; $('deFaceImg').hidden = false; $('deFaceTxt').textContent = 'Change photo'; try { edFull = (await fileToCanvas(f, 1400)).toDataURL('image/jpeg', .88); } catch { edFull = ''; } } catch (er) { toast(er.message); }
+  try { edPhoto = (await fileToCanvas(f, 780)).toDataURL('image/jpeg', 0.84); photoCheck(edPhoto); $('deFaceImg').src = edPhoto; $('deFaceImg').hidden = false; $('deFaceTxt').textContent = 'Change photo'; try { edFull = (await fileToCanvas(f, 1400)).toDataURL('image/jpeg', .88); } catch { edFull = ''; } } catch (er) { toast(er.message); }
 });
 for (const id of ['deBreed1', 'deBreed2', 'deColour', 'dePron']) $(id).addEventListener('change', edPreview);
 function voicePreview() {
@@ -1279,6 +1281,7 @@ function voicePreview() {
   const L = lines(d);
   $('deVoicePrev').innerHTML = sel ? `<span class="small muted">How ${esc(d.name || 'your dog')} will sound</span><p>“${esc(L.idle)} ${esc(L.log.walk)}”</p>` : '';
 }
+$('deHow').addEventListener('click', e => { const q = e.target.closest('[data-how]'); if (!q) return; for (const x of $('deHow').children) x.setAttribute('aria-pressed', String(x === q)); $('deHomeL').hidden = !['puppy', 'rescue', 'new'].includes(q.dataset.how); if (!$('deHome').value) $('deHome').value = ymd(Date.now()); });
 $('deTraits').addEventListener('click', e => {
   const b = e.target.closest('[data-t]'); if (!b) return;
   const on = b.getAttribute('aria-pressed') === 'true';
@@ -1311,7 +1314,7 @@ $('deSave').addEventListener('click', async () => {
   else { dog = { id: uidGen(), created: Date.now(), ownerView: null, profile: null, ...d }; S.dogs.push(dog); }
   const first = S.dogs.length === 1 && !editing;
   closeSheets();
-  if (edPhoto) { try { const im = await Store.saveImage(edPhoto); dog.photo = { img: im.img || '', asset: im.asset || '' }; S.sessionImg['photo-' + dog.id] = edPhoto; dog.heroK = ''; if (edFull) { try { await PicDB.put('hero-' + dog.id, { full: edFull }); dog.heroK = uidGen(); } catch {} edFull = ''; } delete dog.ol; } catch {} }
+  if (edPhoto) { try { const im = await Store.saveImage(edPhoto); dog.photo = { img: im.img || '', asset: im.asset || '', un: 1 }; delete dog.fit; S.sessionImg['photo-' + dog.id] = edPhoto; dog.heroK = ''; if (edFull) { try { await PicDB.put('hero-' + dog.id, { full: edFull }); dog.heroK = uidGen(); } catch {} edFull = ''; } delete dog.ol; } catch {} }
   try { await Store.saveDog(dog); } catch { toast('Couldn\'t save the dog just now. Try again in a moment.'); }
   if (first) await importLegacy(dog);
   if (!editing || S.settings.activeDog !== dog.id) await switchDog(dog.id); else { applyTheme(); renderMe(); renderHome(); }
@@ -2607,7 +2610,7 @@ $('cAdd').addEventListener('click', () => openCareItem(null, 'custom'));
 
 /* care item sheet */
 let csEditing = null, csKind = 'custom';
-function csShowMeds() { $('csMeds').hidden = csKind !== 'meds'; }
+function csShowMeds() { $('csMeds').hidden = $('csHowL').hidden = csKind !== 'meds'; }
 function openCareItem(id, kind) {
   const d = activeDog(); if (!d) return openEditor(null);
   const c = careOf(d); const it = id ? c.items.find(x => x.id === id) : null;
@@ -2618,7 +2621,7 @@ function openCareItem(id, kind) {
   $('csKinds').hidden = !!it;
   $('csLabel').value = it ? it.label : p.l; $('csN').value = it ? it.n : p.n; $('csU').value = it ? it.u : p.u;
   $('csLast').value = it && it.last ? ymd(it.last) : ''; $('csLast').max = ymd(Date.now());
-  $('csDose').value = it && it.dose || ''; $('csLeft').value = it && it.left != null ? it.left : '';
+  $('csDose').value = it && it.dose || ''; $('csHow').value = it && it.how || ''; $('csLeft').value = it && it.left != null ? it.left : '';
   $('csHint').textContent = p.h; $('csDel').hidden = !it; $('csCal').hidden = !it; csShowMeds();
   openSheetById('careSheet');
 }
@@ -2635,7 +2638,7 @@ $('csSave').addEventListener('click', () => {
   let it = csEditing ? c.items.find(x => x.id === csEditing) : null;
   if (it) { Object.assign(it, { label, n, u, last: last || null }); if (!it.last) it.start = it.start || day0(Date.now()); }
   else { it = { id: uidGen(), kind: csKind, label, n, u, last, start: day0(Date.now()) }; c.items.push(it); }
-  if (it.kind === 'meds') { it.dose = dose; it.left = leftV; }
+  if (it.kind === 'meds') { it.dose = dose; it.left = leftV; it.how = $('csHow').value.trim(); }
   saveCare(d); closeSheets(); renderCare(); renderHome(); checkMilestones(d, 1200);
   toast(lines(d).due(label, dueText(dueOf(it))), () => exportIcs(it), 'Add to calendar');
 });
@@ -2826,9 +2829,10 @@ function vetSummary(d) {
   if (ws.length) out.push(`Weight: ${ws[ws.length - 1].kg} kg on ${fmtDate(ws[ws.length - 1].t, true)}${ws.length > 1 ? `; ${ws[0].kg} kg on ${fmtDate(ws[0].t, true)}` : ''}.`);
   if (r.conditions) out.push(`Conditions and allergies: ${r.conditions}`);
   const meds = c.items.filter(i => i.kind === 'meds');
-  if (r.meds || meds.length) out.push(`Medication: ${[r.meds, ...meds.map(m => `${m.label}${m.dose ? ` ${m.dose}` : ''} (${everyText(m)})`)].filter(Boolean).join('; ')}`);
+  if (r.meds || meds.length) out.push(`Medication: ${[r.meds, ...meds.map(m => `${m.label}${m.dose ? ` ${m.dose}` : ''} (${everyText(m)}${m.how ? `; given: ${m.how}` : ''})`)].filter(Boolean).join('; ')}`);
   const hl = c.health.filter(x => now - x.t < 60 * DAY).sort((a, b) => b.t - a.t);
   if (hl.length) { out.push('', 'Health notes, last 60 days:'); for (const x of hl.slice(0, 12)) out.push(`- ${fmtDate(x.t, true)}: ${x.type}${x.note ? `. ${x.note}` : ''}`); }
+  { const q = comfortLine(d); if (q) out.push('', q); }
   if (c.items.length) { out.push('', 'Preventive care:'); for (const x of sortedItems(c).filter(x => x.it.kind !== 'meds')) out.push(`- ${x.it.label} (${everyText(x.it)}): last ${x.it.last ? fmtDate(x.it.last, true) : 'not recorded'}, next ${fmtDate(x.due, true)}`); }
   const rs = S.readings.filter(x => now - x.t < 30 * DAY && x.state_label);
   if (rs.length) {
@@ -2861,7 +2865,7 @@ function sitterGuide(d) {
   out.push(`- Walks: ${wt ? `usually around ${wt}` : 'ask ' + you + ' for my usual times'}.`);
   out.push(`- Meals: ${mt ? `usually around ${mt}` : 'at my usual times'}${c.food ? `. ${c.food.name ? c.food.name + ', ' : ''}${c.food.gPerDay} g a day in total` : ''}.`);
   const meds = c.items.filter(i => i.kind === 'meds');
-  if (meds.length || c.record.meds) out.push('', 'Medication:', ...meds.map(m => `- ${m.label}${m.dose ? `, ${m.dose}` : ''}, ${everyText(m)}`), ...(c.record.meds ? [`- ${c.record.meds}`] : []));
+  if (meds.length || c.record.meds) out.push('', 'Medication:', ...meds.map(m => `- ${m.label}${m.dose ? `, ${m.dose}` : ''}, ${everyText(m)}${m.how ? `. Given: ${m.how}` : ''}`), ...(c.record.meds ? [`- ${c.record.meds}`] : []));
   if (c.record.conditions) out.push('', `Allergies and conditions: ${c.record.conditions}`);
   const loves = [...(p.loves || []), ...((d.lists || {}).loves || [])], hates = [...(p.unsettled_by || []), ...((d.lists || {}).nemeses || [])];
   if (loves.length) out.push('', `Things I love: ${[...new Set(loves)].join(', ')}.`);
@@ -2979,7 +2983,7 @@ function needsOf(d) {
   const energy = ids.some(i => ENERGY_HIGH.includes(i)) ? 'high' : ids.every(i => ENERGY_LOW.includes(i)) && ids.length ? 'low' : 'moderate';
   const months = d.birthday ? ((Date.now() - d.birthday) / (30.44 * DAY)) : null;
   const seniorAt = { toy: 10, small: 10, medium: 8, large: 7, giant: 6 }[size] || 8, adultAt = size === 'giant' ? 18 : size === 'large' ? 15 : 12;
-  const stage = months == null ? null : months < adultAt ? 'puppy' : months >= seniorAt * 12 ? 'senior' : 'adult';
+  const stage = d.how === 'old' ? 'senior' : months == null ? (d.how === 'puppy' && Date.now() - (d.home || d.created || Date.now()) < 300 * DAY ? 'puppy' : null) : months < adultAt ? 'puppy' : months >= seniorAt * 12 ? 'senior' : 'adult';
   return { size, energy, stage, months, seniorAt, brachy: isBrachy(d), walkGoal: d.wgoal || (energy === 'high' ? 3 : 2), coat: String(first.coat || '') };
 }
 function lastWeight(c) { const ws = c.weights.slice().sort((a, b) => b.t - a.t); return ws[0] || null; }
@@ -4237,7 +4241,7 @@ async function handoverData(d, st) {
   const from = st.from || day0(Date.now()), to = st.to || from + 7 * DAY;
   const mealHrs = typicalHours(c, 'meal', 2) , walkHrs = typicalHours(c, 'walk', n.walkGoal);
   const perMeal = c.food && c.food.gPerDay ? Math.round(c.food.gPerDay / Math.max(1, mealHrs.length || 2)) : null;
-  const meds = c.items.filter(i => i.kind === 'meds').map(m => ({ l: m.label, d: m.dose || '', e: everyText(m) }));
+  const meds = c.items.filter(i => i.kind === 'meds').map(m => ({ l: m.label, d: m.dose || '', e: everyText(m) + (m.how ? `. ${m.how}` : '') }));
   const due = c.items.filter(i => i.kind !== 'meds').map(i => ({ l: i.label, t: dueOf(i) })).filter(x => x.t >= from - DAY && x.t <= to + DAY).map(x => ({ l: x.l, t: day0(x.t) }));
   const walks = c.log.filter(x => x.k === 'walk' && x.dur && Date.now() - x.t < 21 * DAY), wmin = walks.length ? Math.round(walks.reduce((a, x) => a + x.dur, 0) / walks.length / 5) * 5 : null;
   const lines0 = lines(d);
@@ -4661,7 +4665,6 @@ function paintWard() {
   const d = activeDog(), p = d.prog, b = bonesOf(d);
   $('wdBones').textContent = b;
   const preview = { ...d, prog: { ...p, wear: { ...p.wear, ...(wardPick ? { [wardById[wardPick][1]]: wardPick } : {}) } } };
-  $('wdNote').hidden = !dogPhoto(d); $('wdNote').textContent = `${pron(d).Subj} wears it in ${pron(d).pos} portrait and on shared cards. ${cap(pron(d).pos)} photo stays as it is.`;
   $('wdPrev').innerHTML = buddySVG(preview).replace('class="dog buddy"', 'class="dog buddy" data-mood="happy"');
   $('wdTabs').innerHTML = [['neck', 'Neck'], ['head', 'Head'], ['face', 'Face']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === wardTab}" data-wtab="${k}">${l}</button>`).join('');
   const items = WARD.filter(w => w[1] === wardTab && (wardAvail(w) || p.own.includes(w[0])));
@@ -4669,6 +4672,7 @@ function paintWard() {
     return `<button type="button" class="wi${on ? ' on' : ''}${wardPick === w[0] ? ' pick' : ''}" data-wi="${w[0]}"><span class="wiv">${buddySVG({ ...d, prog: { wear: { [w[1]]: w[0] } } })}</span><b>${esc(w[2])}</b><small>${on ? 'Wearing' : own ? 'Owned' : `${w[3]} bones`}${seasonal && !own ? ' · this month only' : ''}</small></button>`; }).join('');
   const w = wardPick && wardById[wardPick], own = w && p.own.includes(w[0]), on = w && p.wear[w[1]] === w[0];
   $('wdAct').hidden = !w; if (w) { $('wdAct').textContent = on ? 'Take it off' : own ? 'Wear it' : b >= w[3] ? `Buy for ${w[3]} bones` : `Need ${w[3] - b} more bones`; $('wdAct').disabled = !own && b < w[3]; }
+  paintWard2(d, p, b, preview, items);
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-wtab]'); if (t) { wardTab = t.dataset.wtab; wardPick = null; paintWard(); return; }
@@ -4921,7 +4925,7 @@ function pomCard(d, mk, photo, cap) { return { d, name: `${d.name}-photo-of-the-
 function lookCard(d) { const w = (d.prog && d.prog.wear) || {}, items = ['head', 'face', 'neck'].map(s => w[s] && wardById[w[s]] && wardById[w[s]][2].toLowerCase().replace('santa', 'Santa')).filter(Boolean); return { d, name: `${d.name}-new-look`, kicker: 'New look', svgs: [dressedSVG(d)], title: items.length ? `${d.name} in ${andList(items.map(x => x.replace(/^(?!a |an )/, 'a ').replace(/^a ([aeiou])/, 'an $1')))}` : `${d.name}, au naturel`, quote: pick(['I look incredible. Obviously.', 'Fashion is my love language. Also snacks.', 'Take the photo. Take it now. Before I eat this.']) }; }
 function stashCard(d) { const F = (d.prog && d.prog.finds) || {}, got = FINDS.filter(f => F[f[1]]), rank = { l: 0, r: 1, u: 2, c: 3 }, best = got.sort((a, b) => rank[a[0]] - rank[b[0]])[0]; return { d, name: `${d.name}-stash`, kicker: 'Walk finds', svgs: [dressedSVG(d)], title: `${d.name}'s stash: ${Object.keys(F).length} of ${FINDS.length}`, sub: best ? `Best find so far: ${best[1].toLowerCase()} (${RAR[best[0]][0].toLowerCase()})` : 'Nothing yet. Give it a walk.', quote: best ? best[2] : 'I\'ll find something. I always find something.' }; }
 $('celeSend').addEventListener('click', () => { const d = activeDog(); closeCheer(); shareCardOf({ d, name: `${d.name}-${B.celeKind || 'moment'}`, kicker: $('celeK').textContent, svgs: [dressedSVG(d)], title: $('celeT').textContent, quote: $('celeL').textContent.replace(/^“|”$/g, '') }); });
-$('wdLook').addEventListener('click', () => shareCardOf(lookCard(activeDog())));
+$('wdLook').addEventListener('click', () => { const d = activeDog(), wr = Object.values((d.prog || {}).wear || {}).map(x => wardById[x]).filter(Boolean); if (!wr.length) { toast('Put something on first.'); return; } closeSheets(); openStudio(mLook(d, wr)); });
 document.addEventListener('click', e => { if (e.target.closest('[data-stashcard]')) shareCardOf(stashCard(activeDog())); });
 
 
@@ -5560,7 +5564,7 @@ const PHOTO_LINES = ['Candid. Totally candid. I definitely didn\'t pose.', 'Ever
 const photoCard = (d, p, src) => ({ d, name: `${d.name}-${p.place || 'photo'}`, kicker: p.walk ? 'On a walk' : p.place ? 'Out and about' : fmtDate(p.t, true), photo: src, title: p.cap || atPlace(d, p.place), sub: p.cap && p.place ? `${p.place} · ${fmtDate(p.t, true)}` : p.place ? fmtDate(p.t, true) : '', quote: pick(PHOTO_LINES) });
 $('pvCard').addEventListener('click', async () => { savePv(); const d = activeDog(), p = pvCur; const src = await picSrc(p, true); openStudio(mPhoto(d, p, src)); });
 $('pvRaw').addEventListener('click', async () => { const d = activeDog(), p = pvCur; try { const blob = await (await fetch(await picSrc(p, true))).blob(); await shareImage(blob, `${slug(atPlace(d, p.place))}.jpg`, atPlace(d, p.place)); } catch { toast('Couldn\'t open that photo. Try again.'); } });
-$('pvMain').addEventListener('click', async () => { const d = activeDog(), p = pvCur; const sq = await squareThumb(await picSrc(p, true), 600, .86); if (!sq) return; try { const im = await Store.saveImage(sq); d.photo = { img: im.img || '', asset: im.asset || '' }; S.sessionImg['photo-' + d.id] = sq; delete d.ol; d.heroK = ''; try { await PicDB.put('hero-' + d.id, { full: await picSrc(p, true) }); d.heroK = uidGen(); } catch {} await Store.saveDog(d); closeSheets(); renderHome(); renderMe(); toast(`That's ${d.name}'s main photo now.`); } catch { toast('That didn\'t save. Try again.'); } });
+$('pvMain').addEventListener('click', async () => { const d = activeDog(), p = pvCur; let sq = ''; try { const im = await loadImg(await picSrc(p, true)), k = Math.min(1, 780 / Math.max(im.naturalWidth, im.naturalHeight)), c = mkCanvas(Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); sq = c.toDataURL('image/jpeg', .84); } catch {} if (!sq) return; try { const im = await Store.saveImage(sq); d.photo = { img: im.img || '', asset: im.asset || '', un: 1 }; delete d.fit; S.sessionImg['photo-' + d.id] = sq; delete d.ol; d.heroK = ''; try { await PicDB.put('hero-' + d.id, { full: await picSrc(p, true) }); d.heroK = uidGen(); } catch {} await Store.saveDog(d); closeSheets(); renderHome(); renderMe(); toast(`That's ${d.name}'s main photo now.`); } catch { toast('That didn\'t save. Try again.'); } });
 $('pvDel').addEventListener('click', async () => { const d = activeDog(), p = pvCur; if (!p || !confirm('Delete this photo from Pawlez-vous? It stays in your phone\'s Photos if it came from there.')) return; d.album = albumOf(d).filter(x => x.id !== p.id); delete PICS[p.id]; PicDB.del(p.id).catch(() => {}); await Store.saveDog(d).catch(() => {}); pvCur = null; renderMeAlbum(d); if ($('alSheet')) { paintAlbum(); openSheetById('alSheet'); } else closeSheets(); });
 document.addEventListener('click', e => {
   const t = e.target; if (!t.closest) return;
@@ -6548,7 +6552,7 @@ function lifeOf(d, from, to, all) {
   for (const x of W) { const long = best === x && W.length > 3 && x.dur >= 25; E.push({ k: 'walk', t: x.t, i: 'walk', h: x.note ? x.note : long ? dvl(d, 'long', seed(x.t)) : x.sniffs && x.sniffs.length ? walkLine(d, x) : wetCode(x) ? dvl(d, 'rain', 0) : dvl(d, 'plain', seed(x.t) + new Date(x.t).getHours()), mine: !!x.note, s: walkSub(x) || 'A walk', w: (long ? 4 : 1) + (x.route ? 1 : 0), go: ['log', uidOf(x)] }); }
   if (all) for (const x of c.log) if (In(x.t) && x.k !== 'walk') { const hr = new Date(x.t).getHours();
     if (x.k === 'meal') { const tr = x.what === 'Treat' || x.what === 'Chew'; E.push({ k: 'meal', t: x.t, i: 'bowl', c: tr, h: tr ? (x.note || x.what) : x.ate === 'none' ? `${mealName(d, x)}: left it` : dvl(d, 'meal', ['Breakfast', 'Lunch', 'Dinner'].indexOf(mealName(d, x))), s: [tr || x.ate === 'none' ? '' : mealName(d, x), x.ate === 'some' ? 'ate some of it' : '', x.g ? `${x.g} g` : '', !tr && x.note ? x.note : ''].filter(Boolean).join(', '), go: ['log', uidOf(x)] }); }
-    else if (x.k === 'potty') E.push({ k: 'potty', t: x.t, i: 'poo', c: 1, h: x.poo ? `Poo${x.stool ? `: ${({ ideal: 'normal', hard: 'hard', soft: 'soft', runny: 'runny', watery: 'watery' })[x.stool] || x.stool}` : ''}${x.blood ? ', with blood' : ''}` : 'Pee', s: x.note || '', go: ['log', uidOf(x)] });
+    else if (x.k === 'potty') E.push({ k: 'potty', t: x.t, i: 'poo', c: 1, h: x.poo ? `Poo${x.stool ? `: ${({ ideal: 'normal', hard: 'hard', soft: 'soft', runny: 'runny', watery: 'watery' })[x.stool] || x.stool}` : ''}${x.blood ? ', with blood' : ''}` : x.acc ? 'Accident indoors' : 'Wee', s: x.note || '', go: ['log', uidOf(x)] });
     else E.push({ k: x.k, t: x.t, i: { play: 'ball', groom: 'brush', water: 'drop' }[x.k] || 'star', c: 1, h: x.k === 'play' ? (x.what ? `Played: ${lcf(x.what)}` : 'Played') : x.k === 'groom' ? 'Brushed' : x.k === 'water' ? 'Fresh water' : LOGNAME[x.k] || 'Logged', s: [x.dur ? `${x.dur} minutes` : '', x.note || ''].filter(Boolean).join(', '), go: ['log', uidOf(x)] }); }
   // photos taken on one day in one place are one memory
   const G = {}; for (const p of albumOf(d)) if (In(p.t)) (G[`${ymd(p.t)}|${p.place || ''}`] = G[`${ymd(p.t)}|${p.place || ''}`] || []).push(p);
@@ -6642,10 +6646,10 @@ function heroDraw(id, d, tail) {
   if (sc.dataset.s !== C.scene) { sc.dataset.s = C.scene; sc.style.backgroundImage = `url("scenes/${C.scene}.jpg")`; }
   const E = [W * .955, H - 14], tone = C.tone === 'cool' && TINT.k === 'honey' ? 'cool' : 'dog'; ph.hidden = !!o || !src; if (!ph.hidden) ph.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
   if (!o) { cv.hidden = true; ln.innerHTML = litLine(tail(E, W, H), { tone, w: 3, glow: .8 }); olFor(d).then(r => { if (r && activeDog() === d) refresh(); }); return; }
-  const X = o.line.map(p => p[0]), Y = o.line.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), top = Math.max(58, H * .2), s = Math.min(W * .43 / (x1 - x0), (H - top + 6) / Math.max(1, Math.min(y1, o.box[3]) - y0) * 1.04), P = { s, l: W * .972 - x1 * s, t: top - y0 * s };
+  const X = o.line.map(p => p[0]), Y = o.line.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), top = Math.max(58, H * .2) + ((d.prog || {}).wear && d.prog.wear.head && !(o && o.photoOnly) ? 26 : 0), s = Math.min(W * .43 / (x1 - x0), (H - top + 6) / Math.max(1, Math.min(y1, o.box[3]) - y0) * 1.04), P = { s, l: W * .972 - x1 * s, t: top - y0 * s };
   const L = olCss(o, P); let a = 0, b = L.length - 1; const cut = H - 26; while (b > L.length * .5 && L[b][1] > cut) b--; while (a < L.length * .4 && L[a][1] > H - 40) a++; const Q = L.slice(a, b + 1), e = Q[Q.length - 1], pr = Q[Math.max(0, Q.length - 6)], dx = e[0] - pr[0], dy = e[1] - pr[1], q = Math.hypot(dx, dy) || 1, r = Math.max(14, Math.hypot(E[0] - e[0], E[1] - e[1]) * .5);
   const all = Q.concat(bez(e, [e[0] + dx / q * r, e[1] + dy / q * r], [E[0] + 2, E[1] - r * .7], E, 14), tail(E, W, H)), key = [TINT.k, o.k, C.scene, W, H, Math.round(s * 1e4), JSON.stringify(tail(E, W, H).map(p => [p[0] | 0, p[1] | 0]).filter((_, i) => i % 4 === 0))].join('|');
-  cv.hidden = !!o.photoOnly; if (HZ[id] === key && ln.childNodes.length) return; const first = !HZ[id]; HZ[id] = key;
+  cv.hidden = !!o.photoOnly; wearLayer(sky, d, o, P); if ((d.prog || {}).wear && Object.keys(d.prog.wear).length) fitAsk(d, o); if (HZ[id] === key && ln.childNodes.length) return; const first = !HZ[id]; HZ[id] = key;
   if (!o.photoOnly) { olPaint(cv, o, P, C.scene); cv.style.setProperty('--fade', `${Math.max(46, Math.min(94, (H - 40 - P.t) / (o.h * s) * 100)).toFixed(0)}%`); }
   ln.setAttribute('viewBox', `0 0 ${W} ${H + (st ? st.clientHeight : 0)}`); ln.style.height = `${H + (st ? st.clientHeight : 0)}px`; ln.innerHTML = litLine(all, { tone, w: 3, glow: tone === 'cool' ? .6 : .9 }); ln.classList.toggle('draw', first && !calmMotion()); if (first) setTimeout(() => ln.classList.remove('draw'), 2200);
 }
@@ -6664,8 +6668,11 @@ const HV = {
   chill: { none: 'No walk yet. No rush.', some: w => `${w}. Maybe one more.`, all: w => `${w}. All good here.` }
 };
 // the biggest words on the screen answer the question people open the app with: has she been fed, has she been out?
+const homeYears = d => { if (!d.home || ymd(d.home).slice(5) !== ymd(Date.now()).slice(5)) return 0; return new Date().getFullYear() - new Date(d.home).getFullYear(); };
+const HOMEL = { sass: y => `Home ${y} today. You’re welcome.`, posh: y => `One has been in residence ${y} today.`, drama: y => `${cap(y)} HOME today! I’m WEEPING!`, sweet: y => `${cap(y)} home today. Best thing I ever did.`, goof: y => `${cap(y)} home today! Is there cake?`, dark: y => `${cap(y)} home today. You’ve kept your word.`, chill: y => `${cap(y)} home today. Good spot.` };
 function headline(d) {
   const T = todayState(d), c = careOf(d), t0 = day0(Date.now()), meals = c.log.filter(x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew' && x.ate !== 'none' && x.t >= t0).length, w = c.log.filter(x => x.k === 'walk' && x.t >= t0).length, g = needsOf(d).walkGoal, V = HV[vgroup(d)] || HV.sweet, fed = meals ? 'Fed. ' : '';
+  { const y = homeYears(d); if (y && !T.plain && T.k !== 'bday') return { t: HOMEL[vgroup(d)] ? HOMEL[vgroup(d)](y === 1 ? 'one year' : `${(NUMW[y] || String(y)).toLowerCase()} years`) : `Home ${y} years today.`, T: { ...T, k: 'bday' } }; }
   if (T.plain || ['bday', 'hello', 'over', 'hungry'].includes(T.k)) return { t: T.t, T }; const W = w === 1 ? 'One walk' : `${NUMW[w] || w} walks`;
   if (w >= g && g) return { t: fed + V.all(W), T }; if (w) return { t: fed + V.some(W, NUML(g)), T };
   return { t: fed + (['rain', 'grim', 'night'].includes(T.k) ? T.t : V.none), T };
@@ -6686,7 +6693,7 @@ function drawToday(d) {
   const su = $('hSetup'), low = setupItems(d).filter(x => x.done).length >= 5, home = $(low ? 'thLow' : 'thNotes'); if (su && su.parentElement !== home) home.prepend(su);
   // what's due by tomorrow, ready to tick; anything urgent sits above it in plain words
   const A = agendaFor(d), P = pron(d), soon = A.today.filter(r => !r.done && !['meal', 'walk', 'water'].includes(r.ic)).concat(A.week.filter(r => r.days <= 1)).concat(A.today.filter(r => !r.done && r.ic === 'meal' && !/^meal/.test(r.id))).slice(0, 3), T = H.T;
-  setH('thSoon', (T.k === 'alert' ? `<div class="zalert"><p>${esc(T.s)}</p><div>${vetTel(d).p || vetTel(d).ep ? `<a href="tel:${esc(vetTel(d).p || vetTel(d).ep)}">Call ${esc(vetTel(d).p ? vetTel(d).n : vetTel(d).en)}</a>` : ''}<button type="button" class="${vetTel(d).p || vetTel(d).ep ? 'alt' : ''}" data-z="${zf('alert', () => showTab('care'))}">${esc(T.b.t)}</button></div></div>` : '') + dailyHTML(d) + (soon.length ? jobsHTML(d, soon, 'soon') : '') + stayHTML(d) + (T.k === 'alert' ? '' : thoughtHTML(d)));
+  setH('thSoon', (T.k === 'alert' ? `<div class="zalert"><p>${esc(T.s)}</p><div>${vetTel(d).p || vetTel(d).ep ? `<a href="tel:${esc(vetTel(d).p || vetTel(d).ep)}">Call ${esc(vetTel(d).p ? vetTel(d).n : vetTel(d).en)}</a>` : ''}<button type="button" class="${vetTel(d).p || vetTel(d).ep ? 'alt' : ''}" data-z="${zf('alert', () => showTab('care'))}">${esc(T.b.t)}</button></div></div>` : '') + stageHTML(d) + dailyHTML(d) + (soon.length ? jobsHTML(d, soon, 'soon') : '') + stayHTML(d) + (T.k === 'alert' ? '' : thoughtHTML(d)));
   const E = lifeOf(d, day0(Date.now()), day0(Date.now()) + DAY, 1);
   setH('thDay', `<div class="zsec"><h2>My day so far</h2><button type="button" class="zgh" data-z="${zf('add', () => openAdd())}">Add</button></div>${E.length ? `<ol class="dy">${E.map(e => entryHTML(d, e, 0)).join('')}</ol>` : `<p class="zquiet">Nothing yet today. Log a walk or a meal, or translate ${P.obj}, and it starts here.</p>`}${zend('book', `Read the rest of ${P.pos} week`, `In ${P.pos} diary`, () => showTab('diary'))}${shareStrip(d)}${youHTML(d)}`); fillPics($('thDay'), d); paintStrip(d);
 }
@@ -6827,16 +6834,16 @@ function openPackPage() {
 function openAbout() {
   if (PG.some(r => r.id === 'about')) return; const d0 = activeDog(); if (!d0) return;
   zPage({ id: 'about', i: 'head', t: d0.name, s: d => [breedLine(d), ageText(d)].filter(Boolean).join(', '), html: d => { const P = pron(d), n = Object.keys(d.ms || {}).length, A = albumOf(d).length;
-    return zrows('about', [['You', (q => q.ok ? `${q.s} out of 100 as ${P.pos} human` : `How you’re doing as ${P.pos} human`)(scoreOf(d)), openYou, 'family'], [`${cap(P.pos)} details`, 'Photo, breed, birthday, how to talk', () => openEditor(d), 'tag'], [`${cap(P.pos)} colour`, `${TINTS[tintOf(d)][0]}${d.tint ? ', your pick' : `, from ${P.pos} coat`}`, openTint, 'brush'], [`Dress ${P.obj} up`, `${bonesOf(d)} bones to spend`, () => openWard(), 'hat'], [`${cap(P.pos)} photos`, A ? `${A}, by place` : 'Add the first', () => openAlbum(), 'pol'], [`${cap(P.pos)} brain`, `What ${P.subj} wants, loves and can’t stand`, () => showTab('learn'), 'head'], ['Big days and firsts', d.home ? `Home since ${dLong(d.home)}` : `${n} so far. Add the day ${P.subj} came home`, openDays, 'cake'], [`${cap(P.pos)} pack`, 'Family, sitters and dog friends', openPackPage, 'pack'], [`Share ${d.name}`, 'Ready-made cards, or make your own', openShares, 'said'], [`${cap(P.pos)} year`, 'Walks, moods and photos, as a story', () => openWrap(), 'star'], ...(treatReady(d) ? [['Today’s surprise', 'One a day', () => openTreat(), 'gift']] : [])]) + h2z('The app') + zrows('about2', [S.dogs.length > 1 ? ['Switch dog', S.dogs.map(x => x.name).join(', '), () => $('dogChip').click(), 'pack'] : ['Add another dog', 'Each one gets their own diary', () => openEditor(null), 'pack'], ['Settings', 'Voice, sound, connection', () => $('setBtn').click(), 'set'], ...(a2hsOK ? [['Add to your Home Screen', 'Opens full screen, like any app', () => openA2hs(), 'kennel']] : []), ['Find anything', 'Everything the app does, in one list', openDir, 'said'], ['Show me round again', '', () => openTour('hello'), 'door']]) + '<p class="zby">Pawlez-vous by LaurCan</p>'; } });
+    return zrows('about', [['You', (q => q.ok ? `${q.s} out of 100 as ${P.pos} human` : `How you’re doing as ${P.pos} human`)(scoreOf(d)), openYou, 'family'], [`${cap(P.pos)} details`, 'Photo, breed, birthday, how to talk', () => openEditor(d), 'tag'], [`${cap(P.pos)} colour`, `${TINTS[tintOf(d)][0]}${d.tint ? ', your pick' : `, from ${P.pos} coat`}`, openTint, 'brush'], [`Dress ${P.obj} up`, `${bonesOf(d)} bones to spend`, () => openWard(), 'hat'], [`${cap(P.pos)} photos`, A ? `${A}, by place` : 'Add the first', () => openAlbum(), 'pol'], [`${cap(P.pos)} brain`, `What ${P.subj} wants, loves and can’t stand`, () => showTab('learn'), 'head'], ...(stageOf(d).k === 'adult' ? [] : [[`${cap(P.pos)} ${stName[stageOf(d).k]}`, stTitle(d, stageOf(d)), openStage, 'kennel']]), ['Big days and firsts', d.home ? `Home since ${dLong(d.home)}` : `${n} so far. Add the day ${P.subj} came home`, openDays, 'cake'], [`${cap(P.pos)} pack`, 'Family, sitters and dog friends', openPackPage, 'pack'], [`Share ${d.name}`, 'Ready-made cards, or make your own', openShares, 'said'], [`${cap(P.pos)} year`, 'Walks, moods and photos, as a story', () => openWrap(), 'star'], ...(treatReady(d) ? [['Today’s surprise', 'One a day', () => openTreat(), 'gift']] : [])]) + h2z('The app') + zrows('about2', [S.dogs.length > 1 ? ['Switch dog', S.dogs.map(x => x.name).join(', '), () => $('dogChip').click(), 'pack'] : ['Add another dog', 'Each one gets their own diary', () => openEditor(null), 'pack'], ['Settings', 'Voice, sound, connection', () => $('setBtn').click(), 'set'], ...(a2hsOK ? [['Add to your Home Screen', 'Opens full screen, like any app', () => openA2hs(), 'kennel']] : []), ['Find anything', 'Everything the app does, in one list', openDir, 'said'], ['Show me round again', '', () => openTour('hello'), 'door']]) + '<p class="zby">Pawlez-vous by LaurCan</p>'; } });
 }
 function openLike() { const s = document.querySelector('#viewMe .me'); if (!s) return; const r = pushPage({ title: `What ${pron(activeDog()).subj}’s like`, nodes: [s] }); r.el.classList.add('like'); renderMe(); renderVoiceCard(); renderLists(); renderMilestones(); }
 function openDays() {
   zPage({ i: 'cake', t: 'Big days and firsts', html: d => { const P = pron(d), v = d.home ? ymd(d.home) : '', got = MILESTONES.filter(m => (d.ms || {})[m[0]]).sort((a, b) => d.ms[b[0]] - d.ms[a[0]]);
-    return `<div class="zform"><label for="hmDay">The day ${P.subj} came home</label><div><input type="date" id="hmDay" value="${v}" max="${ymd(Date.now())}"><button type="button" class="zbtn" data-z="${zf('home', () => { const t = fromYmd($('hmDay').value); if (!t) { toast('Pick the date first. A guess is fine.'); return; } activeDog().home = t + 12 * 3600000; Store.saveDog(activeDog()).catch(() => {}); toast(`Kept. ${cap(P.pos)} diary starts there now.`); refresh(); })}">Keep</button></div><p>${cap(P.pos)} diary counts ${P.pos} life from here, and it won’t forget the date again.</p></div>` + zrows('days', [[`${cap(P.pos)} birthday`, d.birthday ? dLong(d.birthday) : 'Add it, or your best guess', () => openEditor(d)]]) + (got.length ? h2z('Firsts') + `<ol class="dy pg">${got.map(m => entryHTML(d, { t: d.ms[m[0]], i: 'star', h: m[3], s: m[1] }, 5)).join('')}</ol>` : ''); } });
+    return `<div class="zform"><label for="hmDay">The day ${P.subj} came home</label><div><input type="date" id="hmDay" value="${v}" max="${ymd(Date.now())}"><button type="button" class="zbtn" data-z="${zf('home', () => { const t = fromYmd($('hmDay').value); if (!t) { toast('Pick the date first. A guess is fine.'); return; } activeDog().home = t; Store.saveDog(activeDog()).catch(() => {}); toast(`Kept. ${cap(P.pos)} diary starts there now.`); refresh(); })}">Keep</button></div><p>${cap(P.pos)} diary counts ${P.pos} life from here, and it won’t forget the date again.</p></div>` + zrows('days', [[`${cap(P.pos)} birthday`, d.birthday ? dLong(d.birthday) : 'Add it, or your best guess', () => openEditor(d)]]) + (got.length ? h2z('Firsts') + `<ol class="dy pg">${got.map(m => entryHTML(d, { t: d.ms[m[0]], i: 'star', h: m[3], s: m[1] }, 5)).join('')}</ol>` : ''); } });
 }
 function openSaid() { zPage({ i: 'said', t: 'Things said', s: `${S.readings.length} so far`, html: d => S.readings.length ? `<ol class="dy pg">${S.readings.filter(r => r.translation).slice(0, 150).map(r => entryHTML(d, { t: r.t, i: 'said', h: r.translation, s: r.state_label ? `Looked ${lcf(r.state_label)}` : '', img: S.sessionImg[r.id] || safeImg(r.img), go: ['read', r.id] }, 2)).join('')}</ol>` : `<p class="zquiet">Nothing yet. Translate ${pron(d).obj} once and the first line lands here.</p>` }); }
 function openTraining() {
-  if (PG.some(r => r.id === 'train')) return; const A = $('cProgs').closest('.card'), B = $('cSkills').closest('.card'), r = pushPage({ title: 'Training', nodes: [A, B] }); r.id = 'train'; renderCare(); renderProgs();
+  if (PG.some(r => r.id === 'train')) return; const A = $('cProgs').closest('.card'), B = $('cSkills').closest('.card'), d = activeDog(), P = pron(d), pup = needsOf(d).stage === 'puppy', T = document.createElement('section'); T.className = 'zpg ztop'; T.dataset.tmp = '1'; T.innerHTML = h2z('What are you up against?') + zrows('ta', [...(pup ? [['Accidents indoors', 'Going outside, every time', () => openProg('toilet')], [`${cap(P.subj)} bites`, 'Gentle mouths, teeth on toys', () => openProg('bite')]] : []), ['Pulls on the lead', '44% of owners deal with this', () => openSkillCourse('lead')], ['Jumps up', '40% of owners', () => openProg('jump')], ['Won’t come back', '35% of owners', () => openSkillCourse('come')], ['Barks or lunges at other dogs', 'Calmer walks, a bit at a time', () => openProg('react')], ['Upset when you go out', 'Calm when you’re gone', () => openProg('alone')]]) + '<p class="mshint">Figures from Dogs Trust’s 2025 National Dog Survey of UK owners. <a href="https://www.dogstrust.org.uk/downloads/NDS%202025%20State%20of%20the%20nation%20report%20mobile%20version.pdf" target="_blank" rel="noopener">Source</a></p>'; $('attic').append(T); const r = pushPage({ title: 'Training', nodes: [T, A, B] }); r.id = 'train'; renderCare(); renderProgs();
 }
 function openSignals() { const s = $('lnHero'), r = pushPage({ title: 'Read the signals', nodes: [s] }); r.el.classList.add('sig'); requestAnimationFrame(() => paintSignal()); }
 // the older screens open on top of wherever you are, and go back there
@@ -7061,9 +7068,9 @@ function exNow(d) {
 const PLAYK = [['Fetch', 'ball'], ['Tug', 'tug'], ['Sniffing game', 'nose'], ['Chase', 'chase'], ['Tricks', 'trick'], ['With another dog', 'dog']];
 function dailyHTML(d) {
   const c = careOf(d), t0 = day0(Date.now()), L = c.log.filter(x => x.t >= t0).sort((a, b) => a.t - b.t), P = L.filter(x => x.k === 'potty' && x.poo), p = P[P.length - 1], w = L.filter(x => x.k === 'water').pop(), E = exNow(d), pl = L.filter(x => x.k === 'play'), pm = pl.reduce((a, x) => a + (x.dur || 0), 0), pw = [...new Set(pl.map(x => x.what).filter(Boolean))];
-  const ps = !p ? 'None logged today' : `${P.length > 1 ? `${NUMW[P.length] || P.length}, last ${hh(p.t)}` : `${hh(p.t)}${p.stool ? `, ${STW[p.stool] || p.stool}` : ''}`}`, tk = '<svg class="tk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M4.500 8.300l2.400 2.400 4.600-5"/></svg>';
+  const pup = needsOf(d).stage === 'puppy', ps = !p ? 'None logged today' : `${P.length > 1 ? `${NUMW[P.length] || P.length}, last ${hh(p.t)}` : `${hh(p.t)}${p.stool ? `, ${STW[p.stool] || p.stool}` : ''}`}`, tk = '<svg class="tk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M4.500 8.300l2.400 2.400 4.600-5"/></svg>';
   const b = (id, i, t, s, on, cls, fn, al, f) => `<button type="button" class="${on ? 'dn' : ''} ${cls || ''}" data-z="${zf(id, fn)}" aria-label="${esc(al)}"><i${f != null ? ` class="rg" style="--f:${Math.round(f * 100)}"` : ''}>${zi(i, 28)}${on && cls !== 'bad' && cls !== 'ov' ? tk : ''}</i><span><b>${t}</b>${esc(s)}</span></button>`;
-  return `<div class="ztwo">${b('d2ex', 'walk', E.min ? `${E.min} min walked` : E.nd ? `${NUMW[E.nd]} walk${E.nd > 1 ? 's' : ''}` : 'Walking', E.s, E.ok || (E.over && !E.X.cap), E.over && E.X.cap ? 'ov' : '', openEx, `Walking today. ${E.min} minutes. ${E.s}`, E.f)}${b('d2pl', 'ball', 'Play', pl.length ? `${pm ? `${pm} min` : 'Done'}${pw.length ? `, ${lcf(pw[pw.length - 1])}` : ''}` : 'Not yet today', pl.length, '', openPlay, `Play. ${pl.length ? `${pm} minutes today` : 'Not yet today'}`)}${b('d2poo', 'poo', 'Poo', ps, !!p, P.some(badPoo) ? 'bad' : '', openPoo, `Log a poo. ${ps}`)}${b('d2wat', 'drop', 'Clean water', w ? `Washed ${hh(w.t)}` : 'Wash and refill', !!w, '', () => w ? openLog(uidOf(w)) : quickLog('water'), w ? `Clean water, done at ${hh(w.t)}. Change it` : 'Clean water. Mark the bowl washed and refilled')}</div>`;
+  return `<div class="ztwo">${b('d2ex', 'walk', E.min ? `${E.min} min walked` : E.nd ? `${NUMW[E.nd]} walk${E.nd > 1 ? 's' : ''}` : 'Walking', E.s, E.ok || (E.over && !E.X.cap), E.over && E.X.cap ? 'ov' : '', openEx, `Walking today. ${E.min} minutes. ${E.s}`, E.f)}${b('d2pl', 'ball', 'Play', pl.length ? `${pm ? `${pm} min` : 'Done'}${pw.length ? `, ${lcf(pw[pw.length - 1])}` : ''}` : 'Not yet today', pl.length, '', openPlay, `Play. ${pl.length ? `${pm} minutes today` : 'Not yet today'}`)}${b('d2poo', 'poo', pup ? 'Toilet' : 'Poo', pup ? (q => q ? `Last trip ${ago(q.t)}` : 'No trips logged today')(L.filter(x => x.k === 'potty').pop()) : ps, pup ? L.some(x => x.k === 'potty') : !!p, P.some(badPoo) ? 'bad' : '', openPoo, `Log a poo. ${ps}`)}${b('d2wat', 'drop', 'Clean water', w ? `Washed ${hh(w.t)}` : 'Wash and refill', !!w, '', () => w ? openLog(uidOf(w)) : quickLog('water'), w ? `Clean water, done at ${hh(w.t)}. Change it` : 'Clean water. Mark the bowl washed and refilled')}</div>`;
 }
 // how today's walking compares, and the week behind it
 function openEx() {
@@ -7086,21 +7093,21 @@ const painNote = r => HURT.test(cleanNote(r.care_note));
 const badPoo = x => x.blood || x.black || ['runny', 'watery'].includes(x.stool);
 // one tap on how it looked and it's logged
 function openPoo() {
-  const d = activeDog(), P = pron(d); if (!d) return; const L = careOf(d).log.filter(x => x.k === 'potty' && x.t >= day0(Date.now())).sort((a, b) => b.t - a.t);
-  $('adTitle').textContent = 'How did it look?';
-  $('adBody').innerHTML = `<div class="zpoo">${[['ideal', 'Normal', 'Firm, holds together'], ['soft', 'Soft', 'Mushy, still has a shape'], ['runny', 'Runny', 'No real shape'], ['watery', 'Watery', 'Mostly liquid'], ['hard', 'Hard', 'Dry pellets']].map(([k, t, s]) => `<button type="button" data-z="${zf('po' + k, () => pooSave({ stool: k }))}"><b>${t}</b>${s}</button>`).join('')}<button type="button" data-z="${zf('ponone', () => pooSave({}))}"><b>Didn’t look</b>Just count it</button></div>${zrows('pox', [['Blood in it, or black like tar', 'Log it with the details', () => { closeSheets(); openLog(null, 'potty'); logEd.poo = true; $('lgPP').querySelector('[data-pp=poo]').setAttribute('aria-pressed', 'true'); $('lgStoolBox').hidden = false; }], ['It was earlier, or only a pee', 'Set the time and what it was', () => { closeSheets(); openLog(null, 'potty'); }]].concat(L.length ? [[`Change ${L.length > 1 ? 'the last one' : 'today’s'}`, `Logged at ${hh(L[0].t)}`, () => { closeSheets(); openLog(uidOf(L[0])); }]] : []))}`;
+  const d = activeDog(), P = pron(d), pup = needsOf(d).stage === 'puppy'; if (!d) return; const L = careOf(d).log.filter(x => x.k === 'potty' && x.t >= day0(Date.now())).sort((a, b) => b.t - a.t);
+  $('adTitle').textContent = pup ? 'What happened?' : 'How did it look?';
+  $('adBody').innerHTML = `${pup ? `<div class="zpoo"><button type="button" data-z="${zf('powee', () => pooSave({ poo: false, pee: true }))}"><b>Wee, outside</b>Praise like it’s a miracle</button><button type="button" data-z="${zf('poacc', () => pooSave({ poo: false, pee: true, acc: 1 }))}"><b>Accident indoors</b>It happens. No telling off</button></div><p class="zlb">Or a poo. How did it look?</p>` : ''}<div class="zpoo">${[['ideal', 'Normal', 'Firm, holds together'], ['soft', 'Soft', 'Mushy, still has a shape'], ['runny', 'Runny', 'No real shape'], ['watery', 'Watery', 'Mostly liquid'], ['hard', 'Hard', 'Dry pellets']].map(([k, t, s]) => `<button type="button" data-z="${zf('po' + k, () => pooSave({ stool: k }))}"><b>${t}</b>${s}</button>`).join('')}<button type="button" data-z="${zf('ponone', () => pooSave({}))}"><b>Didn’t look</b>Just count it</button></div>${zrows('pox', [['Blood in it, or black like tar', 'Log it with the details', () => { closeSheets(); openLog(null, 'potty'); logEd.poo = true; $('lgPP').querySelector('[data-pp=poo]').setAttribute('aria-pressed', 'true'); $('lgStoolBox').hidden = false; }], ['It was earlier, or only a pee', 'Set the time and what it was', () => { closeSheets(); openLog(null, 'potty'); }]].concat(L.length ? [[`Change ${L.length > 1 ? 'the last one' : 'today’s'}`, `Logged at ${hh(L[0].t)}`, () => { closeSheets(); openLog(uidOf(L[0])); }]] : []))}`;
   openSheetById('adSheet');
 }
 function pooSave(o) {
   const d = activeDog(), c = careOf(d), x = { id: uidGen(), t: Date.now(), k: 'potty', poo: true, ...o }, bad = badPoo(x), n = c.log.filter(y => y.k === 'potty' && Date.now() - y.t < 2 * DAY && badPoo(y)).length + (bad ? 1 : 0);
   c.log.push(x); c.totals.potty = (c.totals.potty || 0) + 1; saveCare(d); closeSheets(); refresh(); haptic(10);
   if (bad) toast(n > 1 ? `That’s ${n === 2 ? 'two' : n} loose ones in two days. Worth a call to your vet.` : 'Logged. If there’s another in the next day or two, it’s worth a call to your vet.', () => openIllPage(), 'What to do');
-  else { toast(lines(d).log.potty || 'Logged.', () => removeLog(x.id), 'Undo'); afterLog(d, x); } checkMilestones(d, 1500);
+  else { toast(x.acc ? 'Noted. Out more often for a day or two usually fixes it.' : lines(d).log.potty || 'Logged.', () => removeLog(x.id), 'Undo'); afterLog(d, x); } checkMilestones(d, 1500);
 }
 
 /* ---------- Each dog's own colour: from her coat, or whatever her owner picks ---------- */
 // [name, hue, strength]: every one is built to the same lightness, so words stay readable in all of them
-const tintOf = d => d && TINTS[d.tint] ? d.tint : COAT_TINT[d && d.colour] || 'honey';
+const tintOf = d => d && TINTS[d.tint === 'plum' ? 'blossom' : d.tint] ? (d.tint === 'plum' ? 'blossom' : d.tint) : COAT_TINT[d && d.colour] || 'honey';
 function okHex(L, C, h) {
   const go = c => { const a = c * Math.cos(h * Math.PI / 180), b = c * Math.sin(h * Math.PI / 180), l = (L + .3963377774 * a + .2158037573 * b) ** 3, m = (L - .1055613458 * a - .0638541728 * b) ** 3, s = (L - .0894841775 * a - 1.291485548 * b) ** 3; return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s]; };
   let c = C, v = go(c); while (c > 0 && v.some(x => x < -.0005 || x > 1.0005)) { c -= .004; v = go(Math.max(0, c)); } return '#' + v.map(x => { x = Math.max(0, Math.min(1, x)); return Math.round(255 * (x <= .0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - .055)).toString(16).padStart(2, '0'); }).join('');
@@ -7112,6 +7119,8 @@ function tintSet(k) {
 }
 const tailURI = c => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="44" height="120"><path d="M22 0C29 20 29 40 22 60C15 80 15 100 22 120" fill="none" stroke="${c}" stroke-width="3"/></svg>`)}")`;
 function applyTint(d) {
+  if (d && d.home) { const h = new Date(d.home); if (!h.getHours() && !h.getMinutes()) d.home -= 12 * 3600000; } // an earlier version saved the day she came home one day late
+  if (d) setTimeout(() => photoWhole(d), 2500);
   const T = Object.assign(TINT, tintSet(tintOf(d))), r = document.documentElement, put = (k, v) => r.style.setProperty(k, v, 'important'); for (const k of ['sun', 'lead', 'lead2', 'sand', 'sand2', 'soft', 'night', 'night2', 'night3', 'core']) put(k === 'soft' ? '--softc' : `--${k}`, T[k]); put('--sunc', rgbOf(T.sun).join(' ')); put('--leadc', rgbOf(T.lead).join(' ')); put('--nightc', rgbOf(T.night).join(' ')); put('--tail', tailURI(T.lead)); put('--collar', T.sun);
   LT.amber = [T.core, T.sun, T.glow]; LT.warm = [T.k === 'honey' ? '#ffffff' : T.core, T.k === 'honey' ? '#fff0d6' : T.sun, T.glow]; LT.dog = LT.warm; r.dataset.tint = T.k; for (const k in HZ) delete HZ[k];
 }
@@ -7213,6 +7222,7 @@ function mindMore(d) {
   if ((p.wants || []).length) h += h2z('What I want') + li(p.wants.slice(0, 4), x => `<li><b>${esc(cap(x.want || ''))}</b>${esc(x.sign ? `You’ll know because ${lcf(x.sign)}` : '')}</li>`);
   if ((p.needs || []).length) h += h2z('What I need') + li(p.needs.slice(0, 4), x => `<li><b>${esc(cap(x.need || ''))}</b>${esc(x.why || '')}</li>`);
   if ((p.tells || []).length) h += h2z('When I do this, I mean') + li(p.tells.slice(0, 6), x => `<li><b>${esc(cap(x.signal || ''))}</b>${esc(cap(x.meaning || ''))}${x.source === 'owner' ? '. You taught me that one' : ''}</li>`);
+  if (((d.lists || {}).odd || []).length) h += h2z('Odd habits') + `<ul class="zmlist odd">${d.lists.odd.map((x, i) => `<li><b>${esc(cap(x))}</b>${esc(['No explanation has been offered.', 'I have my reasons.', 'You weren’t meant to see that.', 'It’s a system.'][i % 4])}<button type="button" data-z="${zf('odd' + i, () => { const v = d.lists.odd.splice(i, 1)[0]; Store.saveDog(d).catch(() => {}); refresh(); toast('Gone.', () => { d.lists.odd.splice(i, 0, v); Store.saveDog(d).catch(() => {}); refresh(); }, 'Undo'); })}" aria-label="Remove">×</button></li>`).join('')}</ul>`;
   if ((m.ch || []).length) h += h2z('What’s changed') + li(m.ch.slice(-5).reverse(), x => `<li><b>${esc(x.x)}</b>${esc(cap(ago(x.t)))}</li>`);
   h += zrows('mind', [[`Tell me something about ${P.obj}`, 'A love, a nemesis, an odd habit', openTell, 'said'], [`Everything about what ${P.subj}’s like`, p.portrait ? 'Every trait, and how sure I am' : n3(P), openLike, 'head'], ...(characterOf(d).on.length > 2 && SHARE2 ? [[`Share what’s in ${P.pos} head`, 'As a picture', () => shareMind(), 'pol']] : [])]);
   return h;
@@ -7377,19 +7387,19 @@ async function shareCard2(m, look, fmt, src, quick) {
     if (m.brain) { HL.draw(M, y, C); cvBrain(g, d, M - 20, yy + 14, w + 40, H - yy - 14, 0); return cv; }
     if (m.route) { HL.draw(M, y, C); const sh = 150, by = bot - sh; const R = cvRoute(g, m.route, M + 90, yy + 60, w - 180, by - yy - 170, C, 15); for (const q of m.sniffs || []) { const [a, b] = R.T(q); g.fillStyle = CRM; g.beginPath(); g.arc(a, b, 19, 0, 7); g.fill(); g.fillStyle = C; g.beginPath(); g.arc(a, b, 7, 0, 7); g.fill(); } const s0 = R.P[0], e = R.P[R.P.length - 1]; g.fillStyle = CRM; g.strokeStyle = C; g.lineWidth = 9; g.beginPath(); g.arc(s0[0], s0[1], 17, 0, 7); g.fill(); g.stroke(); cvFace(g, p, m, e[0], e[1], 82, C); cvStats(g, m.stats, M, by, w, C, 92); return cv; }
     const sy = yy + 4; if (m.stats) yy += 150;
-    const bx = c0.box, bw = bx[2] - bx[0], bh = bx[3] - bx[1], space = H - yy + (m.stats ? 0 : HL.s * .5), both = c0.t.l && c0.t.r, s = Math.min(space / bh, (both ? W : W * .98) / bw) * (st ? 1 : 1.02), dw = c0.w * s, X = c0.t.l && !c0.t.r ? -bx[0] * s : c0.t.r && !c0.t.l ? W - bx[2] * s : W / 2 - (bx[0] + bx[2]) / 2 * s, Yt = H + 3 - bx[3] * s, dcx = X + (bx[0] + bx[2]) / 2 * s, dcy = Yt + (bx[1] + bh * .46) * s;
+    const bx = c0.box, bw = bx[2] - bx[0], bh = bx[3] - bx[1], hat = src === dogPhoto(d) && (d.prog || {}).wear && d.prog.wear.head, space = hat ? (H - yy) * .80 : H - yy + (m.stats ? 0 : HL.s * .5), both = c0.t.l && c0.t.r, s = Math.min(space / bh, (both ? W : W * .98) / bw) * (st ? 1 : 1.02), dw = c0.w * s, X = c0.t.l && !c0.t.r ? -bx[0] * s : c0.t.r && !c0.t.l ? W - bx[2] * s : W / 2 - (bx[0] + bx[2]) / 2 * s, Yt = H + 3 - bx[3] * s, dcx = X + (bx[0] + bx[2]) / 2 * s, dcy = Yt + (bx[1] + bh * .46) * s;
     g.fillStyle = T.core; g.globalAlpha = .55; g.beginPath(); g.arc(dcx, dcy, Math.min(W * .47, Math.max(bw, bh) * s * .6), 0, 7); g.fill(); g.globalAlpha = 1; HL.draw(M, y, C); if (m.stats) cvStats(g, m.stats, M, sy, w, C, 84);
-    g.save(); g.shadowColor = 'rgba(31,26,16,.28)'; g.shadowBlur = 46; g.shadowOffsetY = 10; g.imageSmoothingQuality = 'high'; g.drawImage(p.cut, X, Yt, dw, c0.h * s); g.restore();
+    g.save(); g.shadowColor = 'rgba(31,26,16,.28)'; g.shadowBlur = 46; g.shadowOffsetY = 10; g.imageSmoothingQuality = 'high'; g.drawImage(p.cut, X, Yt, dw, c0.h * s); g.restore(); if (src === dogPhoto(d)) await cvWear(g, d, c0, X, Yt, s);
     if (m.tags && m.tags.length) cvPills(g, m.tags.slice(0, 2), M, bot - 60, w, CRM, C); return cv;
   }
   if (look === 'print') {
-    g.fillStyle = T.sand; g.fillRect(0, 0, W, H); const C = INKC, fx = st ? M : 44, fy = st ? top : 44, fw = W - 2 * fx, S = m.stats, fh = Math.round(H * (st ? .47 : S ? .54 : .575)), F = cvPhotoIn(g, p, m, fx, fy, fw, fh, 44); if (m.marks) cvPoints(g, m.marks, F, fx, fy, fw, fh);
+    g.fillStyle = T.sand; g.fillRect(0, 0, W, H); const C = INKC, fx = st ? M : 44, fy = st ? top : 44, fw = W - 2 * fx, S = m.stats, fh = Math.round(H * (st ? .47 : S ? .54 : .575)), F = cvPhotoIn(g, p, m, fx, fy, fw, fh, 44); if (p.o && src === dogPhoto(d)) { g.save(); roundRect(g, fx, fy, fw, fh, 44); g.clip(); await cvWear(g, d, p.o, F.l, F.t, F.pw / p.o.w); g.restore(); } if (m.marks) cvPoints(g, m.marks, F, fx, fy, fw, fh);
     const y0 = fy + fh + 46, by = bot - 4; trk(g, 0); g.font = uF(500, 32); g.fillStyle = T.lead2 || T.lead; g.fillText(m.kick, M, y0 + 24); const sh = S ? 146 : m.tags ? 70 : 0, room = by - 46 - (S ? sh + 24 : 24) - (y0 + 52), HL = cvHead(g, m.txt, m.route ? w - 270 : w, room, st ? 118 : 96, 44, { lh: 1 }); HL.draw(M, y0 + 50 + Math.max(0, (room - HL.h) * (st ? 0 : .12)), C); if (m.route) cvRoute(g, m.route, W - M - 220, y0 + 26, 210, Math.min(230, room), C, 9); if (S) cvStats(g, S, M, by - 46 - sh, w, C, 78); cvBrand(g, W - M, by, C, 1); if (!S && m.tags) { g.font = uF(400, 31); g.fillStyle = C; g.globalAlpha = .7; g.fillText(m.k === 'read' ? `Looked ${lcf(m.tags[0])}` : m.tags[0], M, by); g.globalAlpha = 1; } return cv;
   }
   // night
   const C = CRM; g.fillStyle = T.night; g.fillRect(0, 0, W, H); const S = m.stats, sh = S ? 176 : 0, HL = cvHead(g, m.txt, w, m.brain ? 200 : st ? 470 : 360, st ? 132 : 112, 50, { wt: 400 }), by = bot - 4, yH = m.brain ? top + 96 : by - 84 - sh - HL.h, own = m.route && src === dogPhoto(d);
   if (m.brain) { cvBrand(g, M, top + 32, C); HL.draw(M, yH, C); cvBrain(g, d, M - 20, yH + HL.h + 50, w + 40, H - yH - HL.h - 60, 1); return cv; }
-  if (p.im && !own) { const F = cvPhotoIn(g, p, m, 0, 0, W, Math.min(H, yH + 190)); const q = g.createLinearGradient(0, yH - 330, 0, yH + 110), n = rgbOf(T.night).join(','); q.addColorStop(0, `rgba(${n},0)`); q.addColorStop(.72, `rgba(${n},.86)`); q.addColorStop(1, `rgba(${n},1)`); g.fillStyle = q; g.fillRect(0, yH - 330, W, H); if (p.o && !m.route) { const k = F.pw / p.o.w, A = p.o.line.map(a => [a[0] * k + F.l, a[1] * k + F.t]).filter(a => a[1] < yH - 90); if (A.length > 8 && Math.min(...A.map(a => a[1])) > 14) cvLine(g, A, 'dog', 7); } if (m.route) { g.fillStyle = `rgba(${n},.35)`; g.fillRect(0, 0, W, yH); cvRoute(g, m.route, M + 60, top + 60, w - 120, yH - top - 220, 'glow', 9); } }
+  if (p.im && !own) { const F = cvPhotoIn(g, p, m, 0, 0, W, Math.min(H, yH + 190)); const q = g.createLinearGradient(0, yH - 330, 0, yH + 110), n = rgbOf(T.night).join(','); q.addColorStop(0, `rgba(${n},0)`); q.addColorStop(.72, `rgba(${n},.86)`); q.addColorStop(1, `rgba(${n},1)`); g.fillStyle = q; g.fillRect(0, yH - 330, W, H); if (p.o && !m.route) { const k = F.pw / p.o.w, A = p.o.line.map(a => [a[0] * k + F.l, a[1] * k + F.t]).filter(a => a[1] < yH - 90); if (A.length > 8 && Math.min(...A.map(a => a[1])) > 14) cvLine(g, A, 'dog', 7); if (src === dogPhoto(d)) await cvWear(g, d, p.o, F.l, F.t, k); } if (m.route) { g.fillStyle = `rgba(${n},.35)`; g.fillRect(0, 0, W, yH); cvRoute(g, m.route, M + 60, top + 60, w - 120, yH - top - 220, 'glow', 9); } }
   else if (m.route) { const r = g.createRadialGradient(W / 2, yH * .5, 0, W / 2, yH * .5, H * .5); r.addColorStop(0, T.night2); r.addColorStop(1, T.night); g.fillStyle = r; g.fillRect(0, 0, W, H); const R = cvRoute(g, m.route, M + 90, top + 90, w - 180, yH - top - 270, 'glow', 10); for (const q of m.sniffs || []) { const [a, b] = R.T(q); g.fillStyle = T.night; g.strokeStyle = CRM; g.lineWidth = 6; g.beginPath(); g.arc(a, b, 15, 0, 7); g.fill(); g.stroke(); } cvFace(g, p, m, ...R.P[R.P.length - 1], 78, T.sun); }
   else { const r = g.createRadialGradient(W / 2, H * .36, 0, W / 2, H * .36, H * .5); r.addColorStop(0, T.night2); r.addColorStop(1, T.night); g.fillStyle = r; g.fillRect(0, 0, W, H); await cvHer(g, d, W, top + 60, yH - 60, 'dusk', 'dog'); }
   trk(g, 0); g.font = uF(500, 32); g.fillStyle = T.sun; g.fillText(m.kick, M, yH - 34); HL.draw(M, yH, C); if (S) cvStats(g, S, M, by - 46 - sh + 30, w, C, 84); cvBrand(g, W - M, by, C, 1); if (!S && m.tags && m.tags[0]) { g.font = uF(400, 31); g.globalAlpha = .75; g.fillStyle = C; g.fillText(m.k === 'read' ? `Looked ${lcf(m.tags[0])}` : m.tags[0], M, by); g.globalAlpha = 1; } return cv;
@@ -7405,7 +7415,7 @@ function mPhoto(d, p, src) { const t = thoughtToday(d); return { d, k: 'photo', 
 function mGen(d, o) { return { d, k: 'gen', kick: o.kick || d.name, txt: o.txt, tags: o.tags, stats: o.stats, pic: o.pic == null ? dogPhoto(d) || '' : o.pic, name: slug(o.name || d.name), lab: o.lab || '' }; }
 function momentsOf(d) {
   const out = [], now = Date.now(), c = careOf(d), r = S.readings.find(x => x.translation && now - x.t < 21 * DAY), w = c.log.filter(x => x.k === 'walk' && now - x.t < 8 * DAY && (x.dur || 0) >= 8).sort((a, b) => b.t - a.t)[0]; if (d.home && ymd(d.home).slice(5) === ymd(now).slice(5) && ymd(d.home) !== ymd(now)) { const n = new Date().getFullYear() - new Date(d.home).getFullYear(); out.push(mGen(d, { kick: `${d.name}’s home day`, txt: `${n === 1 ? 'One year' : `${NUMW[n] || n} years`} home today. I let you live here too.`, name: `${d.name}-home-day`, lab: 'Home day' })); } if (isBirthday(d)) out.push(mGen(d, { kick: `${d.name}’s birthday`, txt: lines(d).bday, name: `${d.name}-birthday`, lab: 'Birthday' }));
-  if (r) out.push(mReading(d, r)); if (w) out.push(mWalk(d, w)); if (characterOf(d).on.length > 2) out.push(mBrain(d)); if (scoreOf(d).ok) out.push(mReview(d)); const k = mWeek(d); if (k) out.push(k); return out;
+  const wr = Object.values((d.prog || {}).wear || {}).map(x => wardById[x]).filter(Boolean); if (r) out.push(mReading(d, r)); if (wr.length) out.push(mLook(d, wr)); if (w) out.push(mWalk(d, w)); if (characterOf(d).on.length > 2) out.push(mBrain(d)); if (scoreOf(d).ok) out.push(mReview(d)); const k = mWeek(d); if (k) out.push(k); return out;
 }
 const defLook = m => m.brain || m.route ? 'poster' : m.k === 'read' || m.k === 'photo' ? 'print' : 'poster';
 // little finished cards on Today, so sharing is there to be seen
@@ -7434,6 +7444,126 @@ function stuClick(e) {
 async function stuPick(e) { if (e.target.id !== 'stuIn') return; const f = e.target.files && e.target.files[0]; if (!f) return; try { SP.pic = (await fileToCanvas(f, 1600)).toDataURL('image/jpeg', .9); for (const x of $('stuP').querySelectorAll('button')) x.setAttribute('aria-pressed', 'false'); stuDraw(); } catch { toast('Couldn’t open that photo.'); } }
 function shareMind() { openStudio(mBrain(activeDog())); }
 function shareReview(d) { openStudio(mReview(d || activeDog())); }
+
+const LOOKL = { sass: 'I didn’t ask your opinion.', posh: 'One was born for this.', drama: 'The FASHION! The FAME!', sweet: 'Do you like it? I like it.', goof: 'What’s on my head? WHAT IS IT?', dark: 'I have dressed for your disappointment.', chill: 'Yeah. It’s a look.' };
+function mLook(d, wr) { const n = wr.map(w => w[2].toLowerCase()); return { d, k: 'look', kick: `${d.name}, dressed`, txt: LOOKL[vgroup(d)] || LOOKL.sweet, tags: [cap(andList(n))], pic: dogPhoto(d) || '', name: `${slug(d.name)}-look`, lab: `${cap(pron(d).pos)} look` }; }
+
+/* ---------- Where she is in life: a new puppy, a dog finding her feet in a new home, grown up, or getting on. Same app, different first question. ---------- */
+const HOWL = [['puppy', 'New puppy'], ['rescue', 'New rescue'], ['new', 'New to us, grown up'], ['mine', 'Had them a while'], ['old', 'Getting on a bit']];
+function stageOf(d) {
+  const n = needsOf(d), now = Date.now(), home = d.home || (['puppy', 'rescue', 'new'].includes(d.how) ? d.created : 0), days = home ? Math.floor((day0(now) - day0(home)) / DAY) + 1 : null;
+  if (n.stage === 'puppy') { const w = d.birthday ? Math.floor((now - d.birthday) / (7 * DAY)) : 8 + Math.floor((days || 1) / 7); return { k: 'puppy', w, days, guess: !d.birthday, p: w < 10 ? 0 : w < 17 ? 1 : w < 27 ? 2 : 3 }; }
+  if (['rescue', 'new'].includes(d.how) && days != null && days <= 92) return { k: 'settle', days, p: days <= 3 ? 0 : days <= 21 ? 1 : 2 };
+  if (n.stage === 'senior') return { k: 'senior', p: 0 }; return { k: 'adult', p: 0 };
+}
+const SSRC = { pdsaS: ['PDSA: puppy socialisation', 'https://pdsa.org.uk/pet-help-and-advice/looking-after-your-pet/puppies-dogs/puppy-socialisation'], kc: ['The Kennel Club: first weeks at home', 'https://thekennelclub.org.uk/getting-a-dog/caring-for-your-new-puppy/your-puppys-first-few-weeks-at-home'], bat: ['Battersea: socialising your puppy', 'https://www.battersea.org.uk/pet-advice/dog-advice/puppy-socialisation'], dt: ['Dogs Trust Ireland: settling a rescue dog', 'https://www.dogstrust.ie/dog-advice/life-with-your-dog/at-home/settle-rescue-dog'], rsb: ['RSPCA Brighton: settling in', 'https://rspca-brighton.org.uk/?p=27032'], blue: ['Blue Cross: caring for older dogs', 'https://www.bluecross.org.uk/node/4541'], batS: ['Battersea: senior dogs', 'https://www.battersea.org.uk/pet-advice/dog-advice/senior-dog-care'] };
+// each stage: what it's called, her line, then what matters now. A third item in a row opens the part of the app that helps.
+const STG = {
+  puppy: [
+    ['The first days', 'Sleep. Wee. Eat. Sleep. I’m very busy.', [['vet', 'Register with a vet and book the vaccines', () => goCare('plan', () => $('ctEdit').click())], ['loo', 'Out after every sleep, meal and game', () => openProg('toilet')], ['sleep', 'Let {her} sleep. Most of the day is normal'], ['hands', 'Touch paws, ears and mouth gently, every day'], ['night', 'Keep {her} near you for the first nights']], ['pdsaS', 'kc']],
+    ['Meeting the world', 'Everything’s new. I’d like to see all of it. From your arms.', [['soc', 'New things, calmly, a few at a time', () => openSocial()], ['carry', 'Carry {her} to see the street until your vet says {she} can walk there'], ['bite', 'Swap fingers for a toy', () => openProg('bite')], ['alone', 'Leave {her} for a minute, then two', () => openProg('alone')], ['class', 'Book a reward-based puppy class']], ['pdsaS', 'kc', 'bat']],
+    ['Teeth and testing', 'I bite things. It’s how I read.', [['chew', 'Things {she}’s allowed to chew, everywhere'], ['recall', 'Coming back, started indoors', () => openSkillCourse('come')], ['lead', 'Short, loose-lead walks', () => openSkillCourse('lead')], ['loo2', 'Dry nights, nearly', () => openProg('toilet')], ['soc2', 'Keep meeting new things', () => openSocial()]], ['kc', 'bat']],
+    ['The teenage bit', 'I heard you. I’ve simply decided not to.', [['line', 'A long line until coming back is solid again', () => openSkillCourse('come')], ['fear', 'If {she}’s suddenly wary of something, give it space. It can come and go at this age'], ['adultfood', 'Ask your vet when to move to adult food', () => openFood()], ['neuter', 'Talk to your vet about neutering'], ['keep', 'Five minutes of training a day beats an hour on Sunday', () => openTraining()]], ['bat', 'kc']]
+  ],
+  settle: [
+    ['Landing', 'I don’t know you yet. Give me the corner and some time.', [['quiet', 'Quiet days. No visitors, no big walks'], ['corner', 'A bed of {her} own that nobody disturbs'], ['choose', 'Let {her} come to you'], ['chip', 'Put the microchip in your name today', () => goCare('health', () => $('cRecEdit').click())], ['tag', 'Tag and harness on, and a lead everywhere outside. New dogs bolt'], ['samefood', 'Same food {she} had before', () => openFood()]], ['dt', 'rsb']],
+    ['Learning the house rules', 'So breakfast happens every day? I’ll be checking.', [['same', 'Same times every day for food, walks and bed', () => openHours()], ['diary', 'One line a day in {her} diary. You’ll see it change', () => openAdd()], ['alone', 'Short goes at being alone', () => openProg('alone')], ['read', 'Learn {her} signals before you test {her}', () => openSignals()], ['vet', 'A first vet visit, even if it’s only for a biscuit', () => goCare('plan', () => $('ctEdit').click())]], ['dt', 'rsb']],
+    ['Starting to be me', 'You’re about to find out who I actually am.', [['true', 'New habits can appear now. It’s confidence, not going backwards'], ['recall', 'Coming back, on a long line first', () => openSkillCourse('come')], ['friends', 'One calm dog friend at a time'], ['train', 'Start something small and win at it', () => openTraining()], ['help', 'Stuck on something? A behaviourist early beats a year of hoping', () => openAsk()]], ['dt', 'rsb']]
+  ],
+  senior: [
+    ['The good years', 'I’m not slow. I’m savouring.', [['six', 'A vet check every six months or so', () => goCare('plan', () => $('cAdd').click())], ['weigh', 'Weigh {her} every month or two', () => $('cWeight').click()], ['short', 'Shorter walks, more of them, more sniffing', () => openHours()], ['bed', 'A thick bed, rugs on slippery floors, a ramp for the car'], ['night', 'Note any staring, odd barking or restless nights. Vets can help with those', () => openIll()], ['pills', 'Never human painkillers'], ['nails', 'Check nails. Less walking means longer ones']], ['blue', 'batS']]
+  ]
+};
+const stF = (s, d) => { const P = pron(d); return s.replace(/\{she\}/g, P.subj).replace(/\{her\} own/g, `${P.pos} own`).replace(/\{her\} (diary|signals)/g, `${P.pos} $1`).replace(/\{her\}/g, P.obj); };
+const stTitle = (d, s) => s.k === 'puppy' ? `${s.w} weeks old${s.guess ? ', about' : ''}` : s.k === 'settle' ? `Day ${s.days} with you` : `${ageText(d) ? cap(ageText(d)) : 'Getting on'}`;
+const stName = { puppy: 'first year', settle: 'first three months', senior: 'later years' };
+// the one card on Today that changes with her stage
+function stageHTML(d) {
+  const s = stageOf(d); if (s.k === 'adult') return ''; const G = STG[s.k][s.p], P = pron(d), dn = d.stg || {}, L = G[2], n = L.filter(x => dn[s.k + s.p + x[0]]).length;
+  if (s.k === 'senior') { const c = careOf(d), t = (c.comfort || []).find(x => x.t >= day0(Date.now())), wk = comfortWeek(d); return `<div class="zstg"><button type="button" class="hd" data-z="${zf('stg', openStage)}"><b>How’s ${P.subj} moving today?</b><small>${t ? 'Noted. Tap to change it' : wk || 'One tap a day shows you the slow changes'}</small></button><div class="zseg">${[['Easily', 2], ['A bit stiff', 1], ['Struggling', 0]].map(([l, v]) => `<button type="button" aria-pressed="${!!t && t.s === v}" data-z="${zf('cf' + v, () => comfortSave(v))}">${l}</button>`).join('')}</div></div>`; }
+  const soc = s.k === 'puppy' && s.w < 17, met = Object.keys(d.soc || {}).length;
+  return `<button type="button" class="zstg one" data-z="${zf('stg', openStage)}"><span><small>${esc(stTitle(d, s))}</small><b>${esc(G[0])}</b>${esc(stF(L.find(x => !dn[s.k + s.p + x[0]]) ? L.find(x => !dn[s.k + s.p + x[0]])[1] : 'All done for now. Nice work', d))}</span><i style="--f:${Math.round((soc ? Math.min(1, met / SOC.length) : n / L.length) * 100)}"><em>${soc ? met : n}<small>/${soc ? SOC.length : L.length}</small></em></i></button>`;
+}
+function openStage() {
+  if (PG.some(r => r.id === 'stage')) return; const d0 = activeDog(), s0 = stageOf(d0); if (s0.k === 'adult') { goCare('needs'); return; } const P0 = pron(d0);
+  zPage({ id: 'stage', i: { puppy: 'cake', settle: 'kennel', senior: 'star' }[s0.k], t: `${cap(P0.pos)} ${stName[s0.k]}`, s: d => { const s = stageOf(d); return s.k === 'adult' ? '' : stTitle(d, s); }, html: d => {
+    const s = stageOf(d); if (s.k === 'adult') return ''; const A = STG[s.k], P = pron(d), dn = d.stg || {}, G = A[s.p], row = (x, i) => { const id = s.k + s.p + x[0], on = !!dn[id]; return `<div class="${on ? 'on' : ''}"><button type="button" class="tkb${on ? ' on' : ''}" data-z="${zf('sk' + id, () => { d.stg = d.stg || {}; if (d.stg[id]) delete d.stg[id]; else d.stg[id] = Date.now(); haptic(8); Store.saveDog(d).catch(() => {}); refresh(); })}" aria-label="${on ? 'Not done' : 'Done'}: ${esc(stF(x[1], d))}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.300l2.700 2.700L12 5.400"/></svg></button>${x[2] ? `<button type="button" class="tx" data-z="${zf('sg' + id, x[2])}">${esc(stF(x[1], d))}${CHEV}</button>` : `<span class="tx">${esc(stF(x[1], d))}</span>`}</div>`; };
+    return `<div class="zthink"><small>${esc(G[0])}</small><blockquote data-say>${esc(G[1])}</blockquote></div>${h2z('What matters now')}<div class="zchk">${G[2].map(row).join('')}</div>` + (s.k === 'puppy' ? zrows('stp', [[`New things ${P.subj}’s met`, `${Object.keys(d.soc || {}).length} of ${SOC.length}`, () => openSocial(), 'ears'], ['Toilet training', 'Accidents count down to none', () => openProg('toilet'), 'poo'], ...(s.guess ? [[`Add ${P.pos} birthday`, 'I’m guessing at the weeks until then', () => openEditor(d), 'cake']] : [])]) : s.k === 'settle' ? zrows('sts', [['Write today’s line', 'You’ll be glad of it in three months', () => openAdd(), 'book'], ['Firsts', 'First wag, first nap beside you', openDays, 'star']]) : comfortHTML(d) + zrows('stn', [[`${cap(P.subj)}’s not right today`, 'What to do, and who to ring', () => openIll(), 'cone']]))
+      + (A.length > 1 ? h2z('Then') + `<ul class="zmlist">${A.map((g, i) => i <= s.p ? '' : `<li><b>${esc(g[0])}</b>${s.k === 'puppy' ? ['', 'From about 10 weeks', 'From about four months', 'From about six months'][i] : ['', 'After the first few days', 'After the first three weeks'][i]}</li>`).join('') || `<li><b>${s.k === 'puppy' ? 'All grown up' : 'Home'}</b>${s.k === 'puppy' ? 'This page tucks itself away then' : 'After about three months. Some dogs take longer, and that’s normal'}</li>`}</ul>` : '')
+      + `<p class="mshint">A guide, not a timetable: every dog goes at ${P.pos} own speed. Drawn from ${G[3].map(k => `<a href="${esc(SSRC[k][1])}" target="_blank" rel="noopener">${esc(SSRC[k][0])}</a>`).join(', ')}.</p>`; } });
+}
+// new things met, three times each if you can
+const SOC = ['Children', 'A beard', 'A hat', 'Glasses', 'Hi-vis jacket', 'Someone with a stick', 'A wheelchair', 'A pram', 'The postman', 'Umbrella', 'Hoover', 'Washing machine', 'Hairdryer', 'Doorbell', 'Traffic', 'A bus', 'Bikes', 'Skateboard', 'The car', 'The vet’s waiting room', 'Grooming brush', 'Paws handled', 'Teeth looked at', 'Stairs', 'Grass', 'Gravel', 'Metal grate', 'Puddles', 'A calm grown-up dog', 'A cat', 'Horses, far off', 'A café', 'Beach', 'A lift', 'Crowd, from your arms', 'Quiet firework sounds'];
+function openSocial() {
+  if (PG.some(r => r.id === 'soc')) return; zPage({ id: 'soc', i: 'ears', t: 'New things', s: d => `${Object.keys(d.soc || {}).length} of ${SOC.length} met`, html: d => { const P = pron(d), M = d.soc || {}; return `<p class="zwhy">Tap each time ${P.subj} meets one and stays relaxed. Up to three times each, a few a day, at ${P.pos} pace.</p><div class="zsoc">${SOC.map((n, i) => `<button type="button" class="${M[i] ? 'on' : ''}" data-z="${zf('so' + i, () => { d.soc = d.soc || {}; const v = (d.soc[i] || 0) + 1; if (v > 3) delete d.soc[i]; else d.soc[i] = v; haptic(8); Store.saveDog(d).catch(() => {}); refresh(); })}" aria-label="${esc(n)}, met ${M[i] || 0} times"><b>${esc(n)}</b><i>${[1, 2, 3].map(k => `<u class="${(M[i] || 0) >= k ? 'x' : ''}"></u>`).join('')}</i></button>`).join('')}</div><p class="mshint">If ${P.subj} backs away, freezes or won’t take a treat, it’s too much: more distance, less time. Three calm meetings each is The Kennel Club’s advice for the first four weeks at home. <a href="${SSRC.kc[1]}" target="_blank" rel="noopener">Source</a></p>`; } });
+}
+// how an older dog is moving, day by day
+function comfortSave(v) { const d = activeDog(), c = careOf(d), t0 = day0(Date.now()); c.comfort = (c.comfort || []).filter(x => x.t < t0); c.comfort.push({ t: Date.now(), s: v }); c.comfort = c.comfort.slice(-420); saveCare(d); haptic(8); refresh(); const bad = c.comfort.filter(x => Date.now() - x.t < 14 * DAY && x.s < 2).length; toast(v === 0 ? 'Noted. If it’s sudden, or there’s any yelping, ring your vet today.' : v === 1 && bad >= 4 ? `Stiff on ${bad} of the last 14 days. Worth telling your vet: it can usually be helped.` : v === 1 ? 'Noted. Warm bed, short strolls.' : 'Good. Noted.', v < 2 && (v === 0 || bad >= 4) ? () => openIll() : null, v < 2 ? 'What to do' : ''); }
+function comfortWeek(d) { const L = (careOf(d).comfort || []).filter(x => Date.now() - x.t < 14 * DAY), b = L.filter(x => x.s < 2).length; return L.length < 3 ? '' : b ? `Stiff on ${b} of the last ${L.length} you noted` : `Easy on all ${L.length} days you noted`; }
+function comfortHTML(d) { const M = Object.fromEntries((careOf(d).comfort || []).map(x => [ymd(x.t), x.s])), D = [...Array(28)].map((_, i) => dAgo(27 - i)); return h2z('How the days have been') + `<div class="zcf">${D.map(t => { const v = M[ymd(t)]; return `<i class="${v == null ? '' : 'c' + v}" title="${esc(dLong(t))}"></i>`; }).join('')}</div><p class="mshint">${comfortWeek(d) || 'Four weeks, one square a day. Dark is easy, pale is stiff, red is struggling.'} It goes on the vet page too.</p>`; }
+const comfortLine = d => { const L = (careOf(d).comfort || []).filter(x => Date.now() - x.t < 60 * DAY); if (L.length < 5) return ''; const n = k => L.filter(x => x.s === k).length; return `- Moving, owner's daily note, last 60 days: easily ${n(2)}, a bit stiff ${n(1)}, struggling ${n(0)} (${L.length} days noted).`; };
+
+/* ---------- Dressing her up on her own photo, and helping people take a photo that works ---------- */
+// where things go when nobody's looked at the photo yet: worked out from the shape of her outline
+function geoFit(o) {
+  const L = o.line, n = L.length, xs = L.map(p => p[0]), top = Math.min(...L.map(p => p[1])), cxs = o.box, W = cxs[2] - cxs[0]; const pk = []; for (let i = 4; i < n - 4; i++) if (L[i][1] <= Math.min(...L.slice(Math.max(0, i - 10), i + 11).map(p => p[1]))) if (!pk.length || i - pk[pk.length - 1] > 8) pk.push(i);
+  const P = pk.sort((a, b) => L[a][1] - L[b][1]).slice(0, 2).sort((a, b) => a - b); let hat, hw; if (P.length === 2 && Math.abs(L[P[0]][0] - L[P[1]][0]) > W * .2) { let m = P[0]; for (let i = P[0]; i <= P[1]; i++) if (L[i][1] > L[m][1]) m = i; hat = [L[m][0], L[m][1]]; hw = Math.abs(L[P[1]][0] - L[P[0]][0]) * 1.18; if (hat[1] - top < hw * .12) hat[1] = top + hw * .1; } else { const i = pk[0] == null ? n >> 1 : pk[0]; hat = [L[i][0], L[i][1] + W * .04]; hw = W * .62; }
+  const ey = hat[1] + hw * .34, ex = hw * .235, ny = hat[1] + hw * 1.02, near = s => { let b = null; for (const p of L) if ((p[0] - hat[0]) * s > 0 && (!b || Math.abs(p[1] - ny) < Math.abs(b[1] - ny))) b = p; return b || [hat[0] + s * hw * .5, ny]; }, a = near(-1), b = near(1);
+  return { eyes: [[hat[0] - ex, ey], [hat[0] + ex, ey]], hat, neck: [[Math.max(a[0], hat[0] - hw * .62), ny], [Math.min(b[0], hat[0] + hw * .62), ny]], geo: 1 };
+}
+function fitOf(d, o) { const f = d.fit; if (f && f.k === fitKey(d, o) && f.eyes) { const m = p => [p[0] * o.w, p[1] * o.h]; return { eyes: f.eyes.map(m), hat: m(f.hat), neck: f.neck.map(m) }; } return geoFit(o); }
+const adjOf = (d, s) => ((d.prog || {}).adj || {})[s] || { x: 0, y: 0, s: 1, r: 0 };
+// one item, placed in the photo's own pixels
+function wearPlace(d, o, slot, F) {
+  const [a, b] = F.eyes, e = Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1])), tilt = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, A = adjOf(d, slot); let x, y, k, r = tilt, ax, ay;
+  if (slot === 'face') { x = (a[0] + b[0]) / 2; y = (a[1] + b[1]) / 2; k = e / 58; ax = 130; ay = 130; } else if (slot === 'head') { [x, y] = F.hat; k = e / 60; ax = 130; ay = 91; } else { const [p, q] = F.neck, w = Math.max(e, Math.hypot(q[0] - p[0], q[1] - p[1])); x = (p[0] + q[0]) / 2; y = (p[1] + q[1]) / 2; k = w / 118; r = Math.max(-28, Math.min(28, Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI)); ax = 130; ay = 214; }
+  return `translate(${(x + A.x * e).toFixed(1)} ${(y + A.y * e).toFixed(1)}) rotate(${(r + A.r).toFixed(1)}) scale(${(k * A.s).toFixed(4)}) translate(${-ax} ${-ay})`;
+}
+// everything she's wearing, as drawing in the same space as her outline
+function wearIn(d, o, wear) {
+  const w = wear || (d.prog || {}).wear || {}; if (!o || !['neck', 'face', 'head'].some(s => w[s] && wardById[w[s]])) return ''; if (o.sil) { const ey = o.eyes ? o.eyes.y : 318; return `<g transform="translate(390 ${ey}) scale(2) translate(-130 -130)">${wearSVG({ ...d, prog: { ...(d.prog || {}), wear: w } })}</g>`; }
+  const F = fitOf(d, o); return ['neck', 'face', 'head'].map(s => w[s] && wardById[w[s]] ? `<g data-slot="${s}" transform="${wearPlace(d, o, s, F)}">${wardById[w[s]][4]}</g>` : '').join('');
+}
+// the light around the edge of the things she wears is drawn on top of her line
+function wearLayer(sky, d, o, P) { let s = sky.querySelector('.zwear'); const h = o && !o.photoOnly ? wearIn(d, o) : ''; if (!h) { if (s) s.remove(); return; } if (!s) { s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'zwear'); s.setAttribute('aria-hidden', 'true'); (sky.querySelector('.zline') || sky.lastElementChild).after(s); } const W = sky.clientWidth, H = sky.clientHeight, k = `${W}|${H}|${P.s}|${P.l}|${P.t}|${h.length}|${JSON.stringify((d.prog || {}).adj || 0)}`; if (s.dataset.k === k) return; s.dataset.k = k; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.innerHTML = `<g transform="translate(${P.l} ${P.t}) scale(${P.s})">${h}</g>`; }
+async function cvWear(g, d, o, X, Y, s) { const h = o ? wearIn(d, o) : ''; if (!h) return; const W = g.canvas.width, H = g.canvas.height, im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g transform="translate(${X} ${Y}) scale(${s})">${h}</g></svg>`)); g.drawImage(im, 0, 0); }
+// asked once per photo: where her eyes, crown and neck are
+async function fitAsk(d, o) {
+  if (!o || o.sil || o.photoOnly || (d.fit && d.fit.k === fitKey(d, o)) || DRX.busy === d.id || DRX.no === fitKey(d, o)) return; if (!inClaude && !store.get('apikey', '')) return; DRX.busy = d.id;
+  try {
+    let src = dogPhoto(d); if (d.ol && d.ol.hd) { try { const v = await PicDB.get('hero-' + d.id); if (v && v.full) src = v.full; } catch {} } const im = await loadImg(src), k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = mkCanvas(Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const { text } = await ask(`Find these points on the dog in this photo. Give each as [x, y], fractions of the image's width and height from its top left, to 3 decimals. Left and right are the viewer's.
+- eye_left, eye_right: the centre of each eye. If one is hidden, estimate where it would be on the head.
+- hat: the middle of the top of the skull between the ears, where a hat's brim would rest.
+- neck_left, neck_right: where the top edge of a collar would meet each side of the neck.
+Reply with ONLY JSON: {"eye_left":[0.4,0.4],"eye_right":[0.6,0.4],"hat":[0.5,0.25],"neck_left":[0.35,0.8],"neck_right":[0.65,0.8],"sure":true}`, [await canvasBlob(c, 'image/jpeg', .85)], { tier: 'sonnet', maxTokens: 300 });
+    const p = parseJson(text), ok = v => Array.isArray(v) && v.length === 2 && v.every(n => +n >= -.1 && +n <= 1.1), P = ['eye_left', 'eye_right', 'hat', 'neck_left', 'neck_right'].map(q => p && p[q]); if (!P.every(ok) || Math.abs(P[1][0] - P[0][0]) < .02) throw 0; const N = P.map(v => v.map(n => Math.round(+n * 1000) / 1000)); d.fit = { k: fitKey(d, o), eyes: [N[0], N[1]], hat: N[2], neck: [N[3], N[4]] }; Store.saveDog(d).catch(() => {}); for (const q in HZ) delete HZ[q]; refresh(); if ($('wardSheet').classList.contains('on')) paintWard();
+  } catch { DRX.no = fitKey(d, o); } finally { DRX.busy = 0; }
+}
+// her, cut out, small enough to repeat in every tile
+function cutSmall(o, w) { const k = (o.k || '') + '|' + w; if (DRX.cut[k]) return DRX.cut[k]; const s = w / o.w, c = mkCanvas(w, Math.round(o.h * s)); c.getContext('2d').drawImage(o.cut, 0, 0, c.width, c.height); let u = c.toDataURL('image/webp', .8); if (!/^data:image\/webp/.test(u)) u = c.toDataURL('image/png'); return DRX.cut[k] = u; }
+function wardFig(d, o, wear, w) { const b = o.box, pad = (b[2] - b[0]) * .10, up = (b[2] - b[0]) * .34, vb = [b[0] - pad, b[1] - up * .6, b[2] - b[0] + pad * 2, Math.min(b[3], b[1] + (b[2] - b[0]) * 1.35) - b[1] + up * .6]; return `<svg viewBox="${vb.map(v => v.toFixed(0)).join(' ')}" class="wfig" aria-hidden="true" data-scale="${vb[2]}"><image href="${cutSmall(o, w)}" x="0" y="0" width="${o.w}" height="${o.h}"/>${wearIn(d, o, wear)}</svg>`; }
+function paintWard2(d, p, b, preview, items) {
+  const o = olNow(d); if (!dogPhoto(d) || !o || o.sil || o.photoOnly || !o.cut) { if (dogPhoto(d) && !o) olFor(d).then(() => $('wardSheet').classList.contains('on') && paintWard()); $('wdPrev').classList.remove('ph'); $('wdFix').hidden = true; return; } fitAsk(d, o);
+  $('wdPrev').classList.add('ph'); $('wdPrev').innerHTML = wardFig(d, o, preview.prog.wear, 520); const cur = wardPick ? wardById[wardPick][1] : wardTab, has = !!(preview.prog.wear || {})[cur]; $('wdFix').hidden = !has; $('wdFix').innerHTML = has ? `<p>Drag to move it</p><div>${[['−', 's-', 'Smaller'], ['+', 's+', 'Bigger'], ['⟲', 'r-', 'Tilt left'], ['⟳', 'r+', 'Tilt right']].map(([t, k, l]) => `<button type="button" data-wf="${k}" aria-label="${l}">${t}</button>`).join('')}<button type="button" data-wf="0">Reset</button></div>` : ''; $('wdFix').dataset.slot = cur;
+  $('wdGrid').querySelectorAll('[data-wi]').forEach(t => { const w = wardById[t.dataset.wi]; t.querySelector('.wiv').innerHTML = wardFig(d, o, { [w[1]]: w[0] }, 180); }); const cutTop = o.t && o.t.t; $('wdNote').hidden = !cutTop; $('wdNote').innerHTML = cutTop ? `The top of ${pron(d).pos} head is cut off in this photo, so hats look clipped. <button type="button" data-z="${zf('wdph', () => openEditor(d))}">Change it</button>` : '';
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-wf]'); if (!b) return; const d = activeDog(), s = $('wdFix').dataset.slot, k = b.dataset.wf; d.prog.adj = d.prog.adj || {}; const A = d.prog.adj[s] = { ...adjOf(d, s) }; if (k === '0') delete d.prog.adj[s]; else if (k[0] === 's') A.s = Math.max(.4, Math.min(2.6, A.s * (k[1] === '+' ? 1.08 : .926))); else A.r = Math.max(-60, Math.min(60, A.r + (k[1] === '+' ? 5 : -5))); haptic(5); paintWard(); dressSave(d); });
+{ let D = null; document.addEventListener('pointerdown', e => { const s = e.target.closest && e.target.closest('#wdPrev.ph'); if (!s || $('wdFix').hidden) return; const d = activeDog(), o = olNow(d), v = s.querySelector('svg'); if (!o || !v) return; const slot = $('wdFix').dataset.slot, F = fitOf(d, o), en = Math.max(8, Math.hypot(F.eyes[1][0] - F.eyes[0][0], F.eyes[1][1] - F.eyes[0][1])), r = v.getBoundingClientRect(), vb = v.viewBox.baseVal, k = 1 / Math.min(r.width / vb.width, r.height / vb.height); D = { x: e.clientX, y: e.clientY, slot, k: k / en, a: { ...adjOf(d, slot) }, d }; s.setPointerCapture && s.setPointerCapture(e.pointerId); e.preventDefault(); });
+  document.addEventListener('pointermove', e => { if (!D) return; D.d.prog.adj = D.d.prog.adj || {}; D.d.prog.adj[D.slot] = { ...D.a, x: D.a.x + (e.clientX - D.x) * D.k, y: D.a.y + (e.clientY - D.y) * D.k }; const o = olNow(D.d), g = $('wdPrev').querySelector(`[data-slot="${D.slot}"]`); if (g) g.setAttribute('transform', wearPlace(D.d, o, D.slot, fitOf(D.d, o))); e.preventDefault(); }, { passive: false });
+  for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => { if (D) { dressSave(D.d); D = null; } }); }
+// ---- the photo itself: what works, and a look at what they picked
+function photoGuide() {
+  const b = $('deGuide'); if (!b) return; const dr = edDraft(), art = Breeds.dogSVG(Breeds.artFor(dr.breeds[0] === 'mixed' && !$('deBreed1').value ? ['frenchie'] : dr.breeds), palOf(dr)).replace('id="dogArt"', ''), f = (vb, ok, t, x) => `<figure class="${ok ? 'ok' : ''}"><svg viewBox="${vb}" aria-hidden="true">${art}</svg><figcaption><i>${ok ? '✓' : '×'}</i>${t}</figcaption></figure>`;
+  b.innerHTML = `<b>The photo that works best</b><div>${f('0 -50 260 300', 1, 'Whole head, both ears, some space above')}${f('26 56 208 208', 0, 'Ears cut off')}${f('-190 -190 640 640', 0, 'Too far away')}</div><p>Get down to their height, in daylight, with a plain background. Facing you or nearly.</p>`;
+}
+async function photoCheck(src) {
+  const n = $('deCheck'); if (!n) return; n.hidden = false; n.className = 'decheck'; n.textContent = 'Having a look…'; try { const r = await withTimeout(olFromImage(src, 900), 16000, 'x'); if (!r) { n.textContent = 'I can’t quite pick them out from the background. It’ll still work, but one where they stand out will look better.'; n.classList.add('no'); return; } const t = r.o.t, b = r.o.box, big = (b[2] - b[0]) / r.o.w; if (t.t) { n.textContent = 'The top of the head runs off the edge, so ears and hats will look clipped. One with space above would be better.'; n.classList.add('no'); } else if (big < .28) { n.textContent = 'A bit far away. Closer would be better, with the head filling about half the picture.'; n.classList.add('no'); } else { n.textContent = 'Lovely. Ears, eyes, the lot.'; n.classList.add('yes'); } } catch { n.hidden = true; }
+}
+// older photos were trimmed to a square; where the full one's still on the phone, use that
+async function photoWhole(d) {
+  if (!d || !d.photo || d.photo.un || !d.heroK || DRX.up === d.id) return; DRX.up = d.id; try { const v = await PicDB.get('hero-' + d.id); if (!v || !v.full) return; const im = await loadImg(v.full), W = im.naturalWidth, H = im.naturalHeight; if (Math.abs(W / H - 1) < .04) { d.photo.un = 1; return; } const k = Math.min(1, 780 / Math.max(W, H)), c = mkCanvas(Math.round(W * k), Math.round(H * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const u = c.toDataURL('image/jpeg', .84), s = await Store.saveImage(u); d.photo = { img: s.img || '', asset: s.asset || '', un: 1 }; S.sessionImg['photo-' + d.id] = u; delete d.ol; delete d.fit; await Store.saveDog(d).catch(() => {}); refresh(); } catch {}
+}
 
 
 startUI();
