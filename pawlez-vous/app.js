@@ -1,10 +1,8 @@
 /* Pawlez-vous app logic */
 {
-/* ---------- The drawn dog, as a line drawing: same breeds, coats and outfits, dark fill, warm outline ---------- */
-{ const base = Breeds.dogSVG, hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mx = (a, b, t) => { try { const A = hex(a), B2 = hex(b); return '#' + A.map((v, i) => Math.round(v + (B2[i] - v) * t).toString(16).padStart(2, '0')).join(''); } catch { return b; } };
-  for (const c of Object.values(Breeds.colourById)) { c.stage = ['#262c2a', '#121513']; c.accent = '#f0b266'; }
-  Breeds.dogSVG = (art, pal) => { const D = '#171c19', f = (c, t) => c ? mx(c, D, t) : c, soft = '#3b423d', p = { ...pal, fur: f(pal.fur, .84), shade: '#e6d9bd', ear: f(pal.ear, .78), muz: f(pal.muz, .74), dark: true }; for (const k of ['tan', 'blaze', 'patch', 'stripes', 'spots']) if (pal[k]) p[k] = soft;
-    return base(art, p).replace(/#f7f4ef|#f4f1ec|#f6eee2|#ebe8e3/g, soft).replace(/#8e6a6c/g, '#2c342f').replace(/fill="#fff"/g, `fill="${p.fur}"`).replace(/#2a1812/g, '#fff3dd').replace(/#6b5a50/g, '#171c19').replace(/#f27a9a/g, '#f0b266').replace(/#c9506e/g, '#d9934a').replace(/fill="#e8786a"/g, 'fill="none"').replace(/#d23c69|#e2457a/g, '#f0b266'); }; }
+/* ---------- The drawn dog: the same shape in the dusk, the same line, the same look ---------- */
+for (const c of Object.values(Breeds.colourById)) { c.stage = ['#262c2a', '#121513']; c.accent = '#f0b266'; }
+{ const old = Breeds.dogSVG; Breeds.dogSVG = (art, pal) => { try { return dogVector(art, pal) || old(art, pal); } catch { return old(art, pal); } }; }
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = {
@@ -1181,7 +1179,7 @@ function applyTheme() {
 
 /* ---------- Dog picker and editor ---------- */
 function breedLine(d) { return (d.breeds || []).map(id => (Breeds.byId[id] || {}).n).filter(Boolean).join(' × ') || 'Breed not set'; }
-function miniSVG(d) { return `<svg viewBox="40 10 180 220" style="background:${palOf(d).stage[0]}" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', '')}</svg>`; }
+function miniSVG(d) { return `<svg viewBox="8 -34 244 268" style="background:${palOf(d).stage[0]}" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', '')}</svg>`; }
 function renderDogList() {
   const a = activeDog();
   $('dogList').innerHTML = S.dogs.map(d => `<label><input type="radio" name="dogpick" value="${esc(d.id)}" id="dogpick-${esc(d.id)}"${a && a.id === d.id ? ' checked' : ''}>${miniSVG(d)}<span><b>${esc(d.name || 'Unnamed')}</b><small>${esc(breedLine(d))} · ${esc((Breeds.colourById[d.colour] || {}).n || '')}</small></span><button type="button" class="btn" data-edit="${esc(d.id)}" style="min-height:36px;font-size:14px">Edit</button></label>`).join('') || '<p class="muted">No dogs yet.</p>';
@@ -1566,7 +1564,7 @@ function renderMe() {
   const P = pron(d); const g = game(S.readings, d); const pal = palOf(d);
   const latestImg = S.readings.map(r => S.sessionImg[r.id] || safeImg(r.img)).find(Boolean);
   const avImg = dogPhoto(d) || latestImg;
-  $('meAv').innerHTML = avImg ? `<img class="av" src="${esc(avImg)}" alt="">` : `<svg class="av" viewBox="40 10 180 220" aria-hidden="true" style="background:${pal.stage[0]}">${Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', '')}</svg>`;
+  $('meAv').innerHTML = avImg ? `<img class="av" src="${esc(avImg)}" alt="">` : `<svg class="av" viewBox="8 -34 244 268" aria-hidden="true" style="background:${pal.stage[0]}">${Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', '')}</svg>`;
   $('meName').textContent = d.name; renderMeAlbum(d); try { renderWrapJ(d); renderGoalsCard(d); renderPackHome(d); } catch {}
   paintMeHero(d);
   $('meArch').textContent = d.profile && d.profile.archetype ? d.profile.archetype : (S.readings.length < 3 ? 'Still sizing you up' : '');
@@ -2114,7 +2112,7 @@ function ageText(d) {
 function dogPhoto(d) { return d && d.photo ? (S.sessionImg['photo-' + d.id] || safeImg(d.photo.img)) : ''; }
 function avatarHTML(d) {
   const p = dogPhoto(d);
-  return p ? `<img src="${esc(p)}" alt="">` : `<svg viewBox="40 10 180 220" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', '')}</svg>`;
+  return p ? `<img src="${esc(p)}" alt="">` : `<svg viewBox="8 -34 244 268" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', '')}</svg>`;
 }
 const chipSvg = $('dogChip').firstElementChild.outerHTML;
 function paintTab() {
@@ -3442,7 +3440,7 @@ function moodNow(d) {
   return ['', 'All good', 'default'];
 }
 function buddySVG(d) {
-  return `<svg class="dog buddy" viewBox="20 18 220 250" aria-hidden="true">${dressed(Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', 'class="dart"'), d)}</svg>`;
+  return `<svg class="dog buddy" viewBox="10 -40 240 290" aria-hidden="true">${dressed(Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', 'class="dart"'), d)}</svg>`;
 }
 // typewriter that never leaves partial text for speech or screen readers
 const typing = new WeakMap();
@@ -4200,7 +4198,8 @@ document.addEventListener('click', e => {
 
 
 /* ---------- Sitter handover: a link the sitter opens on their own phone ---------- */
-const PUBLIC_URL = 'https://canningla-cpu.github.io/claude/pawlez-vous/';
+// GitHub Pages addresses are case-sensitive, so links use wherever this copy is really running
+const PUBLIC_URL = /\.github\.io$/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://canningla-cpu.github.io/Claude/pawlez-vous/';
 const IRL = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Dublin' || /-IE$/i.test(navigator.language); } catch { return false; } })();
 const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64u = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
@@ -4300,7 +4299,7 @@ function sitKey(D) { return `pv:sit:${D.name}:${D.stay.from}`; }
 function renderSitter(D, preview) {
   const C = D.ct, P = D.sex === 'he' ? { pos: 'his', obj: 'him', subj: 'he' } : { pos: 'her', obj: 'her', subj: 'she' }, today = day0(Date.now());
   const nights = Math.max(1, Math.round((D.stay.to - D.stay.from) / DAY)), dayN = Math.floor((today - D.stay.from) / DAY) + 1;
-  const pal = Breeds.colourById[D.colour || 'fawn'] || Breeds.colourById.fawn, bud = `<svg class="dog buddy" data-mood="happy" viewBox="20 18 220 232" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(D.breeds || ['mixed']), pal).replace('id="dogArt"', 'class="dart"')}</svg>`;
+  const pal = Breeds.colourById[D.colour || 'fawn'] || Breeds.colourById.fawn, bud = `<svg class="dog buddy" data-mood="happy" viewBox="10 -40 240 290" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(D.breeds || ['mixed']), pal).replace('id="dogArt"', 'class="dart"')}</svg>`;
   const tel = (n, p, cls) => p ? `<a class="scall ${cls || ''}" href="tel:${esc(p.replace(/[^\d+]/g, ''))}"><span><b>${esc(n)}</b><small>${esc(p)}</small></span><i>Call</i></a>` : '';
   const R = routineOf(D);
   const checks = [...R.filter(r => r[3] !== 'bed').map((r, i) => [`r${i}`, r[1], r[0] + (r[2] ? ` · ${r[2]}` : '')]), ['water', 'Fresh water', 'Topped up and clean'], ['poo', 'Poo check', 'Firm and normal? If not, see Health below']];
@@ -4626,7 +4625,7 @@ const WARD = [
 const wardById = Object.fromEntries(WARD.map(w => [w[0], w]));
 const wardAvail = w => !w[5] || w[5].includes(MONTH_NOW);
 function bonesOf(d) { const p = d.prog || {}; return Math.max(0, Math.floor(xpOf(d) / 4) + (p.fb || 0) - (p.spent || 0)); }
-function wearSVG(d) { const w = (d && d.prog && d.prog.wear) || {}; return ['neck', 'face', 'head'].map(s => w[s] && wardById[w[s]] ? wardById[w[s]][4] : '').join(''); }
+function wearSVG(d) { const w = (d && d.prog && d.prog.wear) || {}; return ['neck', 'face', 'head'].map(s => w[s] && wardById[w[s]] ? `<g transform="${wearFit(s, d)}">${wardById[w[s]][4]}</g>` : '').join(''); }
 // one dressed dog, used everywhere she appears
 function dressed(svg, d) { const acc = wearSVG(d); if (!acc) return svg; const i = svg.lastIndexOf('</g>'); return i < 0 ? svg : svg.slice(0, i) + `<g class="wear">${acc}</g>` + svg.slice(i); }
 let wardTab = 'neck', wardPick = null;
@@ -4874,14 +4873,13 @@ function renderPackHome(d) {
 document.addEventListener('click', e => { if (e.target.closest('[data-packhide]')) { store.set('packHide', 1); renderHome(); } });
 // ---- share cards: one layout for every moment worth showing off
 // on its own an SVG has no page CSS, so the happy face is set here: no sleep z's, no frowns, tongue out
-const LINEART = '';
-async function svgImg(svg) { const s = svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/data-mood="[a-z]+"/, '').replace(/(<svg[^>]*>)/, '$1<style>.flat,.brw,.brg,.zz{opacity:0}.tongue{opacity:1}'+LINEART+'</style>'); const u = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' })); try { return await loadImg(u); } finally { setTimeout(() => URL.revokeObjectURL(u), 2000); } }
+async function svgImg(svg) { const s = svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/data-mood="[a-z]+"/, '').replace(/(<svg[^>]*>)/, '$1<style>.flat,.brw,.brg,.zz,.shut{opacity:0}</style>'); const u = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' })); try { return await loadImg(u); } finally { setTimeout(() => URL.revokeObjectURL(u), 2000); } }
 async function makeCard(o) {
   if (sharePic === 'art') o = { ...o, photo: null, svgs: o.svgs || [dressedSVG(o.d)] }; else if (sharePic && sharePic !== 'clear') o = { ...o, photo: sharePic };
   await voiceFont(); const W = 1080, H = 1350, d = o.d, c = mkCanvas(W, H), g = c.getContext('2d');
   if (o.photo) { await cvPhoto(g, d, o.photo, W, H, H * .78, o.noLine); cvShade(g, W, H, .36); }
   else { cvGround(g, W, H); const svgs = o.svgs && o.svgs.length ? o.svgs.slice(0, 6) : null, plain = svgs && svgs.length === 1 && !/wear|look|stash/.test(o.name || '') && !(d.prog && d.prog.wear && Object.values(d.prog.wear).some(Boolean));
-    if (!svgs || plain) await cvHer(g, d, W, 130, 800); else { const n = svgs.length, size = n === 1 ? 620 : n === 2 ? 470 : n <= 4 ? 350 : 300, rowN = n <= 3 ? n : Math.ceil(n / 2), rows = Math.ceil(n / rowN); for (let i = 0; i < n; i++) { const im = await svgImg(svgs[i]), r = Math.floor(i / rowN), k = i % rowN, inRow = Math.min(rowN, n - r * rowN), x = (W - inRow * size) / 2 + k * size, y = 150 + (640 - rows * size * 1.02) / 2 + r * size * 1.02; g.save(); g.shadowColor = 'rgba(240,178,102,.55)'; g.shadowBlur = 34; g.drawImage(im, x, y, size, size * 250 / 220); g.restore(); } } cvShade(g, W, H, .46); }
+    if (!svgs || plain) await cvHer(g, d, W, 130, 800); else { const n = svgs.length, size = n === 1 ? 620 : n === 2 ? 470 : n <= 4 ? 350 : 300, rowN = n <= 3 ? n : Math.ceil(n / 2), rows = Math.ceil(n / rowN); for (let i = 0; i < n; i++) { const im = await svgImg(svgs[i]), r = Math.floor(i / rowN), k = i % rowN, inRow = Math.min(rowN, n - r * rowN), x = (W - inRow * size) / 2 + k * size, y = 150 + (640 - rows * size * 1.02) / 2 + r * size * 1.02; g.save(); g.shadowColor = 'rgba(240,178,102,.55)'; g.shadowBlur = 34; g.drawImage(im, x, y, size, size * 290 / 240); g.restore(); } } cvShade(g, W, H, .46); }
   g.textAlign = 'left'; const foot = 84, Q = o.quote ? cvText(g, o.quote, 72, 0, W - 144, 46, 34, 3, 1.18, fV, 'rgba(255,255,255,.8)') : null, S2 = o.sub ? cvText(g, o.sub, 72, 0, W - 144, 32, 26, 2, 1.3, fU, 'rgba(255,255,255,.68)') : null, T = cvText(g, o.title, 72, 0, W - 144, 96, 48, 3, 1.02, fV);
   let y = H - foot - 92; if (Q) { y -= Q.h; Q.draw(y); y -= 30; } if (S2) { y -= S2.h; S2.draw(y); y -= 22; } y -= T.h; T.draw(y); g.font = TF(400, 32); g.fillStyle = '#ffd9a3'; g.fillText(o.kicker, 72, y - 34); wordmark(g, 72, H - foot); return blobOf(c);
 }
@@ -6079,12 +6077,12 @@ function bustShape(d) {
   const hw = { narrow: 118, apple: 130, egg: 124, round: 138, wide: 168, big: 160 }[A.head] || 138, nw = { narrow: 84, apple: 82, egg: 104, round: 100, wide: 142, big: 138 }[A.head] || 100, fluff = /teddy|puff|topknot|shaggy|long/.test(A.coat), P2 = new Path2D();
   const half = sg => { const X = v => 390 + sg * v * hw, p = new Path2D(), C = (...a) => p.bezierCurveTo(X(a[0]), a[1], X(a[2]), a[3], X(a[4]), a[5]);
     // skull, neck and chest
-    const jw = /wide|big/.test(A.head) ? 1.13 : 1; p.moveTo(390, 186); C(.62, 184, .96, 220, 1, 300); C(1.03 * jw, 366, 1.0 * jw, 426, .82 * jw, 474); const n = nw / hw; C(n * .94, 498, n, 520, n * 1.08, 552); C(n * 1.2, 618, n * 2.1, 640, n * 2.5, 760); p.lineTo(390, 760); p.closePath();
+    const jw = /wide|big/.test(A.head) ? 1.16 : 1, jy = /wide|big/.test(A.head) ? 14 : 0; p.moveTo(390, 170); C(.44, 170, .92, 206, 1, 300); C(1.05 * jw, 356, 1.07 * jw, 432 + jy, .82 * jw, 476 + jy); const n = nw / hw; C(n * .94, 498, n, 520, n * 1.08, 552); C(n * 1.2, 618, n * 2.1, 640, n * 2.5, 760); p.lineTo(390, 760); p.closePath();
     const e = new Path2D(), E = (...a) => e.bezierCurveTo(X(a[0]), a[1], X(a[2]), a[3], X(a[4]), a[5]);
-    if (A.ears === 'bat') { e.moveTo(X(.2), 226); E(.34, 128, .56, 40, .92, 34); E(1.26, 34, 1.3, 190, 1, 318); }
-    else if (A.ears === 'erect') { e.moveTo(X(.2), 214); E(.36, 140, .62, 70, .88, 44); E(1.08, 90, 1.16, 200, .99, 304); }
-    else if (A.ears === 'semi') { e.moveTo(X(.24), 210); E(.4, 140, .56, 100, .82, 96); E(1.12, 92, 1.42, 130, 1.5, 196); E(1.3, 196, 1.12, 240, .99, 304); }
-    else if (A.ears === 'rose') { e.moveTo(X(.42), 204); E(.62, 166, .98, 156, 1.26, 184); E(1.38, 206, 1.2, 246, .99, 296); }
+    if (A.ears === 'bat') { e.moveTo(X(.2), 214); E(.40, 160, .56, 58, .90, 48); E(1.21, 42, 1.27, 200, 1.08, 340); }
+    else if (A.ears === 'erect') { e.moveTo(X(.2), 214); E(.36, 140, .62, 70, .88, 44); E(1.10, 92, 1.20, 218, 1.02, 352); }
+    else if (A.ears === 'semi') { e.moveTo(X(.24), 210); E(.4, 140, .56, 100, .82, 96); E(1.12, 92, 1.42, 130, 1.5, 196); E(1.3, 200, 1.16, 254, 1.02, 344); }
+    else if (A.ears === 'rose') { e.moveTo(X(.42), 204); E(.62, 166, .98, 156, 1.26, 184); E(1.38, 208, 1.22, 256, 1.04, 344); }
     else if (!fluff) { const L = A.ears === 'long' ? 560 : 442, w = A.ears === 'long' ? 1.5 : 1.36; e.moveTo(X(.5), 202); E(.86, 190, 1.24, 214, w, 300); E(w + .08, L - 90, w + .02, L, 1.16, L + 8); E(.98, L, .94, 380, .9, 300); }
     e.closePath(); P2.addPath(p); P2.addPath(e); };
   half(1); half(-1); g.fillStyle = '#000'; g.fill(P2, 'nonzero'); const blob = (x, y, rx, ry) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
@@ -6092,11 +6090,22 @@ function bustShape(d) {
   if (fluff) { const long = A.coat === 'long'; blob(390, 320, hw * 1.2, 160); for (let i = 0; i <= 14; i++) { const a = Math.PI * (1.16 - i * 1.32 / 14), r = 34 + (i % 3) * 7; blob(390 + Math.cos(a) * hw * 1.18, 326 - Math.sin(a) * 158, r, r); } for (const s2 of [1, -1]) blob(390 + s2 * hw * 1.2, long ? 430 : 390, hw * .36, long ? 150 : 96); if (A.coat === 'topknot') blob(390, 160, hw * .72, 76); blob(390, 600, nw * 1.7, 130); }
   return c;
 }
+// the inside of a pricked ear catches a little light
+const EARIN = { bat: [[.62, 262], [.62, 176], [.72, 112], [.90, 88], [1.05, 122], [1.07, 190], [.98, 262]], erect: [[.58, 246], [.62, 176], [.74, 122], [.88, 96], [.98, 132], [1.00, 184], [.92, 246]] };
+// a smooth curve through a few points
+const smoothP = P => { let s = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`; for (let i = 0; i < P.length - 1; i++) { const a = P[i - 1] || P[i], b = P[i], c = P[i + 1], d = P[i + 2] || c; s += `C${(b[0] + (c[0] - a[0]) / 6).toFixed(1)} ${(b[1] + (c[1] - a[1]) / 6).toFixed(1)} ${(c[0] - (d[0] - b[0]) / 6).toFixed(1)} ${(c[1] - (d[1] - b[1]) / 6).toFixed(1)} ${c[0].toFixed(1)} ${c[1].toFixed(1)}`; } return s + 'Z'; };
+// a dropped or folded ear is a soft line inside the shape
+const FOLD = { drop: [[.52, 206], [.80, 222], [.93, 268], [.90, 330], [.93, 392], [1.10, 446]], long: [[.52, 206], [.80, 222], [.93, 276], [.89, 380], [.88, 470], [1.02, 560]], rose: [[.46, 206], [.70, 232], [.98, 252], [1.22, 214]], semi: [[.62, 150], [.92, 170], [1.24, 208], [1.46, 200]], hidden: [[.70, 214], [.90, 262], [.90, 330], [.96, 392], [1.14, 440]] };
+const openP = P => smoothP(P).slice(0, -1);
+function innerEars(g, A, hw) { const F = FOLD[A.ears]; if (F) { g.save(); g.lineWidth = 3; g.lineCap = 'round'; g.strokeStyle = 'rgba(255,217,160,.34)'; for (const s of [-1, 1]) g.stroke(new Path2D(openP(F.map(([x, y]) => [390 + s * hw * x, y])))); g.restore(); return; }
+  const E = EARIN[A.ears]; if (!E) return; const q = g.createLinearGradient(0, 80, 0, 262); q.addColorStop(0, 'rgba(255,226,186,.15)'); q.addColorStop(1, 'rgba(255,226,186,0)'); g.fillStyle = q; for (const s of [-1, 1]) g.fill(new Path2D(smoothP(E.map(([x, y]) => [390 + s * hw * x, y])))); }
 async function olArt(d) {
   const c = bustShape(d), g = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height, p = g.getImageData(0, 0, W, H).data;
   const o = olTrace((u, v) => p[(Math.min(H - 1, (v * H) | 0) * W + Math.min(W - 1, (u * W) | 0)) * 4 + 3] / 255, W, H, { off: .032, sig: .024, cut: .84, close: .06 }); if (!o) return null; delete o.bin;
   g.globalCompositeOperation = 'source-in'; const q = g.createLinearGradient(0, o.box[1], 0, o.box[3]); q.addColorStop(0, '#2a332e'); q.addColorStop(.5, '#181f1b'); q.addColorStop(1, '#0d110e'); g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+  g.beginPath(); o.line.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.lineTo(o.line[o.line.length - 1][0], H); g.lineTo(o.line[0][0], H); g.closePath(); g.fill();   // the body meets its own line
   const A = Breeds.artFor(d && d.breeds && d.breeds.length ? d.breeds : ['frenchie']), hw = { narrow: 118, apple: 130, egg: 124, round: 138, wide: 168, big: 160 }[A.head] || 138;
+  innerEars(g, A, hw);
   return { ...o, cut: c, sil: 1, eyes: { dx: hw * .47, y: A.head === 'wide' ? 330 : 318, r: Math.max(13, hw * .115), m: { short: 70, medium: 84, long: 98 }[A.muzzle] || 84, w: { short: 78, medium: 66, long: 58 }[A.muzzle] || 66 } };
 }
 // a dog without a photo is a shape in the dusk with two eyes: they look about, they blink, they judge
@@ -6105,6 +6114,21 @@ function silFace(g, e) { const y = e.y + e.m, q = g.createRadialGradient(390, y 
 function silEyes(g, e) { if (!e) return; silFace(g, e); for (const s of [-1, 1]) { const x = 390 + s * e.dx, y = e.y, r = e.r; if (GAZE.shut) { g.strokeStyle = 'rgba(246,239,224,.75)'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - r * .9, y + 2); g.quadraticCurveTo(x, y + r * .5, x + r * .9, y + 2); g.stroke(); continue; } g.save(); g.beginPath(); g.rect(x - r * 2, y - r * .42, r * 4, r * 3); g.clip(); g.fillStyle = '#f6efe0'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = '#141916'; g.beginPath(); g.arc(x + GAZE.x * r * .46, y + GAZE.y * r * .4, r * .56, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(x + GAZE.x * r * .46 + r * .16, y - r * .14, r * .13, 0, 7); g.fill(); g.restore(); } }
 function silTick() { for (const [cv, q] of SILS) { if (!cv.isConnected) SILS.delete(cv); else if (cv.offsetParent) olPaint(cv, q.o, q.P, q.scene); } }
 setInterval(() => { if (document.hidden || !SILS.size || calmMotion()) return; const r = Math.random(); if (r < .5) { GAZE.shut = 1; silTick(); setTimeout(() => { GAZE.shut = 0; silTick(); }, 130); } else if (r < .8) { GAZE.x = [-.75, -.2, .55, .85][Math.floor(Math.random() * 4)]; GAZE.y = [.1, -.1, .45][Math.floor(Math.random() * 3)]; silTick(); } }, 1900);
+const DOGV = {};
+function dogVector(art, pal) {
+  const key = [art.head, art.ears, art.coat, art.muzzle].join(); let V = DOGV[key];
+  if (!V) { const c = bustShape({ breeds: [art.id] }), W = c.width, H = c.height, p = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, at = (u, v) => p[(Math.min(H - 1, (v * H) | 0) * W + Math.min(W - 1, (u * W) | 0)) * 4 + 3] / 255, m = [];
+    const o = olTrace(at, W, H, { off: .030, sig: .022, cut: .90, close: .06 }), f = olTrace(at, W, H, { off: .002, sig: .008, cut: .999, close: .012 }), hw = { narrow: 118, apple: 130, egg: 124, round: 138, wide: 168, big: 160 }[art.head] || 138, ey = art.head === 'wide' ? 330 : 318, k = .5, q = P => P.map(([x, y]) => [130 + (x - 390) * k, 130 + (y - ey) * k]);
+    if (!o || !f) return ''; V = DOGV[key] = { line: resamp(q(o.line), 120), body: resamp(q(o.line), 160), fold: FOLD[art.ears] ? [-1, 1].map(s => openP(q(FOLD[art.ears].map(([x, y]) => [390 + s * hw * x, y])))).join('') : '', ears: EARIN[art.ears] ? [-1, 1].map(s => smoothP(q(EARIN[art.ears].map(([x, y]) => [390 + s * hw * x, y])))).join('') : '', dx: hw * .47 * k, r: Math.max(13, hw * .115) * k * 1.080, my: ({ short: 70, medium: 84, long: 98 }[art.muzzle] || 84) * k, mw: ({ short: 78, medium: 66, long: 58 }[art.muzzle] || 66) * k }; }
+  const id = 'dv' + (++olId), { dx, r, my, mw } = V, y = 130, ny = y + my - mw * .30, tint = /^#[0-9a-f]{6}$/i.test(pal.fur || '') ? mixHex(pal.fur, '#242c28', .90) : '#29322d', B2 = V.body, L = V.line, eye = s => { const x = 130 + s * dx; return `<g class="blink" style="transform-box:fill-box;transform-origin:50% 50%"><circle cx="${x}" cy="${y}" r="${r}" fill="#f6efe0"/><g class="eyes"><circle cx="${(x + r * .25).toFixed(1)}" cy="${y}" r="${(r * .57).toFixed(1)}" fill="#141916"/><circle cx="${(x + r * .42).toFixed(1)}" cy="${(y - r * .16).toFixed(1)}" r="${(r * .15).toFixed(1)}" fill="#fff"/></g><path class="lid" d="M${(x - r * 1.200).toFixed(1)} ${(y - r * 1.200).toFixed(1)}h${(r * 2.400).toFixed(1)}v${(r * .80).toFixed(1)}h${(-r * 2.400).toFixed(1)}z" fill="#1d2420"/><path class="shut" d="M${(x - r).toFixed(1)} ${y}q${r} ${r * .7} ${2 * r} 0" stroke="#f6efe0" stroke-width="2" stroke-linecap="round" fill="none"/></g>`; };
+  const nd = pth(L), glow = GLOW.map(([w, op]) => `<path d="${nd}" stroke-width="${(w * .62).toFixed(1)}" stroke-opacity="${(op * 1.050).toFixed(3)}"/>`).join('');
+  return `<g id="dogArt"><defs><linearGradient id="${id}a" x1="0" y1="-20" x2="0" y2="252" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${tint}"/><stop offset=".55" stop-color="#1a211d"/><stop offset=".78" stop-color="#121713"/><stop offset=".95" stop-color="#121713" stop-opacity="0"/></linearGradient><linearGradient id="${id}b" x1="0" y1="-24" x2="0" y2="236" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff6e6"/><stop offset=".62" stop-color="#ffd9a0"/><stop offset=".84" stop-color="#f0b266" stop-opacity=".7"/><stop offset="1" stop-color="#f0b266" stop-opacity="0"/></linearGradient><linearGradient id="${id}g" x1="0" y1="-24" x2="0" y2="228" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff9f3d"/><stop offset=".72" stop-color="#ff9f3d"/><stop offset="1" stop-color="#ff9f3d" stop-opacity="0"/></linearGradient><linearGradient id="${id}e" x1="0" y1="-10" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe2ba" stop-opacity=".17"/><stop offset="1" stop-color="#ffecce" stop-opacity="0"/></linearGradient><radialGradient id="${id}c"><stop offset="0" stop-color="#ffecce" stop-opacity=".17"/><stop offset=".7" stop-color="#ffecce" stop-opacity=".07"/><stop offset="1" stop-color="#ffecce" stop-opacity="0"/></radialGradient></defs>
+<g class="dgl" fill="none" stroke="url(#${id}g)" stroke-linecap="round" stroke-linejoin="round">${glow}</g><path d="${pth(B2)}L${B2[B2.length - 1][0].toFixed(1)} 256L${B2[0][0].toFixed(1)} 256Z" fill="url(#${id}a)"/>${V.ears ? `<path d="${V.ears}" fill="url(#${id}e)"/>` : ''}${V.fold ? `<path d="${V.fold}" fill="none" stroke="#ffd9a0" stroke-opacity=".42" stroke-width="2" stroke-linecap="round"/>` : ''}<path class="dln" d="${nd}" fill="none" stroke="url(#${id}b)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="130" cy="${(y + my + 4).toFixed(1)}" rx="${(mw * 1.150).toFixed(1)}" ry="${(mw * .88).toFixed(1)}" fill="url(#${id}c)"/>${eye(-1)}${eye(1)}
+<path class="brw" d="M${130 - dx - r} ${y - r * 1.500}q${r} ${-r * .8} ${r * 2} ${-r * .3}M${130 + dx + r} ${y - r * 1.500}q${-r} ${-r * .8} ${-r * 2} ${-r * .3}" stroke="#ffecce" stroke-opacity=".7" stroke-width="2.200" fill="none" stroke-linecap="round"/><path class="brg" d="M${130 - dx - r} ${y - r * 1.700}l${r * 2} ${r * .8}M${130 + dx + r} ${y - r * 1.700}l${-r * 2} ${r * .8}" stroke="#ffecce" stroke-opacity=".7" stroke-width="2.200" fill="none" stroke-linecap="round"/>
+<ellipse cx="130" cy="${ny.toFixed(1)}" rx="${(mw * .31).toFixed(1)}" ry="${(mw * .21).toFixed(1)}" fill="#070a08"/><path d="M${(130 - mw * .17).toFixed(1)} ${(ny - mw * .09).toFixed(1)}q${(mw * .12).toFixed(1)} ${(-mw * .07).toFixed(1)} ${(mw * .22).toFixed(1)} ${(-mw * .04).toFixed(1)}" stroke="#ffecce" stroke-opacity=".6" stroke-width="1.500" fill="none" stroke-linecap="round"/>
+<path d="M130 ${(ny + mw * .2).toFixed(1)}v${(mw * .2).toFixed(1)}" stroke="#070a08" stroke-width="2.200" stroke-linecap="round"/><path class="smile" d="M${(130 - mw * .36).toFixed(1)} ${(ny + mw * .46).toFixed(1)}q${(mw * .22).toFixed(1)} ${(mw * .14).toFixed(1)} ${(mw * .36).toFixed(1)} ${(-mw * .06).toFixed(1)}q${(mw * .14).toFixed(1)} ${(mw * .2).toFixed(1)} ${(mw * .36).toFixed(1)} ${(mw * .06).toFixed(1)}" stroke="#070a08" stroke-width="2.200" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path class="flat" d="M${(130 - mw * .26).toFixed(1)} ${(ny + mw * .52).toFixed(1)}q${(mw * .26).toFixed(1)} ${(-mw * .12).toFixed(1)} ${(mw * .52).toFixed(1)} 0" stroke="#070a08" stroke-width="2.200" fill="none" stroke-linecap="round"/><text class="zz" x="206" y="96">z</text><text class="zz" x="220" y="76">z</text></g>`;
+}
 const olSrc = d => dogPhoto(d);
 const olKey = d => { const s = olSrc(d); return s ? `p${OLV}${olHash(s)}${d.heroK || ''}` : `a${OLV}${(d.breeds || []).join('-')}`; };
 // ready now, or null while it's being worked out
@@ -6139,7 +6163,10 @@ const ptAt = (P, f) => P[Math.round(Math.max(0, Math.min(1, f)) * (P.length - 1)
 const seg01 = (P, a, b) => P.slice(Math.round(Math.max(0, a) * (P.length - 1)), Math.round(Math.min(1, b) * (P.length - 1)) + 1);
 const LT = { warm: ['#ffffff', '#fff0d6', '#ff9f3d'], amber: ['#fff3dd', '#f3b368', '#f0b266'], cool: ['#f2f8fb', '#b9ccd8', '#cfe0ea'] };
 let olId = 0;
-function litLine(P, o = {}) { if (P.length < 2) return ''; const [a, b, gl] = LT[o.tone || 'amber'], id = 'lw' + (++olId), pp = pth(P); return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path class="lgw" d="${pp}" fill="none" stroke="${gl}" stroke-width="${o.gw || 10}" opacity="${o.glow == null ? .7 : o.glow}" stroke-linecap="round" stroke-linejoin="round"/><path class="lln" d="${pp}" fill="none" stroke="url(#${id})" stroke-width="${o.w || 2.8}" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/>`; }
+const lenOf = P => { let s = 0; for (let i = 1; i < P.length; i++) s += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return Math.ceil(s) + 2; };
+// Safari ignores blur filters inside a drawing, so the glow is built from stacked strokes: wide and faint to narrow and bright
+const GLOW = [[44, .022], [36, .026], [29, .034], [23, .044], [18, .058], [13.500, .076], [9.500, .10], [6.500, .13]];
+function litLine(P, o = {}) { if (P.length < 2) return ''; const [a, b, gl] = LT[o.tone || 'amber'], id = 'lw' + (++olId), pp = pth(P), k = (o.gw || 10) / 10, g = (o.glow == null ? .7 : o.glow) * 1.150, n = lenOf(P), st = `style="--len:${n}"`; return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><g fill="none" stroke="${gl}" stroke-linecap="round" stroke-linejoin="round">${GLOW.map(([w, op]) => `<path class="lgw" ${st} d="${pp}" stroke-width="${(w * k).toFixed(1)}" stroke-opacity="${(op * g).toFixed(3)}"/>`).join('')}</g><path class="lln" ${st} d="${pp}" fill="none" stroke="url(#${id})" stroke-width="${o.w || 2.8}" stroke-linecap="round" stroke-linejoin="round"/>`; }
 const dimLine = (P, o = .55, w = 1.3) => P.length < 2 ? '' : `<path d="${pth(P)}" fill="none" stroke="#fff" stroke-opacity="${o}" stroke-width="${w}" stroke-linecap="round"/>`;
 // scenes light her: the same photo, graded to match the sky she's standing under
 const GRADE = {
@@ -6156,6 +6183,38 @@ function olGrade(o, scene) {
 }
 // draw her cutout into a <canvas> that's already on the page
 function olPaint(cv, o, P, scene) { if (o.sil) SILS.set(cv, { o, P, scene }); else SILS.delete(cv); const s = olGrade(o, scene); if (cv.width !== s.width || cv.height !== s.height) { cv.width = s.width; cv.height = s.height; } const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(s, 0, 0); cv.style.width = `${(o.w * P.s).toFixed(1)}px`; cv.style.height = `${(o.h * P.s).toFixed(1)}px`; cv.style.left = `${P.l.toFixed(1)}px`; cv.style.top = `${P.t.toFixed(1)}px`; }
+/* ---------- The wardrobe, redrawn for the new dog: quiet colours, one lit edge, fitted to each breed's head ---------- */
+const RIM = 'stroke="#fff3dd" stroke-opacity=".72" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+const bandana = (a, b, pat) => `<path d="M70 210Q130 240 190 210Q172 236 136 256Q130 259 124 256Q88 236 70 210Z" fill="${a}"/>${pat}<path d="M70 210Q130 240 190 210L186 218Q130 248 74 218Z" fill="${b}"/><path d="M70 210Q130 240 190 210" fill="none" ${RIM}/>`;
+const bloom = (x, y, r, c) => `<g>${[0, 72, 144, 216, 288].map(a => { const t = (a - 90) * Math.PI / 180; return `<circle cx="${(x + Math.cos(t) * r * .62).toFixed(1)}" cy="${(y + Math.sin(t) * r * .62).toFixed(1)}" r="${(r * .52).toFixed(1)}" fill="${c}"/>`; }).join('')}<circle cx="${x}" cy="${y}" r="${(r * .34).toFixed(1)}" fill="#f3b368"/></g>`;
+const WARDART = {
+  'band-red': bandana('#d8503f', '#b63c2f', '<g fill="#ffe9d6"><circle cx="104" cy="237" r="2.4"/><circle cx="156" cy="237" r="2.4"/><circle cx="130" cy="249" r="2.4"/><circle cx="117" cy="246" r="1.7"/><circle cx="143" cy="246" r="1.7"/></g>'),
+  'band-navy': bandana('#3c5c9e', '#2c4680', '<path d="M101 236l5 3M122 248l5 1M138 246l5-3M155 237l4-3" stroke="#f2ead9" stroke-width="2.400" stroke-linecap="round"/>'),
+  'band-plaid': bandana('#3f7d5e', '#2f6248', '<path d="M92 232L168 232M112 246L148 246M104 226L122 253M130 236L130 257M156 226L138 253" stroke="#e8c98a" stroke-opacity=".75" stroke-width="2"/>'),
+  bowtie: `<path d="M130 226C118 209 102 205 96 211C92 221 92 233 96 243C102 249 118 245 130 230ZM130 226C142 209 158 205 164 211C168 221 168 233 164 243C158 249 142 245 130 230Z" fill="#8a3345" ${RIM}/><path d="M104 219Q114 223 122 227M104 236Q114 232 122 229M156 219Q146 223 138 227M156 236Q146 232 138 229" stroke="#5e1f2d" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="122" y="218" width="16" height="19" rx="6" fill="#a8455a" ${RIM}/>`,
+  pearls: Array.from({ length: 13 }, (_, i) => { const t = i / 12, x = 71 + t * 118, y = 211 + Math.sin(t * Math.PI) * 24, r = 4.2 + Math.sin(t * Math.PI) * 1.900; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="#efe4d0"/><circle cx="${(x - r * .3).toFixed(1)}" cy="${(y - r * .35).toFixed(1)}" r="${(r * .32).toFixed(1)}" fill="#fff"/>`; }).join(''),
+  scarf: `<path d="M150 228L156 262Q165 265 174 261L169 222Z" fill="#a94434" ${RIM}/><path d="M154.500 250L172.500 247" stroke="#f1e3c8" stroke-width="4"/><path d="M66 205Q130 243 194 205Q198 214 196 224Q130 262 64 224Q62 214 66 205Z" fill="#c9563f"/><path d="M84 214L82 232M106 222L105 241M154 222L155 241M176 214L178 232" stroke="#f1e3c8" stroke-width="5" stroke-linecap="round"/><path d="M66 205Q130 243 194 205" fill="none" ${RIM}/>`,
+  party: `<g transform="rotate(-9 130 90)"><path d="M104 90L126 24Q130 16 134 24L156 90Q130 99 104 90Z" fill="#7f9cc2" ${RIM}/><path d="M111 70Q130 77 149 70L153 82Q130 90 107 82Z" fill="#f3b368"/><path d="M118 48Q130 53 142 48L145 58Q130 64 115 58Z" fill="#f1e3c8"/><circle cx="130" cy="18" r="8" fill="#f3b368"/></g>`,
+  beanie: `<path d="M80 86C80 34 180 34 180 86Z" fill="#c9563f" ${RIM}/><path d="M104 82Q106 58 118 49M130 82L130 46M156 82Q154 58 142 49" stroke="#a94434" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="73" y="78" width="114" height="20" rx="10" fill="#f1e3c8"/><path d="M92 83L92 93M111 83L111 93M130 83L130 93M149 83L149 93M168 83L168 93" stroke="#d5c19b" stroke-width="2.400" stroke-linecap="round"/><circle cx="130" cy="40" r="12" fill="#f7efdf"/>`,
+  flowers: `<path d="M80 92Q130 62 180 92" stroke="#6f9a7f" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M93 80q-8 -9 -2 -14q8 4 6 13zM167 80q8 -9 2 -14q-8 4 -6 13zM118 70q-6 -10 1 -15q7 6 4 15zM143 70q6 -10 -1 -15q-7 6 -4 15z" fill="#6f9a7f"/>${bloom(84, 88, 9, '#efe4d0')}${bloom(106, 77, 11, '#e58a9c')}${bloom(130, 72, 13, '#f7efdf')}${bloom(154, 77, 11, '#d8606f')}${bloom(176, 88, 9, '#efe4d0')}`,
+  crown: `<path d="M98 90L92 50L113 68L130 38L147 68L168 50L162 90Q130 99 98 90Z" fill="#f0b266" ${RIM}/><path d="M97 80Q130 89 163 80L162 90Q130 99 98 90Z" fill="#c98534"/><circle cx="130" cy="38" r="4.500" fill="#fff3dd"/><circle cx="92" cy="50" r="3.600" fill="#fff3dd"/><circle cx="168" cy="50" r="3.600" fill="#fff3dd"/><circle cx="130" cy="74" r="4.500" fill="#d8503f"/>`,
+  santa: `<path d="M84 86C86 48 118 24 158 34C186 41 204 62 208 88C196 74 186 66 176 63C178 72 178 80 176 86Z" fill="#cf4436" ${RIM}/><path d="M158 34C168 42 174 52 176 63" stroke="#a83227" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="76" y="78" width="108" height="21" rx="10.500" fill="#f7efdf"/><circle cx="209" cy="94" r="11" fill="#f7efdf"/>`,
+  bow: `<g transform="rotate(14 166 82)"><path d="M166 80C156 66 144 64 141 69C139 77 139 87 141 95C144 100 156 98 166 84ZM166 80C176 66 188 64 191 69C193 77 193 87 191 95C188 100 176 98 166 84Z" fill="#e58a9c" ${RIM}/><rect x="160" y="74" width="12" height="16" rx="5" fill="#f2b3bf" ${RIM}/></g>`,
+  shades: `<path d="M75 118Q100 113 124 119Q126 144 104 146Q78 146 75 118ZM185 118Q160 113 136 119Q134 144 156 146Q182 146 185 118Z" fill="#0a0d0c" ${RIM.replace('.72', '.95').replace('1.6', '2.2')}/><path d="M124 121Q130 117 136 121" stroke="#fff3dd" stroke-width="2.600" fill="none"/><path d="M84 123L93 122M145 123L154 122" stroke="#fff3dd" stroke-opacity=".8" stroke-width="2.600" stroke-linecap="round"/><path d="M84 138L104 121M146 138L166 121" stroke="#f3b368" stroke-opacity=".28" stroke-width="6" stroke-linecap="round"/>`,
+  hearts: `<path d="M100 148C82 137 76 126 79 118C83 110 95 111 100 120C105 111 117 110 121 118C124 126 118 137 100 148ZM160 148C142 137 136 126 139 118C143 110 155 111 160 120C165 111 177 110 181 118C184 126 178 137 160 148Z" fill="#d8506a" fill-opacity=".94" ${RIM.replace('.72', '.95').replace('1.6', '2.2')}/><path d="M122 121Q130 116 138 121" stroke="#fff3dd" stroke-width="2.600" fill="none"/><path d="M87 121Q89 117 93 118M147 121Q149 117 153 118" stroke="#fff" stroke-opacity=".8" stroke-width="2.400" fill="none" stroke-linecap="round"/>`,
+  rosette: `<path d="M120 236L111 261L122 256L129 264L133 238ZM140 236L149 261L138 256L131 264L127 238Z" fill="#c9563f"/>${Array.from({ length: 12 }, (_, i) => { const t = i * Math.PI / 6; return `<circle cx="${(130 + Math.cos(t) * 15).toFixed(1)}" cy="${(226 + Math.sin(t) * 15).toFixed(1)}" r="5.400" fill="#f0b266"/>`; }).join('')}<circle cx="130" cy="226" r="14" fill="#f0b266"/><circle cx="130" cy="226" r="11" fill="#fff3dd"/><path d="M125 226l3.500 4 7 -8" stroke="#8a4a1c" stroke-width="2.800" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  monocle: '<circle cx="160" cy="130" r="17" fill="#fff3dd" fill-opacity=".10" stroke="#f3b368" stroke-width="3.400"/><path d="M151 122Q155 117 161 117" stroke="#fff" stroke-opacity=".8" stroke-width="2.200" fill="none" stroke-linecap="round"/><path d="M175 139Q188 172 176 206" stroke="#f3b368" stroke-width="1.800" fill="none"/>'
+};
+for (const w of WARD) if (WARDART[w[0]]) w[4] = WARDART[w[0]];
+// every head is a different shape, so collars, glasses and hats are placed from the drawing itself
+function wearFit(slot, d) {
+  const art = Breeds.artFor(d && d.breeds && d.breeds.length ? d.breeds : ['frenchie']), key = [art.head, art.ears, art.coat, art.muzzle].join(); if (!DOGV[key]) { try { dogVector(art, {}); } catch {} }
+  const V = DOGV[key]; if (!V) return ''; const R = V.line.filter(p => p[0] > 130), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  if (slot === 'face') { const k = clamp(V.dx / 30, .72, 1.4); return `translate(130 130) scale(${k.toFixed(3)}) translate(-130 -130)`; }
+  if (slot === 'head') { const top = Math.min(...V.line.filter(p => Math.abs(p[0] - 130) < 7).map(p => p[1])), k = V.ears ? clamp(V.dx / 40, .58, .82) : clamp(V.dx / 32, .72, 1.050); return `translate(130 ${(top + 13).toFixed(1)}) scale(${k.toFixed(3)}) translate(-130 -90)`; }
+  const at = y => { let b = R[0]; for (const p of R) if (p[1] > 160 && Math.abs(p[1] - y) < Math.abs(b[1] - y)) b = p; return b[0] - 130; }, low = Math.max(...R.map(p => p[1])), y = Math.min(204, low - 6), k = clamp(at(y + 4) / 60, .62, 1.300);
+  return `translate(130 ${y.toFixed(1)}) scale(${k.toFixed(3)} ${clamp(k, .70, .94).toFixed(3)}) translate(-130 -212)`;
+}
 
 /* ---------- The sky she's standing under: real sunrise, sunset and weather pick the scene ---------- */
 const MARK = 'M7.4 19.2C5.1 17.7 4.2 15.2 4.6 12.5 3.2 9.3 2.9 5.5 4.4 3.9 6.3 2.7 8.4 5.6 9.4 8.3 11 7.8 13 7.8 14.6 8.3 15.6 5.6 17.7 2.7 19.6 3.9 21.1 5.5 20.8 9.3 19.4 12.5 19.8 15.2 18.9 17.7 16.6 19.200M11.2 14.600h1.6';
@@ -6243,7 +6302,7 @@ async function paintToday(d) {
   // keep the dots a thumb's width apart
   const F = D.map(x => Math.max(.02, Math.min(.98, dayF(x.t)))); for (let i = 1; i < F.length; i++) if (F[i] - F[i - 1] < .045) F[i] = Math.min(.985, F[i - 1] + .045);
   const key = JSON.stringify([o.k, C.scene, Math.round(f * 200), F, D.map(x => !!x.done), B.w, Math.round(bot)]); if (TD.k !== key) { const first = !TD.k; TD.k = key;
-    $('hLine').innerHTML = dimLine(L, asleep ? .34 : .6, 1.400) + (asleep && hr < DAY_A ? '' : litLine(seg01(L, 0, asleep ? 1 : f), { tone, w: 3, glow: asleep ? .3 : tone === 'cool' ? .55 : .9 })) + (asleep ? '' : `<g class="nowdot"><circle cx="${nowP[0].toFixed(1)}" cy="${nowP[1].toFixed(1)}" r="24" fill="${LT[tone][2]}" opacity=".32" class="nd1"/><circle cx="${nowP[0].toFixed(1)}" cy="${nowP[1].toFixed(1)}" r="6.500" fill="#fff"/></g>`);
+    $('hLine').innerHTML = dimLine(L, asleep ? .34 : .6, 1.400) + (asleep && hr < DAY_A ? '' : litLine(seg01(L, 0, asleep ? 1 : f), { tone, w: 3, glow: asleep ? .3 : tone === 'cool' ? .55 : .9 })) + (asleep ? '' : `<g class="nowdot"><defs><radialGradient id="ndg"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset=".32" stop-color="${LT[tone][2]}" stop-opacity=".5"/><stop offset="1" stop-color="${LT[tone][2]}" stop-opacity="0"/></radialGradient></defs><circle cx="${nowP[0].toFixed(1)}" cy="${nowP[1].toFixed(1)}" r="28" fill="url(#ndg)" class="nd1"/><circle cx="${nowP[0].toFixed(1)}" cy="${nowP[1].toFixed(1)}" r="6.500" fill="#fff"/></g>`);
     $('hDots').innerHTML = D.map((x, i) => { const p = ptAt(L, F[i]); return `<button type="button" class="ddot${x.done ? ' fin' : ''}${x.late ? ' late' : ''}" style="left:${p[0].toFixed(1)}px;top:${p[1].toFixed(1)}px" data-dd="${i}" aria-label="${esc(x.l)}, ${esc(x.m)}"><i></i></button>`; }).join(''); TD.D = D; TD.pts = F.map(q => ptAt(L, q));
     if (first && !calmMotion()) { st.classList.remove('draw'); void st.offsetWidth; st.classList.add('draw'); } }
 }
@@ -6326,7 +6385,7 @@ function layTranslate() {
   }
   if (g) svg.insertAdjacentHTML('beforeend', `<g class="trld">${g}</g>`);
 }
-function trProgress() { for (const p of $('trLine').querySelectorAll('.lln,.lgw')) { p.setAttribute('pathLength', '1'); p.style.strokeDasharray = '1 1'; p.style.strokeDashoffset = String(1 - TR.pct / 100); } }
+function trProgress() { for (const p of $('trLine').querySelectorAll('.lln,.lgw')) { const n = parseFloat(p.style.getPropertyValue('--len')) || 2000; p.style.strokeDasharray = `${n} ${n}`; p.style.strokeDashoffset = String(n * (1 - TR.pct / 100)); } }
 function trConf(r) {
   const A = r.alternatives && r.alternatives[0], c = Math.max(0, Math.min(80, r.confidence || 0)), alt = A ? Math.max(5, Math.min(c - 5 > 5 ? c - 5 : c, Math.round((100 - c) * .55))) : 0;
   const row = (l, n, on) => `<div class="cf${on ? ' on' : ''}"><span>${esc(l)}</span><span>${on ? `${n}% sure` : 'Could also be'}</span><i><b style="width:${n}%"></b></i></div>`;
