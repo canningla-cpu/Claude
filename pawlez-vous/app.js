@@ -790,7 +790,7 @@ OUTPUT only JSON, no fences. Keep to the word limits; be concrete, no filler.
 "best_frame":1,"dog_box":[0.2,0.3,0.8,0.95],
 "marks":[{"part":"Ears","label":"Ears: soft","means":"relaxed","x":0.42,"y":0.18}],
 "basis":["2-5 ids from: mendl2010, bremhorst2019, bremhorst2021, pedretti2022, marx2021, donohue2024, piloerection, quaranta2007, siniscalchi2013, reid2007, gahwiler2020, blackwell2013, doring2009, jacobs2018, harris2014, custance2012, nagasawa2015, burn2017, sleep, yin2004, molnar2008, pongracz2005, farago2010, farago2017, taylor2009, morton1977, beerda1998, byosiere2016, kaminski2017, albuquerque2018, horowitz2009, leaver2008, hobkirk2024, eretova2025, ferres2022, abzaliev2024, boas"]}
-best_frame: which still frame, counting from 1, shows her best: the most of her body in shot, biggest and sharpest. Never a frame she isn't in. (1 for a photo.) dog_box: her whole visible body in THAT frame as [left, top, right, bottom], fractions of its width and height. marks: 4-6 things you read, all placed on THAT frame and spread from head to tail: choose from Ears, Eyes, Mouth, Head, Posture, Coat, Legs, Tail, and only parts you can see there. If she made a sound, add one for Voice at her mouth. part: that word. label: the part, a colon, then 1-2 words, like 'Ears: pricked', 'Tail: low, still', 'Voice: soft whine'. means: what it suggests, 5 words at most, like 'interested, not worried'. x and y: the exact spot, as fractions of that frame's width and height from its top left. emotions: 2-4, shares sum to 100, strongest first. key_clues: exactly 3. body_map: every VISIBLE region from that list, in that order; list the rest in not_visible. One alternative. "sound" is null for a photo.`;
+best_frame: which still frame, counting from 1, shows her best: the most of her body in shot, biggest and sharpest. Never a frame she isn't in. (1 for a photo.) dog_box: her whole visible body in THAT frame as [left, top, right, bottom], fractions of its width and height. marks: 4-6 things you read, all placed on THAT frame and spread from head to tail: choose from Ears, Eyes, Mouth, Head, Posture, Coat, Legs, Tail, and only parts you can see there. If she made a sound, add one for Voice at her mouth. part: that word. label: the part, a colon, then 1-2 words, like 'Ears: pricked', 'Tail: low, still', 'Voice: soft whine'. means: what it suggests, 5 words at most, like 'interested, not worried'. x and y: ON the part itself (one eye and not the gap between them, the middle of one ear, the corner of the mouth), on the side of her with more room beside it: the exact spot, as fractions of that frame's width and height from its top left. emotions: 2-4, shares sum to 100, strongest first. key_clues: exactly 3. body_map: every VISIBLE region from that list, in that order; list the rest in not_visible. One alternative. "sound" is null for a photo.`;
 
 function buildPrompt(meta) {
   const d = activeDog() || {};
@@ -803,7 +803,8 @@ Refer to the dog as "${P.subj}/${P.obj}/${P.pos}" everywhere in your output, eve
 ${knownBlock(d)}
 THIS CLIP
 - Dog's name: ${meta.name || 'not given'}
-- ${P.pos.toUpperCase()} VOICE for the translation: ${voiceBlock(d)}${careContext(d)}
+- ${P.pos.toUpperCase()} VOICE for the translation: ${voiceBlock(d)}
+- Nothing about ${P.pos} day (meals, walks, toilet, weather, illness) is given here, on purpose, so it can't lead you. Don't guess at it. If what you see could have a plain physical cause you can't rule out (panting after exercise or in heat, lip licking after food, restlessness from needing to go out, stiffness), name it in mixed_signals.
 - Media: ${meta.kind === 'live' ? `live camera, about ${meta.duration} s; ${meta.frameTimes.length} frames at ${meta.frameTimes.join(', ')} s from the oldest` : meta.kind === 'video' ? `video, ${meta.duration.toFixed(1)} s; ${meta.frameTimes.length} frames at ${meta.frameTimes.join(', ')} s` : 'single photo'}
 - Spectrogram image included: ${meta.hasSpec ? 'yes, it is the last image' : 'no'}
 - Measured audio: ${meta.audio ? JSON.stringify(meta.audio) : (meta.kind === 'image' ? 'none (photo)' : 'the audio could not be read on this device')}${meta.prior ? `
@@ -927,6 +928,7 @@ function renderWhy(r, extra) {
   $('evs').innerHTML = Object.entries(counts).map(([k, v]) => `<span class="pill">${esc(k)} × ${v}</span>`).join('') + (extra.audio && Object.keys(counts).length ? '<span class="pill" style="background:none;color:var(--muted)">measured on your phone</span>' : '');
   $('alts').innerHTML = r.alternatives.map(a => `<div><b>${esc(a.state_label)}</b><p class="muted">${esc(a.why)}</p></div>`).join('') || '<div class="muted">Nothing else stood out.</div>';
   $('basis').innerHTML = r.basis.map(b => `<a href="${REFS[b].l}">${esc(REFS[b].t)}</a>`).join('') || '<span class="muted">General canine behaviour literature</span>';
+  dayCard(r);
 }
 
 /* ---------- Processing UI ---------- */
@@ -962,7 +964,7 @@ async function fullReading(getMedia, getAudio, kind, opts = {}) {
     procStep(name ? `Watching ${name} like a hawk. A hawk who loves dogs…` : 'Watching closely…', 32);
     const media = await getMedia(Math.max(1, Math.min(6, maxImg - (hasSound ? 1 : 0))));
     drawSpec(audio);
-    { const th = media.frames.map(f => f.thumb), hr = th[Math.floor((th.length - 1) / 2)]; if (hr) { $('stageImg').src = hr; $('stage').classList.add('photo'); TR.seen = {}; trStage(hr).then(o => bestStill(th, hr, o)).catch(() => {}); } }
+    { const th = media.frames.map(f => f.thumb), hr = th[Math.floor((th.length - 1) / 2)]; if (hr) { $('stageImg').src = hr; $('stage').classList.add('photo'); TR.seen = {}; Promise.resolve(trStage(hr)).then(o => bestStill(th, hr, o)).catch(() => {}); } }
     const specBlob = hasSound ? await canvasBlob($('spec'), 'image/png') : null;
     procStep('Reading head to tail…', 55);
     const QUIPS = ['Decoding the side-eye…', 'Interrogating the tail…', 'Checking whether that was a sigh or a judgement…', 'Asking the big question: is this about food?', 'Reading the ears. They have a lot to say…', 'Analysing the snoot…', 'Consulting 15,000 years of dog history…', 'Weighing the mixed signals…', 'Comparing notes with the research…', 'Pretending this is easy…'];
@@ -985,6 +987,8 @@ async function fullReading(getMedia, getAudio, kind, opts = {}) {
     const thumbs = media.frames.map(f => f.thumb);
     const hero = r.dog_visible ? thumbs[Math.min(thumbs.length, r.best) - 1] : '';
     const extra = { name, kind, audio, thumbs, t: Date.now() };
+    try { extra.shot = kind === 'live' ? { t: Date.now(), how: 'now' } : await withTimeout(shotTime(current && current.file), 4000, 'x'); } catch { extra.shot = { t: 0, how: 'unknown' }; }
+    try { dayCheck(activeDog(), r, extra.shot); } catch (e) { console.warn(e); delete r.day; }
     lastResult = r;
     procEnd();
     renderStage(r, hero); renderWhy(r, extra);
@@ -1340,7 +1344,7 @@ async function recordReading(r, extra, hero, opts) {
     care_note: r.care_note, sound: r.sound, basis: r.basis, alternatives: r.alternatives, counts: extra.audio ? extra.audio.counts : (prev ? prev.counts || null : null),
     challenge: prev ? prev.challenge : (r.situation && r.situation === challengeFor(new Date(t), S.readings) ? r.situation : ''),
     feedback: prev ? prev.feedback : null, reread: prev ? { from: prev.state_label, at: Date.now() } : null, ownerCheck: opts.owner && r.ownerCheck ? r.ownerCheck : (prev ? prev.ownerCheck || null : null),
-    box: r.box || null, marks: r.marks || (prev ? prev.marks || [] : []), ol: prev ? prev.ol || null : null,
+    box: r.box || null, marks: r.marks || (prev ? prev.marks || [] : []), ol: prev ? prev.ol || null : null, day: prev && prev.day ? prev.day : r.day || null,
     img: prev ? prev.img : '', asset: prev ? (prev.asset || '') : ''
   };
   S.sessionImg[rec.id] = hero;
@@ -1579,7 +1583,7 @@ function renderMe() {
   const latestImg = S.readings.map(r => S.sessionImg[r.id] || safeImg(r.img)).find(Boolean);
   const avImg = dogPhoto(d) || latestImg;
   $('meAv').innerHTML = avImg ? `<img class="av" src="${esc(avImg)}" alt="">` : `<svg class="av" viewBox="8 -34 244 268" aria-hidden="true" style="background:${pal.stage[0]}">${Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', '')}</svg>`;
-  $('meName').textContent = d.name; renderMeAlbum(d); try { renderWrapJ(d); renderGoalsCard(d); renderPackHome(d); } catch {}
+  $('meName').textContent = d.name; renderMeAlbum(d); try { renderWrapJ(d); renderPackHome(d); } catch {}
   paintMeHero(d);
   $('meArch').textContent = d.profile && d.profile.archetype ? d.profile.archetype : (S.readings.length < 3 ? 'Still sizing you up' : '');
   $('meBreed').textContent = [breedLine(d), ((Breeds.colourById[d.colour] || {}).n || '').toLowerCase()].filter(Boolean).join(', ') + '.';
@@ -1600,7 +1604,7 @@ function renderMe() {
   $('stAgree').textContent = g.agree == null ? '–' : Math.round(g.agree * 100) + '%'; $('stAgree').parentElement.hidden = g.agree == null; $('stClips').parentElement.hidden = !S.readings.length;
   // challenge
   const ch = $('chal'); ch.classList.toggle('done', g.challengeDoneToday);
-  ch.innerHTML = `<div class="ring">${g.challengeDoneToday ? '✓' : '+10'}</div><div><b>Today's challenge</b><div>${g.challengeDoneToday ? `Done: you caught ${esc(d.name)} in "${esc(SITS[g.challenge])}". See you tomorrow.` : `Film ${esc(d.name)} during <b>${esc(SITS[g.challenge].toLowerCase())}</b> for bonus bond points.`}</div></div>`;
+  ch.innerHTML = `<div class="ring">${g.challengeDoneToday ? '✓' : ''}</div><div><b>Today's challenge</b><div>${g.challengeDoneToday ? `Done: you caught ${esc(d.name)} in "${esc(SITS[g.challenge])}". See you tomorrow.` : `Film ${esc(d.name)} during <b>${esc(SITS[g.challenge].toLowerCase())}</b>.`}</div></div>`;
   // portrait
   const p = d.profile;
   if (p && p.portrait) {
@@ -1637,7 +1641,7 @@ function renderMe() {
   // owner view
   const ov = d.ownerView || {};
   $('ownerView').innerHTML = TRAITS.map(t => `<label for="ov-${t.k}">${t.n}<input type="range" min="0" max="100" step="5" id="ov-${t.k}" value="${ov[t.k] ?? 50}"><output id="ovo-${t.k}">${ov[t.k] ?? 50}</output></label>`).join('');
-  $('ovSave').textContent = d.ownerView ? 'Update my view' : 'Save my view (+20 bond)';
+  $('ovSave').textContent = d.ownerView ? 'Update my view' : 'Save my view';
   renderMoments();
 }
 $('ownerView').addEventListener('input', e => { const o = $('ovo-' + e.target.id.slice(3)); if (o) o.textContent = e.target.value; });
@@ -1646,7 +1650,7 @@ $('ovSave').addEventListener('click', async () => {
   const first = !d.ownerView;
   d.ownerView = Object.fromEntries(TRAITS.map(t => [t.k, +$('ov-' + t.k).value]));
   renderMe();
-  try { await Store.saveDog(d); toast(first ? `+20 bond · Saved. I'll compare your view with what the clips show.` : 'Your view is updated.'); } catch { toast('That didn\'t save. The internet had a little moment. Try again.'); }
+  try { await Store.saveDog(d); toast(first ? `Saved. I'll compare your view with what the clips show.` : 'Your view is updated.'); } catch { toast('That didn\'t save. The internet had a little moment. Try again.'); }
 });
 function drawSpark(series) {
   const svg = $('spark'); const w = svg.clientWidth || 300, h = 60;
@@ -1731,7 +1735,7 @@ document.addEventListener('click', e => { const g = e.target.closest('[data-go]'
 function showLatest(rec) {
   const r = rec || S.readings[0];
   if (!r || !r.translation) return;
-  const view = { box: r.box || null, marks: r.marks || [], ol: r.ol || null, alternatives: r.alternatives || [], state: r.state || 'calm', state_label: r.state_label || '', confidence: r.confidence || 0, translation: r.translation, care_note: cleanNote(r.care_note), headline: r.feeling || '', emotions: r.emotions || [], intensity: r.intensity || '', wants: r.wants || '', needs: r.needs || '', next: r.next || '', focus: r.focus || '', context: r.context || '', mixed: r.mixed || '', clues: r.clues || [], body: r.body || [], sound: r.sound || null, alternatives: r.alternatives || [], basis: (r.basis || []).filter(b => REFS[b]), secondary: r.secondary || '' };
+  const view = { day: r.day || null, box: r.box || null, marks: r.marks || [], ol: r.ol || null, alternatives: r.alternatives || [], state: r.state || 'calm', state_label: r.state_label || '', confidence: r.confidence || 0, translation: r.translation, care_note: cleanNote(r.care_note), headline: r.feeling || '', emotions: r.emotions || [], intensity: r.intensity || '', wants: r.wants || '', needs: r.needs || '', next: r.next || '', focus: r.focus || '', context: r.context || '', mixed: r.mixed || '', clues: r.clues || [], body: r.body || [], sound: r.sound || null, alternatives: r.alternatives || [], basis: (r.basis || []).filter(b => REFS[b]), secondary: r.secondary || '' };
   lastResult = view;
   renderStage(view, S.sessionImg[r.id] || safeImg(r.img) || null);
   if (!r.legacy) { renderWhy(view, { name: dogName(), kind: r.kind, audio: r.counts ? { counts: r.counts } : null, thumbs: [], t: r.t }); drawSpec(null); $('specDur').textContent = 'sound print is only kept for the latest clip'; }
@@ -2262,16 +2266,7 @@ function homeMsg(d) {
 }
 function homeLine(d) { return homeMsg(d).t; }
 // Facts from the owner's log, given to the reading as context only.
-function careContext(d) {
-  const c = d && d.care; if (!c) return '';
-  const now = Date.now(), log = (c.log || []).filter(x => now - x.t < 2 * DAY);
-  const over = (c.items || []).filter(it => dueOf(it) < day0(now)).map(it => it.label);
-  const ill = (c.health || []).filter(x => now - x.t < 3 * DAY).map(x => x.type);
-  if (!log.length && !over.length && !ill.length) return '';
-  const today = log.filter(x => x.t >= day0(now));
-  const last = k => { const x = log.filter(e => e.k === k).sort((a, b) => b.t - a.t)[0]; return x ? `${Math.max(0, Math.round((now - x.t) / 360000) / 10)} h ago` : 'not logged'; };
-  return `\n- Owner's care log (facts; context only, never evidence of a feeling; local time ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})${log.length ? `: walks today ${today.filter(e => e.k === 'walk').length} (last ${last('walk')}), meals logged today ${today.filter(e => e.k === 'meal').length} (owners often forget to log them, so never say or hint that she's hungry, unfed, or how long it is since a meal or a walk), play today ${today.filter(e => e.k === 'play').length}.` : '.'}${over.length ? ` Overdue care: ${over.join(', ')}.` : ''}${ill.length ? ` Owner logged in the last 3 days: ${ill.join(', ')} (consider discomfort carefully).` : ''}`;
-}
+
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return `${m} min ago`; const h = Math.round(m / 60); if (h < 24) return `${h} h ago`; const dd = Math.round(h / 24); return dd === 1 ? 'yesterday' : `${dd} days ago`; };
 function itemRow(x) {
   const k = Math.round((day0(x.due) - day0(Date.now())) / DAY), it = x.it;
@@ -2350,7 +2345,7 @@ function renderMilestones() {
 /* ---------- Home ---------- */
 function renderHome() {
   const d = activeDog(); paintChip(); paintHead(); $('hHero').classList.toggle('nodog', !d);
-  if (!d) { for (const id of ['hLog', 'hIns', 'hUp', 'hProg', 'hSetup', 'hShort', 'hPack', 'hFuel']) $(id).hidden = true; } else $('hShort').hidden = false;
+  if (!d) { for (const id of ['hLog', 'hIns', 'hUp', 'hSetup', 'hShort', 'hPack', 'hFuel']) $(id).hidden = true; } else $('hShort').hidden = false;
   for (const id of ['qlog', 'hLast', 'hWeek', 'chal', 'hAlert', 'hToday']) $(id).hidden = !d;
   if (!d) {
     const s = $('hSay'); s.textContent = s.dataset.full = 'Speak dog?'; fitHead(s, 56, 40); $('hSub').textContent = 'Film your dog for a few seconds and find out what they’re really thinking. Then I’ll look after everything else.'; $('hGo').hidden = true; $('hPlus').hidden = true; $('hStart').hidden = false;
@@ -2359,7 +2354,7 @@ function renderHome() {
   $('hStart').hidden = true; $('hGo').hidden = false; $('hPlus').hidden = false; $('hName').textContent = d.name;
   const c = careOf(d), pal = palOf(d), L = lines(d); renderToday30(d);
   const today = c.log.filter(x => x.t >= day0(Date.now()));
-  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); renderSetup(d); renderPackHome(d); renderFuel(d); renderLesson(); renderWrapNote(d); composeHome(); requestAnimationFrame(fxApply); maybeTour(); clearTimeout(B.progT); B.progT = setTimeout(() => checkProgress(d), 1200);
+  renderTodayLog(d, today); renderInsights(d); renderAgenda(d); renderSetup(d); renderPackHome(d); renderFuel(d); renderLesson(); renderWrapNote(d); composeHome(); requestAnimationFrame(fxApply); maybeTour();
   $('qlog').innerHTML = QLOG.map(([k, l]) => { const n = today.filter(x => x.k === k).length; return `<button type="button" data-log="${k}" class="${n ? 'on' : ''}"><i>${icon(k)}${n ? `<em>${n}</em>` : ''}</i><span>${l}</span></button>`; }).join('');
   // one alert at a time, most useful first
   const al = seasonNote(d), m = lowMeds(c), fd = foodDays(c);
@@ -2421,7 +2416,7 @@ $('qlog').addEventListener('click', e => {
   if (qlLong) { qlLong = false; return; }
   if (e.target.closest('em')) return openDayLog(b.dataset.log);
   const c = careOf(d), entry = { id: uidGen(), t: Date.now(), k: b.dataset.log }; if (entry.k === 'walk') snapWx(entry);
-  c.log.push(entry); c.totals[entry.k] = (c.totals[entry.k] || 0) + 1; saveCare(d); homeMsg.away = ''; renderHome(); renderToday(); buddyReact(entry.k); if (entry.k === 'walk') walkFind(d); afterLog(d, entry);
+  c.log.push(entry); c.totals[entry.k] = (c.totals[entry.k] || 0) + 1; saveCare(d); homeMsg.away = ''; renderHome(); renderToday(); buddyReact(entry.k); afterLog(d, entry);
   b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
   toast(lines(d).log[entry.k], () => openLog(entry.id), entry.k === 'walk' || entry.k === 'potty' || entry.k === 'meal' ? 'Add details' : 'Edit');
   checkMilestones(d, 1500);
@@ -3017,26 +3012,13 @@ function ringsFor(d, t) {
   const careDone = Math.min(meals, perDay) + (water ? 1 : 0) + Math.min(medsDone, daily.length), careTotal = perDay + 1 + daily.length;
   return { walk: Math.min(1, walks / n.walkGoal), walks, goal: n.walkGoal, bond: Math.min(1, bondMin / BOND_GOAL), bondMin, bondGoal: BOND_GOAL, care: careV, careLeft, careDone, careTotal, meals, perDay, water, overdue };
 }
-function streakOf(d) {
-  d.days = d.days || {}; const today = ymd(Date.now()); let sh = (d.prog && d.prog.shields) || 0;
-  let n = 0, rest = {}, t = day0(Date.now()); const restLeft = () => 2 - (rest[ymd(t).slice(0, 7)] || 0);
-  if (!d.days[today]) t -= DAY;
-  for (let i = 0; i < 400; i++, t -= DAY) {
-    const k = ymd(t);
-    if (d.days[k]) { n++; continue; }
-    const m = k.slice(0, 7); if ((rest[m] || 0) < 2 && n > 0) { rest[m] = (rest[m] || 0) + 1; continue; }
-    if (n > 0 && sh > 0) { sh--; continue; }
-    break;
-  }
-  return { n, restLeft: 2 - (rest[today.slice(0, 7)] || 0) };
-}
+
 const ringSVG = (r, cls) => { const C = 2 * Math.PI * 16; return `<svg viewBox="0 0 40 40" class="ring ${cls}"><circle cx="20" cy="20" r="16" class="bg"/>${r > 0 ? `<circle cx="20" cy="20" r="16" class="fg" stroke-dasharray="${(C * Math.min(1, r)).toFixed(1)} ${C.toFixed(1)}"/>` : ''}</svg>`; };
 function renderToday() {
   const d = activeDog(); if (!d) return; const c = careOf(d), P = pron(d), R = ringsFor(d, Date.now()), g = game(S.readings, d);
   const all = R.walk >= 1 && R.bond >= 1 && R.care >= 1, key = ymd(Date.now());
   d.days = d.days || {};
   if (all && !d.days[key]) { d.days[key] = 1; Store.saveDog(d).catch(() => {}); }
-  const st = streakOf(d);
   const tr = SKILLS.find(s => (c.train[s[0]] || {}).sessions && !(c.train[s[0]] || {}).done);
   const bondHint = tr ? `Five minutes of ${tr[1].toLowerCase()}, or film ${P.obj}` : `Film ${P.obj}${g.challenge && !g.challengeDoneToday ? ` during ${SITS[g.challenge].toLowerCase()}` : ''}, or start a trick`;
   if (!$('tdRingSvgs')) $('tdRings').innerHTML = '<div class="rings"><div id="tdRingSvgs"></div><button type="button" class="buddyw" id="tdBuddy"></button><div class="bfx" id="tdFx" aria-hidden="true"></div></div>';
@@ -3047,7 +3029,7 @@ function renderToday() {
     ['r2', 'Bond', `${Math.min(R.bondMin, R.bondGoal)}/${R.bondGoal} min`, R.bond >= 1 ? 'Bonded. Officially.' : `${R.bondGoal - R.bondMin} more minutes of play, training or brushing`, R.bond >= 1, R.bond >= 1 ? '' : 'data-ag="log:play"'],
     ['r3', 'Care', R.overdue && R.care < 1 ? 'Overdue' : `${R.careDone}/${R.careTotal} tasks`, R.care >= 1 ? 'Fed, watered and up to date' : `Still to do: ${R.careLeft.join(', ')}`, R.care >= 1, R.care >= 1 ? '' : R.overdue ? 'data-go="care" data-pane="plan"' : !R.water ? 'data-ag="log:water"' : 'data-ag="log:meal"'],
   ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="tleg ${cls}${ok ? ' ok' : ''}" ${act || ''} title="${esc(sub)}"><i>${ringSVG({ r1: R.walk, r2: R.bond, r3: R.care }[cls], 'mini')}</i><span>${t}</span><b>${esc(v)}</b></${act ? 'button' : 'div'}>`).join('');
-  $('tdStreak').innerHTML = ''; $('hTreat').hidden = !treatReady(d); $('hBones').textContent = String(bonesOf(d)); renderGoalsCard(d);
+  $('tdStreak').innerHTML = ''; 
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-film]')) $('inVideo').click(); });
 
@@ -3380,7 +3362,6 @@ document.addEventListener('click', async e => {
 
 
 /* ---------- Companion: she lives on the screen ---------- */
-const BONE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.2 4.5a2.6 2.6 0 0 0-2.3 3.8 2.6 2.6 0 0 0 .3 5.1c1 .1 1.8-.4 2.3-1.1l5.9 5.9c-.7.5-1.2 1.3-1.1 2.3a2.6 2.6 0 0 0 5.1.3 2.6 2.6 0 0 0 3.8-2.3 2.6 2.6 0 0 0-3.2-2.5l-6-6a2.6 2.6 0 0 0-2.5-3.2 2.6 2.6 0 0 0-2.3-2.3z"/></svg>';
 const COMP = {
   sass: { pet: ['Yes. That spot. Don\'t stop.', 'I\'ll allow it.', 'Fine. One more.'], over: ['Okay, that\'s enough touching. I have a reputation.', 'Boop me again and I\'m calling my lawyer.'], sleep: ['I was asleep. I\'ll remember this.', 'Do you mind? Beauty sleep. Clearly needed.'] },
   posh: { pet: ['How very kind.', 'Gently. I\'m porcelain.', 'Acceptable technique.'], over: ['That will be quite enough, thank you.', 'One is not a stress ball.'], sleep: ['One was resting.', 'Do lower your voice. And your hand.'] },
@@ -3698,27 +3679,11 @@ document.addEventListener('keydown', e => { if ($('tour').hidden) return; if (e.
 function maybeTour() { if (store.get('tourDone', 0) || !activeDog() || !$('tour').hidden) return; setTimeout(() => { if (!openSheetId && !store.get('tourDone', 0) && curView === 'home' && $('tour').hidden) openTour('hello'); }, 700); }
 
 
-/* ---------- Long game: owner level, owner type, streak tracks ---------- */
-const OWN_LEVELS = [[0, 'Treat Dispenser'], [150, 'Lead Holder'], [400, 'Poo Bag Professional'], [800, 'Sniff Walk Sommelier'], [1400, 'Belly Rub Technician'], [2200, 'Certified Good Human'], [3300, 'Head of Snacks'], [4700, 'Pack Leader'], [6500, 'Dog Whisperer'], [9000, 'Legend of the Lead']];
-function xpOf(d) {
-  const c = careOf(d), T = c.totals || {}, rs = S.readings.filter(r => !r.dogId || r.dogId === d.id);
-  return Math.round(10 * (T.walk || 0) + 3 * (T.meal || 0) + 4 * (T.potty || 0) + 6 * (T.play || 0) + 6 * (T.groom || 0) + 15 * c.trainLog.filter(x => x.reps).length + 12 * rs.length + 5 * rs.filter(r => r.feedback).length + 25 * c.done.length + 10 * c.weights.length + 20 * Object.keys(d.ms || {}).length + 8 * (c.checks || []).length + ((d.prog && d.prog.gxp) || 0));
-}
-function levelOf(xp) { let i = 0; while (i < OWN_LEVELS.length - 1 && xp >= OWN_LEVELS[i + 1][0]) i++; const next = OWN_LEVELS[i + 1]; return { n: i + 1, title: OWN_LEVELS[i][1], xp, from: OWN_LEVELS[i][0], to: next ? next[0] : null, next: next ? next[1] : null }; }
+/* ---------- What kind of owner ---------- */
 const graceOf = it => it.u === 'd' ? 12 * 3600000 : 3 * DAY;
-function runStreak(days, sh) {
-  sh = sh || 0; const today = ymd(Date.now()); let n = 0, t = day0(Date.now()); const rest = {};
-  if (!days.has(today)) t -= DAY;
-  for (let i = 0; i < 800; i++, t -= DAY) { const k = ymd(t); if (days.has(k)) { n++; continue; } const m = k.slice(0, 7); if ((rest[m] || 0) < 2 && n > 0) { rest[m] = (rest[m] || 0) + 1; continue; } if (n > 0 && sh > 0) { sh--; continue; } break; }
-  return n;
-}
+
 function weekKey(t) { const x = new Date(day0(t)); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ymd(x.getTime()); }
-function weekStreak(times, min) {
-  const per = {}; for (const t of times) { const k = weekKey(t); per[k] = (per[k] || 0) + 1; }
-  let n = 0, t = Date.now(); if (!((per[weekKey(t)] || 0) >= min)) t -= 7 * DAY;
-  for (let i = 0; i < 200; i++, t -= 7 * DAY) { if ((per[weekKey(t)] || 0) >= min) n++; else break; }
-  return n;
-}
+
 function upToDate(d) {
   const c = careOf(d); if (!c.items.length) return null;
   const now = Date.now(); if (c.items.some(it => dueOf(it) + graceOf(it) < now)) return 0;
@@ -3726,18 +3691,7 @@ function upToDate(d) {
   const since = Math.max(lateAt, Math.min(...c.items.map(it => it.start || it.last || now)));
   return Math.max(0, Math.floor((day0(now) - day0(since)) / DAY));
 }
-function tracksOf(d) {
-  const c = careOf(d), rs = S.readings.filter(r => !r.dogId || r.dogId === d.id);
-  const walkDays = new Set(c.log.filter(x => x.k === 'walk').map(x => ymd(x.t)));
-  const utd = upToDate(d);
-  return [
-    { id: 'care', ic: 'star', n: (M => [...Array(30)].filter((_, i) => goodOf(d, ymd(dAgo(i)), M).ok).length)(dayMap(d)), u: 'day', name: 'Good days', hint: 'In the last 30. No streak to break' },
-    { id: 'walk', ic: 'walk', n: runStreak(walkDays, (d.prog && d.prog.shields) || 0), u: 'day', name: 'Walks', hint: 'At least one walk a day' },
-    { id: 'vet', ic: 'health', n: utd, u: 'day', name: 'Up to date', hint: utd == null ? 'Add a care plan to start' : 'Nothing on the care plan overdue' },
-    { id: 'train', ic: 'train', n: weekStreak(c.trainLog.filter(x => x.reps).map(x => x.t), 2), u: 'week', name: 'Training', hint: 'Two sessions a week' },
-    { id: 'bond', ic: 'chat', n: weekStreak(rs.map(r => r.t), 1), u: 'week', name: 'Check-ins', hint: 'Translate her once a week' }
-  ];
-}
+
 const OWNER = {
   adventurer: ['The Adventurer', 'You walk me like we\'re training for something. We\'re not. I\'m not complaining.'],
   chef: ['The Personal Chef', 'You weigh my food and read labels. I\'d leave a review, but: no thumbs.'],
@@ -3764,41 +3718,21 @@ function ownerType(d) {
   const key = top > 0.25 && second > 0.6 * top && sc[ks[2]] > 0.5 * top ? 'all' : top > 0.25 ? ks[0] : null;
   return key ? { key, t: OWNER[key][0], line: OWNER[key][1] } : null;
 }
-const STREAK_MARKS = [3, 7, 14, 30, 50, 100, 200, 365];
-function checkProgress(d) {
-  if (!d) return; d.prog = d.prog || { best: {}, seen: {} }; let msg = checkWeek(d) || null; msg = checkMonthAndWeek(d) || msg;
-  const lv = levelOf(xpOf(d));
-  if (d.prog.lvl && lv.n > d.prog.lvl && (!msg || msg[0] === 'goal')) msg = ['level', `Level ${lv.n}`, lv.title, pick(['You\'ve been promoted. No pay rise. I\'m a dog.', 'New title unlocked. I\'ll expect it on the post.', 'Look at you, being responsible. Gross. Proud of you.'])];
-  d.prog.lvl = Math.max(d.prog.lvl || 0, lv.n);
-  for (const t of tracksOf(d)) {
-    if (t.n == null || t.id === 'care') continue; d.prog.best[t.id] = Math.max(d.prog.best[t.id] || 0, t.n);
-    const mark = STREAK_MARKS.filter(m => t.n >= m).pop(); if (mark && mark > (d.prog.seen[t.id] || 0)) { const first = !d.prog.seen[t.id] && t.n > mark; d.prog.seen[t.id] = mark; if (!msg && !first) msg = ['streak', `${mark} ${t.u}s`, `${t.name} streak`, pick(['Look at us. Consistent. Who knew.', 'Don\'t make it weird, but I\'m impressed.', 'Streaks like this are why I tolerate you.'])]; }
-  }
-  const ot = ownerType(d); if (ot && d.prog.type !== ot.key) { const had = d.prog.type; d.prog.type = ot.key; if (had && !msg) msg = ['type', 'New owner type', ot.t, ot.line]; }
-  Store.saveDog(d).catch(() => {});
-  if (msg) setTimeout(() => cheer(d, msg), 500);
-}
+
 function cheer(d, [kind, big, title, line]) {
   if (!$('cele').hidden || !$('tour').hidden) return;
   setTimeout(() => { sfx('chime'); haptic([12, 40, 12]); }, 120);
   $('celeBud').innerHTML = buddySVG(d).replace('class="dog buddy"', 'class="dog buddy" data-mood="happy"');
-  B.celeKind = kind; $('celeShare').textContent = kind === 'find' ? 'Her stash' : kind === 'fact' ? 'Collection' : kind === 'good' ? 'Share it' : kind === 'treat' || kind === 'pts' ? 'Progress' : kind === 'goal' || kind === 'perfect' || kind === 'week' ? 'This week' : 'Progress';
+  B.celeKind = kind; $('celeShare').hidden = kind !== 'pom';
   $('celeK').textContent = big; $('celeT').textContent = title; $('celeL').textContent = `“${line}”`;
   $('cele').hidden = false; requestAnimationFrame(() => $('cele').classList.add('in'));
-  try { navigator.vibrate && navigator.vibrate([20, 40, 30]); } catch {}
-  if (!calmMotion()) { const fx = $('celeFx'); fx.innerHTML = ''; for (let i = 0; i < 26; i++) { const s = document.createElement('i'); s.style.setProperty('--x', `${(Math.random() - .5) * 340}px`); s.style.setProperty('--y', `${-120 - Math.random() * 260}px`); s.style.setProperty('--r', `${Math.random() * 720 - 360}deg`); s.style.background = ['#e2457a', '#f2a15a', '#f2b632', '#3f9a8a', '#7c84c8'][i % 5]; s.style.animationDelay = `${Math.random() * 120}ms`; fx.appendChild(s); } }
-  $('tabMe').classList.add('new');
+  if (!calmMotion()) { const fx = $('celeFx'), T = tintSet(tintOf(d)), C = [T.sun, T.lead, T.sand, T.night2, '#fff8ea']; fx.innerHTML = ''; for (let i = 0; i < 26; i++) { const s = document.createElement('i'); s.style.setProperty('--x', `${(Math.random() - .5) * 340}px`); s.style.setProperty('--y', `${-120 - Math.random() * 260}px`); s.style.setProperty('--r', `${Math.random() * 720 - 360}deg`); s.style.background = C[i % 5]; s.style.animationDelay = `${Math.random() * 120}ms`; fx.appendChild(s); } }
 }
 function closeCheer() { $('cele').classList.remove('in'); setTimeout(() => { $('cele').hidden = true; buddyReact('party'); }, calmMotion() ? 0 : 300); }
 $('celeOk').addEventListener('click', closeCheer);
 $('cele').addEventListener('click', e => { if (e.target === $('cele')) closeCheer(); });
-$('celeShare').addEventListener('click', () => { const k = B.celeKind; closeCheer(); if (k === 'good') { setTimeout(() => openStudio(mGood(activeDog(), 0)), 320); return; } setTimeout(() => openOwner(k === 'fact' || k === 'find' ? 'facts' : k === 'level' ? 'levels' : k === 'type' ? 'streaks' : k === 'long' ? 'goals' : 'week'), 350); });
-function renderProgress(d) {
-  const lv = levelOf(xpOf(d)), tr = tracksOf(d), pct = lv.to ? Math.round((lv.xp - lv.from) / (lv.to - lv.from) * 100) : 100;
-  $('tdStreak').innerHTML = `<button type="button" class="lvrow" data-own><span class="lvn">${lv.n}</span><span class="lvt"><b>${esc(lv.title)}</b><span class="lvbar"><i style="width:${pct}%"></i></span><small>${lv.to ? `${lv.to - lv.xp} points to ${esc(lv.next)}` : 'Top level. Legend.'}</small></span><em>›</em></button>
-  <div class="schips" role="list">${tr.map(t => `<button type="button" role="listitem" class="schip${t.n ? ' lit' : ''}" data-own title="${esc(t.hint)}"><i>${icon(t.ic)}</i><b>${t.n == null ? '–' : t.n}</b><span>${esc(t.name)}<br><small>${t.n == null ? 'Not started' : `${t.u}${t.n === 1 ? '' : 's'}`}</small></span></button>`).join('')}</div>`;
-}
-document.addEventListener('click', e => { const o = e.target.closest('[data-own]'); if (o) openOwner(o.dataset.own || 'week'); });
+$('celeShare').addEventListener('click', () => { closeCheer(); setTimeout(openPack, 350); });
+
 
 
 // colour weather glyphs: readable at a glance, unlike line icons
@@ -3883,227 +3817,32 @@ function renderNote(d) {
 document.addEventListener('click', e => { if (e.target.closest('[data-walkgo]')) return startWalk(); if (e.target.closest('[data-fcopen]') || (e.target.closest('#hNote') && !e.target.closest('button'))) { renderForecast(); openSheetById('fcSheet'); } });
 
 
-/* ---------- Goals: this week's targets, long-term goals, lifetime totals ---------- */
 function weekStart(t) { const x = new Date(day0(t)); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getTime(); }
-function lifeOf(d) {
-  const c = careOf(d), a = c.arch || { km: 0, min: 0, walks: 0 }, w = c.log.filter(x => x.k === 'walk');
-  return { km: a.km + w.reduce((s, x) => s + (x.dist || 0), 0), min: a.min + w.reduce((s, x) => s + (x.dur || 0), 0), walks: (c.totals.walk || 0), reads: S.readings.length, tricks: masteredOf(d).length };
-}
-function masteredOf(d) {
-  const c = careOf(d), by = {};
-  for (const x of c.trainLog) if (x.reps && x.skill) (by[x.skill] = by[x.skill] || []).push(x);
-  return Object.keys(by).filter(k => { const s = by[k].sort((a, b) => a.t - b.t).slice(-2); return s.length === 2 && s.every(x => x.hits / x.reps >= .8); });
-}
-// This week's targets are fixed when the week starts: a floor, or about 10% above your last three weeks, whichever is higher (with a ceiling)
-function weekTargets(d) {
-  const c = careOf(d), n = needsOf(d), ws = weekStart(Date.now()), key = ymd(ws), young = n.stage === 'puppy';
-  d.prog = d.prog || { best: {}, seen: {} }; d.prog.wt = d.prog.wt || {};
-  if (d.prog.wt[key]) return d.prog.wt[key];
-  const past = (f, k) => { const out = []; for (let w = 1; w <= 3; w++) { const a = ws - w * 7 * DAY, b = a + 7 * DAY; out.push(f(a, b)); } return out.reduce((s, x) => s + x, 0) / 3; };
-  const cnt = (arr) => (a, b) => arr.filter(x => x.t >= a && x.t < b).length;
-  const firstUse = Math.min(...c.log.map(x => x.t), Date.now()), history = ws - firstUse >= 14 * DAY;
-  const adapt = (floor, cap, avg) => Math.min(cap, Math.max(floor, history ? Math.round(avg * 1.1) : floor));
-  const T = {
-    play: adapt(n.energy === 'high' ? 6 : n.energy === 'low' ? 4 : 5, 10, past(cnt(c.log.filter(x => x.k === 'play')))),
-    train: adapt(young ? 5 : 4, 10, past(cnt(c.trainLog.filter(x => x.reps)))),
-    bond: adapt(3, 7, past(cnt(S.readings)))
-  };
-  d.prog.wt[key] = T; for (const k of Object.keys(d.prog.wt)) if (fromYmd(k) < ws - 60 * DAY) delete d.prog.wt[k];
-  Store.saveDog(d).catch(() => {}); return T;
-}
-function weeklyGoals(d) {
-  const c = careOf(d), n = needsOf(d), ws = weekStart(Date.now()), inW = x => x.t >= ws, young = n.stage === 'puppy', WT = weekTargets(d);
-  const mins = young ? 0 : exTarget(d).min;
-  const walks = c.log.filter(x => x.k === 'walk' && inW(x));
-  const G = [
-    mins ? { id: 'walk', ic: 'walk', name: 'Walk time', unit: 'min', have: walks.reduce((a, x) => a + (x.dur || 20), 0), goal: mins * 7, why: `About ${mins} minutes a day suits ${n.energyLabel || 'her'} energy level. Walks without a time count as 20 minutes.` }
-      : { id: 'walk', ic: 'walk', name: 'Walks', unit: '', have: walks.length, goal: n.walkGoal * 7, why: 'Short, frequent outings suit growing joints.' },
-    { id: 'train', ic: 'train', name: 'Training', unit: '', have: c.trainLog.filter(x => x.reps && inW(x)).length, goal: WT.train, why: 'Short, frequent sessions beat one long one. Use the guided tricks in Behaviour.' },
-    { id: 'play', ic: 'play', name: 'Play', unit: '', have: c.log.filter(x => x.k === 'play' && inW(x)).length, goal: WT.play, why: 'Play and sniffing games tire the brain as well as the legs.' },
-    { id: 'bond', ic: 'chat', name: 'Check-ins', unit: '', have: S.readings.filter(inW).length, goal: WT.bond, why: 'Regular check-ins build the picture of how she\'s really feeling, and make changes easier to spot.' }
-  ];
-  for (const g of G) { g.pct = Math.min(1, g.have / g.goal); g.done = g.have >= g.goal; g.why = g.why.replace(/\bher\b/g, pron(d).pos === 'his' ? 'his' : 'her').replace(/\bshe\b/g, pron(d).subj); }
-  return G;
-}
-const LONG_GOALS = [
-  { id: 'km50', ic: 'walk', name: 'Walk 50 km together', unit: 'km', goal: 50, have: (d, L) => L.km, rate: d => kmRate(d) },
-  { id: 'km250', ic: 'walk', name: 'Walk 250 km together', unit: 'km', goal: 250, have: (d, L) => L.km, rate: d => kmRate(d) },
-  { id: 'tricks3', ic: 'train', name: 'Master 3 tricks', unit: '', goal: 3, have: (d, L) => L.tricks, tip: 'A trick counts as mastered at 80% success two sessions running.' },
-  { id: 'tricks8', ic: 'train', name: 'Master every trick', unit: '', goal: 8, have: (d, L) => L.tricks },
-  { id: 'streak30', ic: 'walk', name: '30-day walk streak', unit: 'days', goal: 30, have: d => tracksOf(d)[1].n || 0, tip: 'Two rest days a month don\'t break it.' },
-  { id: 'perfect4', ic: 'star', name: '4 perfect weeks', unit: '', goal: 4, have: d => Object.values((d.prog && d.prog.weeks) || {}).filter(w => w.perfect).length, tip: 'Hit all four weekly goals in a week.' },
-  { id: 'reads25', ic: 'chat', name: '25 check-ins', unit: '', goal: 25, have: (d, L) => L.reads },
-  { id: 'weight', ic: 'scale', name: 'Reach a healthy weight', unit: 'kg', only: d => !!weightPlan(d), goal: d => weightPlan(d).lose, have: d => weightPlan(d).lost, rate: d => weightRate(d), tip: 'Aim for 1 to 2% of body weight a week (AAHA).' }
-];
-function weightPlan(d) {
-  const c = careOf(d); if (!c.bcs || c.bcs < 4 || !c.weights.length) return null;
-  const ws = c.weights.slice().sort((a, b) => a.t - b.t), start = (d.goalStart && d.goalStart.kg) || ws[0].kg, now = ws[ws.length - 1].kg, target = Math.round(start / (c.bcs >= 5 ? 1.35 : 1.15) * 10) / 10;
-  return { start, now, target, lose: Math.round((start - target) * 10) / 10, lost: Math.max(0, Math.round((start - now) * 10) / 10) };
-}
-function kmRate(d) { const c = careOf(d), w = c.log.filter(x => x.k === 'walk' && Date.now() - x.t < 28 * DAY); return w.reduce((s, x) => s + (x.dist || 0), 0) / 28; }
-function weightRate(d) { const ws = careOf(d).weights.filter(x => Date.now() - x.t < 42 * DAY).sort((a, b) => a.t - b.t); return ws.length >= 2 ? Math.max(0, (ws[0].kg - ws[ws.length - 1].kg) / Math.max(1, (ws[ws.length - 1].t - ws[0].t) / DAY)) : 0; }
-function activeGoals(d) {
-  const ok = LONG_GOALS.filter(g => !g.only || g.only(d));
-  if (!d.goals) d.goals = [ok.find(g => g.id === 'weight') ? 'weight' : 'km50', 'tricks3', 'streak30'].filter(id => ok.some(g => g.id === id));
-  const L = lifeOf(d);
-  return d.goals.map(id => ok.find(g => g.id === id)).filter(Boolean).map(g => {
-    const goal = typeof g.goal === 'function' ? g.goal(d) : g.goal, have = Math.min(goal, Math.max(0, g.have(d, L))), r = g.rate ? g.rate(d) : 0;
-    const left = goal - have, eta = r > 0 && left > 0 ? Math.ceil(left / r) : null;
-    return { ...g, goal, have, pct: goal ? have / goal : 0, done: have >= goal, eta };
-  });
-}
-const fmtN = (v, u) => u === 'km' ? (Math.round(v * 10) / 10).toString() : Math.round(v).toString();
-function miniRing(p, cls) { const C = 2 * Math.PI * 15; return `<svg class="mring ${cls || ''}" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="bg"/>${p > 0 ? `<circle cx="18" cy="18" r="15" class="fg" stroke-dasharray="${(C * Math.min(1, p)).toFixed(1)} ${C.toFixed(1)}"/>` : ''}</svg>`; }
-function checkWeek(d) {
-  d.prog = d.prog || { best: {}, seen: {} }; d.prog.weeks = d.prog.weeks || {}; const ws = weekStart(Date.now()), k = ymd(ws), W = d.prog.weeks[k] = d.prog.weeks[k] || { done: [] };
-  let msg = null;
-  for (const g of weeklyGoals(d)) if (g.done && !W.done.includes(g.id)) { W.done.push(g.id); d.prog.gxp = (d.prog.gxp || 0) + 40; msg = msg || ['goal', 'Weekly goal', `${g.name}: done`, pick(['Goal smashed. I\'ll pretend I wasn\'t keeping score.', 'Look at us, hitting targets like a proper household.', 'Done. I expect a medal. A biscuit-shaped one.'])]; }
-  if (W.done.length >= 4 && !W.perfect) { W.perfect = 1; d.prog.gxp = (d.prog.gxp || 0) + 100; msg = ['perfect', 'Perfect week', 'All four goals hit', 'Walked, trained, played and understood. I\'ve never been so well managed.']; }
-  for (const g of activeGoals(d)) { d.prog.gdone = d.prog.gdone || {}; if (g.done && !d.prog.gdone[g.id]) { d.prog.gdone[g.id] = Date.now(); d.prog.gxp = (d.prog.gxp || 0) + 150; msg = ['long', 'Goal complete', g.name, 'Long game, won. Pick a new goal, overachiever.']; } }
-  for (const key of Object.keys(d.prog.weeks)) if (fromYmd(key) < ws - 120 * DAY) delete d.prog.weeks[key];
-  return msg;
-}
-function renderGoalsCard(d) {
-  const box = $('hProg'); if (!box) return; if (!d) { box.hidden = true; return; }
-  const G = weeklyGoals(d), n = G.filter(g => g.done).length, lv = levelOf(xpOf(d)), pct = lv.to ? Math.round((lv.xp - lv.from) / (lv.to - lv.from) * 100) : 100;
-  const dleft = 7 - Math.floor((day0(Date.now()) - weekStart(Date.now())) / DAY);
-  box.hidden = false;
-  box.innerHTML = `<div class="head"><h3>This week</h3><button class="tlink" data-own="week">See all</button></div>
-  <p class="gsub">${n === 4 ? 'All four goals hit. Perfect week.' : `${n} of 4 goals · ${dleft} day${dleft === 1 ? '' : 's'} left`}</p>
-  <div class="gwk">${G.map(g => `<button type="button" class="gw${g.done ? ' done' : ''}" data-own="week"><span class="gr">${miniRing(g.pct)}<i>${g.done ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : icon(g.ic)}</i></span><b>${esc(g.name)}</b><small>${g.done ? 'Done' : `${fmtN(g.have)}/${fmtN(g.goal)}${g.unit ? ' ' + g.unit : ''}`}</small></button>`).join('')}</div>
-  ${(() => { const mc = monthChallenge(d); return `<button type="button" class="mline${mc.done ? ' done' : ''}" data-own="week"><span><b>${esc(mc.month)} challenge · ${esc(mc.name)}</b><small>${mc.done ? 'Badge earned' : `${fmtN(mc.have)} of ${mc.goal} ${esc(mc.unit)} · ${mc.daysLeft} days left`}</small></span><span class="gbar warm"><i style="width:${Math.round(mc.pct * 100)}%"></i></span></button>`; })()}
-  <button type="button" class="lvrow" data-own="levels"><span class="lvn">${lv.n}</span><span class="lvt"><b>${esc(lv.title)}</b><span class="lvbar"><i style="width:${pct}%"></i></span><small>${lv.to ? `${lv.to - lv.xp} points to ${esc(lv.next)}` : 'Top level. Legend.'}</small></span><em>›</em></button>`;
-}
 
-/* ---------- Habit loops: daily treat, monthly challenge, shields, reminders ---------- */
-const FACTS = [
-  ['nose', 'Dogs have roughly 40 times more scent receptors than we do: around 220 to 300 million, against our 5 or 6 million.'],
-  ['nose2', 'A dog\'s nose print is unique, a bit like a fingerprint.'],
-  ['sniff', 'Dogs breathe in and out of their nose separately: air going out leaves through the side slits, so it doesn\'t blow away the smell they\'re reading.'],
-  ['eyes', 'Dogs see mostly in blues and yellows. Red and green look much the same to them.'],
-  ['lid', 'Dogs have a third eyelid that sweeps across the eye to clean and protect it.'],
-  ['ears', 'Dogs hear much higher sounds than we do, up to about 45,000 Hz. We top out around 20,000.'],
-  ['sweat', 'Dogs barely sweat. They cool down mainly by panting, which is why heat hits flat-faced breeds so hard.'],
-  ['teeth', 'Adult dogs have 42 teeth. Puppies have 28 baby teeth, which fall out from around 3 to 4 months.'],
-  ['pups', 'Puppies are born with their eyes and ears closed. Their eyes open at about two weeks old.'],
-  ['dream', 'Dogs go through the same sleep stages as us, including REM sleep, which is when twitchy paws and muffled woofs happen.'],
-  ['gaze', 'When dogs and their owners gaze at each other, oxytocin rises in both. It\'s the same bonding hormone as between parent and baby (Nagasawa et al., Science, 2015).'],
-  ['point', 'Dogs understand human pointing better than chimpanzees do. Even young puppies follow a pointed finger (Hare et al., 2002).'],
-  ['wag', 'Tail wags lean: more to the dog\'s right when they feel positive, more to the left when they\'re uneasy (Quaranta et al., 2007).'],
-  ['words', 'Dogs process words and tone of voice in different halves of the brain, a bit like we do (Andics et al., Science, 2016).'],
-  ['yawn', 'Dogs can catch yawns from people, especially from people they know (Romero et al., 2013).'],
-  ['taste', 'Dogs have about 1,700 taste buds. We have around 9,000, which may be why kibble doesn\'t bother them.'],
-  ['water', 'Dogs drink by curling the tip of their tongue backwards into a ladle and flicking water up.'],
-  ['whiskers', 'Whiskers are touch sensors. They pick up air movement and help dogs judge close objects in the dark.'],
-  ['basenji', 'Basenjis don\'t really bark. They yodel.'],
-  ['play', 'The play bow, front down and bum up, means "everything after this is a game". Dogs use it to keep rough play friendly.'],
-  ['calm', 'Lip licks, yawns and looking away are often calming signals: a polite "I\'m a bit uncomfortable".'],
-  ['whale', 'A half-moon of white in a dog\'s eye, called whale eye, often means they\'re worried.'],
-  ['shake', 'A whole-body shake-off after a tense moment is a dog resetting their stress, like letting out a breath.'],
-  ['frenchie', 'French Bulldogs descend from toy Bulldogs that English lace workers took to France in the 1800s.'],
-  ['swim', 'Many flat-faced breeds, like French Bulldogs and Pugs, struggle to swim. A dog life jacket is a good idea near water.'],
-  ['time', 'Dogs seem to sense how long you\'ve been gone. In one study, they greeted owners more intensely after two hours than after 30 minutes (Rehn & Keeling, 2011).'],
-  ['puppy', 'The key socialisation window in puppies is roughly 3 to 14 weeks. What they meet then shapes how they see the world.'],
-  ['chew', 'Chewing and licking are calming for dogs. A lick mat or chew can genuinely help on stressful days.'],
-  ['sleep', 'Adult dogs sleep around 12 to 14 hours a day. Puppies and seniors often sleep more.'],
-  ['left', 'Dogs pick up on their owner\'s mood. Studies show they respond differently to happy and angry human faces.']
-];
-const MONTHS = [
-  ['Fresh start', 'walk', 'walks', 40], ['Brain gains', 'train', 'training sessions', 8], ['Spring sniffs', 'km', 'km walked', 30], ['Play month', 'play', 'play sessions', 15],
-  ['Walk it out', 'walk', 'walks', 45], ['Mind reader', 'bond', 'check-ins', 6], ['Early birds', 'early', 'walks before 9am', 15], ['Trick summer', 'train', 'training sessions', 10],
-  ['Back to routine', 'walk', 'walks', 40], ['Spooky season', 'bond', 'check-ins', 6], ['Cosy month', 'play', 'play sessions', 12], ['Advent of sniffs', 'walk', 'walks', 24]
-];
-function monthChallenge(d) {
-  const now = new Date(), m = now.getMonth(), [name, kind, unit, goal] = MONTHS[m], c = careOf(d);
-  const m0 = new Date(now.getFullYear(), m, 1).getTime(), inM = x => x.t >= m0, end = new Date(now.getFullYear(), m + 1, 1).getTime();
-  const walks = c.log.filter(x => x.k === 'walk' && inM(x));
-  const have = kind === 'walk' ? walks.length : kind === 'km' ? walks.reduce((s, x) => s + (x.dist || 0), 0) : kind === 'early' ? walks.filter(x => new Date(x.t).getHours() < 9).length : kind === 'play' ? c.log.filter(x => x.k === 'play' && inM(x)).length : kind === 'train' ? c.trainLog.filter(x => x.reps && inM(x)).length : S.readings.filter(inM).length;
-  const key = `${now.getFullYear()}-${String(m + 1).padStart(2, '0')}`;
-  return { key, name, unit, goal, have: Math.min(goal, have), pct: Math.min(1, have / goal), done: have >= goal, daysLeft: Math.ceil((end - Date.now()) / DAY), month: now.toLocaleDateString(undefined, { month: 'long' }) };
-}
-function treatReady(d) { return !!d && (!d.prog || d.prog.treat !== ymd(Date.now())) && goodNow(d).ok; }
-function openTreat() {
-  const d = activeDog(); if (!treatReady(d)) return; d.prog = d.prog || { best: {}, seen: {} };
-  d.prog.treat = ymd(Date.now()); d.prog.facts = d.prog.facts || [];
-  const left = FACTS.filter(f => !d.prog.facts.includes(f[0])), r = Math.random();
-  let msg;
-  if (r < .07 && (d.prog.shields || 0) < 3) { d.prog.shields = (d.prog.shields || 0) + 1; msg = ['treat', 'Rare find', 'A streak shield', 'Keep it. If you miss a day, it quietly covers for you. I\'m generous like that.']; }
-  else if (left.length && r < .72) { const f = left[Math.floor(Math.random() * left.length)]; d.prog.facts.push(f[0]); msg = ['fact', `Fact ${d.prog.facts.length} of ${FACTS.length}`, 'Something I know', f[1]]; }
-  else { const pts = [10, 15, 20, 25, 50][Math.floor(Math.random() * (Math.random() < .2 ? 5 : 4))]; d.prog.gxp = (d.prog.gxp || 0) + pts; msg = ['pts', `+${pts} points`, pts >= 50 ? 'Jackpot' : 'A little bonus', pts >= 50 ? 'Don\'t get used to it.' : 'For being here. Again tomorrow?']; }
-  Store.saveDog(d).catch(() => {}); cheer(d, msg); renderHome(); renderToday();
-}
+
+
+
+
+
+
+
+
+
+
+/* ---------- A daily nudge, kept in your own calendar ---------- */
+
+
+
 async function exportRitual(hour) {
   const d = activeDog(); if (!d) return; const t = new Date(); t.setHours(hour, 0, 0, 0); if (t < new Date()) t.setDate(t.getDate() + 1);
   const p2 = n => String(n).padStart(2, '0'), dt = `${t.getFullYear()}${p2(t.getMonth() + 1)}${p2(t.getDate())}T${p2(hour)}0000`, stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const msg = hour < 11 ? `${d.name} has thoughts about today's walk. Check the note.` : hour < 15 ? `Lunchtime check-in: how's ${d.name}'s day going?` : `Finish ${d.name}'s day, and open today's surprise.`;
+  const msg = hour < 11 ? `${d.name} has thoughts about today's walk. Check the note.` : hour < 15 ? `Lunchtime check-in: how's ${d.name}'s day going?` : `How did ${d.name}'s day go? A minute to write it down.`;
   const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LaurCan//Pawlez-vous//EN', 'BEGIN:VEVENT', `UID:ritual-${d.id}@pawlez-vous`, `DTSTAMP:${stamp}`, `DTSTART:${dt}`, 'DURATION:PT5M', 'RRULE:FREQ=DAILY', `SUMMARY:${d.name} 🐾`, `DESCRIPTION:${msg}`, `URL:${location.origin + location.pathname}`, 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', `DESCRIPTION:${msg}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   if (inClaude) { const dl = await claudeUse('downloads').catch(() => null); if (dl) { try { await dl.save({ filename: `${d.name} daily check-in.ics`, data: text }); return; } catch {} } toast('Open Pawlez-vous in Safari to add this to your calendar.'); return; }
   const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' })), a = document.createElement('a'); a.href = url; a.download = `${d.name} daily check-in.ics`.replace(/[^\w .-]/g, ''); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-  d.prog.ritual = hour; Store.saveDog(d).catch(() => {});
+  d.prog = d.prog || { best: {}, seen: {} }; d.prog.ritual = hour; Store.saveDog(d).catch(() => {});
 }
-function checkMonthAndWeek(d) {
-  d.prog = d.prog || { best: {}, seen: {} }; d.prog.months = d.prog.months || {};
-  const mc = monthChallenge(d); let msg = null;
-  if (mc.done && !d.prog.months[mc.key]) { d.prog.months[mc.key] = 1; d.prog.gxp = (d.prog.gxp || 0) + 200; msg = ['month', `${mc.month} challenge`, mc.name, 'Badge earned. I\'ll be insufferable about this for weeks.']; }
-  const wk = ymd(weekStart(Date.now()));
-  if (d.prog.lastWeek && d.prog.lastWeek !== wk && !msg) { const prev = (d.prog.weeks || {})[d.prog.lastWeek]; const n = prev ? prev.done.length : 0; msg = ['week', 'New week', n >= 4 ? 'Last week was perfect' : `Last week: ${n} of 4 goals`, n >= 4 ? 'Do it again. I dare you.' : n >= 2 ? 'Not bad. New goals are up. Let\'s beat it.' : 'Fresh start. Nobody needs to know about last week.']; }
-  d.prog.lastWeek = wk;
-  return msg;
-}
-/* ---------- Progress sheet: week, goals, streaks, levels, collection ---------- */
-let ownTab = 'week';
-function openOwner(tab) {
-  const d = activeDog(); if (!d) return; if (typeof tab === 'string') ownTab = tab;
-  const tabs = [['week', 'Week'], ['goals', 'Goals'], ['streaks', 'Streaks'], ['levels', 'Levels'], ['facts', 'Stash']];
-  $('ownTabs').innerHTML = tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === ownTab}" data-otab="${k}">${l}</button>`).join('');
-  $('ownBody').innerHTML = ownPane(d, ownTab);
-  if (!$('ownSheet').classList.contains('on')) openSheetById('ownSheet');
-}
-function ownPane(d, tab) {
-  const prog = d.prog || {}, ot = ownerType(d);
-  const bar = (p, cls) => `<span class="gbar ${cls || ''}"><i style="width:${Math.round(Math.min(1, p) * 100)}%"></i></span>`;
-  if (tab === 'week') {
-    const G = weeklyGoals(d), mc = monthChallenge(d), n = G.filter(g => g.done).length, dleft = 7 - Math.floor((day0(Date.now()) - weekStart(Date.now())) / DAY);
-    return `<div class="gbig"><div class="gbring">${miniRing(n / 4, 'big')}<b>${n}<small>/4</small></b></div><div><h3>${n === 4 ? 'Perfect week' : `${4 - n} goal${4 - n === 1 ? '' : 's'} to go`}</h3><p class="small muted">${dleft} day${dleft === 1 ? '' : 's'} left · Perfect weeks earn 100 bonus points. New goals every Monday, set a little above what you've managed lately.</p></div></div>
-    <div class="glist">${G.map(g => `<div class="gitem${g.done ? ' done' : ''}"><i>${icon(g.ic)}</i><div><span class="ghead"><b>${esc(g.name)}</b><span class="gnum">${g.done ? `Done · ${fmtN(g.have)}${g.unit ? ' ' + g.unit : ''}` : `${fmtN(g.have)} of ${fmtN(g.goal)}${g.unit ? ' ' + g.unit : ''}`}</span></span>${bar(g.pct)}<small>${esc(g.why)}</small></div></div>`).join('')}</div>
-    <h3 class="owh">${esc(mc.month)} challenge</h3><div class="mcard${mc.done ? ' done' : ''}"><b>${esc(mc.name)}</b><span>${fmtN(mc.have)} of ${mc.goal} ${esc(mc.unit)} · ${mc.done ? 'Badge earned' : `${mc.daysLeft} days left`}</span>${bar(mc.pct, 'warm')}</div>
-    <h3 class="owh">Daily reminder</h3><p class="small muted" style="margin:0 0 10px">Add a daily nudge to your calendar, so ${esc(d.name)} reminds you to check in.${prog.ritual != null ? ` Currently set for ${prog.ritual}:00.` : ''}</p>
-    <div class="pickchips">${[[8, 'Morning'], [12, 'Lunchtime'], [18, 'Evening']].map(([h, l]) => `<button type="button" data-ritual="${h}" aria-pressed="${prog.ritual === h}">${l}</button>`).join('')}</div>`;
-  }
-  if (tab === 'goals') {
-    const A = activeGoals(d), L = lifeOf(d), ok = LONG_GOALS.filter(g => !g.only || g.only(d));
-    return `<div class="lstats"><div><b>${fmtN(L.km, 'km')}</b><span>km together</span></div><div><b>${Math.round(L.min / 60)}</b><span>hours walked</span></div><div><b>${L.walks}</b><span>walks</span></div><div><b>${L.tricks}</b><span>tricks mastered</span></div></div>
-    <h3 class="owh">Your goals</h3><div class="glist">${A.map(g => `<div class="gitem${g.done ? ' done' : ''}"><i>${icon(g.ic)}</i><div><span class="ghead"><b>${esc(g.name)}</b><span class="gnum">${fmtN(g.have, g.unit)} of ${fmtN(g.goal, g.unit)}${g.unit ? ' ' + g.unit : ''}</span></span>${bar(g.pct)}<small>${g.done ? 'Done. Pick a new one below.' : g.eta ? `At this pace, about ${g.eta} day${g.eta === 1 ? '' : 's'} to go.` : esc(g.tip || 'Keep going.')}</small></div></div>`).join('') || '<p class="muted">Pick up to three goals below.</p>'}</div>
-    <h3 class="owh">Choose up to three</h3><div class="pickchips gpick">${ok.map(g => `<button type="button" data-gpick="${g.id}" aria-pressed="${(d.goals || []).includes(g.id)}">${esc(g.name)}</button>`).join('')}</div>`;
-  }
-  if (tab === 'streaks') {
-    const tr = tracksOf(d), best = prog.best || {};
-    return `<div class="owtype">${ot ? `<span class="small muted">What kind of owner you are</span><h2>${esc(ot.t)}</h2><p class="vq">“${esc(ot.line)}”</p><span class="small muted">Based on your last 30 days. It can change.</span>` : `<span class="small muted">What kind of owner you are</span><h2>Still deciding</h2><p class="vq">“Give me a week of logging. I'm a dog, not a psychic.”</p>`}</div>
-    <div class="owtr" style="margin-top:14px">${tr.map(t => `<div class="owt${t.n ? ' lit' : ''}"><i>${icon(t.ic)}</i><span><b>${esc(t.name)}</b><small>${esc(t.hint)}</small></span><em><b>${t.n == null ? '–' : t.n}</b><small>${t.n == null ? '' : `${t.u}${t.n === 1 ? '' : 's'}`}${best[t.id] > (t.n || 0) ? ` · best ${best[t.id]}` : ''}</small></em></div>`).join('')}</div>
-    <div class="shieldrow"><i>${icon('star')}</i><span><b>${prog.shields || 0} streak shield${prog.shields === 1 ? '' : 's'}</b><small>Each one covers a missed day on your daily streaks, on top of the two rest days a month. Find them in daily treats.</small></span></div>`;
-  }
-  if (tab === 'levels') {
-    const lv = levelOf(xpOf(d)), pct = lv.to ? Math.round((lv.xp - lv.from) / (lv.to - lv.from) * 100) : 100;
-    return `<div class="lvrow static"><span class="lvn">${lv.n}</span><span class="lvt"><b>${esc(lv.title)}</b><span class="lvbar"><i style="width:${pct}%"></i></span><small>${lv.xp} points${lv.to ? ` · ${lv.to - lv.xp} to ${esc(lv.next)}` : ''}</small></span></div>
-    <p class="small muted" style="margin:12px 0 0">Points come from looking after ${esc(d.name)}: 10 a walk, 15 a training session, 25 for care done on time, 40 a weekly goal, 150 a long-term goal. Nothing for just opening the app.</p>
-    <ol class="owlist" style="margin-top:14px">${OWN_LEVELS.map(([x, t], i) => `<li class="${i + 1 < lv.n ? 'done' : i + 1 === lv.n ? 'now' : ''}"><b>${i + 1}</b><span>${esc(t)}</span><small>${x}</small></li>`).join('')}</ol>
-    <button class="btn wide" data-go="me" data-close style="margin-top:14px">See ${esc(d.name)}'s milestones</button>`;
-  }
-  const got = prog.facts || [], months = Object.keys(prog.months || {}).sort();
-  const F = prog.finds || {}, tiers = [['l', 'Legendary'], ['r', 'Rare'], ['u', 'Good'], ['c', 'Common']];
-  return `<div class="wardcta"><span>${BONE}<b>${bonesOf(d)} bones</b><small>Earned by looking after ${esc(d.name)}, and from walk finds.</small></span><button type="button" class="btn dark" data-ward>Wardrobe</button></div>
-  <div class="ghead" style="margin-top:18px"><h3 class="owh" style="margin:0">Walk finds · ${Object.keys(F).length} of ${FINDS.length}</h3>${Object.keys(F).length ? '<button type="button" class="tlink" data-stashcard>Share</button>' : ''}</div><p class="small muted" style="margin:-4px 0 10px">${esc(d.name)} brings something back from every walk, up to three a day.</p>
-  <div class="finds">${tiers.map(([t, l]) => FINDS.filter(f => f[0] === t).map(f => F[f[1]] ? `<div class="find r-${t}"><b>${esc(f[1])}</b><small>${l}${F[f[1]] > 1 ? ` · ×${F[f[1]]}` : ''}</small></div>` : `<div class="find locked r-${t}"><b>?</b><small>${l}</small></div>`).join('')).join('')}</div>
-  <h3 class="owh">Facts · ${(prog.facts || []).length} of ${FACTS.length}</h3><p class="small muted" style="margin:-4px 0 12px">Open ${esc(d.name)}'s daily surprise to collect these. It\'s under ${pron(d).pos} name. ${got.length} of ${FACTS.length} found.</p>
-  <div class="facts">${FACTS.map((f, i) => got.includes(f[0]) ? `<div class="fact"><span>${i + 1}</span><p>${esc(f[1])}</p></div>` : `<div class="fact locked"><span>${i + 1}</span><p>Not found yet</p></div>`).join('')}</div>
-  ${months.length ? `<h3 class="owh">Monthly badges</h3><div class="pickchips">${months.map(k => `<span class="badge">${esc(MONTHS[+k.slice(5) - 1][0])} · ${k.slice(0, 4)}</span>`).join('')}</div>` : ''}`;
-}
-document.addEventListener('click', e => {
-  const t = e.target.closest('[data-otab]'); if (t) { ownTab = t.dataset.otab; openOwner(); $('ownBody').scrollTop = 0; return; }
-  const r = e.target.closest('[data-ritual]'); if (r) { exportRitual(+r.dataset.ritual).then(() => openOwner()); return; }
-  const g = e.target.closest('[data-gpick]'); if (g) { const d = activeDog(), id = g.dataset.gpick; d.goals = d.goals || []; if (d.goals.includes(id)) d.goals = d.goals.filter(x => x !== id); else { if (d.goals.length >= 3) d.goals.shift(); d.goals.push(id); if (id === 'weight') { const w = careOf(d).weights.slice().sort((a, b) => b.t - a.t)[0]; if (w) d.goalStart = { kg: w.kg, t: Date.now() }; } } Store.saveDog(d).catch(() => {}); openOwner(); renderGoalsCard(d); return; }
-  if (e.target.closest('#hTreat')) openTreat();
-});
+function openNudge() { zPage({ id: 'nudge', i: 'said', t: 'A daily nudge', s: 'Your calendar does the reminding', html: d => { const r = (d.prog || {}).ritual; return `<p class="zquiet">Pick a time and add it to your phone’s calendar. ${esc(d.name)} will turn up in it every day.</p>` + zrows('nudge', [[8, 'Morning', 'Before the first walk'], [12, 'Lunchtime', 'A quick look at how the day’s going'], [18, 'Evening', 'To write the day down']].map(([h, t, s]) => [t, r === h ? 'Added. Tap to add it again' : `${h}:00. ${s}`, () => exportRitual(h).then(refresh)])) + '<p class="mshint">To stop it, delete it from your calendar.</p>'; } }); }
 
 
 /* ---------- Up next: one prioritised list across today, this week and further ahead ---------- */
@@ -4122,8 +3861,6 @@ function agendaFor(d) {
     const row = { id: 'it-' + it.id, ic: it.kind, t: it.label, meta: days < 0 ? `Overdue by ${-days} day${days === -1 ? '' : 's'}` : days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : cap(dueText(due)), warn: days < 0, act: 'done:' + it.id, days };
     if (days <= 0) today.push(row); else if (days <= 7) week.push(row); else if (days <= 365) later.push(row);
   }
-  if (0) for (const g of weeklyGoals(d)) if (!g.done && g.id !== 'walk') week.push({ id: 'g-' + g.id, ic: g.ic, t: `${g.name}: ${g.goal - Math.floor(g.have)} to go`, meta: `${fmtN(g.have)} of ${fmtN(g.goal)} this week`, act: g.id === 'train' ? 'go:training' : g.id === 'bond' ? 'film' : 'log:play', pct: g.pct });
-  const mc = monthChallenge(d); if (0 && !mc.done) later.unshift({ id: 'mc', ic: 'star', t: `${mc.month} challenge: ${mc.name}`, meta: `${fmtN(mc.have)} of ${mc.goal} ${mc.unit} · ${mc.daysLeft} days left`, act: 'own:week', pct: mc.pct, days: mc.daysLeft });
   { const pol = policyOf(d); if (pol && pol.renew) { const py = policyYear(pol, Date.now()), days = Math.round((py.to - t0) / DAY); if (days <= 30) (days <= 7 ? week : later).push({ id: 'insr', ic: 'doc', t: `${pol.insurer || 'Insurance'} renews`, meta: `${fmtDate(py.to, true)}. Claim anything outstanding first, and compare quotes.`, act: 'ins', days }); } }
   { const li = licenceInfo(d); if (li && li.days != null && li.days <= 60) (li.days <= 0 ? today : li.days <= 7 ? week : later).push({ id: 'lic', ic: 'doc', t: 'Renew dog licence', meta: li.days < 0 ? `Expired ${-li.days} day${li.days === -1 ? '' : 's'} ago` : li.days === 0 ? 'Expires today' : `Expires ${fmtDate(li.exp, true)}`, warn: li.days < 0, act: 'lic', days: li.days }); }
   for (const pr of progsActive(d)) if (!pr.st.days[ymd(Date.now())] || !pr.st.days[ymd(Date.now())].r) today.push({ id: 'prog-' + pr.p.id, ic: 'train', t: `${pr.p.t}: check in`, meta: `Stage ${pr.st.stage + 1}: ${pr.p.st[pr.st.stage].t}`, act: 'prog:' + pr.p.id, days: 0, due: 20 });
@@ -4177,7 +3914,6 @@ document.addEventListener('click', e => {
   else if (a === 'ins') { showTab('care'); setTimeout(() => { const p = document.querySelector('[data-c="spend"]'); p && p.click(); openYear(Date.now()); }, 60); }
   else if (a === 'fc') { renderForecast(); openSheetById('fcSheet'); }
   else if (a === 'film') $('inVideo').click();
-  else if (a.startsWith('own:')) openOwner(a.slice(4));
   else if (a === 'go:training') showTab('learn');
   else if (a.startsWith('ins:')) { const el = document.querySelector(`#hIns [data-ins="${a.slice(4)}"]`); if (el) { el.classList.add('open'); el.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth', block: 'center' }); } }
 });
@@ -4472,83 +4208,65 @@ const scrollTo2 = id => { const el = $(id); el && el.scrollIntoView({ behavior: 
 const DIRECTORY = [
   ['Every day', [
     ['walk', 'Start a walk', 'Timer, distance and route map', 'gps track live tracker exercise', () => startWalk()],
-    ['sun', 'Walk forecast', 'Best times to walk today and tomorrow', 'weather rain heat cold', () => { renderForecast(); openSheetById('fcSheet'); }],
-    ['meal', 'Check a food', 'Scan a barcode: is it safe, and how much to feed', 'barcode toxic chocolate grapes portions kibble', () => $('scanBtn').click()],
-    ['chat', 'Translate her', 'A clip or a photo in, her thoughts out', 'video camera reading mood', () => showTab('now')],
-    ['book2', 'Her diary', 'Walks, photos, firsts and notes, by week, month or year', 'journal history timeline diary memory trends', () => showTab('diary')],
-    ['heart', 'Her brain', 'What she wants, needs, loves and can\'t stand', 'personality likes dislikes wants needs opinions mind traits', () => showTab('learn')],
-    ['star', 'You, as her human', 'Your score, what I\'ve noticed, what she\'d like next', 'owner rating score review recommendations observations', () => openYou()],
+    ['sun', 'Best time to walk', 'Weather, heat and rain, today and tomorrow', 'forecast weather rain heat cold pavement', () => { renderForecast(); openSheetById('fcSheet'); }],
+    ['walk', 'All her walks', 'Routes, sniff stops, new places', 'history map strava distance km calories share route instagram', () => openWalks()],
+    ['chat', 'Translate her', 'A clip or a photo in, her thoughts out', 'video camera reading mood film', () => showTab('now')],
+    ['potty', 'Log a poo', 'With how it looked, so I can spot problems', 'stool diarrhoea toilet wee', () => openLog(null, 'potty')],
     ['ball', 'Log play', 'What you played, and for how long', 'play fetch tug game', () => openPlay()],
-    ['star', 'Her colour', 'From her coat, or pick your own', 'colour theme customise tint', () => openTint()],
     ['water', 'Log fresh water', 'Washed and refilled the bowl', 'bowl drink', () => quickLog('water')],
-    ['potty', 'Log a poo', 'With consistency, so I can spot problems', 'stool diarrhoea toilet', () => openLog(null, 'potty')],
-    ['star', 'Today\'s treat', 'Opens when she\'s had a good day', 'gift reward facts surprise', () => { const d = activeDog(); treatReady(d) ? openTreat() : (d.prog || {}).treat === ymd(Date.now()) ? toast('Already opened today.') : openGood(); }],
-    ['heart', 'Time alone', 'How long she\'s left, and what helps', 'home alone separation anxiety work office daycare walker hours left', () => openAloneHelp(activeDog())],
-    ['sun', 'Good days', 'A calendar of days with a walk, play, food and fresh water', 'calendar streak habit consistent month tracker', () => openGood()],
-    ['walk', 'New places', 'Streets and parks her nose hasn\'t done yet', 'explore new route map park sniff', () => { openGood(); setTimeout(() => { const e = document.querySelector('.gnew'); e && e.scrollIntoView({ block: 'center' }); }, 350); }]
-  ]],
-  ['Health', [
-    ['health', 'Health log', 'Symptoms, vet visits, anything odd', 'sick vomit limp itch vet visit', () => goCare('health', () => $('hlAdd').click())],
-    ['scale', 'Weight and body shape', 'Weigh-ins and a body-shape check', 'kg fat overweight bcs diet', () => goCare('health', () => $('cWeight').click())],
-    ['doc', 'Microchip and dog licence', 'Numbers, expiry and photos', 'chip licence certificate registration', () => goCare('health', () => $('cRecEdit').click())],
-    ['doc', 'Scan a vet document', 'Vaccination cards, bills, prescriptions, in plain English', 'vaccine card prescription lab report', () => goCare('health', () => $('scanIn').click())],
-    ['doc', 'Vet summary', 'Everything the vet needs, ready to share', 'appointment history', () => goCare('plan', () => $('cVet').click())],
-    ['health', 'Not well', 'What to do, and who to ring', 'sick ill vomit limp unwell symptom', () => openIll()],
-    ['heart', 'What she needs', 'Exercise, food, coat and mind for her breed and age', 'needs breed life stage puppy senior education', () => goCare('needs')],
-    ['health', 'How she\'s been', 'Weight, food, walks, toilet and notes, over a week or a year', 'trend chart history progress numbers', () => openHow()]
-  ]],
-  ['Plan and money', [
-    ['doc', 'Reminders', 'Flea, worming, vaccines, medication', 'care plan schedule due calendar', () => goCare('plan', () => $('cAdd').click())],
-    ['meal', 'Food and reorder', 'Daily amount and when the bag runs out', 'bag kibble reorder portions', () => $('cFood').click()],
-    ['doc', 'Contacts', 'Vet, out-of-hours, groomer, sitter', 'phone numbers emergency', () => goCare('plan', () => $('ctEdit').click())],
-    ['doc', 'Insurance and vet bills', 'Snap receipts, track claims, export a claim PDF', 'claim receipt policy renewal excess', () => goCare('spend', () => scrollTo2('insCard'))],
-    ['doc', 'Spending', 'What she costs you, by month and category', 'money budget', () => goCare('spend')]
-  ]],
-  ['Training', [
-    ['train', 'Guided tricks', 'Step-by-step courses with a clicker and progress', 'sit stay paw recall lessons', () => openTraining()]
+    ['book2', 'Her diary', 'Walks, photos, firsts and notes, by week, month or year', 'journal history timeline diary memory recap week', () => showTab('diary')],
+    ['sun', 'Good days', 'Days with a walk, play, food and fresh water', 'calendar streak habit consistent month tracker goals progress', () => openGood()]
   ]],
   ['Food', [
-    ['meal', 'Food energy', 'Calories eaten today against her target', 'calories kcal energy diet weight target apple health', () => openEnergy()],
-    ['meal', 'Can dogs eat…?', 'Foods to keep away from her, and what\'s fine to share', 'toxic poison safe chocolate grapes onion xylitol can dogs eat human food', () => openFoodSafe()]
+    ['meal', 'Can she eat this?', 'Search a food, or scan a barcode or label', 'bones toxic poison safe chocolate grapes onion xylitol barcode scan ingredients human food check', () => openFoodSafe()],
+    ['meal', 'How much to feed', 'Daily amount, and when the bag runs out', 'bag kibble reorder portions grams', () => $('cFood').click()],
+    ['meal', 'Calories today', 'Eaten against what she needs', 'calories kcal energy diet weight target', () => openEnergy()]
   ]],
-  ['Pack', [
-    ['pack', 'Your pack', 'Friends\' dogs, their week, and walking together', 'friends community social group share', () => openPack()],
-    ['walk', 'Plan a pack walk', 'Invite friends and their dogs with a link', 'meet up walk together invite friends', () => openPw()],
-    ['photo', 'Photo of the month', 'A monthly theme, shared and voted on by your pack', 'competition contest vote picture', () => openPom()],
-    ['star', 'Wardrobe', 'Spend bones on bandanas, hats and glasses', 'clothes outfit accessories bones dress up', () => openWard()]
+  ['Health', [
+    ['health', 'Not well', 'What to do, who to ring, and a note of it', 'sick ill vomit limp unwell symptom itch log health', () => openIll()],
+    ['health', 'Emergency and first aid', 'Poisoning, heatstroke, choking, bleeding, fits', 'emergency first aid poison heatstroke choking bleeding seizure bloat accident vet number', () => openAid()],
+    ['chat', 'Ask about her', 'Her health, her food or a vet report, in plain English', 'ask question chat ai assistant help symptom report blood test results', () => openAsk()],
+    ['health', 'How she\'s been', 'Weight, food, walks and toilet, against her own usual', 'trend chart history numbers baseline normal usual change pattern', () => openHow()],
+    ['scale', 'Weight and shape', 'Weigh-ins and a body-shape check', 'kg fat overweight bcs diet', () => goCare('health', () => $('cWeight').click())],
+    ['doc', 'Medicines and reminders', 'Flea, worming, vaccines, tablets', 'care plan schedule due calendar tablets medication', () => goCare('plan', () => $('cAdd').click())],
+    ['doc', 'Summary for the vet', 'One page, ready to show', 'appointment history', () => goCare('plan', () => $('cVet').click())],
+    ['doc', 'Scan a vet document', 'Vaccination cards, bills and prescriptions, explained', 'vaccine card prescription lab report', () => goCare('health', () => $('scanIn').click())],
+    ['doc', 'Microchip and licence', 'Numbers, expiry and photos', 'chip licence certificate registration', () => goCare('health', () => $('cRecEdit').click())],
+    ['heart', 'What she needs', 'Exercise, food, coat and mind, for her breed and age', 'needs breed life stage puppy senior education', () => goCare('needs')]
   ]],
-  ['Share', [
-    ['walk', 'Share a walk', 'Her route, distance and calories, as a picture to share', 'strava walk route map share instagram distance calories', () => { const d = activeDog(), w = careOf(d).log.filter(x => x.k === 'walk').sort((p, q) => q.t - p.t)[0]; if (w) shareWalk(d, w); else toast('Go for a walk first. Start one from Walks and I\'ll track the route.'); }],
-    ['chat', 'Why does she do that?', 'Common dog behaviours, what they mean, when to call the vet', 'behaviour behavior habits weird normal meaning why does my dog guide body language', () => openBehav()],
-    ['health', 'Emergency and first aid', 'Poisoning, heatstroke, choking, bleeding, seizures; vet numbers', 'emergency first aid poison heatstroke choking bleeding seizure fit bloat accident vet number', () => openAid()],
-    ['chat', 'Ask about her', 'Questions about her health, food or a vet report', 'ask question chat ai assistant help symptom report blood test results', () => openAsk()],
-    ['train', 'Training programmes', 'Toilet training, puppy biting, home alone, jumping up, reactivity', 'programme program toilet potty house training biting nipping alone separation jumping reactive lunging barking dogs', () => openTraining()],
-    ['star', 'Wrapped', 'Her year in walks, photos, moods and milestones', 'wrapped year review recap annual spotify', () => openWrap()],
-    ['star', 'Today\'s dog lesson', 'One quick question a day about how dogs think', 'quiz lesson learn daily streak duolingo body language', () => { showTab('learn'); setTimeout(() => scrollTo2('hLesson'), 300); }],
-    ['health', 'Normal for her', 'This week against her own usual', 'baseline normal usual change pattern trend different', () => openHow(1)],
-    ['photo', 'Her photos', 'An album of her, tagged by where you were', 'album pictures gallery camera places locations', () => openAlbum()],
-    ['star', 'Her look', 'A picture of her in her outfit', 'outfit wardrobe share instagram', () => shareCardOf(lookCard(activeDog()))],
-    ['walk', 'Her walk finds', 'Her stash, as a picture to share', 'finds stash share instagram', () => shareCardOf(stashCard(activeDog()))],
-    ['doc', 'Sitter handover', 'A link with her routine, meds and a daily checklist', 'dog sitter minder holiday kennel share', () => $('cSitter').click()],
-    ['doc', 'Lost-dog poster', 'Print or share in seconds', 'missing lost', () => $('cLost').click()],
-    ['chat', 'Share a thought', 'Turn a translation into an Instagram Story', 'instagram story post photo share card', () => { openSaid(); toast('Open any line, then tap Share.'); }],
-    ['star', 'Week recap', 'Her week, ready to share', 'summary weekly', () => $('hRecapShare').click()],
-    ['pack', 'Her pack', 'Family, sitters and dog friends in one place', 'family sitter minder friends nana holiday', () => openPackPage()]
+  ['Behaviour and training', [
+    ['chat', 'Why does she do that?', 'What it means, and when to ring the vet', 'behaviour behavior habits weird normal meaning guide body language', () => openBehav()],
+    ['train', 'Training', 'Tricks, recall, the lead, biting, barking, toilet training', 'sit stay paw recall lessons programme puppy potty house training biting jumping reactive lunging', () => openTraining()],
+    ['heart', 'Time alone', 'How long she\'s left, and what helps', 'home alone separation anxiety work office daycare walker hours left', () => openAloneHelp(activeDog())],
+    ['star', 'Today\'s dog lesson', 'One quick question about how dogs think', 'quiz lesson learn body language', () => { showTab('learn'); setTimeout(() => scrollTo2('hLesson'), 300); }]
   ]],
-  ['Progress', [
-    ['star', 'Goals and this week', 'Weekly targets, long-term goals, monthly challenge', 'targets challenge km', () => openOwner('week')],
-    ['star', 'Streaks and owner type', 'What kind of owner you are', 'streak shield', () => openOwner('streaks')],
-    ['walk', 'Walk finds and facts', 'Everything she\'s brought back, and facts from treats', 'finds collection stash facts', () => openOwner('facts')],
-    ['doc', 'Daily reminder in your calendar', 'A nudge to check in each day', 'notification reminder calendar alarm', () => openOwner('week')],
-    ['star', 'Milestones', 'Badges she\'s earned', 'badges achievements', () => openDays()]
+  ['Her people', [
+    ['star', 'You, as her human', 'Your score, what I\'ve noticed, what she\'d like next', 'owner rating score review recommendations type', () => openYou()],
+    ['doc', 'Sitter handover', 'Her routine, food and numbers, in one link', 'dog sitter minder holiday kennel share', () => $('cSitter').click()],
+    ['doc', 'Phone numbers', 'Vet, out of hours, groomer, sitter', 'contacts emergency', () => goCare('plan', () => $('ctEdit').click())],
+    ['pack', 'Her pack', 'Family, sitters and dog friends', 'friends community social group family nana', () => openPackPage()],
+    ['walk', 'Plan a walk together', 'Send a friend a time and a place', 'meet up pack walk invite friends', () => openPw()],
+    ['photo', 'Photo of the month', 'A theme each month, voted on by your pack', 'competition contest vote picture', () => openPom()],
+    ['doc', 'Lost-dog poster', 'Print or share in seconds', 'missing lost', () => $('cLost').click()]
+  ]],
+  ['Memories and sharing', [
+    ['photo', 'Her photos', 'An album, by where you were', 'album pictures gallery camera places locations', () => openAlbum()],
+    ['star', 'Share her', 'Cards made from her words, walks, outfits and photos', 'instagram story post share picture look outfit thought week recap', () => openShares()],
+    ['star', 'Dress her up', 'Forty-nine things to wear, on her own photo', 'wardrobe clothes outfit accessories hat glasses bandana costume', () => openWard()],
+    ['star', 'Her year', 'Walks, photos, moods and firsts, as a story', 'wrapped year review recap annual', () => openWrap()],
+    ['star', 'Big days and firsts', 'The day she came home, and everything since', 'milestones badges achievements birthday', () => openDays()]
+  ]],
+  ['Money', [
+    ['doc', 'Spending', 'What she costs, by month and category', 'money budget', () => goCare('spend')],
+    ['doc', 'Insurance and claims', 'Snap receipts, track claims, export a PDF', 'claim receipt policy renewal excess vet bill', () => goCare('spend', () => scrollTo2('insCard'))]
   ]],
   ['Her and the app', [
-    ['heart', 'Who she is', 'Her personality and voice, in her words', 'profile personality voice traits', () => openLike()],
-    ['heart', 'Edit her details', 'Photo, breed, colour, traits, birthday', 'photo name breed colour birthday', () => openEditor(activeDog())],
-    ['heart', 'Add another dog', 'Each dog gets its own app', 'second dog multiple', () => openEditor(null)],
-    ['doc', 'Settings', 'Voice, speaking aloud, connection', 'settings voice speak', () => $('setBtn').click()],
-    ...(a2hsOK ? [['doc', 'Add to Home Screen', 'Open it like an app', 'install icon', () => openA2hs()]] : []),
-    ['star', 'Replay the tour', 'The quick intro again', 'help tutorial', () => openTour('hello')]
+    ['heart', 'Her brain', 'What she wants, loves and can\'t stand', 'personality likes dislikes wants needs opinions mind voice', () => showTab('learn')],
+    ['heart', 'Her details', 'Photo, breed, colour, traits, birthday, voice', 'photo name breed colour birthday personality edit theme', () => openEditor(activeDog())],
+    ['heart', 'Add another dog', 'Each one gets their own diary', 'second dog multiple', () => openEditor(null)],
+    ['doc', 'A daily nudge', 'In your calendar, morning, lunch or evening', 'notification reminder calendar alarm', () => openNudge()],
+    ['doc', 'Settings', 'Voice, sound, connection', 'settings voice speak', () => $('setBtn').click()],
+    ...(a2hsOK ? [['doc', 'Add to Home Screen', 'Opens like an app', 'install icon', () => openA2hs()]] : [])
   ]]
 ];
 function dirRows(q) {
@@ -4600,7 +4318,6 @@ document.addEventListener('click', e => {
 
 
 /* ---------- Bones, wardrobe and walk finds ---------- */
-const MONTH_NOW = new Date().getMonth();
 const WARD = [
   // [id, slot, name, price, svg, onlyMonth]
   ['band-red', 'neck', 'Red bandana', 40, '<path d="M70 212 Q130 244 190 212 L134 266 Q130 270 126 266 Z" fill="#ff8f78"/><circle cx="112" cy="232" r="3" fill="#fff" opacity=".85"/><circle cx="148" cy="232" r="3" fill="#fff" opacity=".85"/><circle cx="130" cy="248" r="3" fill="#fff" opacity=".85"/>'],
@@ -4621,9 +4338,8 @@ const WARD = [
   ['monocle', 'face', 'Monocle', 110, '<circle cx="160" cy="128" r="18" fill="#cfe6f2" fill-opacity=".25" stroke="#f0b266" stroke-width="4"/><path d="M174 142 Q190 180 176 214" stroke="#f0b266" stroke-width="2" fill="none"/>']
 ];
 const wardById = Object.fromEntries(WARD.map(w => [w[0], w]));
-const wardAvail = w => !w[5] || w[5].includes(MONTH_NOW);
-function bonesOf(d) { const p = d.prog || {}; return Math.max(0, Math.floor(xpOf(d) / 4) + (p.fb || 0) - (p.spent || 0)); }
-function wearSVG(d) { const w = (d && d.prog && d.prog.wear) || {}; return ['neck', 'mouth', 'face', 'head'].map(s => w[s] && wardById[w[s]] ? `<g transform="${wearFit(s, d)}">${wardById[w[s]][4]}</g>` : '').join(''); }
+
+function wearSVG(d) { const w = (d && d.prog && d.prog.wear) || {}; return ['neck', 'mouth', 'face', 'head'].map(s => w[s] && wardById[w[s]] ? `<g transform="${wearFit(s, d)}">${artIds(wardById[w[s]][4])}</g>` : '').join(''); }
 // one dressed dog, used everywhere she appears
 function dressed(svg, d) { const acc = wearSVG(d); if (!acc) return svg; const i = svg.lastIndexOf('</g>'); return i < 0 ? svg : svg.slice(0, i) + `<g class="wear">${acc}</g>` + svg.slice(i); }
 let wardTab = 'neck', wardPick = null;
@@ -4631,37 +4347,10 @@ let wardTab = 'neck', wardPick = null;
 
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-wtab]'); if (t) { wardTab = t.dataset.wtab; wardPick = null; paintWard(); return; }
-  const i = e.target.closest('[data-wi]'); if (i) { wardPick = wardPick === i.dataset.wi ? null : i.dataset.wi; paintWard(); return; }
+  const i = e.target.closest('[data-wi]'); if (i) { wearIt(activeDog(), i.dataset.wi); return; }
   if (e.target.closest('[data-ward]')) openWard();
 });
-$('wdAct').addEventListener('click', () => {
-  const d = activeDog(), p = d.prog, w = wardById[wardPick]; if (!w) return;
-  const own = p.own.includes(w[0]);
-  if (!own) { if (bonesOf(d) < w[3]) return; p.spent = (p.spent || 0) + w[3]; p.own.push(w[0]); p.wear[w[1]] = w[0]; try { navigator.vibrate && navigator.vibrate([15, 30, 15]); } catch {} toast(pick([`${w[2]}. I look incredible. Obviously.`, `${w[2]}? Bold. I'll allow it.`, `Fashion. Finally someone gets me.`])); }
-  else if (p.wear[w[1]] === w[0]) delete p.wear[w[1]]; else p.wear[w[1]] = w[0];
-  Store.saveDog(d).catch(() => {}); wardPick = null; paintWard(); B.key = ''; renderHome(); renderToday(); $('hAv').dataset.k = '';
-});
-// ---- walk finds: a variable reward for the thing that matters most
-const FINDS = [
-  ['c', 'A stick', 'Perfect weight. Perfect length. Mine.'], ['c', 'A pine cone', 'Crunchy. Mysterious. Not food, apparently.'], ['c', 'A crisp packet', 'Salt and vinegar. I could smell it from the park.'],
-  ['c', 'A leaf', 'One specific leaf. Out of all of them. Trust the process.'], ['c', 'Half a tennis ball', 'Someone else loved this once. Now I do.'], ['c', 'A smell', 'You can\'t see it. It was magnificent.'],
-  ['u', 'A whole tennis ball', 'Fuzzy, round, and only slightly damp. A classic.'], ['u', 'A mysterious sock', 'Not one of yours. Probably. Don\'t ask.'], ['u', 'A pigeon feather', 'The pigeon didn\'t need it as much as I did.'],
-  ['u', 'A lost glove', 'Someone in the park has one cold hand. Not my problem.'], ['u', 'A rope toy', 'Abandoned by a lesser dog. I\'ve adopted it.'],
-  ['r', 'A squirrel\'s respect', 'We made eye contact. It knows what it did.'], ['r', 'Half a sandwich', 'Ham. I got two bites before you noticed. Worth it.'], ['r', 'The postman\'s attention', 'He said "good girl". I\'m choosing to believe he meant it.'],
-  ['l', 'An entire sausage roll', 'Unattended. Flaky. I\'ve never been so happy, and I never will be again.'], ['l', 'The perfect puddle', 'Deep enough to lie in. I did. You\'re welcome.']
-];
-const RAR = { c: ['Common find', 5], u: ['Good find', 12], r: ['Rare find', 30], l: ['Legendary find', 80] };
-function walkFind(d) {
-  d.prog = d.prog || { best: {}, seen: {} }; const today = ymd(Date.now()); d.prog.fd = d.prog.fd || {}; if ((d.prog.fd[today] || 0) >= 3) return;
-  d.prog.fd = { [today]: (d.prog.fd[today] || 0) + 1 };
-  const r = Math.random(), tier = r < .015 ? 'l' : r < .09 ? 'r' : r < .32 ? 'u' : 'c', pool = FINDS.filter(f => f[0] === tier), f = pool[Math.floor(Math.random() * pool.length)];
-  const P = pron(d), line = f[2].replace(/good girl/g, P.subj === 'he' ? 'good boy' : 'good girl');
-  const pwb = packWalkNow(); if (pwb) { d.prog.fb = (d.prog.fb || 0) + 20; setTimeout(() => toast('Pack walk bonus: +20 bones. We\'re a team now.'), 4200); }
-  d.prog.finds = d.prog.finds || {}; const first = !d.prog.finds[f[1]]; d.prog.finds[f[1]] = (d.prog.finds[f[1]] || 0) + 1; d.prog.fb = (d.prog.fb || 0) + RAR[tier][1];
-  Store.saveDog(d).catch(() => {}); try { renderToday(); } catch {}
-  if (tier === 'c' && !first) { setTimeout(() => toast(`${d.name} found ${f[1].toLowerCase()}. +${RAR.c[1]} bones`), 1800); return; }
-  setTimeout(() => cheer(d, ['find', `${RAR[tier][0]} · +${RAR[tier][1]} bones`, f[1], line]), 1400);
-}
+
 
 
 /* ---------- Pack: friends' dogs, pack walks and photo of the month, shared through links ---------- */
@@ -4688,11 +4377,12 @@ const dogLite = d => ({ n: d.name, b: d.breeds, c: d.colour, co: d.coat, sx: pro
 const liteDog = x => ({ id: 'x', name: x.n, breeds: x.b || ['mixed'], colour: x.c, coat: x.co, pronoun: x.sx === 'm' ? 'he' : 'she', prog: { wear: x.w || {} } });
 const andList = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 function walkMinsWeek(d) { const ws = weekStart(Date.now()), w = careOf(d).log.filter(x => x.k === 'walk' && x.t >= ws); return { m: Math.round(w.reduce((a, x) => a + (x.dur || 20), 0)), n: w.length }; }
+const walkGoalWeek = d => { const m = needsOf(d).stage === 'puppy' ? 0 : exTarget(d).min; return m ? m * 7 : 300; };
 async function mySnap() {
   const p = packGet(), mk = mKey(Date.now()), dogs = [];
   for (const d of S.dogs) {
-    const wk = walkMinsWeek(d), e = d.prog && d.prog.pom && d.prog.pom[mk], g = weeklyGoals(d).find(x => x.id === 'walk');
-    dogs.push({ ...dogLite(d), ph: await squareThumb(dogPhoto(d), 96, .6), lv: levelOf(xpOf(d)).n, wm: wk.m, wn: wk.n, wg: g && g.unit === 'min' ? g.goal : 300, f: Object.keys((d.prog && d.prog.finds) || {}).length, pom: e ? { cap: e.cap || '', th: e.th } : null });
+    const wk = walkMinsWeek(d), e = d.prog && d.prog.pom && d.prog.pom[mk];
+    dogs.push({ ...dogLite(d), ph: await squareThumb(dogPhoto(d), 96, .6), wm: wk.m, wn: wk.n, wg: walkGoalWeek(d), pom: e ? { cap: e.cap || '', th: e.th } : null });
   }
   return { v: 1, id: p.me, who: store.get('packMe', ''), at: Date.now(), ws: ymd(weekStart(Date.now())), mk, dogs, vote: p.vote[mk] || '' };
 }
@@ -4733,19 +4423,19 @@ function packAward() {
   const lead = E.filter(e => e.lead), mine = lead.find(e => e.mine); p.won[pm] = mine ? mine.key : (lead[0] ? lead[0].key : ''); packSet(p);
   if (!mine) return; const d = S.dogs[+mine.key.split(':')[1]]; if (!d) return;
   d.prog = d.prog || { best: {}, seen: {} }; d.prog.own = d.prog.own || []; d.prog.wear = d.prog.wear || {};
-  if (!d.prog.own.includes('rosette')) d.prog.own.push('rosette'); d.prog.wear.neck = 'rosette'; d.prog.fb = (d.prog.fb || 0) + 50; Store.saveDog(d).catch(() => {});
-  setTimeout(() => cheer(d, ['pom', `${monthName(pm)} photo of the month · +50 bones`, 'Pack winner', 'I won. Obviously. The rosette is going on immediately and staying on forever.']), 1500);
+  if (!d.prog.own.includes('rosette')) d.prog.own.push('rosette'); d.prog.wear.neck = 'rosette'; Store.saveDog(d).catch(() => {});
+  setTimeout(() => cheer(d, ['pom', `${monthName(pm)} photo of the month`, 'Pack winner', 'I won. Obviously. The rosette is going on immediately and staying on forever.']), 1500);
 }
 function openPack() { if (!S.dogs.length) return; packAward(); renderPack(); openSheetById('packSheet'); }
 function renderPack() {
   const p = packGet(), mk = mKey(Date.now()), wsK = ymd(weekStart(Date.now())), who = store.get('packMe', ''), d = activeDog();
-  const me = { id: p.me, who: who || 'You', at: Date.now(), dogs: S.dogs.map(x => ({ ...dogLite(x), ph: '', wm: walkMinsWeek(x).m, wn: walkMinsWeek(x).n, lv: levelOf(xpOf(x)).n, f: Object.keys((x.prog && x.prog.finds) || {}).length, wg: (weeklyGoals(x).find(g => g.id === 'walk') || {}).goal || 300 })), ws: wsK, mine: true };
+  const me = { id: p.me, who: who || 'You', at: Date.now(), dogs: S.dogs.map(x => ({ ...dogLite(x), ph: '', wm: walkMinsWeek(x).m, wn: walkMinsWeek(x).n, wg: walkGoalWeek(x) })), ws: wsK, mine: true };
   const others = Object.values(p.members).sort((a, b) => b.at - a.at), all = [me, ...others], n = others.length;
   const cur = all.filter(s => s.ws === wsK), dogsW = cur.flatMap(s => s.dogs.map(x => ({ ...x, who: s.mine ? 'You' : s.who })));
   const tot = dogsW.reduce((a, x) => a + (x.wm || 0), 0), goal = dogsW.reduce((a, x) => a + (x.wg || 300), 0), best = [...dogsW].sort((a, b) => (b.wm || 0) - (a.wm || 0))[0];
   const walks = p.walks.filter(w => w.t > Date.now() - 3 * 3600000).sort((a, b) => a.t - b.t), E = pomEntries(p, mk), myE = d.prog && d.prog.pom && d.prog.pom[mk];
   const daysLeft = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate();
-  const row = s => `<li class="pkm">${s.dogs.slice(0, 3).map(x => `<span class="pkav">${avHTML(x)}</span>`).join('')}<span class="pkt"><b>${esc(andList(s.dogs.map(x => x.n)))}</b><small>${s.mine ? 'You' : esc(s.who || 'Someone')} · ${s.ws === wsK ? `${s.dogs.reduce((a, x) => a + (x.wm || 0), 0)} min walked this week` : 'No update this week yet'}</small><small>Level ${Math.max(...s.dogs.map(x => x.lv || 1))} · ${s.dogs.reduce((a, x) => a + (x.f || 0), 0)} finds${s.mine ? '' : ` · updated ${agoP(s.at)}`}</small></span>${s.mine ? '' : `<button type="button" class="pkx" data-pkdel="${esc(s.id)}" aria-label="Remove from your pack">×</button>`}</li>`;
+  const row = s => `<li class="pkm">${s.dogs.slice(0, 3).map(x => `<span class="pkav">${avHTML(x)}</span>`).join('')}<span class="pkt"><b>${esc(andList(s.dogs.map(x => x.n)))}</b><small>${s.mine ? 'You' : esc(s.who || 'Someone')} · ${s.ws === wsK ? `${s.dogs.reduce((a, x) => a + (x.wm || 0), 0)} min walked this week` : 'No update this week yet'}</small><small>${(n => `${n} walk${n === 1 ? '' : 's'}`)(s.ws === wsK ? s.dogs.reduce((a, x) => a + (x.wn || 0), 0) : 0)}${s.mine ? '' : ` · updated ${agoP(s.at)}`}</small></span>${s.mine ? '' : `<button type="button" class="pkx" data-pkdel="${esc(s.id)}" aria-label="Remove from your pack">×</button>`}</li>`;
   $('pkBody').innerHTML = `
   <div class="pkwho">${who ? `<span>You're <b>${esc(who)}</b> in the pack</span><button type="button" class="tlink" data-pkname>Change</button>` : `<label for="pkWho">What should your pack call you?</label><div class="pkwr"><input id="pkWho" placeholder="Your first name" autocomplete="given-name"><button type="button" class="btn dark" data-pksave>Save</button></div>`}</div>
   ${n ? `<div class="pkweek"><div class="ghead"><b>This week the pack walked ${tot} min</b><small>${Math.round(Math.min(1, tot / Math.max(1, goal)) * 100)}%</small></div><span class="gbar"><i style="width:${Math.round(Math.min(1, tot / Math.max(1, goal)) * 100)}%"></i></span><small class="muted">${best && best.wm ? `Most walked: ${esc(best.n)} (${best.wm} min). ` : ''}The goal adds up everyone's weekly walk time.</small><button type="button" class="tlink" data-pkcard>Share the pack's week</button></div>` : `<div class="pkempty"><p><b>Your pack is just you so far.</b> Add the dogs your friends and family walk with: you'll see their week, plan walks together and vote on photo of the month.</p></div>`}
@@ -4799,7 +4489,6 @@ function icsFor(w) {
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pawlez-vous//EN', 'BEGIN:VEVENT', `UID:${w.id}@pawlez-vous`, `DTSTAMP:${icsT(Date.now())}`, `DTSTART:${icsT(w.t)}`, `DTEND:${icsT(w.t + 3600000)}`, `SUMMARY:${icsE(`Walk with ${names}`)}`, `LOCATION:${icsE(w.place)}`, `DESCRIPTION:${icsE(w.note || 'Pack walk, planned in Pawlez-vous')}`, 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:Pack walk in 30 minutes', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'pack-walk.ics'; document.body.appendChild(a); a.click(); a.remove();
 }
-const packWalkNow = () => packGet().walks.some(w => Math.abs(w.t + 30 * 60000 - Date.now()) < 2.5 * 3600000);
 function packWalksSoon() { const now = Date.now(); return packGet().walks.filter(w => w.t > now - 2 * 3600000 && w.t < now + 7 * DAY).sort((a, b) => a.t - b.t); }
 // the invite, as the person who was invited sees it: no app or access code needed
 async function openPwFromHash() {
@@ -4877,11 +4566,10 @@ function packWeekCard() {
 }
 function pwCard(w) { const x = w.dogs[0] || {}; return { d: liteDog(x), pal: Breeds.colourById[x.c || 'fawn'], name: 'pack-walk', kicker: 'Pack walk', svgs: w.dogs.map(y => buddySVG(liteDog(y))), title: `Walk with ${andList(w.dogs.map(y => y.n))}`, sub: `${new Date(w.t).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}, ${hh(w.t)} · ${w.place}`, quote: 'Bring snacks. And your dog. Mostly snacks.' }; }
 function pomCard(d, mk, photo, cap) { return { d, name: `${d.name}-photo-of-the-month`, kicker: `Photo of the month · ${monthName(mk)}`, photo, title: `${d.name}: ${themeOf(mk)}`, quote: cap || pick(['I know. I know. You can stop staring now.', 'Talent like this can\'t be taught.', 'Vote for me. I\'ve been very good. Mostly.']) }; }
-function lookCard(d) { const w = (d.prog && d.prog.wear) || {}, items = ['head', 'face', 'neck'].map(s => w[s] && wardById[w[s]] && wardById[w[s]][2].toLowerCase().replace('santa', 'Santa')).filter(Boolean); return { d, name: `${d.name}-new-look`, kicker: 'New look', svgs: [dressedSVG(d)], title: items.length ? `${d.name} in ${andList(items.map(x => x.replace(/^(?!a |an )/, 'a ').replace(/^a ([aeiou])/, 'an $1')))}` : `${d.name}, au naturel`, quote: pick(['I look incredible. Obviously.', 'Fashion is my love language. Also snacks.', 'Take the photo. Take it now. Before I eat this.']) }; }
-function stashCard(d) { const F = (d.prog && d.prog.finds) || {}, got = FINDS.filter(f => F[f[1]]), rank = { l: 0, r: 1, u: 2, c: 3 }, best = got.sort((a, b) => rank[a[0]] - rank[b[0]])[0]; return { d, name: `${d.name}-stash`, kicker: 'Walk finds', svgs: [dressedSVG(d)], title: `${d.name}'s stash: ${Object.keys(F).length} of ${FINDS.length}`, sub: best ? `Best find so far: ${best[1].toLowerCase()} (${RAR[best[0]][0].toLowerCase()})` : 'Nothing yet. Give it a walk.', quote: best ? best[2] : 'I\'ll find something. I always find something.' }; }
-$('celeSend').addEventListener('click', () => { const d = activeDog(); closeCheer(); shareCardOf({ d, name: `${d.name}-${B.celeKind || 'moment'}`, kicker: $('celeK').textContent, svgs: [dressedSVG(d)], title: $('celeT').textContent, quote: $('celeL').textContent.replace(/^“|”$/g, '') }); });
+
+
+$('celeSend').addEventListener('click', () => { const d = activeDog(), k = B.celeKind, big = $('celeK').textContent, l = $('celeL').textContent.replace(/^“|”$/g, ''); closeCheer(); setTimeout(() => openStudio(k === 'good' ? mGood(d, 0) : mGen(d, { kick: `${d.name}, ${lcf(big)}`, txt: l, name: `${d.name}-${k || 'moment'}` })), 320); });
 $('wdLook').addEventListener('click', () => { const d = activeDog(), wr = Object.values((d.prog || {}).wear || {}).map(x => wardById[x]).filter(Boolean); if (!wr.length) { toast('Put something on first.'); return; } closeSheets(); openStudio(mLook(d, wr)); });
-document.addEventListener('click', e => { if (e.target.closest('[data-stashcard]')) shareCardOf(stashCard(activeDog())); });
 
 
 /* ---------- Home layout: hero, plan, meters, today, quick log, then one note at a time ---------- */
@@ -5289,7 +4977,7 @@ $('lgSave').addEventListener('click', () => {
   if (i >= 0) c.log[i] = x; else { c.log.push(x); c.totals[x.k] = (c.totals[x.k] || 0) + 1; }
   saveCare(d); closeSheets(); renderHome(); renderToday(); if (curView === 'journal') renderJournal();
   if (x.k === 'potty' && (x.blood || x.black || ['runny', 'watery', 'hard'].includes(x.stool))) { toast('Logged. There’s some guidance in Health.', () => { showTab('care'); setTimeout(() => $('hIns').scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }, 'Show me'); }
-  else if (isNew) { if (!(x.k === 'meal' && x.ate === 'none')) toast(lines(d).log[x.k] || 'Logged.'); else if (MS.left) { MS.left = 0; toast('Noted. One missed meal, written down.'); } if (x.k === 'walk') walkFind(d); afterLog(d, x); }
+  else if (isNew) { if (!(x.k === 'meal' && x.ate === 'none')) toast(lines(d).log[x.k] || 'Logged.'); else if (MS.left) { MS.left = 0; toast('Noted. One missed meal, written down.'); } afterLog(d, x); }
   checkMilestones(d, 1500);
 });
 $('lgDel').addEventListener('click', () => { closeSheets(); removeLog(logEd.id); });
@@ -5403,7 +5091,7 @@ function stopWalk(save) {
   { const sn = sniffsOf(W.tr, W.potties); if (sn.length) x.sniffs = sn.slice(0, 40); }
   snapWx(x); terAdd(d, x); c.log.push(x); c.totals.walk = (c.totals.walk || 0) + 1;
   for (const pt of W.potties) { c.log.push({ id: uidGen(), t: pt, k: 'potty', poo: true }); c.totals.potty = (c.totals.potty || 0) + 1; }
-  saveCare(d); renderHome(); renderToday(); buddyReact('walk'); openWalkDone(d, x); walkFind(d); checkMilestones(d, 1500);
+  saveCare(d); renderHome(); renderToday(); buddyReact('walk'); openWalkDone(d, x); checkMilestones(d, 1500);
 
 }
 $('hWalk').addEventListener('click', startWalk);
@@ -5695,21 +5383,21 @@ function lesToday() {
 function renderLesson() {
   const box = $('hLesson'), d = activeDog(); if (!box) return; if (!d) { box.hidden = true; return; }
   const s = lesState(), T = lesToday(), l = LESSONS.find(x => x.id === T.id); if (!l) { box.hidden = true; return; }
-  const opts = [l.a, ...l.w], live = s.last === ymd(Date.now()) || s.last === ymd(Date.now() - DAY), streak = live ? s.streak : 0;
+  const opts = [l.a, ...l.w];
   box.hidden = false;
-  const head = `<div class="head"><h3 style="margin:0">Today's dog lesson</h3><small>${streak ? `${streak}-day streak` : s.n ? `${s.n} done` : ''}</small></div>`;
+  const head = `<div class="head"><h3 style="margin:0">Today's dog lesson</h3><small>${s.n ? `${s.n} done` : ''}</small></div>`;
   if (T.pick == null) { box.innerHTML = head + `<p class="lesq">${esc(lesFill(l.q, d))}</p><div class="lesopts">${T.order.map(i => `<button type="button" data-les="${i}">${esc(lesFill(opts[i], d))}</button>`).join('')}</div>`; return; }
   const b = BHV.find(x => x.id === l.id), ok = T.pick === 0;
   box.innerHTML = head + `<p class="lesq">${esc(lesFill(l.q, d))}</p><div class="lesopts">${T.order.map(i => `<button type="button" disabled class="${i === 0 ? 'right' : i === T.pick ? 'wrong' : ''}">${esc(lesFill(opts[i], d))}</button>`).join('')}</div>
-    <div class="lesres"><b>${ok ? pick(['Spot on.', 'Correct. Annie\'s impressed.'.replace('Annie', esc(d.name)), 'Nailed it.']) : 'Not quite.'}${ok ? ' +5 bones' : ' +2 bones for trying'}</b>${b ? esc(bhFill(b.m, d)) : ''}</div>
+    <div class="lesres"><b>${ok ? pick(['Spot on.', 'Correct. Annie\'s impressed.'.replace('Annie', esc(d.name)), 'Nailed it.']) : 'Not quite.'}</b>${b ? esc(bhFill(b.m, d)) : ''}</div>
     <div class="lesacts"><button type="button" class="btn" data-lesmore="${esc(l.id)}">Read more</button><span class="small muted" style="align-self:center">Next lesson tomorrow</span></div>`;
 }
 document.addEventListener('click', e => {
   const t = e.target; if (!t.closest) return;
   const o = t.closest('[data-les]'); if (o) { const d = activeDog(), s = lesState(), T = lesToday(); if (T.pick != null) return; const i = +o.dataset.les, ok = i === 0, today = ymd(Date.now());
     T.pick = i; s.today = T; s.seen[T.id] = { t: Date.now(), ok }; s.n = (s.n || 0) + 1; if (ok) s.right = (s.right || 0) + 1;
-    if (s.last !== today) { s.streak = s.last === ymd(Date.now() - DAY) ? (s.streak || 0) + 1 : 1; s.last = today; s.best = Math.max(s.best || 0, s.streak); }
-    store.set('lesson', s); d.prog = d.prog || { best: {}, seen: {} }; d.prog.fb = (d.prog.fb || 0) + (ok ? 5 : 2); Store.saveDog(d).catch(() => {});
+    s.last = today;
+    store.set('lesson', s);
     haptic(ok ? 14 : [8, 40, 8]); sfx(ok ? 'chime' : 'tick'); renderLesson(); return; }
   const m = t.closest('[data-lesmore]'); if (m) { openBehav(m.dataset.lesmore); return; }
 });
@@ -5735,7 +5423,7 @@ function wrapData(d, Y) {
   const rs = S.readings.filter(r => new Date(r.t).getFullYear() === Y), st = {}; for (const r of rs) if (r.state_label) { const k = r.state_label.toLowerCase(); st[k] = (st[k] || 0) + 1; }
   W.reads = rs.length; W.topMoods = Object.entries(st).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const ms = d.ms || {}; W.ms = Object.values(ms).filter(t => new Date(t).getFullYear() === Y).length;
-  W.finds = Object.keys((d.prog && d.prog.finds) || {}).length; W.les = lesState().right || 0;
+  W.les = lesState().right || 0;
   return W;
 }
 function rollMonthsInto(M, list) { const c = { mon: M }; rollMonths(c, list); }
@@ -5748,7 +5436,7 @@ function wrapSlides(d) {
   if (W.photos) { const ph = W.bestPhoto && PICS[W.bestPhoto.id] && PICS[W.bestPhoto.id].th; S2.push(`${ph ? `<img class="photo" src="${esc(ph)}" alt="">` : ''}<p class="k">You took</p><p class="big">${W.photos}</p><p class="bigl">photo${W.photos > 1 ? 's' : ''} of ${N}</p>${W.places.length ? `<ul class="list">${W.places.map(([p, n]) => `<li>${esc(p)}<span>${n}</span></li>`).join('')}</ul>` : ''}<p class="say">“The camera loves me. Can't blame it.”</p>`); }
   if (W.poo) S2.push(`<p class="k">Logged with great care</p><p class="big">${W.poo}</p><p class="bigl">poos</p><p class="say">“Each one a masterpiece. You're welcome.”</p>`);
   if (W.reads) S2.push(`<p class="k">You asked what ${N} was thinking</p><p class="big">${W.reads}</p><p class="bigl">time${W.reads > 1 ? 's' : ''}</p>${W.topMoods.length ? `<ul class="list">${W.topMoods.map(([m, n]) => `<li>${esc(cap(m))}<span>${n}</span></li>`).join('')}</ul>` : ''}<p class="say">“Still not telling you everything.”</p>`);
-  if (d.profile && d.profile.archetype) S2.push(`${art}<p class="k">After all that, ${N} is</p><p class="t">${esc(d.profile.archetype)}</p><p class="p">${W.ms ? `${W.ms} milestone${W.ms > 1 ? 's' : ''} this year. ` : ''}${W.finds ? `${W.finds} walk finds in the stash.` : ''}</p>`);
+  if (d.profile && d.profile.archetype) S2.push(`${art}<p class="k">After all that, ${N} is</p><p class="t">${esc(d.profile.archetype)}</p><p class="p">${W.ms ? `${W.ms} milestone${W.ms > 1 ? 's' : ''} this year. ` : ''}</p>`);
   const pl = (n, o, m) => +n === 1 ? o : m, g = [[W.walks, pl(W.walks, 'walk', 'walks')], [W.km >= 1 ? W.km.toFixed(0) : 0, 'km'], [W.photos, pl(W.photos, 'photo', 'photos')], [W.poo, pl(W.poo, 'poo', 'poos')], [W.reads, pl(W.reads, 'thought read', 'thoughts read')], [W.les, pl(W.les, 'lesson right', 'lessons right')]].filter(x => +x[0]);
   S2.push(`<p class="k">${N}'s ${W.Y}</p><p class="t">Same again next year?</p><div class="grid">${g.slice(0, 6).map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div><p class="say">“Same time next year. Bring snacks.”</p>`);
   return { S: S2, W };
@@ -5832,11 +5520,11 @@ document.addEventListener('click', e => {
   if (!pgOpen || !t.closest('#pgBody')) return; const d = activeDog(), st = progState(d, pgOpen), today = ymd(Date.now()); if (!st) return;
   const day = st.days[today] = st.days[today] || { stage: st.stage }; day.stage = st.stage;
   const x = t.closest('[data-pgdo]'); if (x) { const i = +x.dataset.pgdo; day.done = day.done || []; day.done = day.done.includes(i) ? day.done.filter(j => j !== i) : [...day.done, i]; haptic(8); saveCare(d); paintProg(); return; }
-  const r = t.closest('[data-pgr]'); if (r) { const first = !day.r; day.r = r.dataset.pgr; if (first) { d.prog = d.prog || { best: {}, seen: {} }; d.prog.fb = (d.prog.fb || 0) + 3; } haptic(10); saveCare(d); paintProg(); renderHome(); return; }
+  const r = t.closest('[data-pgr]'); if (r) { day.r = r.dataset.pgr; haptic(10); saveCare(d); paintProg(); renderHome(); return; }
   const n = t.closest('[data-pgn]'); if (n) { day.n = Math.max(0, (day.n || 0) + +n.dataset.pgn); saveCare(d); paintProg(); return; }
   const m = t.closest('[data-pgmove]'); if (m) { const v = m.dataset.pgmove, p = PROGS.find(q => q.id === pgOpen);
     if (v === 'stop') { if (!confirm('Stop this programme? Your check-ins are kept if you start again.')) return; st.done = null; delete careOf(d).progs[pgOpen]; saveCare(d); closeSheets(); renderProgs(); renderHome(); return; }
-    if (v === 'done') { st.done = Date.now(); d.prog = d.prog || { best: {}, seen: {} }; d.prog.fb = (d.prog.fb || 0) + 30; toast(`${p.t}: done. +30 bones. Proud of you both.`); }
+    if (v === 'done') { st.done = Date.now(); toast(`${p.t}: done. Proud of you both.`); }
     else st.stage = Math.max(0, Math.min(p.st.length - 1, st.stage + +v));
     saveCare(d); paintProg(); renderProgs(); renderHome(); return; }
 });
@@ -6638,8 +6326,8 @@ function stationsOf(d) {
 }
 const tail0 = N => (E, W, H) => { const cy = H + 21, xs = [...Array(N)].map((_, i) => 8 + (i + .5) / N * (W - 16)).reverse(), P = []; let p = E; xs.concat([-10]).forEach((x, i) => { const y = i === xs.length ? cy - 5 : cy, sw = i % 2 ? -10 : 9; P.push(...(i ? bez(p, [p[0] - (p[0] - x) * .36, p[1] + sw], [x + (p[0] - x) * .36, y + sw], [x, y], 12) : bez(p, [p[0] + 1, p[1] + 20], [x + 26, cy], [x, cy], 12))); p = [x, y]; }); return P; };
 function drawToday(d) {
-  const st = stationsOf(d), H = headline(d), v = $('vToday'); if (!$('thSky')) { v.innerHTML = `<div class="zdusk">${skyHTML('thSky', '<canvas id="hFx" aria-hidden="true"></canvas><div id="thHd"></div>', '<button type="button" class="zface" id="thFace"></button><span id="thFx" aria-hidden="true"></span><div class="zsay"><h2 id="thSay" data-say></h2><button type="button" class="zdr" id="thDr"></button></div>')}<div class="zst" id="thSt"></div></div><div class="zboard"><div id="thSoon"></div><div id="thNotes"></div></div><div class="zday" id="thDay"></div><div id="thLow"></div>`; for (const k of ['hSetup', 'hAlert', 'hWrapN', 'hTreat']) if ($(k)) $('thNotes').append($(k)); }
-  setH('thHd', zhead(d, '', 1)); const say = $('thSay'); if (!(B.line && Date.now() < B.sayUntil) || H.T.plain) { clearInterval(typing.get(say)); say.removeAttribute('aria-label'); say.textContent = say.dataset.full = H.t; say.classList.toggle('plain', !!H.T.plain); say.style.setProperty('--k', heroSize(H.t.length)); } setH('thDr', `${zi('hat', 24)}${esc(drLabel(d))}`); $('thDr').dataset.z = zf('dress', () => openWard()); $('thFace').dataset.z = zf('boop', () => petBuddy()); $('thFace').setAttribute('aria-label', `Boop ${d.name}`);
+  const st = stationsOf(d), H = headline(d), v = $('vToday'); if (!$('thSky')) { v.innerHTML = `<div class="zdusk">${skyHTML('thSky', '<canvas id="hFx" aria-hidden="true"></canvas><div id="thHd"></div>', '<button type="button" class="zface" id="thFace"></button><span id="thFx" aria-hidden="true"></span><div class="zsay"><h2 id="thSay" data-say></h2></div>')}<div class="zst" id="thSt"></div></div><div class="zboard"><div id="thSoon"></div><div id="thNotes"></div></div><div class="zday" id="thDay"></div><div id="thLow"></div>`; for (const k of ['hSetup', 'hAlert', 'hWrapN']) if ($(k)) $('thNotes').append($(k)); }
+  setH('thHd', zhead(d, '', 1)); const say = $('thSay'); if (!(B.line && Date.now() < B.sayUntil) || H.T.plain) { clearInterval(typing.get(say)); say.removeAttribute('aria-label'); say.textContent = say.dataset.full = H.t; say.classList.toggle('plain', !!H.T.plain); say.style.setProperty('--k', heroSize(H.t.length)); } $('thFace').dataset.z = zf('boop', () => petBuddy()); $('thFace').setAttribute('aria-label', `Boop ${d.name}`);
   setH('thSt', st.map((x, i) => `<button type="button" class="${x.done ? 'dn' : x.due ? 'due' : ''}" data-z="${zf('st' + i, () => x.done ? openLog(x.id) : x.k === 'walk' ? openWalkSlot(x.slot, x.s) : openLog(null, 'meal'))}" aria-label="${esc(x.l)}, ${x.done ? 'done at ' + esc(x.s) : esc(x.s)}"><i>${zi(x.ic, 30)}${x.done ? '<svg class="tk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M4.500 8.300l2.400 2.400 4.600-5"/></svg>' : ''}</i><b>${esc(x.n)}</b>${esc(x.s)}</button>`).join('')); $('thSt').style.setProperty('--n', st.length || 1);
   v.firstElementChild.classList.toggle('zill', H.T.k === 'alert');
   heroDraw('thSky', d, tail0(st.length || 1));
@@ -6648,7 +6336,7 @@ function drawToday(d) {
   const A = agendaFor(d), P = pron(d), soon = A.today.filter(r => !r.done && !['meal', 'walk', 'water'].includes(r.ic)).concat(A.week.filter(r => r.days <= 1)).concat(A.today.filter(r => !r.done && r.ic === 'meal' && !/^meal/.test(r.id))).slice(0, 3), T = H.T;
   setH('thSoon', (T.k === 'alert' ? `<div class="zalert"><p>${esc(T.s)}</p><div>${vetTel(d).p || vetTel(d).ep ? `<a href="tel:${esc(vetTel(d).p || vetTel(d).ep)}">Call ${esc(vetTel(d).p ? vetTel(d).n : vetTel(d).en)}</a>` : ''}<button type="button" class="${vetTel(d).p || vetTel(d).ep ? 'alt' : ''}" data-z="${zf('alert', () => showTab('care'))}">What to do</button><button type="button" class="ok" data-z="${zf('hush', () => hushIt(d, T.al))}">Got it</button></div></div>` : '') + stageHTML(d) + dailyHTML(d) + goodHTML(d) + (soon.length ? jobsHTML(d, soon, 'soon') : '') + stayHTML(d) + (T.k === 'alert' || T.k === 'quiet' ? '' : thoughtHTML(d)));
   const E = lifeOf(d, day0(Date.now()), day0(Date.now()) + DAY, 1);
-  setH('thDay', `<div class="zsec"><h2>My day so far</h2><button type="button" class="zgh" data-z="${zf('add', () => openAdd())}">Add</button></div>${E.length ? `<ol class="dy">${E.map(e => entryHTML(d, e, 0)).join('')}</ol>` : `<p class="zquiet">Nothing yet today. Log a walk or a meal, or translate ${P.obj}, and it starts here.</p>`}${zend('book', `Read the rest of ${P.pos} week`, `In ${P.pos} diary`, () => showTab('diary'))}${shareStrip(d)}`); fillPics($('thDay'), d); paintStrip(d); if (!careOf(d).ter) terInit(d); goodCheck(d); if (!document.querySelector('.sheet.on') && !document.body.classList.contains('walking')) { earnCheck(d); easeCheck(d); }
+  setH('thDay', `<div class="zsec"><h2>My day so far</h2><button type="button" class="zgh" data-z="${zf('add', () => openAdd())}">Add</button></div>${E.length ? `<ol class="dy">${E.map(e => entryHTML(d, e, 0)).join('')}</ol>` : `<p class="zquiet">Nothing yet today. Log a walk or a meal, or translate ${P.obj}, and it starts here.</p>`}${zend('book', `Read the rest of ${P.pos} week`, `In ${P.pos} diary`, () => showTab('diary'))}${shareStrip(d)}`); fillPics($('thDay'), d); paintStrip(d); if (!careOf(d).ter) terInit(d); goodCheck(d); if (!document.querySelector('.sheet.on') && !document.body.classList.contains('walking')) { easeCheck(d); }
 }
 document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-say]'); if (q && activeDog()) { unlockSpeech(); haptic(5); speak(q.dataset.full || q.textContent); } });
 // a sitter only shows up here once notes have been sent, from the day before until the day they leave
@@ -6751,7 +6439,7 @@ function openFood() {
 }
 function openWalks() {
   zPage({ id: 'walks', i: 'walk', t: 'Walks', s: d => { const k = totKm(d); return k ? `${Math.round(k)} km so far` : 'Routes, weather and distance'; }, html: d => {
-    const n = walkNote(d), P = pron(d), g = progsActive(d).length; return zrows('walks', [['Start a walk', 'Timer, distance and route', () => startWalk()], ['Best time to walk', n.v === 'now' ? 'Now' : n.v === 'later' ? (n.win || 'Later today') : n.v === 'set' ? 'Set your location first' : n.v === 'skip' ? 'Keep it short today' : 'See today and tomorrow', () => { renderForecast(); openSheetById('fcSheet'); }], ['Log a walk you’ve done', '', () => openLog(null, 'walk')], [`How ${P.pos} day runs`, (h => `Up ${clockT(h.w)}, bed ${clockT(h.b)}, ${NUML(needsOf(d).walkGoal)} walk${needsOf(d).walkGoal > 1 ? 's' : ''}, ${exTarget(d).min} min`)(dayHours(d)), () => openHours()], [`All ${P.pos} walks`, 'Routes, sniff stops and distance', openWalkList], ['Plan a walk with a friend', 'Send them a time and a place', () => openPw()], ['Won’t come back, or pulls', 'Step-by-step training', openTraining], [`Things ${P.subj}’s found`, `${P.pos === 'his' ? 'His' : 'Her'} collection from walks`, () => openOwner('facts')], ['Goals', 'This week, and the long ones', () => openOwner('week')]]) + blockHTML(d, 'walks', BKP.walks || 3); } });
+    const n = walkNote(d), P = pron(d), g = progsActive(d).length; return zrows('walks', [['Start a walk', 'Timer, distance and route', () => startWalk()], ['Best time to walk', n.v === 'now' ? 'Now' : n.v === 'later' ? (n.win || 'Later today') : n.v === 'set' ? 'Set your location first' : n.v === 'skip' ? 'Keep it short today' : 'See today and tomorrow', () => { renderForecast(); openSheetById('fcSheet'); }], ['Log a walk you’ve done', '', () => openLog(null, 'walk')], [`How ${P.pos} day runs`, (h => `Up ${clockT(h.w)}, bed ${clockT(h.b)}, ${NUML(needsOf(d).walkGoal)} walk${needsOf(d).walkGoal > 1 ? 's' : ''}, ${exTarget(d).min} min`)(dayHours(d)), () => openHours()], [`All ${P.pos} walks`, 'Routes, sniff stops and distance', openWalkList], ['Plan a walk with a friend', 'Send them a time and a place', () => openPw()], ['Won’t come back, or pulls', 'Step-by-step training', openTraining]]) + blockHTML(d, 'walks', BKP.walks || 3) + placeHTML(d); } });
 }
 function openWalkList() { zPage({ i: 'route', t: 'All walks', s: 'Tap one to see its route or share it', html: d => { const L = lifeOf(d, 0, Date.now() + DAY).filter(e => e.k === 'walk'); return L.length ? `<ol class="dy pg">${L.slice(0, 120).map(e => entryHTML(d, e, 2)).join('')}</ol>` : `<p class="zquiet">No walks yet. Start one and it lands here.</p>`; } }); }
 function openToilet() {
@@ -6764,7 +6452,7 @@ function openGroom() {
 }
 function openMeds() {
   zPage({ id: 'meds', i: 'cheese', t: 'Medicines', s: 'What’s due, and what’s been given', html: d => { const J = itemsOf(d, ['flea', 'worm', 'meds', 'vacc', 'check', 'custom']), E = lifeOf(d, Date.now() - 400 * DAY, Date.now() + DAY).filter(e => e.k === 'care').slice(0, 12), has = new Set(careOf(d).items.map(x => x.kind));
-    return (J.length ? jobsHTML(d, J) : `<p class="zquiet">Nothing set up yet. Add flea and worming treatment, vaccines or tablets once, and they’ll come up on their own.</p>`) + zrows('meds', [...(has.has('flea') ? [] : [['Add flea and tick treatment', 'Usually monthly', () => openCareItem(null, 'flea')]]), ...(has.has('worm') ? [] : [['Add worming', 'Usually every three months', () => openCareItem(null, 'worm')]]), ...(has.has('vacc') ? [] : [['Add vaccines', 'Go by the vaccination card', () => openCareItem(null, 'vacc')]]), ['Add tablets or something else', '', () => openCareItem(null, 'meds')], ['Scan a card or prescription', 'I’ll read the dates and set them up', () => $('scanIn').click()], ['Put a daily reminder in your calendar', 'So your phone tells you', () => openOwner('week')]]) + (E.length ? h2z('Given so far') + `<ol class="dy pg">${E.map(e => entryHTML(d, e, 2)).join('')}</ol>` : ''); } });
+    return (J.length ? jobsHTML(d, J) : `<p class="zquiet">Nothing set up yet. Add flea and worming treatment, vaccines or tablets once, and they’ll come up on their own.</p>`) + zrows('meds', [...(has.has('flea') ? [] : [['Add flea and tick treatment', 'Usually monthly', () => openCareItem(null, 'flea')]]), ...(has.has('worm') ? [] : [['Add worming', 'Usually every three months', () => openCareItem(null, 'worm')]]), ...(has.has('vacc') ? [] : [['Add vaccines', 'Go by the vaccination card', () => openCareItem(null, 'vacc')]]), ['Add tablets or something else', '', () => openCareItem(null, 'meds')], ['Scan a card or prescription', 'I’ll read the dates and set them up', () => $('scanIn').click()], ['Put a daily reminder in your calendar', 'So your phone tells you', () => openNudge()]]) + (E.length ? h2z('Given so far') + `<ol class="dy pg">${E.map(e => entryHTML(d, e, 2)).join('')}</ol>` : ''); } });
 }
 function openVet() {
   zPage({ id: 'vet', i: 'folder', t: 'Vet', s: d => { const v = vetTel(d); return v.n && v.n !== 'your vet' ? v.n : 'Records, microchip, visits'; }, html: d => { const v = vetTel(d), P = pron(d), c = careOf(d), J = itemsOf(d, ['vacc', 'check']), r = c.record || {}, n = (c.docs || []).length;
@@ -6787,7 +6475,7 @@ function openPackPage() {
 function openAbout() {
   if (PG.some(r => r.id === 'about')) return; const d0 = activeDog(); if (!d0) return;
   zPage({ id: 'about', i: 'head', t: d0.name, s: d => [breedLine(d), ageText(d)].filter(Boolean).join(', '), html: d => { const P = pron(d), n = Object.keys(d.ms || {}).length, A = albumOf(d).length;
-    return zrows('about', [['You', (q => q.ok ? `${q.s} out of 100 as ${P.pos} human` : `How you’re doing as ${P.pos} human`)(scoreOf(d)), openYou, 'family'], [`${cap(P.pos)} details`, 'Photo, breed, birthday, how to talk', () => openEditor(d), 'tag'], [`${cap(P.pos)} colour`, `${TINTS[tintOf(d)][0]}${d.tint ? ', your pick' : `, from ${P.pos} coat`}`, openTint, 'brush'], [`Dress ${P.obj} up`, `${bonesOf(d)} bones to spend`, () => openWard(), 'hat'], [`${cap(P.pos)} photos`, A ? `${A}, by place` : 'Add the first', () => openAlbum(), 'pol'], [`${cap(P.pos)} brain`, `What ${P.subj} wants, loves and can’t stand`, () => showTab('learn'), 'head'], ...(stageOf(d).k === 'adult' ? [] : [[`${cap(P.pos)} ${stName[stageOf(d).k]}`, stTitle(d, stageOf(d)), openStage, 'kennel']]), ['Big days and firsts', d.home ? `Home since ${dLong(d.home)}` : `${n} so far. Add the day ${P.subj} came home`, openDays, 'cake'], [`${cap(P.pos)} pack`, 'Family, sitters and dog friends', openPackPage, 'pack'], [`Share ${d.name}`, 'Ready-made cards, or make your own', openShares, 'said'], [`${cap(P.pos)} year`, 'Walks, moods and photos, as a story', () => openWrap(), 'star'], ...(treatReady(d) ? [['Today’s surprise', 'One a day', () => openTreat(), 'gift']] : [])]) + h2z('The app') + zrows('about2', [S.dogs.length > 1 ? ['Switch dog', S.dogs.map(x => x.name).join(', '), () => $('dogChip').click(), 'pack'] : ['Add another dog', 'Each one gets their own diary', () => openEditor(null), 'pack'], ['Settings', 'Voice, sound, connection', () => $('setBtn').click(), 'set'], ...(a2hsOK ? [['Add to your Home Screen', 'Opens full screen, like any app', () => openA2hs(), 'kennel']] : []), ['Find anything', 'Everything the app does, in one list', openDir, 'said'], ['Show me round again', '', () => openTour('hello'), 'door']]) + '<p class="zby">Pawlez-vous by LaurCan</p>'; } });
+    return zrows('about', [['You', (q => q.ok ? `${q.s} out of 100 as ${P.pos} human` : `How you’re doing as ${P.pos} human`)(scoreOf(d)), openYou, 'family'], [`${cap(P.pos)} details`, 'Photo, breed, birthday, how to talk', () => openEditor(d), 'tag'], [`${cap(P.pos)} colour`, `${TINTS[tintOf(d)][0]}${d.tint ? ', your pick' : `, from ${P.pos} coat`}`, openTint, 'brush'], [`Dress ${P.obj} up`, `Hats, glasses and worse, on ${P.pos} own photo`, () => openWard(), 'hat'], [`${cap(P.pos)} photos`, A ? `${A}, by place` : 'Add the first', () => openAlbum(), 'pol'], [`${cap(P.pos)} brain`, `What ${P.subj} wants, loves and can’t stand`, () => showTab('learn'), 'head'], ...(stageOf(d).k === 'adult' ? [] : [[`${cap(P.pos)} ${stName[stageOf(d).k]}`, stTitle(d, stageOf(d)), openStage, 'kennel']]), ['Big days and firsts', d.home ? `Home since ${dLong(d.home)}` : `${n} so far. Add the day ${P.subj} came home`, openDays, 'cake'], [`${cap(P.pos)} pack`, 'Family, sitters and dog friends', openPackPage, 'pack'], [`Share ${d.name}`, `${cap(P.pos)} words, walks, outfits and year, as pictures`, openShares, 'said']]) + h2z('The app') + zrows('about2', [S.dogs.length > 1 ? ['Switch dog', S.dogs.map(x => x.name).join(', '), () => $('dogChip').click(), 'pack'] : ['Add another dog', 'Each one gets their own diary', () => openEditor(null), 'pack'], ['Settings', 'Voice, sound, connection', () => $('setBtn').click(), 'set'], ...(a2hsOK ? [['Add to your Home Screen', 'Opens full screen, like any app', () => openA2hs(), 'kennel']] : []), ['Find anything', 'Everything the app does, in one list', openDir, 'said'], ['Show me round again', '', () => openTour('hello'), 'door']]) + '<p class="zby">Pawlez-vous by LaurCan</p>'; } });
 }
 function openLike() { const s = document.querySelector('#viewMe .me'); if (!s) return; const r = pushPage({ title: `What ${pron(activeDog()).subj}’s like`, nodes: [s] }); r.el.classList.add('like'); renderMe(); renderVoiceCard(); renderLists(); renderMilestones(); }
 function openDays() {
@@ -6861,7 +6549,7 @@ async function addSave() {
   saveCare(d); closeSheets(); refresh(); toast(AD.ed ? 'Changed.' : vsay(d, 'kept', { sass: 'Kept. I’ll want that read at parties.', posh: 'Recorded for posterity.', drama: 'WRITTEN DOWN! FOREVER!', sweet: 'Kept. I like that one.', goof: 'Saved! What was it again?', dark: 'It’s on the record now.', chill: 'Nice. Kept.' }, vrand()));
 }
 function openNote(id) { const n = (careOf(activeDog()).notes || []).find(x => x.id === id); if (n) openAdd(n); }
-function openShares() { zPage({ id: 'shares', i: 'pol', t: 'Share her'.replace('her', pron(activeDog()).obj), s: 'Pick one. You can change the photo, the words and the look.', html: d => { setTimeout(() => paintStrip(d), 60); const L = momentsOf(d); return (L.length ? `<div class="shrow grid">${L.map((m, i) => `<button type="button" data-z="${zf('shg' + i, () => openStudio(momentsOf(d)[i] || m))}" data-shc="${i}" aria-label="Share: ${esc(m.lab)}"><canvas width="1" height="1"></canvas><span>${esc(m.lab)}</span></button>`).join('')}</div>` : `<p class="zquiet">Translate ${pron(d).obj}, log a walk or add a photo and the first card appears here.</p>`) + zrows('shg', [['Use one of your photos', `Any photo, with something ${pron(d).subj}’d say`, () => openStudio(mPhoto(d, {}, dogPhoto(d) || ''))], [`${cap(pron(d).pos)} year`, 'The whole year as a story', () => openWrap()]]); } }); }
+function openShares() { zPage({ id: 'shares', i: 'pol', t: 'Share her'.replace('her', pron(activeDog()).obj), s: 'Pick one. You can change the photo, the words and the look.', html: d => { setTimeout(() => paintStrip(d), 60); const L = momentsOf(d); return (L.length ? `<div class="shrow grid">${L.map((m, i) => `<button type="button" data-z="${zf('shg' + i, () => openStudio(momentsOf(d)[i] || m))}" data-shc="${i}" aria-label="Share: ${esc(m.lab)}"><canvas width="1" height="1"></canvas><span>${esc(m.lab)}</span></button>`).join('')}</div>` : `<p class="zquiet">Translate ${pron(d).obj}, log a walk or add a photo and the first card appears here.</p>`) + h2z('Or make one from') + zrows('shg', [['One of your photos', `With something ${pron(d).subj}’d say`, () => openStudio(mPhoto(d, {}, dogPhoto(d) || '')), 'pol'], [`Something ${pron(d).subj}’s said`, S.readings.length ? `${S.readings.length} to choose from. Open one, then tap Share` : 'Translate a clip first', () => openSaid(), 'said'], ['A walk', 'Route, distance and calories', () => openWalkList(), 'route'], [`Dress ${pron(d).obj} up`, 'Pick an outfit, then share the look', () => openWard(), 'hat'], [`${cap(pron(d).pos)} year`, 'Walks, moods and photos, as a story', () => openWrap(), 'star']]); } }); }
 
 /* ---------- What did she have? One box to search in, one button to scan with ---------- */
 const MS = { pick: null, net: null, busy: '', msg: '' }, BARC = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>';
@@ -6979,24 +6667,19 @@ function layTranslate() {
   $('trLine').style.setProperty('--lf', `${th}px`); if (o) { const s = pw / o.w, L = o.line.map(p => [p[0] * s + l, p[1] * s + t]); svg.innerHTML = (busyNow ? dimLine(L, .35, 1.200) : '') + litLine(L, { w: 2.400, glow: .6 }); svg.classList.toggle('draw', !busyNow && !!TR.anim && !calmMotion()); if (busyNow) trProgress(); } else svg.innerHTML = ''; TR.anim = 0;
   if (!busyNow && !idle && !TR.sil && TR.marks.length) layMarks(W2, th, l, t, pw, ph, svg);
 }
-const MKO = ['Ears', 'Eyes', 'Head', 'Mouth', 'Voice', 'Posture', 'Body', 'Coat', 'Legs', 'Paws', 'Tail'];
-// labels go down the two sides, in the order they sit on her, never over each other or the words
+// dots on her, and one line underneath that goes through them head to tail. Nothing's ever written over her. Tap a dot to stay on it
 function layMarks(W, th, l, t, pw, ph, svg) {
-  const M = $('trMarks'), lo = 82, hi = th - 26, gap = 34, P = TR.marks.map((m, i) => ({ ...m, i, X: m.x * pw + l, Y: m.y * ph + t })).filter(m => m.X > 4 && m.X < W - 4 && m.Y > 40 && m.Y < th + 6).slice(0, 7), n = P.length; if (!n) return; let g = '';
-  for (const m of P) { const b = m.el = document.createElement('button'); b.type = 'button'; b.className = 'trmk'; b.dataset.mk = m.i; b.innerHTML = m.part === 'Voice' ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3"/></svg>${esc(m.label)}` : esc(m.label); if (m.means) b.setAttribute('aria-label', `${m.label}. ${m.means}`); M.append(b); m.w = b.offsetWidth; }
-  // every way of sharing them between the two sides; keep the one with short lines, no crossings and no spot covered
-  const room = Math.max(1, Math.floor((hi - lo) / gap) + 1), most = Math.min(room, Math.ceil(n * .7)), by = [...P].sort((a, b) => a.Y - b.Y); let best = null;
-  const lay = (L, side) => { let y0 = lo - gap, sum = 0; const out = []; for (let k = 0; k < L.length; k++) { const m = L[k], end = hi - (L.length - 1 - k) * gap, x0 = side ? W - 10 - m.w : 10, x1 = x0 + m.w; let bc = 1e9, bY = y0 + gap; for (let y = y0 + gap; y <= end + .5; y += 4) { let c = Math.abs(y - m.Y + 4) * .9 + Math.max(0, (side ? x0 - m.X : m.X - x1)) * .5; for (const q of P) if (q.X > x0 - 9 && q.X < x1 + 9 && Math.abs(q.Y - y) < 25) c += q === m ? 90 : 140; if (c < bc) { bc = c; bY = y; } } sum += bc; y0 = bY; out.push(bY); } return [sum, out]; };
-  for (let s = 0; s < 1 << n; s++) { const L = by.filter((_, i) => !(s >> i & 1)), R = by.filter((_, i) => s >> i & 1); if (L.length > most && n > 1 || R.length > most && n > 1) continue; const a = lay(L, 0), b = lay(R, 1), c = a[0] + b[0]; if (!best || c < best.c) best = { c, S: [[L, a[1]], [R, b[1]]] }; }
-  if (!best) { M.innerHTML = ''; return; }
-  best.S.forEach(([L, Y], side) => L.forEach((m, i) => {
-    const y = Y[i], x0 = side ? W - 10 - m.w : 10, x1 = x0 + m.w; m.el.style.cssText = `${side ? 'right' : 'left'}:10px;top:${y - 15}px`; const under = m.X > x0 - 4 && m.X < x1 + 4, ex = under ? Math.max(x0 + 14, Math.min(x1 - 14, m.X)) : side ? x0 : x1, ey = under ? (m.Y > y ? y + 15 : y - 15) : y, D = Math.hypot(m.X - ex, m.Y - ey);
-    if (D > 10) { const k = (D - 7.5) / D; g += `<path d="M${ex.toFixed(1)} ${ey.toFixed(1)}L${(ex + (m.X - ex) * k).toFixed(1)} ${(ey + (m.Y - ey) * k).toFixed(1)}" stroke="#fff" stroke-opacity=".9" stroke-width="1.400" fill="none"/>`; } g += `<circle cx="${m.X.toFixed(1)}" cy="${m.Y.toFixed(1)}" r="7.500" fill="rgba(20,16,10,.25)" stroke="#fff" stroke-opacity=".9" stroke-width="1.400"/><circle cx="${m.X.toFixed(1)}" cy="${m.Y.toFixed(1)}" r="3.200" fill="#fff"/>`;
-  }));
-  svg.insertAdjacentHTML('beforeend', `<g class="trld">${g}</g>`);
+  const M = $('trMarks'), P = TR.marks.map((m, i) => ({ ...m, i, X: m.x * pw + l, Y: m.y * ph + t })).filter(m => m.X > 10 && m.X < W - 10 && m.Y > 62 && m.Y < th - 30).slice(0, 7); clearInterval(TR.walk); if (!P.length) return;
+  // two things in the same spot (a mouth and a voice) sit side by side
+  for (let k = 0; k < 6; k++) for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) { const dx = P[b].X - P[a].X, dy = P[b].Y - P[a].Y, q = Math.hypot(dx, dy); if (q < 26) { const ux = q ? dx / q : 1, uy = q ? dy / q : 0, m = (26 - q) / 2; P[a].X -= ux * m; P[a].Y -= uy * m; P[b].X += ux * m; P[b].Y += uy * m; } }
+  M.innerHTML = P.map((m, k) => `<button type="button" class="trmk" data-mk="${k}" style="left:${m.X.toFixed(1)}px;top:${m.Y.toFixed(1)}px" aria-label="${esc(m.label)}${m.means ? `. ${esc(m.means)}` : ''}"></button>`).join('') + `<p class="trcap" style="top:${(th - 40).toFixed(0)}px" aria-live="off"></p>`; svg.insertAdjacentHTML('beforeend', '<g class="trld"></g>'); TR.P = P; TR.cy = th - 40;
+  const same = TR.mkT === TR.tok && TR.mk != null && TR.mk < P.length; if (same) { showMark(TR.mk); return; } TR.mkT = TR.tok; TR.mk = 0; showMark(0); if (calmMotion() || P.length < 2) return; let n = 0; TR.walk = setInterval(() => { if (!M.isConnected || !P.length || ++n > P.length) { clearInterval(TR.walk); return; } showMark(n % P.length); }, 2300);
 }
-// tap a pointer and it says what it was taken to mean
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-mk]'); if (!b) return; const m = TR.marks[+b.dataset.mk]; if (!m) return; haptic(5); const on = b.classList.contains('on'); for (const x of $('trMarks').children) if (x.classList.contains('on')) { x.classList.remove('on'); const q = TR.marks[+x.dataset.mk]; x.lastChild.textContent = q.label; } if (!on && m.means) { b.classList.add('on'); b.lastChild.textContent = m.means; } });
+function showMark(k) {
+  const P = TR.P || [], m = P[k], c = document.querySelector('#trMarks .trcap'), g = document.querySelector('#trLine .trld'); if (!m || !c) return; TR.mk = k; document.querySelectorAll('#trMarks .trmk').forEach((b, i) => b.classList.toggle('on', i === k)); const i = m.label.indexOf(':'), a = i > 0 ? m.label.slice(0, i) : m.label, b = i > 0 ? m.label.slice(i + 1).trim() : '';
+  c.innerHTML = `<b>${esc(a)}</b>${b ? ` ${esc(b)}` : ''}${m.means ? `<span>${esc(m.means)}</span>` : ''}`; const W = $('stage').clientWidth, w = c.offsetWidth, x = Math.max(16, Math.min(W - 16 - w, m.X - Math.min(26, w / 2))); c.style.left = `${x}px`; const ex = Math.max(x + 14, Math.min(x + w - 14, m.X)); if (g) g.innerHTML = m.Y < TR.cy - 20 ? `<path d="M${m.X.toFixed(1)} ${(m.Y + 9).toFixed(1)}L${ex.toFixed(1)} ${(TR.cy - 1).toFixed(1)}" stroke="#fffcf4" stroke-opacity=".85" stroke-width="1.300" fill="none"/>` : '';
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-mk]'); if (!b) return; haptic(5); clearInterval(TR.walk); showMark(+b.dataset.mk); });
 // while a clip is being read, look through its stills and show the one with the most of her in it
 async function bestStill(th, first, o) {
   const tok = TR.tok, A = o => o ? (o.box[2] - o.box[0]) * (o.box[3] - o.box[1]) / (o.w * o.h) : 0; let top = A(o), cur = first;
@@ -7266,7 +6949,7 @@ function openYou() {
   const el = document.createElement('section'); el.className = 'zpg you'; el.dataset.tmp = '1'; $('attic').append(el); const rec = pushPage({ title: 'You', nodes: [el] }); rec.el.classList.add('zp', 'youp'); rec.id = 'you'; rec.redraw = () => drawYou(el); rec.redraw(); requestAnimationFrame(() => drawYou(el));
 }
 function drawYou(el) {
-  const d = owned(); if (!d) return; const Q = scoreOf(d), P = pron(d), many = S.dogs.length > 1, up = Q.ok ? weekScore(d, Q.s) : null, all = many ? S.dogs.map(x => [x, scoreOf(x)]) : [], ok = all.filter(x => x[1].ok), ot = d.id === (activeDog() || {}).id ? ownerType(d) : null, lv = levelOf(xpOf(d));
+  const d = owned(); if (!d) return; const Q = scoreOf(d), P = pron(d), many = S.dogs.length > 1, up = Q.ok ? weekScore(d, Q.s) : null, all = many ? S.dogs.map(x => [x, scoreOf(x)]) : [], ok = all.filter(x => x[1].ok), ot = d.id === (activeDog() || {}).id ? ownerType(d) : null;
   if (!el.querySelector('#ywSky')) el.innerHTML = `<div class="zdusk you">${skyHTML('ywSky', '', '<div class="zsay"><small id="ywBy"></small><h2 id="ywSay" data-say></h2></div>')}<div class="zst" id="ywSt"></div></div><div class="zboard" id="ywB"></div>`;
   $('ywBy').textContent = `Your review, by ${d.name}`; const q = Q.ok ? verdict(d, Q.s) : EARLY[vk(d, vday(d, 'own'))]; $('ywSay').textContent = `“${q}”`; $('ywSay').dataset.full = q; $('ywSay').style.setProperty('--k', heroSize(q.length + 2) * .94);
   setH('ywSt', Q.areas.map(a => `<button type="button" data-z="${zf('yw' + a.k, () => scrollTo2('yw-' + a.k))}" aria-label="${a.n}: ${a.s == null ? 'not enough yet' : a.s + ' out of 100'}"><i class="${a.s == null ? '' : a.s >= 80 ? 'hi' : a.s < 50 ? 'lo' : 'md'}">${a.s == null ? '–' : a.s}</i><b>${a.n}</b></button>`).join('')); $('ywSt').style.setProperty('--n', 5); heroDraw('ywSky', d, tail0(5));
@@ -7274,10 +6957,10 @@ function drawYou(el) {
   setH('ywB', (many ? `<div class="ydogs">${all.map(([x, s]) => `<button type="button" aria-pressed="${x.id === d.id}" data-z="${zf('yd' + x.id, () => { OWN.id = x.id; refresh(); el.closest('.zp').scrollTo && el.closest('.zp').scrollTo({ top: 0, behavior: 'smooth' }); })}" style="--c:${tintSet(tintOf(x)).sun}"><i>${s.ok ? s.s : '–'}</i><b>${esc(x.name)}</b><small>${s.ok ? esc(verdict(x, s.s)) : `${Math.max(1, 7 - s.n)} more day${7 - s.n === 1 ? '' : 's'}`}</small></button>`).join('')}</div>${ok.length > 1 ? `<p class="mshint mc">Across all of them: ${Math.round(ok.reduce((a, x) => a + x[1].s, 0) / ok.length)} out of 100.</p>` : ''}` : '')
     + `<div class="yscore"><b>${Q.ok ? Q.s : '–'}</b><p>${Q.ok ? `<strong>out of 100${up ? `, ${up > 0 ? 'up' : 'down'} ${Math.abs(up)} on last week` : ''}</strong>From ${Q.used} of ${Q.of} checks over four weeks. It only knows what’s logged, so it can’t see the cuddles.` : `<strong>Not enough to go on yet</strong>${left ? `Log ${left} more day${left === 1 ? '' : 's'}` : 'Log a few more kinds of thing'} and ${P.subj}’ll give you a score.`}</p></div>`
     + aloneAsk(d) + (R.length ? h2z(`What ${P.subj}’d like next`) + `<div class="yrec">${R.map((r, i) => `<div>${zi(r.a.i, 34)}<span><b>${esc(r.t)}</b>${esc(r.f)}${r.g && Q.ok ? `. Worth ${r.g} point${r.g === 1 ? '' : 's'}` : ''}</span><button type="button" data-z="${zf('yr' + i, () => youDo(d, r.go[1]))}">${esc(r.go[0])}</button></div>`).join('')}</div>` : '')
-    + (N.length ? h2z('What I’ve noticed about you') + `<ul class="zmlist">${N.map(x => `<li><b>${esc(x[0])}</b>${esc(x[1])}</li>`).join('')}</ul>` : '')
+    + (N.length || ot ? h2z('What I’ve noticed about you') + `<ul class="zmlist">${ot ? `<li><b>You’re ${esc(ot.t.replace(/^The /, 'the '))}</b>${esc(ot.line)}</li>` : ''}${N.map(x => `<li><b>${esc(x[0])}</b>${esc(x[1])}</li>`).join('')}</ul>` : '')
     + h2z('How it’s worked out') + Q.areas.map(a => `<details class="yar" id="yw-${a.k}"><summary>${zi(a.i, 30)}<b>${a.n}</b><i style="--f:${a.s || 0}"></i><em>${a.s == null ? '–' : a.s}</em></summary><ul>${a.c.map((x, xi) => `<li><span><b>${esc(x.t)}</b>${esc(x.f)}${x.v == null && x.go ? `<button type="button" class="yask" data-z="${zf('yk' + a.k + xi, () => youDo(d, x.go[1]))}">${esc(x.go[0])}</button>` : ''}</span><em class="${x.v == null ? '' : x.v >= .8 ? 'hi' : x.v < .5 ? 'lo' : 'md'}">${x.v == null ? 'Not counted' : x.v >= .8 ? 'Good' : x.v < .5 ? 'Low' : 'Fair'}</em></li>`).join('')}</ul></details>`).join('')
     + `<p class="mshint mc">The five headings are the welfare needs PDSA and the RSPCA use for every pet: health, diet, behaviour, company and a safe home. The weights are mine, so treat the number as a nudge and not a judgement.</p>`
-    + zrows('you', [...(Q.ok && SHARE2 ? [['Share your review', `${d.name}’s verdict on you, as a picture`, () => shareReview(d), 'pol']] : []), [ot ? `You’re ${ot.t.replace(/^The /, 'the ')}` : `Level ${lv.n}: ${lv.title}`, ot ? ot.line : 'Goals, streaks and levels', () => youDo(d, () => openOwner('week')), 'star']]));
+    + (Q.ok && SHARE2 ? zrows('you', [['Share your review', `${d.name}’s verdict on you, as a picture`, () => shareReview(d), 'pol']]) : ''));
 }
 function youDo(d, f) { if (d.id !== (activeDog() || {}).id) { switchDog(d.id).then(() => f()); return; } f(); }
 // the line on Today that leads here
@@ -7309,13 +6992,27 @@ async function picOf(src, d, quick) {
 }
 const boxIn = (p, m) => p.o ? [p.o.box[0] / p.o.w, p.o.box[1] / p.o.h, p.o.box[2] / p.o.w, p.o.box[3] / p.o.h] : (m && m.box) || [.2, .15, .8, .85];
 // the photo filling a frame, kept on her, with nothing done to its colours
-function cvPhotoIn(g, p, m, x, y, w, h, r) {
+function cvCrop(p, m, x, y, w, h) {
   const iw = p.im.naturalWidth, ih = p.im.naturalHeight, b = boxIn(p, m), c = Math.max(w / iw, h / ih), s = Math.min(Math.max(c, Math.min(h * .74 / ((b[3] - b[1]) * ih), w * .9 / ((b[2] - b[0]) * iw))), c * 2.2), pw = iw * s, ph = ih * s, l = Math.min(x, Math.max(x + w - pw, x + w / 2 - (b[0] + b[2]) / 2 * pw)), t = Math.min(y, Math.max(y + h - ph, y + h * .52 - (b[1] + b[3]) / 2 * ph));
+  return { l, t, pw, ph };
+}
+function cvPhotoIn(g, p, m, x, y, w, h, r) {
+  const { l, t, pw, ph } = cvCrop(p, m, x, y, w, h);
   g.save(); if (r) { roundRect(g, x, y, w, h, r); g.clip(); } else { g.beginPath(); g.rect(x, y, w, h); g.clip(); } g.imageSmoothingQuality = 'high'; g.drawImage(p.im, l, t, pw, ph); g.restore(); return { l, t, pw, ph };
 }
-function cvPoints(g, M, F, x, y, w, h) {
-  const P = (M || []).map(m => ({ ...m, X: F.l + m.x * F.pw, Y: F.t + m.y * F.ph })).filter(m => m.X > x + 40 && m.X < x + w - 40 && m.Y > y + 50 && m.Y < y + h - 60).sort((a, b) => a.Y - b.Y), out = []; for (const m of P) { if (out.length > 3) break; if (out.length && m.Y - out[out.length - 1].Y < 74) continue; out.push(m); }
-  for (const m of out) { g.font = uF(500, 28); const tw = g.measureText(m.label).width + 44, right = m.X < x + w / 2 ? m.X - tw - 54 < x + 20 : m.X + tw + 54 < x + w - 20, bx = right ? Math.min(x + w - tw - 20, m.X + 50) : Math.max(x + 20, m.X - tw - 50); g.strokeStyle = '#fff'; g.lineWidth = 3; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 10; g.beginPath(); g.moveTo(m.X + (right ? 14 : -14), m.Y); g.lineTo(right ? bx : bx + tw, m.Y); g.stroke(); g.beginPath(); g.arc(m.X, m.Y, 13, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(m.X, m.Y, 5.5, 0, 7); g.fill(); g.shadowBlur = 0; cvPill(g, m.label, bx, m.Y - 26, 'rgba(255,250,240,.95)', INKC, 52, 28); }
+// what was read, set out like a plate in a field guide: small dots on her, thin lines, and every word outside the photo so nothing covers her
+function cvPlate(g, p, m, x, y, w, h, C) {
+  const iw = p.im.naturalWidth, ih = p.im.naturalHeight, b = boxIn(p, m), split = t => { const i = t.indexOf(':'); return i > 0 ? [t.slice(0, i).trim(), t.slice(i + 1).trim()] : ['', t]; }, LH = 32, fP = uF(500, 29), fT = uF(400, 26);
+  // labels down both sides, unless that would crop out something that was read: then a wide photo with the words underneath
+  const size = wd => { const pw = wd ? w : Math.min(w * .62, h * .8), ph = wd ? h - 150 : h, px = x + (w - pw) / 2, F = cvCrop(p, m, px, y, pw, ph), P = m.marks.map(k => ({ ...k, X: F.l + k.x * F.pw, Y: F.t + k.y * F.ph, t: split(k.label || '') })).filter(k => k.t[1] && k.X > px + 14 && k.X < px + pw - 14 && k.Y > y + 14 && k.Y < y + ph - 14); return { pw, ph, px, F, P }; }, S0 = size(0), S1 = size(1), wide = Math.min(4, S1.P.length) > S0.P.length || (S1.P.length > S0.P.length && (b[2] - b[0]) * iw > (b[3] - b[1]) * ih), { pw, ph, px, F } = wide ? S1 : S0, P = (wide ? S1 : S0).P.slice(0, wide ? 4 : 6); cvPhotoIn(g, p, m, px, y, pw, ph, 40); if (!P.length) return F;
+  const wrap = (t, mw) => { g.font = fT; const L = []; let l = ''; for (const q of t.split(' ')) { const n = l ? l + ' ' + q : q; if (l && g.measureText(n).width > mw) { L.push(l); l = q; } else l = n; } L.push(l); return L.slice(0, 3); }, words = (k, tx, ty, al) => { g.textAlign = al; g.fillStyle = C; if (k.t[0]) { g.font = fP; g.fillText(k.t[0], tx, ty); } g.font = fT; g.globalAlpha = .74; k.L.forEach((l, i) => g.fillText(l, tx, ty + (k.t[0] ? LH : 0) + i * LH)); g.globalAlpha = 1; g.textAlign = 'left'; }, line = (Q, c, lw) => { g.strokeStyle = c; g.lineWidth = lw; g.lineCap = g.lineJoin = 'round'; g.beginPath(); Q.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); }, white = Q => { g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 8; line(Q, 'rgba(255,252,244,.95)', 2.6); g.restore(); };
+  if (wide) { P.sort((a, c) => a.X - c.X); const n = P.length, cw = w / n - 24; for (const k of P) { k.L = wrap(k.t[1], cw); g.font = fT; k.w = Math.max(...k.L.map(l => g.measureText(l).width)); g.font = fP; k.w = Math.max(k.w, g.measureText(k.t[0]).width) + 30; k.tx = Math.max(x + 6, Math.min(x + w - k.w + 24, k.X - 10)); } for (let i = 1; i < n; i++) P[i].tx = Math.max(P[i].tx, P[i - 1].tx + P[i - 1].w); if (P[n - 1].tx + P[n - 1].w - 30 > x + w) { P[n - 1].tx = x + w - P[n - 1].w + 30; for (let i = n - 2; i >= 0; i--) P[i].tx = Math.min(P[i].tx, P[i + 1].tx - P[i].w); } P.forEach(k => { const tx = k.tx, ex = tx + 10, by = y + ph; white([[k.X, k.Y], [ex, by]]); line([[ex, by], [ex, by + 20]], C, 2); words(k, tx, by + 56, 'left'); }); }
+  else {
+    const mw = (w - pw) / 2 - 20, S = [[], []]; P.sort((a, c) => a.Y - c.Y); for (const k of P) k.L = wrap(k.t[1], mw); const mid = [...P].sort((a, c) => a.X - c.X), half = Math.ceil(P.length / 2); mid.forEach((k, i) => S[i < half ? 0 : 1].push(k));
+    S.forEach((L, side) => { L.sort((a, c) => a.Y - c.Y); const hh = k => (k.t[0] ? LH : 0) + k.L.length * LH + 26, tot = L.reduce((a, k) => a + hh(k), 0); let yy = y + 34; L.forEach((k, i) => { const rest = L.slice(i).reduce((a, q) => a + hh(q), 0); k.ty = Math.max(yy, Math.min(k.Y + 9, y + ph + 20 - rest)); yy = k.ty + hh(k); });
+      for (const k of L) { const ex = side ? px + pw : px, tx = side ? ex + 20 : ex - 20, ly = k.ty - 9; white([[k.X, k.Y], [ex, ly]]); line([[ex, ly], [side ? ex + 12 : ex - 12, ly]], C, 2); words(k, tx, k.ty, side ? 'left' : 'right'); } });
+  }
+  for (const k of P) { g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 8; g.fillStyle = 'rgba(255,252,244,.28)'; g.beginPath(); g.arc(k.X, k.Y, 13, 0, 7); g.fill(); g.fillStyle = '#fffcf4'; g.beginPath(); g.arc(k.X, k.Y, 6, 0, 7); g.fill(); g.restore(); } return F;
 }
 function cvRoute(g, r, x, y, w, h, c, wd) {
   const k = Math.cos(r[0][0] * Math.PI / 180), X = r.map(p => p[1] * k), Y = r.map(p => p[0]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), s = Math.min(w / ((x1 - x0) || 1e-9), h / ((y1 - y0) || 1e-9)), ox = x + (w - (x1 - x0) * s) / 2, oy = y + (h - (y1 - y0) * s) / 2, T = q => [ox + (q[1] * k - x0) * s, oy + (y1 - q[0]) * s], P = r.map(T);
@@ -7338,13 +7035,13 @@ async function shareCard2(m, look, fmt, src, quick) {
     if (m.brain) { HL.draw(M, y, C); cvBrain(g, d, M - 20, yy + 14, w + 40, H - yy - 14, 0); return cv; }
     if (m.route) { HL.draw(M, y, C); const sh = 150, by = bot - sh; const R = cvRoute(g, m.route, M + 90, yy + 60, w - 180, by - yy - 170, C, 15); for (const q of m.sniffs || []) { const [a, b] = R.T(q); g.fillStyle = CRM; g.beginPath(); g.arc(a, b, 19, 0, 7); g.fill(); g.fillStyle = C; g.beginPath(); g.arc(a, b, 7, 0, 7); g.fill(); } const s0 = R.P[0], e = R.P[R.P.length - 1]; g.fillStyle = CRM; g.strokeStyle = C; g.lineWidth = 9; g.beginPath(); g.arc(s0[0], s0[1], 17, 0, 7); g.fill(); g.stroke(); cvFace(g, p, m, e[0], e[1], 82, C); cvStats(g, m.stats, M, by, w, C, 92); return cv; }
     const sy = yy + 4; if (m.stats) yy += 150;
-    const bx = c0.box, bw = bx[2] - bx[0], bh = bx[3] - bx[1], hat = src === dogPhoto(d) && (d.prog || {}).wear && d.prog.wear.head, space = hat ? (H - yy) * .80 : H - yy + (m.stats ? 0 : HL.s * .5), both = c0.t.l && c0.t.r, s = Math.min(space / bh, (both ? W : W * .98) / bw) * (st ? 1 : 1.02), dw = c0.w * s, X = c0.t.l && !c0.t.r ? -bx[0] * s : c0.t.r && !c0.t.l ? W - bx[2] * s : W / 2 - (bx[0] + bx[2]) / 2 * s, Yt = H + 3 - bx[3] * s, dcx = X + (bx[0] + bx[2]) / 2 * s, dcy = Yt + (bx[1] + bh * .46) * s;
+    const bx = c0.box, bw = bx[2] - bx[0], bh = bx[3] - bx[1], hat = src === dogPhoto(d) && (d.prog || {}).wear && d.prog.wear.head, space = hat ? (H - yy) * .80 : H - yy + (m.stats ? 0 : HL.s * .22), both = c0.t.l && c0.t.r, s = Math.min(space / bh, (both ? W : W * .98) / bw) * (st ? 1 : 1.02), dw = c0.w * s, X = c0.t.l && !c0.t.r ? -bx[0] * s : c0.t.r && !c0.t.l ? W - bx[2] * s : W / 2 - (bx[0] + bx[2]) / 2 * s, Yt = H + 3 - bx[3] * s, dcx = X + (bx[0] + bx[2]) / 2 * s, dcy = Yt + (bx[1] + bh * .46) * s;
     g.fillStyle = T.core; g.globalAlpha = .55; g.beginPath(); g.arc(dcx, dcy, Math.min(W * .47, Math.max(bw, bh) * s * .6), 0, 7); g.fill(); g.globalAlpha = 1; HL.draw(M, y, C); if (m.stats) cvStats(g, m.stats, M, sy, w, C, 84);
     g.save(); g.shadowColor = 'rgba(31,26,16,.28)'; g.shadowBlur = 46; g.shadowOffsetY = 10; g.imageSmoothingQuality = 'high'; g.drawImage(p.cut, X, Yt, dw, c0.h * s); g.restore(); if (src === dogPhoto(d)) await cvWear(g, d, c0, X, Yt, s);
     if (m.tags && m.tags.length) cvPills(g, m.tags.slice(0, 2), M, bot - 60, w, CRM, C); return cv;
   }
   if (look === 'print') {
-    g.fillStyle = T.sand; g.fillRect(0, 0, W, H); const C = INKC, fx = st ? M : 44, fy = st ? top : 44, fw = W - 2 * fx, S = m.stats, fh = Math.round(H * (st ? .47 : S ? .54 : .575)), F = cvPhotoIn(g, p, m, fx, fy, fw, fh, 44); if (p.o && src === dogPhoto(d)) { g.save(); roundRect(g, fx, fy, fw, fh, 44); g.clip(); await cvWear(g, d, p.o, F.l, F.t, F.pw / p.o.w); g.restore(); } if (m.marks) cvPoints(g, m.marks, F, fx, fy, fw, fh);
+    g.fillStyle = T.sand; g.fillRect(0, 0, W, H); const C = INKC, fx = st ? M : 44, fy = st ? top : 44, fw = W - 2 * fx, S = m.stats, plate = m.marks && m.marks.length, fh = Math.round(H * (st ? plate ? .42 : .47 : S ? .54 : .575)), F = plate ? cvPlate(g, p, m, fx, fy, fw, fh, C) : cvPhotoIn(g, p, m, fx, fy, fw, fh, 44); if (p.o && src === dogPhoto(d) && !plate) { g.save(); roundRect(g, fx, fy, fw, fh, 44); g.clip(); await cvWear(g, d, p.o, F.l, F.t, F.pw / p.o.w); g.restore(); }
     const y0 = fy + fh + 46, by = bot - 4; trk(g, 0); g.font = uF(500, 32); g.fillStyle = T.lead2 || T.lead; g.fillText(m.kick, M, y0 + 24); const sh = S ? 146 : m.tags ? 70 : 0, room = by - 46 - (S ? sh + 24 : 24) - (y0 + 52), HL = cvHead(g, m.txt, m.route ? w - 270 : w, room, st ? 118 : 96, 44, { lh: 1 }); HL.draw(M, y0 + 50 + Math.max(0, (room - HL.h) * (st ? 0 : .12)), C); if (m.route) cvRoute(g, m.route, W - M - 220, y0 + 26, 210, Math.min(230, room), C, 9); if (S) cvStats(g, S, M, by - 46 - sh, w, C, 78); cvBrand(g, W - M, by, C, 1); if (!S && m.tags) { g.font = uF(400, 31); g.fillStyle = C; g.globalAlpha = .7; g.fillText(m.k === 'read' ? `Looked ${lcf(m.tags[0])}` : m.tags[0], M, by); g.globalAlpha = 1; } return cv;
   }
   // night
@@ -7370,7 +7067,9 @@ function momentsOf(d) {
 }
 const defLook = m => m.k === 'good' ? 'night' : m.brain || m.route ? 'poster' : m.k === 'read' || m.k === 'photo' ? 'print' : 'poster';
 // little finished cards on Today, so sharing is there to be seen
-function shareStrip(d) { const L = momentsOf(d); return L.length ? `<div class="zshare"><div class="zsec"><h2>Worth sharing</h2></div><div class="shrow">${L.slice(0, 6).map((m, i) => `<button type="button" data-z="${zf('sh' + i, () => openStudio(momentsOf(d)[i] || m))}" data-shc="${i}" aria-label="Share: ${esc(m.lab)}"><canvas width="1" height="1"></canvas><span>${esc(m.lab)}</span></button>`).join('')}</div></div>` : ''; }
+// tried on, in the same row as the cards: something from her own set, a different one each day
+function dressTile(d) { const o = olNow(d); if (!dogPhoto(d) || !o || o.sil || o.photoOnly || !o.cut) return ''; const w = (d.prog || {}).wear || {}, on = SLOTS.some(q => w[q] && wardById[w[q]]), L = inSet(d, 'mine').filter(x => x[1] === 'head' || x[1] === 'face'), it = L.length ? L[Math.floor(day0(Date.now()) / DAY) % L.length] : wardById.beanie; return `<button type="button" class="drtile" data-z="${zf('drt', () => openWard())}"><span class="drf">${wardFig(d, o, on ? w : { [it[1]]: it[0] }, 300)}</span><span>${on ? `Change ${pron(d).pos} outfit` : `Dress ${pron(d).obj} up`}</span></button>`; }
+function shareStrip(d) { const L = momentsOf(d), T = dressTile(d), C = L.slice(0, 6).map((m, i) => `<button type="button" data-z="${zf('sh' + i, () => openStudio(momentsOf(d)[i] || m))}" data-shc="${i}" aria-label="Share: ${esc(m.lab)}"><canvas width="1" height="1"></canvas><span>${esc(m.lab)}</span></button>`); if (T) C.splice(1, 0, T); return C.length ? `<div class="zshare"><div class="zsec"><h2>Worth sharing</h2><button type="button" class="zgh" data-z="${zf('shall', () => openShares())}">All</button></div><div class="shrow">${C.join('')}</div></div>` : ''; }
 function paintStrip(d) { clearTimeout(stripT); const B = [...document.querySelectorAll('[data-shc]')]; if (!B.length) return; stripT = setTimeout(async () => { const L = momentsOf(d); for (const b of B) { const m = L[+b.dataset.shc], c = b.querySelector('canvas'), k = [d.id, TINT.k, m && m.k, m && m.txt, (dogPhoto(d) || '').length].join('|'); if (!m || c.dataset.k === k || !b.isConnected) continue; c.dataset.k = k; try { const q = await shareCard2(m, defLook(m), 'post', m.pic, 1); c.width = 432; c.height = 540; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(q, 0, 0, 432, 540); } catch (e) { console.warn(e); } await new Promise(r => setTimeout(r, 30)); } }, 350); }
 // ---- the studio
 function openStudio(m) {
@@ -7454,6 +7153,121 @@ function comfortWeek(d) { const L = (careOf(d).comfort || []).filter(x => Date.n
 function comfortHTML(d) { const M = Object.fromEntries((careOf(d).comfort || []).map(x => [ymd(x.t), x.s])), D = [...Array(28)].map((_, i) => dAgo(27 - i)); return h2z('How the days have been') + `<div class="zcf">${D.map(t => { const v = M[ymd(t)]; return `<i class="${v == null ? '' : 'c' + v}" title="${esc(dLong(t))}"></i>`; }).join('')}</div><p class="mshint">${comfortWeek(d) || 'Four weeks, one square a day. Dark is easy, pale is stiff, red is struggling.'} It goes on the vet page too.</p>`; }
 const comfortLine = d => { const L = (careOf(d).comfort || []).filter(x => Date.now() - x.t < 60 * DAY); if (L.length < 5) return ''; const n = k => L.filter(x => x.s === k).length; return `- Moving, owner's daily note, last 60 days: easily ${n(2)}, a bit stiff ${n(1)}, struggling ${n(0)} (${L.length} days noted).`; };
 
+/* ---------- What she wears, drawn as things rather than stickers ----------
+   Every piece is lit by the same low sun as she is: a few materials, a soft shadow where it touches her, and a warm edge on the sunny side.
+   § becomes a number each time one is drawn, so no two on a page share a gradient. */
+const MAT = { ink: ['#6a6072', '#2d2733', '#110d15'], ox: ['#c9646a', '#842b38', '#3c0e19'], rust: ['#eb9a69', '#b9552f', '#662415'], cream: ['#fffaf0', '#ecdcbf', '#ab9069'], brass: ['#fff1cc', '#e8a64d', '#83491a'], navy: ['#7f9bc6', '#36548a', '#121d36'], forest: ['#8bb096', '#3f6a53', '#142a20'], camel: ['#ecca9b', '#b58752', '#5b3b20'], blush: ['#fbd8cd', '#dc9490', '#87434e'], slate: ['#d3deea', '#8a9eb9', '#424f66'], bark: ['#b98a5e', '#76502f', '#2f1c0f'], plum: ['#b3a6c9', '#62567f', '#282138'], silver: ['#ffffff', '#c6d0db', '#6d7988'], leafy: ['#a9c58d', '#5f8a52', '#26401f'], pink: ['#ffc6cf', '#dd6f8a', '#7f2743'] };
+let ARTN = 0; const artIds = s => { const n = 100000 + ARTN++ % 900000; return s.replace(/§/g, n); };
+const rn = i => { const x = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
+const piece = (() => {
+  let n = 0; const f1 = v => (+v).toFixed(1);
+  const lin = (id, m, x1 = .12, y1 = 0, x2 = .8, y2 = 1) => `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${m[0]}"/><stop offset=".42" stop-color="${m[1]}"/><stop offset="1" stop-color="${m[2]}"/></linearGradient>`;
+  const base = `<defs>${[['w', '#fff'], ['k', '#0b0709'], ['a', '#ffc27a']].map(([k, c]) => `<radialGradient id="${k}§"><stop offset="0" stop-color="${c}"/><stop offset=".55" stop-color="${c}" stop-opacity=".45"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')}<radialGradient id="f§" cx=".36" cy=".28" r=".8"><stop offset="0" stop-color="#fffdf6"/><stop offset=".45" stop-color="#f3e7cf"/><stop offset=".85" stop-color="#cbb48c"/><stop offset="1" stop-color="#9c825a"/></radialGradient><linearGradient id="r§" x1="0" y1=".05" x2="1" y2=".9"><stop offset="0" stop-color="#ffe6bd" stop-opacity=".85"/><stop offset=".3" stop-color="#ffd9a3" stop-opacity=".34"/><stop offset=".62" stop-color="#ffd9a3" stop-opacity="0"/></linearGradient></defs>`;
+  // a solid shape: its material, whatever happens on its surface, then the sun along its edge
+  const F = (d, m, inner = '', o = {}) => { const k = ++n, M = MAT[m] || m; return `<defs>${lin(`m§_${k}`, M, ...(o.g || []))}${inner ? `<clipPath id="c§_${k}"><path d="${d}"/></clipPath>` : ''}</defs><path d="${d}" fill="url(#m§_${k})"${o.op ? ` fill-opacity="${o.op}"` : ''}${o.eo ? ' fill-rule="evenodd"' : ''}/>${inner ? `<g clip-path="url(#c§_${k})">${inner}</g>` : ''}${o.rim === 0 ? '' : `<path d="${d}" fill="none" stroke="url(#r§)" stroke-width="${(o.rim || 2.2) * .5}" stroke-linejoin="round"/>`}`; };
+  const L = (d, c = '#0b0709', w = 2, op = .35, x = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${op}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
+  const B = (x, y, rx, ry, k = 'k', op = .5, rot = 0) => `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="url(#${k}§)" opacity="${op}"${rot ? ` transform="rotate(${rot} ${f1(x)} ${f1(y)})"` : ''}/>`;
+  const S = (d, c, op = 1) => `<path d="${d}" fill="${c}" fill-opacity="${op}"/>`;
+  const O = (x, y, r, m, inner = '', o = {}) => F(`M${f1(x - r)} ${f1(y)}a${r} ${r} 0 1 0 ${f1(r * 2)} 0a${r} ${r} 0 1 0 ${f1(-r * 2)} 0Z`, m, inner, o);
+  const T = (rot, x, y, s) => `<g transform="rotate(${rot} ${x} ${y})">${s}</g>`;
+  const Y = (x, a = 210, b = 28) => a + Math.sin((Math.max(66, Math.min(194, x)) - 66) / 128 * Math.PI) * b;
+  const R = (a, b, c, f) => [...Array(c)].map((_, i) => f(a + (b - a) * i / Math.max(1, c - 1), i)).join('');
+  // anything fluffy: short hairs in five tones, dark underneath and pale on top. pt(t) is the middle of the fluff, [sx, sy] how far it spreads
+  const WOOL = ['#8a7352', '#b8a17c', '#d9c8a9', '#f0e5cf', '#fffaf0'];
+  const fluff = (pt, n, sx, sy, len, pal = WOOL, seed = 1) => [[1, 1, 2, -1.2], [1, 1, 1.9, 0], [.86, .94, 1.6, 1.2], [.66, .86, 1.35, 2.2], [.42, .76, 1.1, 3]].map(([q, z, w, up], c) => { const N = Math.round(n * (c < 3 ? 1 : c < 4 ? .8 : .5)), sd = seed + c * 71; return `<path d="${[...Array(N)].map((_, i) => { const [x, y] = pt((i + rn(i + sd)) / N), a = rn(i * 3 + sd) * 6.283, k = Math.sqrt(rn(i * 7 + sd)) * q, l = len * z * (.7 + rn(i * 5 + sd) * .6), b = a + (rn(i + sd * 2) - .5) * .9, X = x + Math.cos(a) * k * sx, Z = y + Math.sin(a) * k * sy - up * sy / 12; return `M${f1(X)} ${f1(Z)}q${f1(Math.cos(b) * l * .55)} ${f1(Math.sin(b) * l * .55)} ${f1(Math.cos(a) * l)} ${f1(Math.sin(a) * l + 1)}`; }).join('')}" fill="none" stroke="${pal[c]}" stroke-width="${(w * Math.min(1.15, len / 7 + .15)).toFixed(1)}" stroke-linecap="round"/>`; }).join('');
+  const wool = (x, y, rx, ry, c, r = 5, seed = 1) => `<ellipse cx="${x}" cy="${y}" rx="${f1(rx)}" ry="${f1(ry)}" fill="#a08a68"/>` + fluff(() => [x, y], Math.round(60 + rx * ry * .55), rx, ry, r * 1.05, WOOL, seed);
+  return { F, L, B, S, O, T, Y, R, wool, fluff, WOOL, f1, base, lin, out: s => base + s };
+})();
+const ART = (() => {
+  const { F, L, B, S, O, T, Y, R, wool, fluff, WOOL, f1, lin, out } = piece, A = {}, CRM2 = '#fff6e4', DK = '#0b0709';
+  const touch = (y = 95, rx = 66, op = .5) => B(130, y, rx, 13, 'k', op);
+  /* round her neck */
+  const bandana = (m, pat) => B(130, 246, 74, 44, 'k', .4) + F('M64 208Q130 244 196 208Q190 226 178 238L141 286Q130 296 119 286L82 238Q70 226 64 208Z', m, `${pat}${L('M88 228Q108 256 125 288M172 228Q152 256 135 288M112 238Q122 262 128 288', DK, 6, .15)}${B(96, 236, 24, 32, 'w', .2, -34)}${B(158, 262, 26, 34, 'k', .34, 34)}`)
+    + F('M60 197Q96 226 130 227Q164 226 200 197Q206 204 201 212Q166 240 130 240Q94 240 59 212Q54 204 60 197Z', m, `${L('M62 206Q98 233 130 234Q162 233 198 206', DK, 2, .4)}${L('M64 200Q98 227 130 228Q162 227 196 200', '#fff', 1.6, .28)}${B(96, 216, 30, 7, 'w', .4, 26)}${B(130, 241, 70, 6, 'k', .4)}`);
+  const dot = (x, y, r = 2.6) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${CRM2}" fill-opacity=".86"/>`;
+  A['band-red'] = bandana('ox', [[88, 234], [106, 246], [124, 252], [144, 251], [162, 242], [176, 230], [102, 258], [120, 268], [140, 267], [156, 257], [130, 281]].map(p => dot(...p)).join(''));
+  A['band-navy'] = bandana('navy', [[90, 238], [110, 250], [130, 254], [150, 250], [170, 238], [120, 268], [140, 268], [130, 282]].map(([x, y]) => `<path d="M${x} ${y - 5}l3.600 5 -3.600 5 -3.600 -5z" fill="none" stroke="${CRM2}" stroke-opacity=".8" stroke-width="1.700"/>`).join(''));
+  A['band-plaid'] = bandana('forest', `${L('M78 214L118 292M104 218L130 292M182 214L142 292M156 218L130 292M66 236Q130 266 194 236M84 254Q130 276 176 254M102 274Q130 286 158 274', '#e9c57e', 2.6, .55)}${L('M91 214L124 292M169 214L136 292M74 246Q130 272 186 246M92 264Q130 282 168 264', '#0d1f17', 6, .3)}`);
+  const bow = (x, y, s, m, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${B(0, 8, 44, 18, 'k', .4)}${[-1, 1].map(k => `<g transform="scale(${k} 1)">${F('M4 -5C18 -22 36 -27 42 -22C47 -10 47 12 42 23C36 27 18 21 4 6Z', m, `${L('M6 0Q22 -10 38 -14M6 2Q24 6 38 14M7 1Q24 -1 42 1', DK, 2.6, .3)}${B(32, -14, 16, 9, 'w', .45, -20)}${B(10, 4, 12, 16, 'k', .5)}`, k < 0 ? { g: [.9, 0, .1, 1] } : {})}</g>`).join('')}${F('M-8 -8Q0 -12 8 -8Q10 0 8 9Q0 12 -8 9Q-10 0 -8 -8Z', m, `${L('M-3 -9Q-1 0 -3 9M3 -9Q5 0 3 9', DK, 1.6, .35)}${B(-3, -4, 6, 6, 'w', .4)}`)}</g>`;
+  A.bowtie = bow(130, 232, 1.06, 'ink');
+  A.pearls = B(130, 232, 74, 24, 'k', .36) + `<defs><radialGradient id="p§" cx=".36" cy=".3" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#f6ead8"/><stop offset=".75" stop-color="#cdb8a0"/><stop offset="1" stop-color="#7d6a5c"/></radialGradient></defs>` + R(66, 194, 15, (x, i) => { const y = Y(x, 206, 34), r = 5.6 + Math.sin(i / 14 * Math.PI) * 2.6; return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="url(#p§)"/>`; }) + L('M66 203Q98 236 130 237', '#ffe2b0', 1.2, .5);
+  const ribs = (a, b, c, h, col = DK, w = 2.2, op = .2) => R(a, b, c, x => L(`M${f1(x)} ${f1(Y(x, 200, 32))}l${f1((x - 130) * .05)} ${h}`, col, w, op));
+  A.scarf = B(130, 240, 80, 36, 'k', .42) + F('M150 226L186 222Q190 256 184 290L152 292Q150 258 150 226Z', 'rust', `${R(152, 186, 8, x => L(`M${f1(x)} 222L${f1(x - 1)} 292`, DK, 1.8, .2))}${L('M150 268L188 266M150 277L188 275', CRM2, 5, .8)}${B(168, 228, 26, 14, 'k', .6)}`) + R(154, 183, 8, x => L(`M${f1(x)} 290l-1 11`, '#c9633a', 3, 1))
+    + F('M54 200Q94 232 130 233Q166 232 206 200Q212 222 200 234Q166 262 130 262Q94 262 60 234Q48 222 54 200Z', 'rust', `${ribs(60, 200, 24, 34)}${L('M84 214L78 246M96 220L91 252', CRM2, 5, .8)}${L('M176 214L182 246M164 220L169 252', CRM2, 5, .8)}${B(96, 220, 34, 9, 'w', .3, 22)}${B(130, 260, 74, 12, 'k', .5)}`);
+  A.rosette = B(130, 244, 34, 30, 'k', .4) + F('M116 246L102 298L118 289L126 303L133 248Z', 'ox', L('M118 250L112 292', '#fff', 2, .2)) + F('M144 246L158 298L142 289L134 303L127 248Z', 'ox', B(144, 270, 10, 26, 'k', .35)) + `<g>${R(0, 1, 16, (t, i) => i === 15 ? '' : T(t * 360, 130, 234, F('M122 214Q130 202 138 214L133 232L127 232Z', 'brass', L('M130 208L130 230', '#7a4315', 1.4, .5), { rim: .8 })))}</g>` + O(130, 234, 15, 'cream', B(124, 228, 12, 10, 'w', .8)) + L('M127 229L131 226L131 242M126 242L136 242', '#842b38', 2.8, .95);
+  A.vcape = B(130, 256, 90, 34, 'k', .4) + F('M62 206Q98 242 130 244Q162 242 198 206L216 272Q130 304 44 272Z', 'ink', `${L('M84 226L70 284M108 240L102 294M152 240L158 294M176 226L190 284', DK, 7, .4)}${B(76, 246, 14, 40, 'w', .14, 12)}`)
+    + F('M36 134C46 166 54 188 62 206Q98 242 130 246Q162 242 198 206C206 188 214 166 224 134C200 154 178 180 166 202C156 222 142 233 130 239C118 233 104 222 94 202C82 180 60 154 36 134Z', 'ox', `${L('M50 154Q74 184 92 216M210 154Q186 184 168 216', DK, 6, .28)}${B(66, 176, 14, 44, 'w', .2, -34)}${B(196, 190, 22, 44, 'k', .4, 34)}`)
+    + O(130, 246, 9, 'brass', B(127, 243, 6, 5, 'w', .8)) + `<circle cx="130" cy="246" r="4.200" fill="#842b38"/>${B(128.5, 244.5, 2.4, 2, 'w', .9)}`;
+  // folds of starched linen: a ring of pleats that open into little loops at the edge
+  const nk = (t, o) => { const x = 60 + t * 140, a = (t - .5) * -62, y = 188 + Math.sin(t * Math.PI) * 40; return [x + Math.sin(-a * Math.PI / 180) * o, y + Math.cos(a * Math.PI / 180) * o, a]; };
+  const loops = (c, o, off, k) => R(0, 1, c, (t, i) => { const [x, y, a] = nk((i + off) / c, o); return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(a)}) scale(${k})"><path d="M0 -13C-6.500 -9 -7 7 0 9C7 7 6.500 -9 0 -13Z" fill="#b09a76"/><path d="M0 -12C-6.500 -8 -7 7 0 9C7 7 6.500 -8 0 -12Z" fill="none" stroke="#f8efdc" stroke-width="3.200"/><path d="M-4.600 3Q-3.500 8.500 0 9Q3.500 8.500 4.600 3" fill="none" stroke="#fff" stroke-width="1.600"/></g>`; });
+  const ring = (o, w, c) => { const P = [...Array(25)].map((_, i) => nk(i / 24, o)); return `<path d="M${P.map(q => f1(q[0]) + ' ' + f1(q[1])).join('L')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`; };
+  const folds = (c, a, b, op) => R(0, 1, c, (t, i) => { const p = nk((i + .5) / c, a), q = nk((i + .5) / c, b); return L(`M${f1(p[0])} ${f1(p[1])}L${f1(q[0])} ${f1(q[1])}`, i % 2 ? '#6f583a' : '#fff', i % 2 ? 2 : 1.4, i % 2 ? op : .7); });
+  A.ruff = B(130, 246, 100, 42, 'k', .42) + ring(17, 34, '#cdb892') + folds(56, 2, 34, .5) + loops(27, 37, 0, 1) + ring(14, 26, '#e6d6b6') + folds(56, 1, 27, .42) + loops(27, 28, .5, .95) + B(172, 226, 44, 40, 'k', .22) + ring(4, 7, '#c4ad85') + ring(1.5, 5, '#fff6e4') + B(84, 214, 30, 16, 'w', .3, 30);
+  // feathers: hundreds of short barbs, dark underneath and pale on top, so it reads as down and not as beads
+  const BPT = t => t < .72 ? (q => [54 + q * 152, Y(54 + q * 152, 204, 34)])(t / .72) : (q => [205 + Math.sin(q * 5) * 4, 206 + q * 84])((t - .72) / .28);
+  const spine = (w, c, up, op) => `<path d="M${[...Array(41)].map((_, i) => { const q = BPT(i / 41.5); return f1(q[0]) + ' ' + f1(q[1] - up); }).join('L')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${op}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  A.boa = B(130, 250, 92, 40, 'k', .38) + spine(27, '#8c3a50', -2, 1) + fluff(BPT, 420, 13, 13, 7.6, ['#8c3a50', '#b85a70', '#d98394', '#eeaab2', '#ffdcd8'], 3);
+    + [['v', 34, 21, 5], ['u', 60, 17, 8], ['q', 74, 10.5, 9]].map(([g, c, r, w], z) => R(0, 1, c, (t, i) => { const [x, y] = BPT(t); return `<circle cx="${f1(x + (rn(i + z * 90) - .5) * w * 2)}" cy="${f1(y + (rn(i * 3 + z * 70) - .5) * w * 2 - z * 1.5)}" r="${f1(r * (.8 + rn(i + z) * .4))}" fill="url(#${g}§)"/>`; })).join('')
+    + R(0, 1, 170, (t, i) => { const [x, y] = BPT(t), a = rn(i) * 6.283, k = 5 + rn(i + 7) * 10, l = 6 + rn(i + 3) * 6, X = x + Math.cos(a) * k, Z = y + Math.sin(a) * k, b = a + (rn(i + 5) - .5) * 1.6; return `<path d="M${f1(X)} ${f1(Z)}q${f1(Math.cos(b) * l * .6)} ${f1(Math.sin(b) * l * .6)} ${f1(Math.cos(a) * l)} ${f1(Math.sin(a) * l)}" stroke="${['#ffe6e2', '#f3b2ba', '#d97a8c'][i % 3]}" stroke-width=".9" stroke-opacity=".6" fill="none" stroke-linecap="round"/>`; });
+  A.tie = B(130, 236, 66, 26, 'k', .34) + F('M121 240L139 240L151 290L130 306L109 290Z', 'navy', `${L('M108 264L146 238M106 280L152 249M110 295L156 264M122 306L158 281', '#e9b262', 3.4, .85)}${B(120, 262, 7, 40, 'w', .25)}${B(146, 280, 12, 34, 'k', .4)}`) + F('M118 224Q130 220 142 224L137 244Q130 247 123 244Z', 'navy', `${L('M118 238L140 226', '#e9b262', 3, .8)}${B(130, 243, 12, 5, 'k', .6)}`)
+    + F('M68 200Q98 224 128 228L104 254Q82 234 68 200Z', 'cream', `${B(110, 246, 18, 10, 'k', .22)}${L('M76 208Q98 226 122 230', '#8f7a58', 1.4, .5, 'stroke-dasharray="3 3"')}`) + F('M192 200Q162 224 132 228L156 254Q178 234 192 200Z', 'cream', B(168, 232, 26, 20, 'k', .24));
+  A.jumper = B(130, 262, 100, 40, 'k', .32) + F('M56 224Q130 270 204 224L222 284Q130 314 38 284Z', 'blush', `${R(48, 212, 17, x => L(`M${f1(x)} ${f1(Y(x, 232, 24) + 6)}l${f1((x - 130) * .1)} 60`, '#6d2f3a', 1.4, .22))}${R(66, 194, 9, x => { const y = Y(x, 254, 24); return S(`M${f1(x)} ${f1(y + 7)}c-8 -6 -5 -12.500 0 -8.500c5 -4 8 2.500 0 8.500z`, CRM2, .92); })}${B(90, 262, 40, 20, 'w', .25)}${B(196, 270, 40, 40, 'k', .35)}`)
+    + F('M60 192Q96 226 130 227Q164 226 200 192Q212 214 204 232Q166 266 130 266Q94 266 56 232Q48 214 60 192Z', 'blush', `${R(62, 198, 21, x => L(`M${f1(x)} ${f1(Y(x, 192, 32))}l${f1((x - 130) * .06)} 38`, '#6d2f3a', 2.6, .26))}${B(96, 214, 34, 9, 'w', .4, 24)}${B(130, 264, 76, 10, 'k', .42)}`);
+  A.pillow = B(130, 254, 90, 36, 'k', .4) + F('M44 176C34 238 84 274 130 274C176 274 226 238 216 176C211 156 186 158 184 180C180 212 156 226 130 226C104 226 80 212 76 180C74 158 49 156 44 176Z', 'slate', `${L('M56 180C52 232 90 258 130 258C170 258 208 232 204 180', '#fff', 1.6, .55, 'stroke-dasharray="1 7"')}${B(60, 196, 12, 40, 'w', .5, -14)}${B(130, 268, 74, 14, 'k', .45)}${B(196, 214, 22, 44, 'k', .3)}`) + L('M130 227L130 272', '#2c3850', 1.6, .5) + F('M122 246Q130 242 138 246L138 256Q130 260 122 256Z', 'bark', L('M126 248L126 254M134 248L134 254', '#1c0f07', 1.2, .6), { rim: 1 });
+  A.medal = B(130, 270, 34, 26, 'k', .36) + F('M84 204Q98 216 110 220L134 258L122 268Z', 'navy', L('M94 210L128 262', CRM2, 4, .85)) + F('M176 204Q162 216 150 220L126 258L138 268Z', 'navy', `${L('M166 210L132 262', CRM2, 4, .85)}${B(140, 250, 16, 20, 'k', .4)}`) + O(130, 280, 22, 'brass', `${B(122, 270, 16, 13, 'w', .8)}`) + `<circle cx="130" cy="280" r="17" fill="none" stroke="#83491a" stroke-opacity=".6" stroke-width="1.600"/>` + S('M130 279c6 0 9.500 5 8 9c-1.500 3.500 -5 2 -8 2s-6.500 1.500 -8 -2c-1.500 -4 2 -9 8 -9z', '#7a4315', .9) + [[119.5, 278], [126, 271.5], [134, 271.5], [140.5, 278]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.800" ry="3.500" fill="#7a4315" fill-opacity=".9"/>`).join('');
+
+  /* on her head */
+  A.party = T(-10, 130, 88, touch(92, 34, .55) + F('M96 90Q130 104 164 90L133 8Q130 4 127 8Z', 'slate', `${L('M92 82Q130 100 170 76M100 60Q130 76 164 52M108 38Q130 50 152 32', '#e8a64d', 9, .95)}${B(112, 62, 11, 46, 'w', .4, 18)}${B(152, 68, 16, 44, 'k', .42, -18)}`) + wool(130, 9, 8, 8, 26, 3.6, 5) + B(127, 5, 7, 6, 'w', .7));
+  A.beanie = touch(98, 66, .55) + F('M76 92C74 44 102 26 130 26C158 26 186 44 184 92Q130 110 76 92Z', 'rust', `${R(84, 176, 12, x => L(`M${f1(x)} 100Q${f1(130 + (x - 130) * .92)} 58 ${f1(130 + (x - 130) * .25)} 24`, '#3f140b', 3, .28))}${R(88, 172, 11, x => L(`M${f1(x)} 100Q${f1(130 + (x - 130) * .92)} 58 ${f1(130 + (x - 130) * .25)} 24`, '#ffd0a8', 1.2, .35))}${B(104, 52, 22, 26, 'w', .34)}${B(174, 72, 26, 42, 'k', .4)}`)
+    + F('M70 80Q130 100 190 80Q195 90 189 102Q130 122 71 102Q65 90 70 80Z', 'cream', `${R(74, 186, 20, x => L(`M${f1(x)} ${f1(82 + Math.sin((x - 70) / 120 * Math.PI) * 9)}l0 20`, '#7a6240', 2.4, .32))}${B(98, 92, 26, 7, 'w', .7)}${B(130, 114, 58, 7, 'k', .4)}`) + `<circle cx="130" cy="22" r="13" fill="#d8c4a0"/>` + wool(130, 22, 14, 14, 46, 4.4, 2) + B(125, 16, 10, 9, 'w', .7);
+  const bloom = (x, y, r, m, c = '#7a4315', n = 7, rot = 0) => { const M = MAT[m]; return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${r / 14})">${B(1, 4, 17, 13, 'k', .45)}${R(0, 1, n + 1, (t, i) => i === n ? '' : `<g transform="rotate(${f1(t * 360 * (n) / n)})">${F('M0 0C-7 -4 -6.500 -14 0 -15C6.500 -14 7 -4 0 0Z', M, L('M0 -2L0 -10', M[2], 1, .4), { rim: .7, g: [.3, 0, .6, 1] })}</g>`)}<circle r="4.200" fill="#e8a64d"/>${R(0, 1, 9, (t, i) => `<circle cx="${f1(Math.cos(t * 6.283) * 2.8)}" cy="${f1(Math.sin(t * 6.283) * 2.8)}" r="1" fill="${c}"/>`)}</g>`; };
+  const sprig = (x, y, r, s = 1) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${F('M0 0C-6 -6 -5 -17 0 -21C5 -17 6 -6 0 0Z', 'leafy', L('M0 -1L0 -17', '#1d3317', 1, .5), { rim: .8 })}</g>`;
+  A.flowers = touch(92, 60, .4) + [[74, 98, -64], [90, 84, -34], [112, 74, -12], [150, 73, 16], [172, 84, 38], [187, 98, 66], [101, 88, -150], [160, 88, 150]].map(([x, y, r]) => sprig(x, y, r, 1.05)).join('') + bloom(80, 94, 11, 'cream', '#7a4315', 9, 10) + bloom(180, 94, 11, 'cream', '#7a4315', 9, 30) + bloom(101, 81, 15, 'blush', '#87434e', 6, 5) + bloom(160, 81, 15, 'blush', '#87434e', 6, 20) + bloom(130, 74, 19, 'ox', '#3c0e19', 7, 8);
+  A.crown = touch(92, 44, .5) + F('M96 70Q130 58 164 70L164 78Q130 66 96 78Z', ['#8a5a28', '#5f3512', '#3a1f0a'], '', { rim: 0 }) + F('M92 88L88 40L108 64L130 26L152 64L172 40L168 88Q130 102 92 88Z', 'brass', `${L('M92 80Q130 94 168 80M92 74Q130 88 168 74', '#7a4315', 1.6, .55)}${B(108, 62, 16, 26, 'w', .65, 10)}${B(158, 72, 18, 30, 'k', .34)}${L('M130 34L130 70M108 68L110 82M152 68L150 82', '#7a4315', 1.2, .4)}`) + O(130, 84, 5.6, 'ox', B(128, 82, 4, 3, 'w', .9), { rim: 1 }) + [[108, 81], [152, 81]].map(([x, y]) => O(x, y, 3.6, 'navy', B(x - 1, y - 1, 2.6, 2, 'w', .9), { rim: .8 })).join('') + [[88, 38], [130, 24], [172, 38]].map(([x, y]) => O(x, y, 5, 'cream', B(x - 1.5, y - 1.5, 3.6, 3, 'w', 1), { rim: 1 })).join('');
+  const fur = (x0, x1, y, h, seed) => { const at = t => [x0 + t * (x1 - x0), y + Math.sin(t * Math.PI) * 9]; return `<path d="M${[...Array(21)].map((_, i) => at(i / 20).map(f1).join(' ')).join('L')}" fill="none" stroke="#a08a68" stroke-width="${h}" stroke-linecap="round"/>` + fluff(at, 300, 4, h * .5, 6, WOOL, seed) + B(98, y - 2, 30, 7, 'w', .3); };
+  A.santa = touch(98, 68, .5) + F('M80 90C80 50 108 24 144 26C182 28 212 52 222 92C224 100 212 102 209 94C202 74 192 62 180 58C184 68 183 80 180 90Q130 106 80 90Z', 'ox', `${L('M112 40Q146 34 180 58M150 28Q184 44 200 70M104 62Q140 48 178 62', '#2b0810', 4, .35)}${B(108, 50, 24, 20, 'w', .38, -20)}${B(170, 78, 26, 24, 'k', .4)}`) + wool(216, 100, 11, 11, 34, 4.4, 40) + fur(76, 184, 90, 19, 60);
+  A.bow = bow(160, 82, .74, 'blush', 16);
+  const hat = (brim, crown, band, bm, cm, dm, x = '', y = '') => touch(97, 74, .55) + F(brim, bm, `${B(92, 84, 40, 6, 'w', .3)}${B(150, 90, 60, 9, 'k', .5)}${x}`) + F(crown, cm, `${B(104, 48, 16, 36, 'w', .3, 8)}${B(166, 60, 20, 44, 'k', .5)}${y}`) + F(band, dm, `${B(104, 72, 22, 8, 'w', .3)}${B(162, 76, 20, 14, 'k', .4)}`, { rim: 1 });
+  A.fedora = hat('M52 86Q60 72 92 76L168 76Q200 72 208 86Q198 96 176 98Q130 110 84 98Q62 96 52 86Z', 'M86 82C86 52 94 26 112 26C121 26 124 34 130 34C136 34 139 26 148 26C166 26 174 52 174 82Q130 97 86 82Z', 'M86 68Q130 84 174 68L174 82Q130 98 86 82Z', 'ink', 'ink', 'ox', '', L('M130 36Q126 50 130 62M112 30Q106 44 108 58M148 30Q154 44 152 58', DK, 5, .35)) + F('M84 79Q80 66 90 56Q96 66 92 80Z', 'camel', L('M88 78L90 60', '#3b2412', 1, .6), { rim: 1 });
+  A.tophat = hat('M58 88Q66 76 96 80L164 80Q194 76 202 88Q196 99 170 100Q130 110 90 100Q64 99 58 88Z', 'M92 84Q90 50 84 12Q130 2 176 12Q170 50 168 84Q130 98 92 84Z', 'M91 66Q130 80 169 66L168 84Q130 98 92 84Z', 'ink', 'ink', 'ox', '', `${L('M98 10L104 74', '#fff', 5, .22)}${L('M106 8L111 74', '#fff', 2, .16)}`) + F('M84 12Q130 2 176 12Q130 22 84 12Z', ['#4a4152', '#1d1822', '#0b080d'], '', { rim: 1.4 });
+  A.tiara = touch(94, 52, .36) + `<defs><radialGradient id="d§" cx=".35" cy=".25" r=".85"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#cfe0ef"/><stop offset="1" stop-color="#6f86a3"/></radialGradient></defs>` + L('M82 86Q92 58 104 72Q114 44 130 34Q146 44 156 72Q168 58 178 86', '#8b98a8', 5.5, 1) + L('M82 85Q92 57 104 71Q114 43 130 33Q146 43 156 71Q168 57 178 85', '#fff', 2, .9) + F('M76 88Q130 66 184 88L181 98Q130 78 79 98Z', 'silver', `${B(104, 82, 24, 6, 'w', .9)}${B(160, 90, 26, 8, 'k', .35)}`) + [[130, 36, 7], [104, 70, 4.4], [156, 70, 4.4], [117, 52, 3.4], [143, 52, 3.4], [92, 64, 3.2], [168, 64, 3.2]].map(([x, y, r]) => `<path d="M${x} ${y - r * 1.35}L${x + r} ${y}L${x} ${y + r * 1.35}L${x - r} ${y}Z" fill="url(#d§)" stroke="#8b98a8" stroke-width=".8"/>`).join('') + R(92, 168, 9, x => { const y = 92 - Math.sin((x - 76) / 108 * Math.PI) * 9; return `<circle cx="${f1(x)}" cy="${f1(y)}" r="2.500" fill="url(#d§)"/>`; }) + O(130, 58, 6.5, 'pink', B(128, 56, 4.6, 3.6, 'w', .95), { rim: 1 });
+  A.toast = T(-8, 130, 70, touch(94, 38, .5) + F('M100 98L99 66C82 60 84 36 105 34Q130 28 155 34C176 36 178 60 161 66L160 98Q130 105 100 98Z', ['#d99a55', '#9c5a26', '#54290f'], B(150, 90, 30, 20, 'k', .3)) + F('M106 93L106 62C92 57 94 43 108 41Q130 36 152 41C166 43 168 57 154 62L154 93Q130 99 106 93Z', ['#fbe3b4', '#e6b873', '#b57a3c'], `${R(0, 1, 34, (t, i) => `<ellipse cx="${f1(104 + rn(i) * 52)}" cy="${f1(42 + rn(i + 50) * 52)}" rx="${f1(.9 + rn(i + 9) * 1.6)}" ry="${f1(.7 + rn(i + 7))}" fill="#8a5526" fill-opacity=".34"/>`)}${B(116, 52, 24, 14, 'w', .4)}`, { rim: 1 }) + F('M116 58Q130 52 144 56Q149 66 146 76Q138 80 137 86Q133 90 131 82Q122 82 116 76Q113 66 116 58Z', ['#fff6cd', '#ffdf83', '#d99b2f'], B(124, 62, 11, 5, 'w', .95), { rim: 1 }));
+  A.pants = touch(96, 62, .5) + F('M72 84C70 50 96 24 130 24C164 24 190 50 188 84Q130 104 72 84ZM88 66C92 78 108 74 111 60C112 46 100 42 93 48C87 52 86 60 88 66ZM172 66C168 78 152 74 149 60C148 46 160 42 167 48C173 52 174 60 172 66Z', 'cream', `${L('M130 26L130 92M112 78Q122 66 124 48M148 78Q138 66 136 48', '#8f7a58', 1.4, .5)}${[[130, 40], [120, 66], [141, 68], [80, 74], [181, 74], [122, 84], [104, 86], [157, 86]].map(([x, y]) => S(`M${x} ${y + 5}c-6 -4.500 -3.800 -9 0 -6c3.800 -3 6 1.500 0 6z`, '#a53d4a', .85)).join('')}${B(104, 36, 26, 14, 'w', .7)}${B(176, 70, 22, 34, 'k', .28)}`, { eo: 1 }) + L('M88 66C92 78 108 74 111 60C112 46 100 42 93 48C87 52 86 60 88 66ZM172 66C168 78 152 74 149 60C148 46 160 42 167 48C173 52 174 60 172 66Z', '#36548a', 3.4, .95) + F('M70 76Q130 96 190 76L191 90Q130 112 69 90Z', 'navy', `${L('M70 84Q130 104 190 84', '#fff', 1.8, .7)}${B(98, 86, 28, 6, 'w', .4)}`);
+  A.prop = touch(98, 52, .55) + F('M80 92C78 50 102 36 130 36C158 36 182 50 180 92Q130 108 80 92Z', 'cream', `${S('M80 92C78 50 102 36 130 36Q104 52 104 100Z', '#b9552f', .95)}${S('M130 36Q104 52 104 100L130 103Z', '#e8a64d', .95)}${S('M130 36Q156 52 156 100L130 103Z', '#36548a', .95)}${S('M130 36Q156 52 156 100L184 96C180 50 158 36 130 36Z', '#3f6a53', .95)}${L('M130 36Q104 52 104 100M130 36L130 104M130 36Q156 52 156 100', DK, 1.6, .4)}${B(104, 54, 22, 22, 'w', .45)}${B(172, 78, 24, 34, 'k', .42)}`) + F('M76 86Q130 106 184 86Q190 96 178 101Q130 116 82 101Q70 96 76 86Z', 'ox', B(100, 96, 26, 5, 'w', .35)) + F('M127 38L128 20L132 20L133 38Z', 'brass', '', { rim: .8 }) + F('M130 20C112 6 86 8 80 17C88 28 112 28 130 22Z', 'brass', `${L('M84 17Q108 16 128 20', '#fff', 2, .5)}`) + F('M130 20C148 30 174 32 180 22C172 11 148 12 130 18Z', 'brass', B(160, 26, 22, 7, 'k', .4)) + O(130, 20, 4.6, 'ox', B(128.5, 18.5, 3, 2.4, 'w', .9), { rim: 1 });
+  A.headset = `<g transform="translate(130 96) scale(1.22) translate(-130 -96)">${B(76, 106, 18, 24, 'k', .4)}${B(186, 106, 18, 24, 'k', .4)}${L('M75 96C70 30 190 30 185 96', '#110d15', 12, 1)}${L('M75 95C71 32 188 32 184 94', '#5b5263', 6, 1)}${L('M79 80C84 56 104 45.500 132 44.500', '#ffdfa8', 1.8, .9)}${[[60, 1], [174, 0]].map(([x, l]) => F(`M${x + 4} 82Q${x + 13} 76 ${x + 22} 82Q${x + 28} 102 ${x + 22} 122Q${x + 13} 128 ${x + 4} 122Q${x - 2} 102 ${x + 4} 82Z`, 'ink', `${B(x + 8, 92, 7, 14, 'w', .35)}${L(`M${x + 8} 86Q${x + 4} 102 ${x + 8} 118`, '#fff', 1.4, .3)}`)).join('')}${L('M72 122Q74 160 104 167', '#110d15', 5, 1)}${L('M71 122Q73 159 103 165', '#6a6072', 1.8, .9)}${F('M102 160Q114 156 124 160Q128 166 124 173Q112 176 102 172Q98 166 102 160Z', 'ink', B(110, 163, 8, 4, 'w', .5))}<circle cx="73" cy="103" r="2.800" fill="#ffc27a"/>${B(73, 103, 8, 8, 'a', .7)}</g>`;
+  A.leaf = T(20, 130, 78, B(130, 96, 24, 9, 'k', .45) + F('M130 98C118 92 100 88 92 72C100 70 102 68 98 58C106 58 110 54 110 44C118 46 122 40 128 16C136 40 142 46 150 42C150 54 154 58 162 56C158 68 162 72 169 72C162 88 142 92 130 98Z', 'rust', `${L('M130 98L128 24M129 78L100 70M129 78L160 70M129 60L110 50M129 60L150 48', '#5b1f0e', 1.8, .6)}${B(112, 60, 18, 26, 'w', .35, 14)}${B(150, 76, 20, 24, 'k', .34)}`) + L('M130 98Q131 108 127 114', '#7a3a1a', 3, 1));
+  A.curlers = touch(98, 66, .4) + [[86, 100, -28, 12], [110, 84, -12, 13], [150, 84, 12, 13], [174, 100, 28, 12], [130, 66, 0, 14]].map(([x, y, a, h]) => T(a, x, y, `${B(x, y + h, 20, 7, 'k', .45)}${F(`M${x - 18} ${y - h}Q${x} ${y - h - 3} ${x + 18} ${y - h}L${x + 18} ${y + h}Q${x} ${y + h + 3} ${x - 18} ${y + h}Z`, 'pink', `${R(x - 12, x + 12, 5, q => L(`M${f1(q)} ${y - h}L${f1(q)} ${y + h}`, '#7f2743', 1.6, .45))}${R(y - h + 5, y + h - 5, 3, q => L(`M${x - 18} ${f1(q)}L${x + 18} ${f1(q)}`, '#7f2743', 1.2, .35))}${B(x - 2, y - h * .5, 20, 5, 'w', .6)}${B(x, y + h, 22, 7, 'k', .4)}`)}${F(`M${x - 20} ${y - h}Q${x - 25} ${y} ${x - 20} ${y + h}Q${x - 14} ${y} ${x - 20} ${y - h}Z`, ['#b04a64', '#7f2743', '#3f0f20'], '', { rim: 1 })}${L(`M${x - 21} ${y - 2}L${x + 21} ${y + 3}`, '#e8edf2', 2, .9)}`)).join('');
+  A.towel = touch(100, 64, .5) + F('M74 98C66 60 92 34 132 32C172 32 194 60 186 98Q130 116 74 98Z', 'cream', `${L('M80 92Q122 82 152 38M100 102Q150 86 168 46M182 94Q176 70 150 42', '#6f5a3c', 5, .28)}${L('M78 86Q118 76 146 36M96 98Q144 82 162 44', '#fff', 2.4, .8)}${R(0, 1, 60, (t, i) => `<circle cx="${f1(76 + rn(i) * 108)}" cy="${f1(38 + rn(i + 80) * 64)}" r=".9" fill="#8f7a58" fill-opacity=".35"/>`)}${B(100, 58, 24, 22, 'w', .6)}${B(172, 84, 24, 34, 'k', .34)}`) + F('M112 42C92 22 118 0 146 4C172 8 182 30 164 42C150 50 126 50 112 42Z', 'cream', `${L('M116 38Q140 36 158 12M126 44Q156 40 170 26', '#6f5a3c', 4, .3)}${B(130, 16, 22, 10, 'w', .8)}${B(158, 38, 24, 10, 'k', .4)}`) + F('M70 90Q130 110 190 90L189 102Q130 122 71 102Z', 'cream', `${L('M72 97Q130 117 188 97', '#6f5a3c', 1.4, .4, 'stroke-dasharray="2 4"')}${B(130, 114, 60, 7, 'k', .35)}`);
+  A.explorer = hat('M42 92Q58 74 92 78L168 78Q202 74 218 92Q200 100 176 100Q130 116 84 100Q60 100 42 92Z', 'M86 84C86 44 104 24 130 24C156 24 174 44 174 84Q130 98 86 84Z', 'M86 68Q130 84 174 68L174 84Q130 98 86 84Z', 'camel', 'camel', 'bark', L('M54 91Q130 116 206 91', '#5b3b20', 1.4, .5, 'stroke-dasharray="4 3"'), L('M130 24L130 80M106 32Q96 52 98 78M154 32Q164 52 162 78', '#5b3b20', 1.8, .5)) + O(130, 84, 9, 'brass', B(126, 80, 7, 5, 'w', .8)) + S('M130 77L133 84L130 91L127 84Z', '#842b38');
+  A.sleuth = touch(100, 60, .5) + F('M80 90C78 48 102 30 130 30C158 30 182 48 180 90Q130 106 80 90Z', 'camel', `${L('M96 36L92 102M112 30L110 106M130 28L130 108M148 30L150 106M164 36L168 102', '#4b2f18', 3.4, .32)}${L('M78 50Q130 62 182 50M78 66Q130 80 182 66M78 82Q130 96 182 82', '#4b2f18', 3.4, .32)}${L('M104 32L101 104M156 32L159 104M78 58Q130 71 182 58M78 74Q130 88 182 74', '#fff0d0', 1.2, .4)}${B(102, 50, 20, 26, 'w', .34)}${B(170, 74, 24, 38, 'k', .42)}`) + F('M72 88Q130 108 188 88Q192 100 172 108Q130 120 88 108Q68 100 72 88Z', 'camel', `${L('M80 92L92 112M104 98L110 118M130 102L130 120M156 98L150 118M180 92L168 112', '#4b2f18', 3, .3)}${B(100, 98, 30, 6, 'w', .34)}${B(150, 112, 50, 8, 'k', .4)}`) + F('M86 58C74 70 74 84 82 88C96 82 104 60 118 40C106 38 94 46 86 58Z', 'bark', B(94, 58, 8, 18, 'w', .3, 30)) + F('M174 58C186 70 186 84 178 88C164 82 156 60 142 40C154 38 166 46 174 58Z', 'bark', B(172, 70, 12, 20, 'k', .3)) + bow(130, 32, .42, 'bark');
+  A.mortar = touch(96, 50, .55) + F('M88 62L90 92Q130 108 170 92L172 62Z', 'ink', `${B(102, 80, 14, 18, 'w', .28)}${B(130, 66, 50, 14, 'k', .6)}`) + F('M130 24L206 52L130 82L54 52Z', 'ink', `${B(100, 44, 40, 14, 'w', .32, -16)}${B(166, 58, 40, 16, 'k', .4, -16)}`, { rim: 2.6 }) + S('M54 52L130 82L206 52L206 56L130 87L54 56Z', '#0b080d') + L('M54 53L130 83', '#ffdfa8', 1.4, .8) + L('M130 53Q164 54 192 62Q196 74 194 88', '#83491a', 4, 1) + L('M130 52Q164 53 191 61Q195 74 193 88', '#ffd79a', 1.8, 1) + F('M187 86Q194 82 200 86L203 116Q194 120 185 116Z', 'brass', L('M189 92L187 114M194 92L194 117M199 92L201 114', '#7a4315', 1.2, .6)) + O(130, 53, 4.6, 'brass', B(128.5, 51.5, 3, 2.4, 'w', .9), { rim: .8 });
+
+  /* over her eyes */
+  const lens = (d, m, sh, o) => F(d, m, sh, o);
+  const frames = (d, c, w) => L(d, DK, w + 2.4, .55) + L(d, c, w, 1) + L(d, '#ffdfa8', 1.2, .65);
+  A.shades = B(130, 140, 66, 26, 'k', .32) + ['M70 117Q100 111 124 117Q126 142 116 151Q98 158 80 150Q70 142 70 117Z', 'M190 117Q160 111 136 117Q134 142 144 151Q162 158 180 150Q190 142 190 117Z'].map((d, i) => lens(d, ['#6b3f24', '#2a1a18', '#0b0709'], `${B(98 + i * 62, 154, 34, 16, 'a', .6)}${L(i ? 'M142 150L170 112M152 154L182 114' : 'M80 150L108 112M90 154L120 114', '#fff', 7, .1)}`, { rim: 0 }) + frames(d, '#1d1721', 6)).join('') + frames('M123 121Q130 116 137 121', '#1d1721', 6) + L('M70 119L56 113M190 119L204 113', '#1d1721', 6, 1);
+  const heart = x => `M${x} 158C${x - 32} 140 ${x - 34} 108 ${x - 15} 107Q${x - 4} 107 ${x} 118Q${x + 4} 107 ${x + 15} 107C${x + 34} 108 ${x + 32} 140 ${x} 158Z`;
+  A.hearts = B(130, 140, 66, 26, 'k', .28) + [100, 160].map(x => lens(heart(x), ['#ff9fae', '#c33d5d', '#5f1230'], `${B(x + 6, 150, 26, 16, 'a', .5)}${L(`M${x - 18} 136L${x + 6} 108M${x - 10} 144L${x + 18} 112`, '#fff', 6, .16)}`, { op: .86, rim: 0 }) + frames(heart(x), '#8c2140', 5)).join('') + frames('M121 126Q130 119 139 126', '#8c2140', 5) + L('M72 122L57 114M188 122L203 114', '#8c2140', 5, 1);
+  A.monocle = `<circle cx="160" cy="130" r="21" fill="#fff" fill-opacity=".1"/>${B(153, 122, 14, 10, 'w', .5, -30)}${L('M150 140L170 114', '#fff', 5, .16)}<circle cx="160" cy="130" r="21" fill="none" stroke="#3a1f0a" stroke-width="7" stroke-opacity=".6"/><circle cx="160" cy="130" r="21" fill="none" stroke="#c98534" stroke-width="5"/>${L('M142 120Q148 109 160 109Q168 109 174 114', '#fff1cc', 2.4, .95)}${R(0, 1, 17, t => { const x = 178 + Math.sin(t * 3) * 12, y = 142 + t * 74; return `<circle cx="${f1(x)}" cy="${f1(y)}" r="1.900" fill="#e8a64d" stroke="#5f3512" stroke-width=".7"/>`; })}`;
+  A.patch = B(160, 134, 34, 28, 'k', .4) + L('M50 92Q98 108 146 118M178 126L210 146', '#110d15', 6.5, 1) + L('M50 90Q98 106 146 116M178 124L210 144', '#6a6072', 1.8, .9) + F('M134 115Q160 101 186 115Q190 140 176 153Q160 164 145 153Q130 140 134 115Z', 'ink', `${B(150, 122, 18, 14, 'w', .32)}${B(172, 148, 22, 18, 'k', .5)}${L('M141 120Q160 109 179 120Q182 138 172 148Q160 156 149 148Q138 138 141 120', '#e9c57e', 1.5, .7, 'stroke-dasharray="4 4"')}`);
+  A.diva = B(130, 144, 84, 32, 'k', .34) + ['M52 124Q52 94 96 95Q129 96 128 124Q131 164 94 167Q54 166 52 124Z', 'M208 124Q208 94 164 95Q131 96 132 124Q129 164 166 167Q206 166 208 124Z'].map((d, i) => lens(d, ['#8a5a63', '#3a1f2c', '#120810'], `${B(94 + i * 72, 166, 46, 20, 'a', .65)}${B(78 + i * 72, 108, 22, 10, 'w', .4, -20)}${L(i ? 'M144 164L186 96M156 170L200 100' : 'M66 160L106 96M78 168L120 98', '#fff', 9, .09)}`, { rim: 0 }) + frames(d, '#7c2532', 8)).join('') + frames('M127 118Q130 114 133 118', '#7c2532', 7) + [[60, 106], [200, 106]].map(([x, y]) => O(x, y, 3.4, 'brass', '', { rim: .8 })).join('');
+  A.snorkel = B(130, 142, 78, 32, 'k', .34) + L('M66 124L40 114M194 124L206 120', '#120e16', 10, 1) + F('M92 98L168 98Q196 98 196 126Q196 158 166 160Q148 161 141 148Q130 134 119 148Q112 161 94 160Q64 158 64 126Q64 98 92 98Z', 'brass', B(172, 150, 34, 20, 'k', .34)) + F('M94 107L166 107Q187 107 187 126Q187 151 165 152Q152 152 147 142Q130 122 113 142Q108 152 95 152Q73 151 73 126Q73 107 94 107Z', ['#dff3f4', '#7fb0bb', '#25505e'], `${B(92, 116, 24, 9, 'w', .85, -10)}${L('M88 150L120 106M100 154L132 106', '#fff', 7, .16)}${B(166, 146, 28, 14, 'k', .3)}`, { op: .55, rim: 1 }) + L('M166 182Q208 184 208 148L208 34', '#3c0e19', 15, 1) + L('M166 181Q207 183 207 148L207 34', '#a5404a', 11, 1) + L('M204 160L204 40', '#ffcfa0', 2.4, .7) + L('M208 54L208 34', '#e8a64d', 14, 1) + L('M205 52L205 36', '#fff1cc', 2.4, .9);
+  A.readers = B(130, 144, 62, 20, 'k', .22) + ['M74 128L122 128Q122 158 98 158Q74 158 74 128Z', 'M138 128L186 128Q186 158 162 158Q138 158 138 128Z'].map((d, i) => `<path d="${d}" fill="#fff" fill-opacity=".1"/>${B(88 + i * 64, 138, 12, 8, 'w', .5, -30)}${frames(d, '#6a3a1c', 5.5)}`).join('') + frames('M121 132Q130 124 139 132', '#6a3a1c', 5) + [[74, 130, -1], [186, 130, 1]].map(([x, y, s]) => R(0, 1, 18, t => `<circle cx="${f1(x + s * (6 + Math.sin(t * 3.1) * 18))}" cy="${f1(y + t * 80)}" r="1.900" fill="#e8a64d" stroke="#5f3512" stroke-width=".7"/>`)).join('');
+  A.mask = B(130, 140, 82, 32, 'k', .34) + L('M68 122L42 108M192 122L218 108', '#211b40', 9, 1) + L('M68 120L42 106', '#9a8ec4', 2, .8) + F('M64 116Q130 92 196 116Q204 146 176 160Q152 166 141 150Q130 138 119 150Q108 166 84 160Q56 146 64 116Z', 'plum', `${B(96, 118, 34, 12, 'w', .4, -8)}${B(172, 148, 34, 18, 'k', .42)}${L('M72 121Q130 100 188 121Q194 142 173 153Q154 157 144 144Q130 130 116 144Q106 157 87 153Q66 142 72 121', '#e4dbff', 1.4, .55, 'stroke-dasharray="4 4"')}${L('M82 128Q98 143 116 129M144 129Q162 143 178 128', '#ffd79a', 3, 1)}${L('M86 134L82 140M98 139L97 146M110 136L113 142M174 134L178 140M162 139L163 146M150 136L147 142', '#ffd79a', 2.4, 1)}`);
+  A.cucumber = [100, 160].map(x => `${B(x + 2, 136, 27, 24, 'k', .45)}${O(x, 130, 23, 'leafy', B(x - 8, 118, 12, 7, 'w', .4))}<circle cx="${x}" cy="130" r="19" fill="#eef4cf"/><circle cx="${x}" cy="130" r="19" fill="url(#k§)" opacity=".1"/><circle cx="${x}" cy="130" r="12.500" fill="#dcebb0"/>${R(0, 1, 10, (t, i) => i === 9 ? '' : T(f1(t * 360 * 1), x, 130, `<path d="M${x} 126.500c-1.900 -2.400 -1.600 -6 0 -7.200c1.600 1.200 1.900 4.800 0 7.200z" fill="#a9c06a"/>`))}${B(x - 6, 123, 11, 8, 'w', .85, -30)}${[[x + 9, 139], [x - 11, 137], [x + 3, 145]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="1.500" fill="#fff" fill-opacity=".85"/>`).join('')}`).join('');
+
+  /* in her mouth */
+  A.slipper = T(-6, 130, 186, B(130, 208, 78, 12, 'k', .5) + F('M58 190C58 184 66 182 76 184L150 188L150 204L78 206C64 206 58 200 58 190Z', ['#c79a63', '#8a6038', '#4a2e18'], '', { rim: 0 }) + wool(84, 186, 24, 6, 34, 4.6, 7) + F('M96 190C100 172 122 160 150 162C180 164 200 178 203 194C204 204 192 206 172 206L96 206Q92 198 96 190Z', 'ox', `${L('M116 160L112 210M134 158L132 210M152 158L152 210M170 160L172 210M188 166L192 210', '#2b0810', 4, .35)}${L('M90 178Q150 168 210 182M90 194Q150 188 210 198', '#2b0810', 4, .35)}${L('M125 160L122 210M161 158L162 210M94 186Q150 178 208 190', '#f0c98a', 1.3, .65)}${B(136, 172, 34, 9, 'w', .35, -8)}${B(184, 198, 28, 14, 'k', .4)}`) + F('M57 198Q130 210 204 196Q206 212 182 213L80 213Q58 212 57 198Z', 'bark', '', { rim: 1 }) + fluff(t => [98 + t * 26, 190 - Math.sin(t * 1.5) * 26], 90, 4, 4, 5, WOOL, 9));
+  A.rose = B(136, 192, 60, 9, 'k', .4) + L('M76 193Q126 176 172 182', '#1d3317', 6.5, 1) + L('M76 192Q126 175 172 181', '#7fa468', 3, 1) + `<g transform="translate(112 184) rotate(-140)">${F('M0 0C-8 -7 -7 -20 0 -26C7 -20 8 -7 0 0Z', 'leafy', L('M0 -1L0 -21', '#1d3317', 1.2, .5), { rim: 1 })}</g><g transform="translate(138 181) rotate(150)">${F('M0 0C-8 -7 -7 -20 0 -26C7 -20 8 -7 0 0Z', 'leafy', L('M0 -1L0 -21', '#1d3317', 1.2, .5), { rim: 1 })}</g>` + [[186, 178, 21, 0], [186, 177, 17, 50], [187, 176, 13, 110], [187, 176, 9, 200]].map(([x, y, r, a]) => T(a, x, y, F(`M${x - r} ${y}C${x - r} ${y - r * 1.15} ${x + r * .6} ${y - r * 1.2} ${x + r} ${y - r * .1}C${x + r * 1.02} ${y + r * .9} ${x - r * .8} ${y + r * 1.15} ${x - r} ${y}Z`, 'ox', B(x + r * .4, y + r * .5, r * .9, r * .5, 'k', .5), { rim: 1.5 }))).join('') + L('M183 176Q187 171 191 175Q191 181 186 180', '#3c0e19', 1.8, .9);
+  A.award = B(130, 204, 34, 9, 'k', .45) + F('M112 202L148 202L152 214L108 214Z', 'ink', B(122, 206, 14, 4, 'w', .4)) + F('M125 186L135 186L138 203L122 203Z', 'brass') + L('M106 154Q84 152 88 170Q93 182 112 178M154 154Q176 152 172 170Q167 182 148 178', '#5f3512', 8, 1) + L('M106 153Q85 151 89 169Q94 180 112 177M154 153Q175 151 171 169Q166 180 148 177', '#f0b762', 4.6, 1) + F('M102 144Q130 138 158 144Q160 180 130 190Q100 180 102 144Z', 'brass', `${B(114, 160, 9, 22, 'w', .85, 8)}${B(148, 172, 18, 24, 'k', .4)}`) + F('M102 144Q130 138 158 144Q130 151 102 144Z', ['#a8692a', '#6b3d14', '#3a1f0a'], '', { rim: 1.6 }) + S('M130 155l3.400 7 7.700 1 -5.600 5.400 1.400 7.600 -6.900 -3.600 -6.900 3.600 1.400 -7.600 -5.600 -5.400 7.700 -1z', '#fff6e4', .95);
+  A.sock = T(4, 130, 188, B(134, 218, 56, 9, 'k', .35) + F('M80 168L138 168Q154 170 160 184L180 206Q190 224 172 230Q152 234 142 216L130 198L80 198Z', 'slate', `${R(84, 134, 6, (x, i) => L(`M${f1(x)} 164L${f1(x)} 202`, i % 2 ? '#b9552f' : CRM2, 5.4, .85))}${L('M146 172Q138 188 142 212', '#2c3850', 2, .3)}${B(112, 172, 34, 7, 'w', .45)}${B(166, 226, 26, 10, 'k', .4)}`) + F('M164 189L180 206Q190 224 172 230Q156 233 147 222Q166 212 164 189Z', 'rust', B(170, 206, 10, 9, 'w', .3)) + F('M68 163Q80 158 90 163Q93 183 90 203Q80 207 68 203Q64 183 68 163Z', 'rust', R(71, 88, 5, x => L(`M${f1(x)} 161L${f1(x)} 206`, '#3f140b', 1.6, .35))));
+  A.paper = T(-5, 130, 186, B(132, 206, 70, 9, 'k', .45) + F('M62 170Q126 163 192 168L192 203Q126 207 62 204Q56 187 62 170Z', 'cream', `<text x="122" y="186" font-family="Georgia,'Times New Roman',serif" font-weight="700" font-size="14.500" letter-spacing=".8" text-anchor="middle" fill="#2a2018">THE SNIFF</text>${L('M74 192L116 192M74 197L106 197M130 192L176 192M130 197L166 197', '#5d4f3a', 1.5, .6)}${L('M70 190L178 190', '#5d4f3a', .8, .5)}${B(120, 170, 70, 7, 'w', .8)}${B(130, 205, 74, 10, 'k', .42)}`) + `<ellipse cx="192" cy="185.500" rx="8" ry="17.500" fill="#c9b48c"/><path d="M192 176Q199 185 192 195Q187 186 192 180" fill="none" stroke="#5d4f3a" stroke-width="1.700"/>` + L('M191 168Q200 172 200 186', '#ffdfa8', 1.4, .8) + F('M88 164L97 163.500L98 206L88 206Z', 'ox', B(92, 172, 6, 6, 'w', .3), { rim: .8 }));
+  A.bear = B(130, 222, 30, 9, 'k', .4) + [[106, 208, 10], [154, 208, 10], [116, 224, 10], [144, 224, 10]].map(([x, y, r]) => O(x, y, r, 'camel', B(x - 3, y - 3, r * .7, r * .6, 'w', .3), { rim: 1.4 })).join('') + O(130, 209, 20, 'camel', `${`<ellipse cx="130" cy="213" rx="12" ry="13" fill="#e9cfa2"/>`}${B(122, 202, 12, 10, 'w', .35)}`) + [[113, 163], [147, 163]].map(([x, y]) => O(x, y, 9, 'camel', `<circle cx="${x}" cy="${y + 1}" r="5" fill="#d9a49a"/>`, { rim: 1.6 })).join('') + O(130, 178, 21, 'camel', `${B(121, 168, 14, 11, 'w', .4)}${B(142, 190, 18, 12, 'k', .35)}`) + `<ellipse cx="130" cy="185" rx="10.500" ry="8" fill="#eed7ac"/><ellipse cx="130" cy="181.500" rx="4" ry="2.900" fill="#1b1210"/>${L('M130 184L130 187Q127 191 124 189M130 187Q133 191 136 189', '#1b1210', 1.5, .9)}<circle cx="122" cy="175" r="2.700" fill="#1b1210"/><circle cx="138" cy="175" r="2.700" fill="#1b1210"/><circle cx="121.200" cy="174" r=".9" fill="#fff"/><circle cx="137.200" cy="174" r=".9" fill="#fff"/>` + bow(130, 198, .32, 'ox');
+  A.stick = B(130, 196, 118, 9, 'k', .3) + `<defs>${lin('s§', MAT.bark, 0, 0, 0, 1)}</defs>` + L('M190 186L218 148M64 180L44 152', '#2f1c0f', 11, 1) + L('M189 184L216 148M63 178L44 152', '#8a6038', 6, 1) + F('M12 184Q14 176 24 178Q80 164 132 172Q192 182 240 160Q250 158 250 166Q248 174 238 178Q190 198 130 190Q78 182 24 196Q12 196 12 184Z', 'bark', `${L('M20 186Q78 170 130 178Q192 190 244 168M60 180Q100 172 150 180M120 186Q170 194 214 184', '#1c0f07', 2, .5)}${L('M24 181Q80 167 130 174Q190 184 238 163', '#ffdfa8', 1.8, .6)}${R(40, 230, 14, (x, i) => L(`M${f1(x)} ${f1(180 + rn(i) * 6)}l${f1(5 + rn(i + 3) * 8)} ${f1(-1 + rn(i + 5) * 2)}`, '#1c0f07', 2.2, .5))}`) + `<g transform="translate(218 148) rotate(28)">${F('M0 0C-9 -7 -8 -21 0 -27C8 -21 9 -7 0 0Z', 'leafy', L('M0 -1L0 -22', '#1d3317', 1.2, .5), { rim: 1 })}</g>`;
+  for (const k in A) A[k] = out(A[k]); return A;
+})();
+
 /* ---------- Her wardrobe: seven characters, one for each kind of dog, plus things you can only earn by looking after her ---------- */
 const KN = '#17131a', CR = '#f7efdf', GO = '#f3b368', RD = '#b8392f', stitch = (x0, x1, n, f) => [...Array(n)].map((_, i) => f(x0 + (x1 - x0) * i / (n - 1), i)).join(''), necY = (x, a = 210, b = 28) => a + Math.sin((x - 66) / 128 * Math.PI) * b;
 const NEWART = {
@@ -7508,34 +7322,34 @@ const NEWW = {
   sass: ['The manager', [['headset', 'head', 'Headset', 90, 'Your walk is important to us. Please hold.'], ['readers', 'face', 'Reading glasses', 70, 'Let’s go over your performance.'], ['tie', 'neck', 'Office tie', 60, 'This walk could’ve been an email.'], ['paper', 'mouth', 'Morning paper', 50, 'You’re on page two. It isn’t good.']]],
   sweet: ['The softie', [['jumper', 'neck', 'Your old jumper', 80, 'It smells like you.'], ['leaf', 'head', 'A leaf', 20, 'It landed on me. I kept it.'], ['bear', 'mouth', 'Gerald', 70, 'This is Gerald. He’s shy.']]],
   chill: ['The sleeper', [['mask', 'face', 'Sleep mask', 50, 'Do not disturb. Unless it’s cheese.'], ['curlers', 'head', 'Curlers', 70, 'Nearly ready. Give me an hour.'], ['cucumber', 'face', 'Cucumber slices', 40, 'Me time.'], ['towel', 'head', 'Towel turban', 60, 'I had a bath. We don’t discuss it.'], ['pillow', 'neck', 'Travel pillow', 60, 'I nap professionally.']]],
-  won: ['Earned', [['explorer', 'head', 'Explorer’s hat', 0, 'I discovered a new bin. It’s named after me.'], ['sleuth', 'head', 'Detective’s hat', 0, 'Somebody’s been here. Recently. Nervous.'], ['medal', 'neck', 'Good dog medal', 0, 'It’s official. There’s paperwork.'], ['mortar', 'head', 'Graduation cap', 0, 'I have a degree in Sit.'], ['stick', 'mouth', 'The big stick', 0, 'It’s not too big. The door’s too small.']]]
+  won: ['The overachiever', [['explorer', 'head', 'Explorer’s hat', 0, 'I discovered a new bin. It’s named after me.'], ['sleuth', 'head', 'Detective’s hat', 0, 'Somebody’s been here. Recently. Nervous.'], ['medal', 'neck', 'Good dog medal', 0, 'It’s official. There’s paperwork.'], ['mortar', 'head', 'Graduation cap', 0, 'I have a degree in Sit.'], ['stick', 'mouth', 'The big stick', 0, 'It’s not too big. The door’s too small.']]]
 };
 // things already in the wardrobe, given a home and something to say
 const OLDSET = { monocle: ['posh', 'I see. And I disapprove.'], pearls: ['posh', 'Real. Don’t ask.'], crown: ['drama', 'You may bow NOW.'], flowers: ['sweet', 'You made this? For me?'], hearts: ['sweet', 'I see you like this all the time.'], bow: ['sweet', 'Is it straight? Is it nice?'], shades: ['chill', 'It’s not bright. It’s a lifestyle.'], rosette: ['won', 'I won. Obviously.'], bowtie: ['day', 'I’m told there’ll be canapés.'], party: ['day', 'Whose party? Mine. Always mine.'], scarf: ['day', 'I’m wearing it for you, you know.'], beanie: ['day', 'My ears have opinions about this.'], santa: ['day', 'I’ve checked the list. You’re borderline.'], 'band-red': ['day', 'I’m going out like this.'], 'band-navy': ['day', 'Smart casual. Mostly casual.'], 'band-plaid': ['day', 'I could chop wood. I won’t.'] };
 const WSET = {}, WLINE = {};
 for (const [g, [, L]] of Object.entries(NEWW)) for (const [id, slot, n, p, say] of L) { const w = [id, slot, n, p, NEWART[id]]; WARD.push(w); wardById[id] = w; WSET[id] = g; WLINE[id] = say; }
 for (const [id, [g, say]] of Object.entries(OLDSET)) { WSET[id] = g; WLINE[id] = say; }
-const EARN = {
-  explorer: [3, d => ((careOf(d).ter || {}).L || []).length, (h, n) => `${h} of ${n} new places`], sleuth: [50, d => Object.values(dayMap(d)).reduce((a, v) => a + (v.sn || 0), 0), (h, n) => `${h} of ${n} sniff stops`],
-  medal: [25, d => goodAll(d).length, (h, n) => `${h} of ${n} good days`], mortar: [3, d => SKILLS.filter(s => (careOf(d).train[s[0]] || {}).done).length, (h, n) => `${h} of ${n} tricks learned`], stick: [100, d => Math.floor(totKm(d)), (h, n) => `${h} of ${n} km walked`], rosette: [1, d => (d.prog.own || []).includes('rosette') ? 1 : 0, () => 'Win photo of the month']
-};
-// earned things are simply hers once she's done it
-function earnCheck(d, quiet) { const p = d.prog = d.prog || { best: {}, seen: {} }; p.own = p.own || []; const got = []; for (const [id, [n, f]] of Object.entries(EARN)) if (!p.own.includes(id)) { let h = 0; try { h = f(d); } catch {} if (h >= n) { p.own.push(id); got.push(id); } } if (got.length) { Store.saveDog(d).catch(() => {}); if (!quiet && p.ec) setTimeout(() => toast(`${wardById[got[0]][2]}: earned. It’s in ${pron(d).pos} wardrobe.`, () => { wardTab = 'won'; openWard('won'); }, 'Try it on'), 2200); } p.ec = 1; return got; }
-const ownSets = d => [...new Set(voiceOf(d).traits.map(t => VGROUP[t] || 'sweet'))], setsFor = d => { const v = ownSets(d); return ['mine', 'won', 'day', ...['dark', 'sass', 'goof', 'drama', 'posh', 'sweet', 'chill'].filter(x => !v.includes(x))]; }, setName = (d, s) => s === 'day' ? 'Everyday' : s === 'mine' ? cap(andL(ownSets(d).map(x => lcf(NEWW[x][0])))) : NEWW[s][0];
-const inSet = (d, s) => WARD.filter(w => (s === 'mine' ? ownSets(d).includes(WSET[w[0]]) : WSET[w[0]] === s) && (wardAvail(w) || (d.prog.own || []).includes(w[0])));
-function takeOff(d, slot) { const p = d.prog, was = { ...p.wear }; if (slot) delete p.wear[slot]; else p.wear = {}; wardPick = null; DRX.sel = null; Store.saveDog(d).catch(() => {}); haptic(8); paintWard(); refresh(); toast(slot ? `${cap(wardById[was[slot]][2].replace(/^(The|A|An|Your|One) /, ''))} off. It’s still ${pron(d).poss || pron(d).pos + 's'}.`.replace('hiss', 'his') : 'All off.', () => { p.wear = was; Store.saveDog(d).catch(() => {}); paintWard(); refresh(); }, 'Undo'); }
+for (const w of WARD) if (ART[w[0]]) w[4] = ART[w[0]];
+// the one thing you have to win
+const rosetteWon = d => ((d.prog || {}).own || []).includes('rosette');
+const ownSets = d => [...new Set(voiceOf(d).traits.map(t => VGROUP[t] || 'sweet'))], setsFor = d => { const v = ownSets(d); return ['mine', 'day', ...['dark', 'sass', 'goof', 'drama', 'posh', 'sweet', 'chill', 'won'].filter(x => !v.includes(x))]; }, setName = (d, s) => s === 'day' ? 'Everyday' : s === 'mine' ? cap(andL(ownSets(d).map(x => lcf(NEWW[x][0])))) : NEWW[s][0];
+const inSet = (d, s) => WARD.filter(w => (s === 'mine' ? ownSets(d).includes(WSET[w[0]]) : WSET[w[0]] === s));
+function takeOff(d, slot) { const p = d.prog, was = { ...p.wear }; if (slot) delete p.wear[slot]; else p.wear = {}; wardPick = null; DRX.sel = null; Store.saveDog(d).catch(() => {}); haptic(8); paintWard(); refresh(); toast(slot ? `${cap(wardById[was[slot]][2].replace(/^(The|A|An|Your|One) /, ''))} off.` : 'All off.', () => { p.wear = was; Store.saveDog(d).catch(() => {}); paintWard(); refresh(); }, 'Undo'); }
 function openWard(tab) {
-  const d = activeDog(); if (!d) return; d.prog = d.prog || { best: {}, seen: {} }; d.prog.own = d.prog.own || []; d.prog.wear = d.prog.wear || {}; earnCheck(d, 1); wardPick = null; const w = d.prog.wear, on = SLOTS.filter(q => w[q] && wardById[w[q]]);
-  if (tab && NEWW[tab] || tab === 'day') wardTab = ownSets(d).includes(tab) ? 'mine' : tab; else { if (on.includes(tab)) DRX.sel = tab; else if (on.length) DRX.sel = on.find(q => !(d.prog.adj || {})[q]) || (on.includes(DRX.sel) ? DRX.sel : on[0]); wardTab = setsFor(d)[0]; } paintWard(); openSheetById('wardSheet'); $('wdTabs').scrollLeft = 0; const sh = $('wardSheet'); sh.scrollTop = 0;
+  const d = activeDog(); if (!d) return; d.prog = d.prog || { best: {}, seen: {} }; d.prog.own = d.prog.own || []; d.prog.wear = d.prog.wear || {}; wardPick = null; const w = d.prog.wear, on = SLOTS.filter(q => w[q] && wardById[w[q]]);
+  if (tab && NEWW[tab] || tab === 'day') wardTab = ownSets(d).includes(tab) ? 'mine' : tab; else { if (on.includes(tab)) DRX.sel = tab; else if (on.length) DRX.sel = on.find(q => !(d.prog.adj || {})[q]) || (on.includes(DRX.sel) ? DRX.sel : on[0]); wardTab = setsFor(d)[0]; } paintWard(); openSheetById('wardSheet'); $('wdTabs').scrollLeft = 0; DRX.adj = 0; DRX.tap = null; $('wdLook').textContent = `Share ${pron(d).pos} look`; const sh = $('wardSheet'); sh.scrollTop = 0;
+}
+function wearIt(d, id) {
+  const p = d.prog, w = wardById[id]; if (!w) return; if (id === 'rosette' && !rosetteWon(d)) { toast('That one has to be won. It’s for photo of the month.', () => { closeSheets(); openPom(); }, 'Have a look'); return; }
+  const on = p.wear[w[1]] === id; if (on) delete p.wear[w[1]]; else { p.wear[w[1]] = id; DRX.sel = w[1]; } if (p.adj) delete p.adj[w[1]]; haptic(8); B.key = ''; paintWard(); clearTimeout(drT); drT = setTimeout(() => { Store.saveDog(d).catch(() => {}); refresh(); if ($('hAv')) $('hAv').dataset.k = ''; }, 350);
 }
 function paintWard() {
-  const d = activeDog(), p = d.prog, b = bonesOf(d); $('wdBones').textContent = b; const pk = wardPick && wardById[wardPick], preview = { ...d, prog: { ...p, wear: { ...p.wear, ...(pk ? { [pk[1]]: wardPick } : {}) } } }; if (!setsFor(d).includes(wardTab)) wardTab = setsFor(d)[0];
-  $('wdPrev').innerHTML = buddySVG(preview).replace('class="dog buddy"', 'class="dog buddy" data-mood="happy"'); const X = $('wdTabs').scrollLeft;
+  const d = activeDog(), p = d.prog; if (DRX.tap) return tapPaint(d); if (!setsFor(d).includes(wardTab)) wardTab = setsFor(d)[0];
+  $('wdPrev').innerHTML = buddySVG(d).replace('class="dog buddy"', 'class="dog buddy" data-mood="happy"'); const X = $('wdTabs').scrollLeft;
   $('wdTabs').innerHTML = setsFor(d).map((k, i) => `<button type="button" role="tab" aria-selected="${k === wardTab}" data-wtab="${k}">${esc(i ? setName(d, k) : `Very ${d.name}`)}</button>`).join(''); $('wdTabs').scrollLeft = X;
-  $('wdSet').innerHTML = wardTab === 'won' ? 'You can’t buy these. They come from looking after ' + esc(pron(d).obj) + '.' : wardTab === 'mine' ? `<b>${esc(setName(d, wardTab))}.</b> Picked for the kind of dog ${pron(d).subj} is.` : wardTab === 'day' ? 'For ordinary days, if there is such a thing.' : `<b>${esc(setName(d, wardTab))}.</b> Not really ${pron(d).obj}. That’s half the fun.`;
-  const items = inSet(d, wardTab); $('wdGrid').innerHTML = items.map(w => { const own = p.own.includes(w[0]), on = p.wear[w[1]] === w[0], E = EARN[w[0]]; let s = on ? 'Wearing' : own ? 'Hers'.replace('Hers', cap(pron(d).subj === 'he' ? 'his' : 'hers')) : E ? E[2](Math.min(E[0], E[1](d)), E[0]) : `${w[3]} bones`; return `<button type="button" class="wi${on ? ' on' : ''}${wardPick === w[0] ? ' pick' : ''}${E && !own ? ' lk' : ''}" data-wi="${w[0]}"><span class="wiv">${buddySVG({ ...d, prog: { wear: { [w[1]]: w[0] } } })}</span><b>${esc(w[2])}</b><small>${esc(s)}${w[5] && !own ? ', this month only' : ''}</small></button>`; }).join('');
-  const own = pk && p.own.includes(pk[0]), on = pk && p.wear[pk[1]] === pk[0], E = pk && EARN[pk[0]]; $('wdAct').hidden = !pk; if (pk) { $('wdAct').textContent = on ? 'Take it off' : own ? 'Wear it' : E ? E[2](Math.min(E[0], E[1](d)), E[0]) : b >= pk[3] ? `Buy for ${pk[3]} bones` : `Need ${pk[3] - b} more bones`; $('wdAct').disabled = !own && (E || b < pk[3]); }
-  const show = pk || (SLOTS.map(q => p.wear[q] && wardById[p.wear[q]]).filter(Boolean).find(w => w[1] === DRX.sel)); $('wdSay').textContent = show && WLINE[show[0]] ? `“${WLINE[show[0]]}”` : ''; $('wdSay').hidden = !$('wdSay').textContent; $('wdNote').hidden = true; paintWard2(d, p, b, preview, items);
+  $('wdSet').innerHTML = wardTab === 'mine' ? `<b>${esc(setName(d, wardTab))}.</b> Picked for the kind of dog ${pron(d).subj} is.` : wardTab === 'day' ? 'For ordinary days, if there is such a thing.' : wardTab === 'won' ? 'For a dog with a certificate in everything.' : `<b>${esc(setName(d, wardTab))}.</b> Not really ${pron(d).obj}. That’s half the fun.`;
+  const items = inSet(d, wardTab); $('wdGrid').innerHTML = items.map(w => { const on = p.wear[w[1]] === w[0], lk = w[0] === 'rosette' && !rosetteWon(d); return `<button type="button" class="wi${on ? ' on' : ''}${lk ? ' lk' : ''}" data-wi="${w[0]}" aria-pressed="${on}"><span class="wiv">${buddySVG({ ...d, prog: { wear: { [w[1]]: w[0] } } })}</span><b>${esc(w[2])}</b>${lk ? '<small>Win photo of the month</small>' : ''}</button>`; }).join('');
+  const show = SLOTS.map(q => p.wear[q] && wardById[p.wear[q]]).filter(Boolean).find(w => w[1] === DRX.sel) || SLOTS.map(q => p.wear[q] && wardById[p.wear[q]]).filter(Boolean)[0]; $('wdSay').textContent = show && WLINE[show[0]] ? `“${WLINE[show[0]]}”` : ''; $('wdSay').hidden = !$('wdSay').textContent; $('wdNote').hidden = true; $('wdLook').hidden = !show; paintWard2(d, p, 0, d, items);
 }
 // what she says on the card comes from the best thing she's got on
 function lookLine(d, wr) { const o = ['mouth', 'head', 'face', 'neck'], w = wr.slice().sort((a, b) => (WSET[a[0]] === 'day') - (WSET[b[0]] === 'day') || o.indexOf(a[1]) - o.indexOf(b[1]))[0]; return (w && WLINE[w[0]]) || LOOKL[vk(d, vday(d, 'look'))]; }
@@ -7546,36 +7360,104 @@ function geoFit(o) {
   const L = o.line, n = L.length, xs = L.map(p => p[0]), top = Math.min(...L.map(p => p[1])), cxs = o.box, W = cxs[2] - cxs[0]; const pk = []; for (let i = 4; i < n - 4; i++) if (L[i][1] <= Math.min(...L.slice(Math.max(0, i - 10), i + 11).map(p => p[1]))) if (!pk.length || i - pk[pk.length - 1] > 8) pk.push(i);
   const P = pk.sort((a, b) => L[a][1] - L[b][1]).slice(0, 2).sort((a, b) => a - b); let hat, hw; if (P.length === 2 && Math.abs(L[P[0]][0] - L[P[1]][0]) > W * .2) { let m = P[0]; for (let i = P[0]; i <= P[1]; i++) if (L[i][1] > L[m][1]) m = i; hat = [L[m][0], L[m][1]]; hw = Math.abs(L[P[1]][0] - L[P[0]][0]) * 1.18; if (hat[1] - top < hw * .12) hat[1] = top + hw * .1; } else { const i = pk[0] == null ? n >> 1 : pk[0]; hat = [L[i][0], L[i][1] + W * .04]; hw = W * .62; }
   const ey = hat[1] + hw * .34, ex = hw * .235, ny = hat[1] + hw * 1.02, near = s => { let b = null; for (const p of L) if ((p[0] - hat[0]) * s > 0 && (!b || Math.abs(p[1] - ny) < Math.abs(b[1] - ny))) b = p; return b || [hat[0] + s * hw * .5, ny]; }, a = near(-1), b = near(1);
-  return { eyes: [[hat[0] - ex, ey], [hat[0] + ex, ey]], hat, mouth: [hat[0], ey + hw * .47 * 1.22], neck: [[Math.max(a[0], hat[0] - hw * .62), ny], [Math.min(b[0], hat[0] + hw * .62), ny]], geo: 1 };
+  return fitMore({ eyes: [[hat[0] - ex, ey], [hat[0] + ex, ey]], hat, mouth: [hat[0], ey + hw * .47 * 1.22], neck: [[Math.max(a[0], hat[0] - hw * .62), ny], [Math.min(b[0], hat[0] + hw * .62), ny]], geo: 1 });
 }
-function fitOf(d, o) { const f = d.fit; if (f && f.k === fitKey(d, o) && f.eyes) { const m = p => [p[0] * o.w, p[1] * o.h]; { const E = f.eyes.map(m), dx = E[1][0] - E[0][0], dy = E[1][1] - E[0][1]; return { eyes: E, hat: m(f.hat), neck: f.neck.map(m), mouth: f.mouth ? m(f.mouth) : [(E[0][0] + E[1][0]) / 2 - dy * 1.22, (E[0][1] + E[1][1]) / 2 + dx * 1.22] }; } } return geoFit(o); }
-const adjOf = (d, s) => ((d.prog || {}).adj || {})[s] || { x: 0, y: 0, s: 1, r: 0 };
-// one item, placed in the photo's own pixels
-function wearPlace(d, o, slot, F) {
-  const [a, b] = F.eyes, e = Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1])), tilt = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, A = adjOf(d, slot); let x, y, k, r = tilt, ax, ay;
-  if (slot === 'face') { x = (a[0] + b[0]) / 2; y = (a[1] + b[1]) / 2; k = e / 58; ax = 130; ay = 130; } else if (slot === 'mouth') { [x, y] = F.mouth; k = e / 62; ax = 130; ay = 184; } else if (slot === 'head') { [x, y] = F.hat; k = e / 60; ax = 130; ay = 91; } else { const [p, q] = F.neck, w = Math.max(e, Math.hypot(q[0] - p[0], q[1] - p[1])); x = (p[0] + q[0]) / 2; y = (p[1] + q[1]) / 2; k = w / 118; r = Math.max(-28, Math.min(28, Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI)); ax = 130; ay = 214; }
-  return `translate(${(x + A.x * e).toFixed(1)} ${(y + A.y * e).toFixed(1)}) rotate(${(r + A.r).toFixed(1)}) scale(${(k * A.s).toFixed(4)}) translate(${-ax} ${-ay})`;
+// fills in whatever wasn't measured: how big the head really is when it's turned, which way it's tilted, the nose and the line of the jaw
+function fitMore(F) {
+  const [a, b] = F.eyes, e = Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1])), u = [(b[0] - a[0]) / e, (b[1] - a[1]) / e], v = [-u[1], u[0]], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], at = (x, y, E) => [m[0] + u[0] * x * E + v[0] * y * E, m[1] + u[1] * x * E + v[1] * y * E];
+  if (!F.mouth) F.mouth = at(0, 1.22, e); if (!F.nose) F.nose = [m[0] + (F.mouth[0] - m[0]) * .58, m[1] + (F.mouth[1] - m[1]) * .58];
+  const n = ((F.nose[0] - m[0]) * u[0] + (F.nose[1] - m[1]) * u[1]) / e, E = F.E = e / Math.sqrt(1 - Math.min(.45, (n * 1.4) ** 2)); Object.assign(F, { e, u, v, m, n, tilt: Math.atan2(u[1], u[0]) * 180 / Math.PI });
+  // the line of the jaw, if it wasn't measured: level for a dog facing you, climbing behind the cheek for one looking away
+  if (!F.jaw) { const t = Math.min(1, Math.abs(n) / .34), f = n < 0 ? -1 : 1, mix = (a, b) => a + (b - a) * t, ch = F.chin || (p => [p[0] + (F.mouth[0] - at(0, 1.22, E)[0]), p[1] + (F.mouth[1] - at(0, 1.22, E)[1])])(at(0, 1.72, E)), nr = at(-f * mix(1.12, 1.45), mix(.62, .2), E), fr = at(f * mix(1.12, .35), mix(.62, 1.7), E), md = (a, b, q, d) => [a[0] + (b[0] - a[0]) * q + v[0] * E * d, a[1] + (b[1] - a[1]) * q + v[1] * E * d], J = [nr, md(nr, ch, .4, .16), md(nr, ch, .8, .08), ch, t < .5 ? md(ch, fr, .5, .12) : null, fr].filter(Boolean); F.jaw = f < 0 ? J.reverse() : J; if (F.me) F.neck = [F.jaw[0], F.jaw[F.jaw.length - 1]]; }
+  return F;
 }
+function fitOf(d, o) { const f = d.fit, k = fitKey(d, o); if (f && f.k === k && f.eyes) { if (DRX.f && DRX.f.k === k && DRX.f.f === f) return DRX.f.F; const m = p => [p[0] * o.w, p[1] * o.h], F = fitMore({ eyes: f.eyes.map(m), hat: m(f.hat), neck: f.neck.map(m), mouth: f.mouth ? m(f.mouth) : null, nose: f.nose ? m(f.nose) : null, jaw: f.jaw ? f.jaw.map(m) : null }); DRX.f = { k, f, F }; return F; } return geoFit(o); }
+// shown by hand: two eyes, nose, chin. The rest follows from those and her outline
+const TAPS = ['the eye on your left', 'the eye on your right', 'nose', 'chin'];
+function fitTaps(d, o, P) {
+  const [a, b, no, ch] = P, F = fitMore({ eyes: [a, b], hat: a, nose: no, chin: ch, mouth: [no[0] + (ch[0] - no[0]) * .5, no[1] + (ch[1] - no[1]) * .5], me: 1, neck: [a, b] }), L = (o.cut && tightOf(o)) || o.line, inside = (x, y) => { let c = 0; for (let i = 0, j = L.length - 1; i < L.length; j = i++) if (L[i][1] > y !== L[j][1] > y && x < (L[j][0] - L[i][0]) * (y - L[i][1]) / (L[j][1] - L[i][1]) + L[i][0]) c ^= 1; return c; };
+  let q = .25; while (q < 1.15 && inside(F.m[0] - F.v[0] * F.E * q, F.m[1] - F.v[1] * F.E * q)) q += .03; const hat = [F.m[0] - F.v[0] * F.E * q, F.m[1] - F.v[1] * F.E * q], N = v => [Math.round(v[0] / o.w * 1000) / 1000, Math.round(v[1] / o.h * 1000) / 1000];
+  d.fit = { k: fitKey(d, o), eyes: [N(a), N(b)], hat: N(hat), nose: N(no), mouth: N(F.mouth), neck: F.neck.map(N), jaw: F.jaw.map(N), me: 1 };
+}
+function tapPaint(d) {
+  const o = olNow(d), T = DRX.tap; if (!T || !o) return; $('wdPrev').innerHTML = `<svg viewBox="0 0 ${o.w} ${o.h}" class="wfig tap"><image href="${cutSmall(o, 700)}" width="${o.w}" height="${o.h}"/>${T.P.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${(o.w * .016).toFixed(1)}" fill="#fff3dd" stroke="#231c10" stroke-width="${(o.w * .006).toFixed(1)}"/>`).join('')}</svg>`;
+  $('wdFix').hidden = false; $('wdFix').dataset.slot = ''; $('wdFix').innerHTML = `<p class="wdh"><b>Tap ${T.P.length > 1 ? pron(d).pos + ' ' : ''}${T.P.length === 3 ? 'chin, right at the bottom' : TAPS[T.P.length]}.</b> ${T.P.length + 1} of 4</p><div><button type="button" data-tap="x">Cancel</button>${T.P.length ? '<button type="button" data-tap="u">Undo</button>' : ''}</div>`; $('wdSay').hidden = true;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-tap]'); if (b) { const d = activeDog(), k = b.dataset.tap; if (k === 'go') { DRX.tap = { P: [] }; $('wardSheet').scrollTop = 0; } else if (k === 'u') DRX.tap.P.pop(); else DRX.tap = null; haptic(5); DRX.tap ? tapPaint(d) : paintWard(); return; }
+  const v = DRX.tap && e.target.closest && e.target.closest('#wdPrev svg.tap'); if (!v) return; const d = activeDog(), o = olNow(d), r = v.getBoundingClientRect(), s = Math.min(r.width / o.w, r.height / o.h), p = [(e.clientX - r.left - (r.width - o.w * s) / 2) / s, (e.clientY - r.top - (r.height - o.h * s) / 2) / s]; DRX.tap.P.push(p.map(n => Math.round(n))); haptic(8);
+  if (DRX.tap.P.length < 4) return tapPaint(d); const P = DRX.tap.P; DRX.tap = null; DRX.adj = 0; if (P[0][0] > P[1][0]) P.splice(0, 2, P[1], P[0]); if (Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) < o.w * .03) { toast('Those two eyes were nearly on top of each other. Try again.'); paintWard(); return; } fitTaps(d, o, P); delete d.prog.adj; Store.saveDog(d).catch(() => {}); for (const q in HZ) delete HZ[q]; paintWard(); refresh(); toast(`Got it. Everything’s fitted to ${pron(d).pos} face now.`);
+});
+// anything moved by hand before the fitting changed is let go: it was put right for a different starting place
+const adjOf = (d, s) => ((d.prog || {}).av === 2 && (d.prog || {}).adj || {})[s] || { x: 0, y: 0, s: 1, r: 0 }, adjNew = d => { const p = d.prog; if (p.av !== 2) { p.av = 2; p.adj = {}; } return p.adj = p.adj || {}; };
+const NKUP = { pearls: -.05, medal: -.02, pillow: .2, ruff: .12, tie: -.1, bowtie: -.12, vcape: -.07, rosette: -.08 }, HANG = { tie: .45, medal: .45, bowtie: .55, rosette: .45 }, HOLD = { bear: 150, award: 153 };
+// one item, placed in the photo's own pixels: turned with her head, sized to it, and drawn with the light on the side it falls on her
+function wearPlace(d, o, slot, F, id) {
+  const e = F.e, E = F.E, A = adjOf(d, slot), fl = sideOf(id, slot, F, lightOf(o, F)); let x, y, k, kx, r = F.tilt, ax = 130, ay;
+  if (slot === 'face') { [x, y] = F.m; { const q = id === 'diva' ? .8 : .92; k = E / 58 * q; kx = e / 58 * (id === 'cucumber' || id === 'patch' || id === 'monocle' || id === 'hearts' ? 1 : (1 + q) / 2); } ay = 130; } else if (slot === 'mouth') { [x, y] = F.mouth; k = E / 62 * .86; ay = HOLD[id] || 184; } else if (slot === 'head') { { const up = wearDepth(o, F).ears.length, g = E * (up ? .05 : .1); x = F.hat[0] + F.v[0] * g; y = F.hat[1] + F.v[1] * g; k = E / 60 * (up ? .7 : .92); } ay = 91; }
+  else { const [p, q] = F.neck, w = Math.max(E * 1.3, Math.hypot(q[0] - p[0], q[1] - p[1])); x = (p[0] + q[0]) / 2; y = (p[1] + q[1]) / 2; k = w / 122; r = Math.max(-58, Math.min(58, Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI)); ay = 230; const a = r * Math.PI / 180, dn = [-Math.sin(a), Math.cos(a)], js = Math.max(...F.jaw.map(j => (j[0] - x) * dn[0] + (j[1] - y) * dn[1])), g = js - E * (NKUP[id] ?? .07); x += dn[0] * g; y += dn[1] * g; }
+  r *= slot === 'neck' ? HANG[id] || 1 : 1; if (!kx) kx = k; return `translate(${(x + A.x * e).toFixed(1)} ${(y + A.y * e).toFixed(1)}) rotate(${(r + A.r).toFixed(1)}) scale(${(kx * A.s * fl).toFixed(4)} ${(k * A.s).toFixed(4)}) translate(${-ax} ${-ay})`;
+}
+// how bright the photo is and which side of her the light's on, so a drawn thing doesn't glow in a dim room
+function lightOf(o, F) {
+  const k = o.k || o.w; if (DRX.l && DRX.l.k === k) return DRX.l; const R = DRX.l = { k, b: 1, c: [1, 1, 1], flip: 0 }; if (!o.cut) return R;
+  try { const w = 72, h = Math.max(8, Math.round(w * o.h / o.w)), c = mkCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(o.cut, 0, 0, w, h); const q = g.getImageData(0, 0, w, h).data, s = w / o.w, H = [0, 0, 0, 0], V = []; let n = 0, T = [0, 0, 0];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (q[i + 3] < 200) continue; const L = .3 * q[i] + .59 * q[i + 1] + .11 * q[i + 2]; V.push(L); n++; for (let j = 0; j < 3; j++) T[j] += q[i + j]; const X = x / s - F.m[0], Z = y / s - F.m[1], a = X * F.u[0] + Z * F.u[1], b = X * F.v[0] + Z * F.v[1]; if (Math.abs(a) < F.E * 1.1 && b > -F.E && b < F.E * 1.3) { const z = a > 0 ? 2 : 0; H[z] += L; H[z + 1]++; } }
+    if (n > 60) { V.sort((a, b) => a - b); const hi = V[Math.floor(n * .92)], L = H[0] / (H[1] || 1), Q = H[2] / (H[3] || 1), a = (T[0] + T[1] + T[2]) / 3; R.b = Math.max(.74, Math.min(1, .5 + hi / 430)); R.c = T.map(t => Math.max(.95, Math.min(1.05, 1 + (t / a - 1) * .22))); R.flip = H[1] > 30 && H[3] > 30 && Q > L * 1.22 ? 1 : 0; } } catch {} return R;
+}
+const gradeArt = (s, L) => L.b > .985 && L.c.every(c => Math.abs(c - 1) < .012) ? s : s.replace(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi, (m, h) => { if (h.length === 3) h = h.replace(/./g, '$&$&'); return '#' + [0, 2, 4].map((i, j) => Math.max(0, Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * L.b * L.c[j]))).toString(16).padStart(2, '0')).join(''); });
+const wpath = P => 'M' + P.map(p => `${p[0].toFixed(0)} ${p[1].toFixed(0)}`).join('L');
+// a smooth line through a few points
+const curve = P => { let s = `M${P[0].map(v => v.toFixed(1)).join(' ')}`; for (let i = 0; i < P.length - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], e = P[Math.min(P.length - 1, i + 2)]; s += `C${[b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]].map(v => v.toFixed(1)).join(' ')}`; } return s; };
+// her real edge, traced from the cut-out (the light line that's drawn round her sits a little outside it)
+function tightOf(o) {
+  const k = o.k || o.w; if (DRX.t && DRX.t.k === k && DRX.t.w === o.w) return DRX.t.P; let P = null; try {
+    const w = Math.min(420, Math.round(o.w)), h = Math.max(8, Math.round(w * o.h / o.w)), c = mkCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(o.cut, 0, 0, w, h); const q = g.getImageData(0, 0, w, h).data, on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && q[(y * w + x) * 4 + 3] > 127, seen = new Uint8Array(w * h), D8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]; let best = [];
+    for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x++) if (on(x, y) && !on(x - 1, y) && !seen[y * w + x]) { const R = []; let a = x, b = y, dir = 7, n = 0; do { R.push([a, b]); seen[b * w + a] = 1; let i = 0; dir = (dir + (dir % 2 ? 6 : 7)) % 8; for (; i < 8; i++) { const j = (dir + i) % 8; if (on(a + D8[j][0], b + D8[j][1])) { a += D8[j][0]; b += D8[j][1]; dir = j; break; } } if (i > 7) break; } while ((a !== x || b !== y) && ++n < 9000); if (R.length > best.length) best = R; }
+    if (best.length > 60) { const s = o.w / w, N = best.length; P = []; for (let i = 0; i < N; i += 3) { let X = 0, Z = 0; for (let j = -2; j < 3; j++) { const p = best[(i + j + N) % N]; X += p[0]; Z += p[1]; } P.push([(X / 5 + .5) * s, (Z / 5 + .5) * s]); } } } catch {} DRX.t = { k, w: o.w, P }; return P;
+}
+// what's in front of what: her head hides the back of a collar, her ears come up through a hat, her lip closes over whatever she's carrying
+function wearDepth(o, F) {
+  if (DRX.d && DRX.d.F === F && DRX.d.L === o.line) return DRX.d; const Tt = o.cut ? tightOf(o) : null, L = Tt || o.line, E = F.E, big = o.w * 3, far = (p, q) => { const n = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1; return [p[0] + (p[0] - q[0]) / n * big, p[1] + (p[1] - q[1]) / n * big]; }, J = F.jaw, n = J.length, mid = J[n >> 1], N = (() => { const x = F.m[0] - mid[0], y = F.m[1] - mid[1], q = Math.hypot(x, y) || 1; return [x / q * big, y / q * big]; })(), A = far(J[0], J[1]), B = far(J[n - 1], J[n - 2]);
+  const dog = Tt ? wpath(L) + 'Z' : `${wpath(L)}L${L[L.length - 1][0].toFixed(0)} ${(o.h * 1.6).toFixed(0)}L${L[0][0].toFixed(0)} ${(o.h * 1.6).toFixed(0)}Z`, jaw = curve(J), head = `${jaw}L${wpath([B, [B[0] + N[0], B[1] + N[1]], [A[0] + N[0], A[1] + N[1]], A]).slice(1)}Z`, ears = [];
+  const uv = p => [(p[0] - F.hat[0]) * F.u[0] + (p[1] - F.hat[1]) * F.u[1], (p[0] - F.hat[0]) * F.v[0] + (p[1] - F.hat[1]) * F.v[1]]; for (const s of [-1, 1]) { let run = []; const done = () => { if (run.length > 3 && Math.min(...run.map(p => uv(p)[1])) < -E * .38) { let a = 0; for (let i = 0; i < run.length; i++) { const p = run[i], q = run[(i + 1) % run.length]; a += p[0] * q[1] - q[0] * p[1]; } if (Math.abs(a / 2) > E * E * .13) ears.push(run); } run = []; }; const st = Math.max(0, L.findIndex(p => { const q = uv(p); return !(q[0] * s > E * .2 && q[1] < -E * .13); })); for (let i = 0; i < L.length; i++) { const p = L[(i + st) % L.length], q = uv(p); if (q[0] * s > E * .2 && q[1] < -E * .13) run.push(p); else done(); } done(); }
+  const no = F.nose, mo = F.mouth, lip = [no[0] + (mo[0] - no[0]) * .42, no[1] + (mo[1] - no[1]) * .42], ry = Math.hypot(mo[0] - no[0], mo[1] - no[1]) * .62 + E * .05;
+  const [np, nq] = F.neck, nw = Math.hypot(nq[0] - np[0], nq[1] - np[1]) || 1, ax = [(nq[0] - np[0]) / nw, (nq[1] - np[1]) / nw], fs = F.n < 0 ? -1 : 1, C0 = [(np[0] + nq[0]) / 2, (np[1] + nq[1]) / 2], Q = (a, b) => [C0[0] + ax[0] * a * fs - ax[1] * b, C0[1] + ax[1] * a * fs + ax[0] * b], air = Math.abs(F.n) > .1 ? wpath([Q(nw * .12, -big), Q(big, -big), Q(big, big), Q(nw * .12, big)]) + 'Z' : ''; const S0 = F.n < 0 ? J[0] : J[n - 1], SA = F.n < 0 ? A : B, side = Math.abs(F.n) > .1 ? wpath([S0, [S0[0] + N[0], S0[1] + N[1]], [SA[0] + N[0], SA[1] + N[1]], SA]) + 'Z' : ''; const lo = L.filter(p => p[1] > o.h * .965 && (F.n < 0 ? p[0] > J[0][0] : p[0] < J[n - 1][0])).map(p => p[0]), foot = lo.length > 1 ? `<rect x="${(Math.min(...lo) - E * .08).toFixed(0)}" y="${(o.h * .95).toFixed(0)}" width="${(Math.max(...lo) - Math.min(...lo) + E * .16).toFixed(0)}" height="${o.h}" fill="#fff"/>` : ''; return DRX.d = { foot, air, side, F, L: o.line, dog, jaw, head, ears: ears.map(r => wpath(r) + 'Z'), lip: `<ellipse cx="${lip[0].toFixed(1)}" cy="${lip[1].toFixed(1)}" rx="${(E * .46).toFixed(1)}" ry="${ry.toFixed(1)}" transform="rotate(${F.tilt.toFixed(1)} ${lip[0].toFixed(1)} ${lip[1].toFixed(1)})"`, box: `x="${-o.w}" y="${-o.h}" width="${o.w * 3}" height="${o.h * 4}"` };
+}
+// soft edges without a filter: the same shape again, a little wider and fainter each time
+const soft = (el, w, c = '#000') => [0, 1, 2, 3, 4, 5].map(i => `${el} fill="${i ? 'none' : c}" stroke="${c}" stroke-width="${(w * i / 2.5).toFixed(1)}" stroke-opacity="${i ? .3 : 0}" stroke-linejoin="round"/>`).join('');
+// which way round a piece is drawn: lit from the right side, and any loose end on the near side of a turned head. Anything with writing on it stays put
+const sideOf = (id, slot, F, G) => id === 'paper' || id === 'rosette' || id === 'award' ? 1 : slot === 'neck' && Math.abs(F.n) > .1 ? (F.n > 0 ? -1 : 1) : G.flip ? -1 : 1;
+function turned(art, n, id, ch) { const b = Math.max(-.12, Math.min(.12, n * .32)), x = 130 + b * 58, l = (x - 101) / 29, r = (159 - x) / 29; return `<clipPath id="${id}L"><rect x="${ch && n < 0 ? 66 : -100}" y="-100" width="${ch && n < 0 ? 64.3 : 230.3}" height="500"/></clipPath><clipPath id="${id}R"><rect x="129.700" y="-100" width="${ch && n > 0 ? 64.3 : 300}" height="500"/></clipPath><g transform="translate(${x.toFixed(1)} 0) scale(${l.toFixed(3)} 1) translate(-130 0)"><g clip-path="url(#${id}L)">${art}</g></g><g transform="translate(${x.toFixed(1)} 0) scale(${r.toFixed(3)} 1) translate(-130 0)"><g clip-path="url(#${id}R)">${art}</g></g>`; }
 // everything she's wearing, as drawing in the same space as her outline
 function wearIn(d, o, wear) {
   const w = wear || (d.prog || {}).wear || {}; if (!o || !['neck', 'mouth', 'face', 'head'].some(s => w[s] && wardById[w[s]])) return ''; if (o.sil) { const ey = o.eyes ? o.eyes.y : 318; return `<g transform="translate(390 ${ey}) scale(2) translate(-130 -130)">${wearSVG({ ...d, prog: { ...(d.prog || {}), wear: w } })}</g>`; }
-  const F = fitOf(d, o); return ['neck', 'mouth', 'face', 'head'].map(s => w[s] && wardById[w[s]] ? `<g data-slot="${s}" transform="${wearPlace(d, o, s, F)}">${wardById[w[s]][4]}</g>` : '').join('');
+  const F = fitOf(d, o), D = wearDepth(o, F), G = lightOf(o, F), E = F.E, id = 'wd' + ARTN++ % 900000; let defs = `<clipPath id="${id}c"><path d="${D.dog}"/></clipPath>${D.air ? `<clipPath id="${id}a"><path d="${D.air}"/></clipPath>` : ''}`, out = '';
+  for (const s of ['neck', 'mouth', 'face', 'head']) {
+    const it = w[s] && wardById[w[s]]; if (!it) continue; const tr = wearPlace(d, o, s, F, it[0]), art = gradeArt(artIds(it[4]), G), i0 = art.indexOf('</defs>') + 7, m = art.slice(i0).match(/^(?:<ellipse [^>]*url\(#k\d+\)[^>]*\/>)+/), sh = m ? m[0] : '', body = sh ? art.slice(0, i0) + art.slice(i0 + sh.length) : art;
+    let hide = ''; if (s === 'neck') { hide = `${D.air && !HANG[it[0]] ? `<path d="${D.air}" fill="#000"/><path d="${D.dog}" fill="#fff" stroke="#fff" stroke-width="${(E * .16).toFixed(1)}" stroke-linejoin="round"/>${D.foot}<g clip-path="url(#${id}a)"><path d="${D.head}" fill="#000"/></g>` : ''}<g clip-path="url(#${id}c)">${soft(`<path d="${D.head}"`, E * .026)}</g>${D.side ? `<path d="${D.side}" fill="#000"/>` : ''}`; } else if (s === 'head' && it[0] !== 'headset') hide = D.ears.map(p => soft(`<path d="${p}"`, E * .014)).join(''); else if (s === 'mouth') hide = soft(D.lip, E * .035); else if (s === 'face' && /^(patch|mask|shades|hearts)$/.test(it[0])) { const U = (a, b) => [F.m[0] + F.u[0] * a * E + F.v[0] * b * E, F.m[1] + F.u[1] * a * E + F.v[1] * b * E], z = it[0] === 'patch' ? .5 : 1.02; hide = [[-9, -z], [z, 9]].map(([a, b]) => `<path d="${wpath([U(a, -3), U(b, -3), U(b, 3), U(a, 3)])}Z" fill="#000"/>`).join('') + `<path d="${D.dog}" fill="#fff" stroke="#fff" stroke-width="${(E * .05).toFixed(1)}"/>`; }
+    if (hide) defs += `<mask id="${id}${s}" maskUnits="userSpaceOnUse" ${D.box}><rect ${D.box} fill="#fff"/>${hide}</mask>`;
+    out += `<g${hide ? ` mask="url(#${id}${s})"` : ''}>${sh ? `<defs>${(art.match(/<radialGradient id="k\d+">.*?<\/radialGradient>/) || [''])[0].replace(/id="k/, 'id="kk')}</defs><g clip-path="url(#${id}c)"><g data-sh="${s}" transform="${tr}">${sh.replace(/url\(#k/g, 'url(#kk')}</g></g>` : ''}<g data-slot="${s}" data-it="${it[0]}" transform="${tr}">${s === 'face' && Math.abs(F.n) > .07 ? turned(body, F.n * sideOf(it[0], s, F, G), id, it[0] === 'readers') : body}</g>${s === 'neck' ? `<g clip-path="url(#${id}c)" class="wjs">${[.5, .46, .42, .38, .34, .3, .26, .22, .18, .14, .1, .06].map(q => `<path d="${D.jaw}" fill="none" stroke="#120a08" stroke-linejoin="round" stroke-opacity=".042" stroke-width="${(E * q).toFixed(1)}" stroke-linecap="round"/>`).join('')}</g>` : ''}</g>`;
+  }
+  return `<defs>${defs}</defs>${out}`;
 }
 // the light around the edge of the things she wears is drawn on top of her line
 function wearLayer(sky, d, o, P) { let s = sky.querySelector('.zwear'); const h = o && !o.photoOnly ? wearIn(d, o) : ''; if (!h) { if (s) s.remove(); return; } if (!s) { s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'zwear'); s.setAttribute('aria-hidden', 'true'); (sky.querySelector('.zline') || sky.lastElementChild).after(s); } const W = sky.clientWidth, H = sky.clientHeight, k = `${W}|${H}|${P.s}|${P.l}|${P.t}|${h.length}|${JSON.stringify((d.prog || {}).adj || 0)}`; if (s.dataset.k === k) return; s.dataset.k = k; s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.innerHTML = `<g transform="translate(${P.l} ${P.t}) scale(${P.s})">${h}</g>`; }
 async function cvWear(g, d, o, X, Y, s) { const h = o ? wearIn(d, o) : ''; if (!h) return; const W = g.canvas.width, H = g.canvas.height, im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g transform="translate(${X} ${Y}) scale(${s})">${h}</g></svg>`)); g.drawImage(im, 0, 0); }
 // asked once per photo: where her eyes, crown and neck are
 async function fitAsk(d, o) {
-  if (!o || o.sil || o.photoOnly || (d.fit && d.fit.k === fitKey(d, o) && d.fit.mouth) || DRX.busy === d.id || DRX.no === fitKey(d, o)) return; if (!inClaude && !store.get('apikey', '')) return; DRX.busy = d.id;
+  if (!o || o.sil || o.photoOnly || (d.fit && d.fit.k === fitKey(d, o) && d.fit.jaw) || DRX.busy === d.id || DRX.no === fitKey(d, o)) return; if (!inClaude && !store.get('apikey', '')) return; DRX.busy = d.id;
   try {
     let src = dogPhoto(d); if (d.ol && d.ol.hd) { try { const v = await PicDB.get('hero-' + d.id); if (v && v.full) src = v.full; } catch {} } const im = await loadImg(src), k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = mkCanvas(Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
     const { text } = await ask(`Find these points on the dog in this photo. Give each as [x, y], fractions of the image's width and height from its top left, to 3 decimals. Left and right are the viewer's.
 - eye_left, eye_right: the centre of each eye. If one is hidden, estimate where it would be on the head.
 - hat: the middle of the top of the skull between the ears, where a hat's brim would rest.
 - mouth: the middle of the mouth, where the dog would hold a stick.
-- neck_left, neck_right: where the top edge of a collar would meet each side of the neck.
-Reply with ONLY JSON: {"eye_left":[0.4,0.4],"eye_right":[0.6,0.4],"hat":[0.5,0.25],"mouth":[0.5,0.65],"neck_left":[0.35,0.8],"neck_right":[0.65,0.8],"sure":true}`, [await canvasBlob(c, 'image/jpeg', .85)], { tier: 'sonnet', maxTokens: 300 });
-    const p = parseJson(text), ok = v => Array.isArray(v) && v.length === 2 && v.every(n => +n >= -.1 && +n <= 1.1), P = ['eye_left', 'eye_right', 'hat', 'neck_left', 'neck_right', 'mouth'].map(q => p && p[q]); if (!P.every(ok) || Math.abs(P[1][0] - P[0][0]) < .02) throw 0; const N = P.map(v => v.map(n => Math.round(+n * 1000) / 1000)); d.fit = { k: fitKey(d, o), eyes: [N[0], N[1]], hat: N[2], neck: [N[3], N[4]], mouth: N[5] }; Store.saveDog(d).catch(() => {}); for (const q in HZ) delete HZ[q]; refresh(); if ($('wardSheet').classList.contains('on')) paintWard();
+- nose: the centre of the nose.
+- neck_left, neck_right: a collar buckled round this dog's neck, just behind the head. Where would its middle disappear from view on each side? If the head is turned, the neck may run diagonally behind the cheek: follow it.
+- jaw: 5 points, in order from the viewer's left to right, along the line where the head ends and the neck or chest begins (down one cheek, under the chin, up the other cheek). Everything on the eyes' side of this line is head. If the head is turned, start where the jaw leaves the dog's outline on the side it's turned towards.
+Reply with ONLY JSON: {"eye_left":[0.4,0.4],"eye_right":[0.6,0.4],"hat":[0.5,0.25],"mouth":[0.5,0.65],"nose":[0.5,0.55],"neck_left":[0.35,0.8],"neck_right":[0.65,0.8],"jaw":[[0.33,0.62],[0.38,0.74],[0.5,0.8],[0.62,0.74],[0.67,0.62]],"sure":true}`, [await canvasBlob(c, 'image/jpeg', .85)], { tier: 'sonnet', maxTokens: 420 });
+    const p = parseJson(text), ok = v => Array.isArray(v) && v.length === 2 && v.every(n => +n >= -.1 && +n <= 1.1), P = ['eye_left', 'eye_right', 'hat', 'neck_left', 'neck_right', 'mouth'].map(q => p && p[q]); if (!P.every(ok) || Math.abs(P[1][0] - P[0][0]) < .02) throw 0; const N = P.map(v => v.map(n => Math.round(+n * 1000) / 1000)); d.fit = { k: fitKey(d, o), eyes: [N[0], N[1]], hat: N[2], neck: [N[3], N[4]], mouth: N[5] }; const r3 = v => v.map(n => Math.round(+n * 1000) / 1000); if (ok(p.nose)) d.fit.nose = r3(p.nose); d.fit.jaw = Array.isArray(p.jaw) && p.jaw.length >= 3 && p.jaw.length < 9 && p.jaw.every(ok) ? p.jaw.map(r3) : undefined; if (!d.fit.jaw) { delete d.fit.jaw; DRX.no = fitKey(d, o); } Store.saveDog(d).catch(() => {}); for (const q in HZ) delete HZ[q]; refresh(); if ($('wardSheet').classList.contains('on') && !DRX.tap) paintWard();
   } catch { DRX.no = fitKey(d, o); } finally { DRX.busy = 0; }
 }
 // her, cut out, small enough to repeat in every tile
@@ -7583,22 +7465,21 @@ function cutSmall(o, w) { const k = (o.k || '') + '|' + w; if (DRX.cut[k]) retur
 function wardFig(d, o, wear, w) { const b = o.box, pad = (b[2] - b[0]) * .10, up = (b[2] - b[0]) * .34, vb = [b[0] - pad, b[1] - up * .6, b[2] - b[0] + pad * 2, Math.min(b[3], b[1] + (b[2] - b[0]) * 1.35) - b[1] + up * .6 + (wear && wear.neck ? (b[2] - b[0]) * .13 : 0)]; return `<svg viewBox="${vb.map(v => v.toFixed(0)).join(' ')}" class="wfig" aria-hidden="true" data-scale="${vb[2]}"><image href="${cutSmall(o, w)}" x="0" y="0" width="${o.w}" height="${o.h}"/>${wearIn(d, o, wear)}</svg>`; }
 function paintWard2(d, p, b, preview, items) {
   const o = olNow(d); if (!dogPhoto(d) || !o || o.sil || o.photoOnly || !o.cut) { if (dogPhoto(d) && !o) olFor(d).then(() => $('wardSheet').classList.contains('on') && paintWard()); $('wdPrev').classList.remove('ph'); $('wdFix').hidden = true; return; } fitAsk(d, o);
-  $('wdPrev').classList.add('ph'); const W = preview.prog.wear || {}, on = SLOTS.filter(q => W[q] && wardById[W[q]]), cur = wardPick ? wardById[wardPick][1] : on.includes(DRX.sel) ? DRX.sel : on[0]; DRX.sel = cur;
-  $('wdPrev').innerHTML = wardFig(d, o, W, 520); { const q = cur && $('wdPrev').querySelector(`[data-slot="${cur}"]`); if (q) q.classList.add('sel'); const nm = cur && lcf(wardById[W[cur]][2]).replace(/^(the|a|an|your|one) /, ''), tried = wardPick && (d.prog.wear || {})[cur] !== wardPick; if (cur) $('wdPrev').insertAdjacentHTML('beforeend', `<div class="wdx">${on.length > 1 && !tried ? '<button type="button" data-wf="all">Take it all off</button>' : '<i></i>'}<button type="button" data-wf="off" aria-label="Take the ${esc(nm)} off">${tried ? 'Not this one' : `Take ${esc(nm)} off`}</button></div>`); }
-  $('wdFix').hidden = !cur; $('wdFix').dataset.slot = cur || ''; $('wdFix').innerHTML = cur ? `<p class="wdh"><b>Drag the ${esc(lcf(wardById[W[cur]][2]).replace(/^(the|a|an|your) /, ''))} to move it.</b> Two fingers to resize or tilt</p>` + (on.length > 1 ? `<div class="wdw" role="group" aria-label="Which one to move">${on.map(q => `<button type="button" data-wsl="${q}" aria-pressed="${q === cur}">${esc(wardById[W[q]][2])}</button>`).join('')}</div>` : '') + `<div>${[['−', 's-', 'Smaller'], ['+', 's+', 'Bigger'], ['⟲', 'r-', 'Tilt left'], ['⟳', 'r+', 'Tilt right']].map(([t, k, l]) => `<button type="button" data-wf="${k}" aria-label="${l}">${t}</button>`).join('')}<button type="button" data-wf="0">Reset</button></div>` : '';
+  $('wdPrev').classList.add('ph'); const W = (d.prog || {}).wear || {}, on = SLOTS.filter(q => W[q] && wardById[W[q]]), cur = wardPick ? wardById[wardPick][1] : on.includes(DRX.sel) ? DRX.sel : on[0]; DRX.sel = cur;
+  $('wdPrev').innerHTML = wardFig(d, o, W, 520);
+  $('wdFix').hidden = !cur; $('wdFix').dataset.slot = cur || ''; $('wdFix').innerHTML = cur && !DRX.adj ? `<div class="wdmini"><button type="button" data-wf="adj">Move or resize</button><button type="button" data-wf="all">Take it all off</button></div>` : cur ? `<p class="wdh"><b>Drag the ${esc(lcf(wardById[W[cur]][2]).replace(/^(the|a|an|your) /, ''))} to move it.</b> Two fingers to resize or tilt</p>` + (on.length > 1 ? `<div class="wdw" role="group" aria-label="Which one to move">${on.map(q => `<button type="button" data-wsl="${q}" aria-pressed="${q === cur}">${esc(wardById[W[q]][2])}</button>`).join('')}</div>` : '') + `<div>${[['−', 's-', 'Smaller'], ['+', 's+', 'Bigger'], ['⟲', 'r-', 'Tilt left'], ['⟳', 'r+', 'Tilt right']].map(([t, k, l]) => `<button type="button" data-wf="${k}" aria-label="${l}">${t}</button>`).join('')}<button type="button" data-wf="0">Reset</button></div><button type="button" class="wdtp" data-tap="go">Not sitting right? Show me ${pron(d).pos} eyes, nose and chin</button><div class="wdmini"><button type="button" data-wf="adj">Done moving</button></div>` : '';
   $('wdGrid').querySelectorAll('[data-wi]').forEach(t => { const w = wardById[t.dataset.wi]; t.querySelector('.wiv').innerHTML = wardFig(d, o, { [w[1]]: w[0] }, 180); }); const cutTop = o.t && o.t.t; $('wdNote').hidden = !cutTop; $('wdNote').innerHTML = cutTop ? `The top of ${pron(d).pos} head is cut off in this photo, so hats look clipped. <button type="button" data-z="${zf('wdph', () => openEditor(d))}">Change it</button>` : '';
 }
-document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-wsl]'); if (q) { DRX.sel = q.dataset.wsl; wardPick = null; haptic(5); paintWard(); return; } const b = e.target.closest && e.target.closest('[data-wf]'); if (!b) return; const d = activeDog(), s = $('wdFix').dataset.slot, k = b.dataset.wf; if (k === 'off' || k === 'all') { if (wardPick && k === 'off' && (d.prog.wear || {})[wardById[wardPick][1]] !== wardPick) { wardPick = null; paintWard(); return; } takeOff(d, k === 'off' ? s : ''); return; } d.prog.adj = d.prog.adj || {}; const A = d.prog.adj[s] = { ...adjOf(d, s) }; if (k === '0') delete d.prog.adj[s]; else if (k[0] === 's') A.s = Math.max(.4, Math.min(2.6, A.s * (k[1] === '+' ? 1.08 : .926))); else A.r = Math.max(-60, Math.min(60, A.r + (k[1] === '+' ? 5 : -5))); haptic(5); paintWard(); dressSave(d); });
+document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-wsl]'); if (q) { DRX.sel = q.dataset.wsl; wardPick = null; haptic(5); paintWard(); return; } const b = e.target.closest && e.target.closest('[data-wf]'); if (!b) return; const d = activeDog(), s = $('wdFix').dataset.slot, k = b.dataset.wf; if (k === 'adj') { DRX.adj = DRX.adj ? 0 : 1; haptic(5); paintWard(); return; } if (k === 'off' || k === 'all') { if (wardPick && k === 'off' && (d.prog.wear || {})[wardById[wardPick][1]] !== wardPick) { wardPick = null; paintWard(); return; } takeOff(d, k === 'off' ? s : ''); return; } const A = adjNew(d)[s] = { ...adjOf(d, s) }; if (k === '0') delete d.prog.adj[s]; else if (k[0] === 's') A.s = Math.max(.4, Math.min(2.6, A.s * (k[1] === '+' ? 1.08 : .926))); else A.r = Math.max(-60, Math.min(60, A.r + (k[1] === '+' ? 5 : -5))); haptic(5); paintWard(); dressSave(d); });
 // one finger moves it, two make it bigger or tilt it. Touching something else she's wearing picks that up instead.
 const slotAt = (root, x, y, pad) => { let b = null; for (const g of root.querySelectorAll('[data-slot]')) { const r = g.getBoundingClientRect(), dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom), q = Math.hypot(dx, dy); if (q <= pad && (!b || q < b.q || (q === b.q && r.width * r.height < b.a))) b = { q, a: r.width * r.height, s: g.dataset.slot }; } return b && b.s; };
 { let D = null; const P = new Map(), two = () => { const [a, b] = [...P.values()]; return { l: Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, r: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; }, grab = () => { const c = P.size > 1 ? two() : { x: [...P.values()][0][0], y: [...P.values()][0][1] }; Object.assign(D, { x: c.x, y: c.y, l: c.l, r: c.r, a: { ...adjOf(D.d, D.slot) } }); };
-  document.addEventListener('pointerdown', e => { const s = e.target.closest && e.target.closest('#wdPrev.ph'); if (!s || $('wdFix').hidden || e.target.closest('button')) return; const d = activeDog(), o = olNow(d), v = s.querySelector('svg'); if (!o || !v) return; e.preventDefault(); try { s.setPointerCapture(e.pointerId); } catch {} P.set(e.pointerId, [e.clientX, e.clientY]);
+  document.addEventListener('pointerdown', e => { const s = e.target.closest && e.target.closest('#wdPrev.ph'); if (!s || DRX.tap || $('wdFix').hidden || e.target.closest('button')) return; const d = activeDog(), o = olNow(d), v = s.querySelector('svg'); if (!o || !v) return; e.preventDefault(); try { s.setPointerCapture(e.pointerId); } catch {} P.set(e.pointerId, [e.clientX, e.clientY]);
     if (!D) { const hit = slotAt(s, e.clientX, e.clientY, 22); if (hit && hit !== DRX.sel) { DRX.sel = hit; if (wardPick && wardById[wardPick][1] !== hit) wardPick = null; paintWard(); } const slot = DRX.sel, F = fitOf(d, o), en = Math.max(8, Math.hypot(F.eyes[1][0] - F.eyes[0][0], F.eyes[1][1] - F.eyes[0][1])), q = $('wdPrev').querySelector('svg'), r = q.getBoundingClientRect(), vb = q.viewBox.baseVal; D = { d, slot, k: 1 / Math.min(r.width / vb.width, r.height / vb.height) / en }; } grab(); });
-  document.addEventListener('pointermove', e => { if (!D || !P.has(e.pointerId)) return; P.set(e.pointerId, [e.clientX, e.clientY]); const c = P.size > 1 ? two() : { x: e.clientX, y: e.clientY }, A = { ...D.a, x: D.a.x + (c.x - D.x) * D.k, y: D.a.y + (c.y - D.y) * D.k }; if (P.size > 1 && D.l) { A.s = Math.max(.4, Math.min(2.6, D.a.s * c.l / D.l)); A.r = Math.max(-60, Math.min(60, D.a.r + ((c.r - D.r + 540) % 360 - 180))); } D.d.prog.adj = D.d.prog.adj || {}; D.d.prog.adj[D.slot] = A; D.m = 1; const o = olNow(D.d), g = $('wdPrev').querySelector(`[data-slot="${D.slot}"]`); if (g) g.setAttribute('transform', wearPlace(D.d, o, D.slot, fitOf(D.d, o))); e.preventDefault(); }, { passive: false });
+  document.addEventListener('pointermove', e => { if (!D || !P.has(e.pointerId)) return; P.set(e.pointerId, [e.clientX, e.clientY]); const c = P.size > 1 ? two() : { x: e.clientX, y: e.clientY }, A = { ...D.a, x: D.a.x + (c.x - D.x) * D.k, y: D.a.y + (c.y - D.y) * D.k }; if (P.size > 1 && D.l) { A.s = Math.max(.4, Math.min(2.6, D.a.s * c.l / D.l)); A.r = Math.max(-60, Math.min(60, D.a.r + ((c.r - D.r + 540) % 360 - 180))); } adjNew(D.d)[D.slot] = A; D.m = 1; const o = olNow(D.d), g = $('wdPrev').querySelector(`[data-slot="${D.slot}"]`); if (g) { const t = wearPlace(D.d, o, D.slot, fitOf(D.d, o), g.dataset.it); g.setAttribute('transform', t); const h = $('wdPrev').querySelector(`[data-sh="${D.slot}"]`); if (h) h.setAttribute('transform', t); } e.preventDefault(); }, { passive: false });
   for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, e => { if (!D || !P.delete(e.pointerId)) return; if (P.size) { grab(); return; } if (D.m) { haptic(5); dressSave(D.d); } D = null; }); }
 // on Today: until something she's wearing has been put where you want it, the button says so. Tapping the thing itself works too.
 const SLOTS = ['head', 'face', 'mouth', 'neck'];
-function drLabel(d) { const w = (d.prog || {}).wear || {}, o = olNow(d), n = SLOTS.filter(q => w[q] && wardById[w[q]] && !((d.prog || {}).adj || {})[q]); return !dogPhoto(d) || !o || o.sil || o.photoOnly || !n.length ? 'Dress me up' : n.length > 1 ? 'Move my outfit' : `Move my ${lcf(wardById[w[n[0]]][2]).replace(/^(the|a|an|your|one) /, '')}`; }
 document.addEventListener('click', e => { const f = e.target.closest && e.target.closest('#thFace'); if (!f || !e.clientX) return; const w = document.querySelector('#thSky .zwear'), q = w && slotAt(w, e.clientX, e.clientY, 4); if (!q) return; e.stopPropagation(); e.preventDefault(); haptic(5); DRX.sel = q; openWard(q); }, true);
 // ---- the photo itself: what works, and a look at what they picked
 function photoGuide() {
@@ -7667,7 +7548,7 @@ function openGood() {
     const pv = monKeys(GD.b + 1), upto = GD.b ? 31 : new Date().getDate(), pn = pv.keys.slice(0, upto).filter(k => A.includes(k)).length, up = pn && n - pn;
     return `<div class="gcard"><div class="gh"><button type="button" data-z="${zf('gb', () => { GD.b++; refresh(); })}" aria-label="Month before"${more ? '' : ' disabled'}>‹</button><h2>${esc(m.name)}${m.y !== new Date().getFullYear() ? ` ${m.y}` : ''}</h2><button type="button" data-z="${zf('gn', () => { GD.b = Math.max(0, GD.b - 1); refresh(); })}" aria-label="Month after"${GD.b ? '' : ' disabled'}>›</button></div><p class="gsay" data-say>${esc(n ? gl(d).m(`${N} good day${n === 1 ? '' : 's'}`, m.name) : GD.b ? 'Nothing written down for this one.' : gl(d).none)}</p>${goodGrid(d, m.keys, m.lead, M, { pop: GD.pop })}<div class="gk"><span>${dayFace(d, { s: 'good', n: 4, of: 4 })}Good day</span><span>${dayFace(d, { s: 'part', n: 2, of: 4 })}Some of it</span><span>${dayFace(d, { s: 'rest', n: 0, of: 4 })}Not well</span></div></div>
       <p class="mshint">${A.length > n ? `${A.length} good days so far. ` : ''}${up > 0 ? `${NUMW[up] || up} more than ${GD.b ? `in ${pv.name}` : `this point in ${pv.name}`}. ` : ''}An empty day only means nothing was written down. Tap it to add what you remember.</p>`
-      + (n > 2 ? `<button type="button" class="zbtn wide" data-z="${zf('gshare', () => openStudio(mGood(d, GD.b)))}">Share ${P.pos} ${esc(m.name)}</button>` : '') + placeHTML(d); } });
+      + (n > 2 ? `<button type="button" class="zbtn wide" data-z="${zf('gshare', () => openStudio(mGood(d, GD.b)))}">Share ${P.pos} ${esc(m.name)}</button>` : ''); } });
 }
 // one day: what happened, what's missing, and one tap to add what you remember
 function openGoodDay(k) {
@@ -8894,6 +8775,70 @@ function renderVoiceCard() {
   $('meAge').textContent = ageText(d) ? cap(ageText(d)) + '.' : '';
 }
 setTimeout(() => { const d = activeDog(); if (d && !document.hidden) voxMake(d); }, 9000);
+
+/* ---------- Beside her day: what was going on, checked after the picture's been read and never before ----------
+   People shown the same clip of a dog in a different setting read a different feeling into it, and there's no reason to think a machine told the setting first would do better.
+   So the reading never sees the log. This part does, and it can only do three things: offer a plainer explanation, take a little off how sure I am, or say what to keep an eye on. It can't change the feeling. */
+const DAYX = { pant: /pant/i, rest: /\bpac(es|ing|ed)\b|restless|circl|unsettled|can.?t settle|(at|by) the (back |front )?door|whin/i, lick: /(lip|nose).?lick|lick\w* (her|his|its) (lips|nose)|drool|gulp|swallow/i, stiff: /stiff|hunch|reluctan|limp|guarding (her|his)|slow to/i, itch: /scratch|itch|scoot|(lick|chew)\w* (her|his) paw/i, food: /food|treat|dinner|breakfast|snack|cheese|bowl|cupboard|fridge|\beat/i, sleep: /sleep|drows|doz|\bnap/i };
+const UNEASY = ['anxious', 'fearful', 'uncomfortable', 'vigilant', 'frustrated', 'warning'], KEYED = ['excited', 'playful', 'curious-alert', 'attention-seeking', 'begging'];
+const durT = m => m < 1 ? 'a minute' : m < 90 ? `${Math.round(m)} minute${Math.round(m) === 1 ? '' : 's'}` : `about ${Math.round(m / 60)} hours`;
+function wxAt(t) { const w = store.get('wx2', null), h = w && (w.hours || []).filter(x => Math.abs(x.t - t) < 5400000).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0]; return h ? Math.round(h.feels != null ? Math.max(h.temp, h.feels) : h.temp) : null; }
+// is this something they write down most days? Only then does a gap mean anything
+function keepsLog(c, t, f) { const s = new Set(); for (const x of c.log) if (f(x) && x.t < day0(t) && x.t > day0(t) - 14 * DAY) s.add(day0(x.t)); return s.size >= 9; }
+function dayFacts(d, t) {
+  const c = careOf(d), t0 = day0(t), L = c.log.filter(x => x.t <= t && x.t > t - 2 * DAY), today = L.filter(x => x.t >= t0), isMeal = x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew' && x.ate !== 'none', isPoo = x => x.k === 'potty' && x.poo, last = f => L.filter(f).sort((a, b) => b.t - a.t)[0];
+  const w = last(x => x.k === 'walk'), p = last(x => x.k === 'play'), m = last(isMeal), end = x => x.t + (x.dur || 20) * 60000, h = hOf(t), walk = w ? { gap: Math.max(0, (t - end(w)) / 60000), dur: w.dur || 0, on: end(w) > t && !!w.dur } : null;
+  const by = {}; for (const x of c.log) if (isMeal(x) && x.t < t0 && x.t > t0 - 21 * DAY) (by[day0(x.t)] = by[day0(x.t)] || []).push(hOf(x.t)); const D = Object.values(by), am = D.flat().filter(q => q < 12), pm = D.flat().filter(q => q >= 14), usual = [am, pm].filter(a => a.length >= 7).map(a => med(a));
+  const pooDays = {}; for (const x of c.log) if (isPoo(x) && x.t < t0 && x.t > t0 - 14 * DAY) pooDays[day0(x.t)] = Math.min(pooDays[day0(x.t)] ?? 99, hOf(x.t)); const pv = Object.values(pooDays);
+  return { c, h, today, n: L.length, walk, play: p ? { gap: Math.max(0, (t - end(p)) / 60000), dur: p.dur || 0 } : null, meal: m ? { gap: (t - m.t) / 60000 } : null, usual, mealToday: today.filter(isMeal).length, poo: today.some(isPoo), pooUsual: pv.length >= 9 && pv.filter(q => q <= h).length >= pv.length * .8, walks: today.filter(x => x.k === 'walk'), min: today.filter(x => x.k === 'walk').reduce((a, x) => a + (x.dur || 0), 0), keepsWalks: keepsLog(c, t, x => x.k === 'walk'), keepsMeals: keepsLog(c, t, isMeal), temp: wxAt(t), ill: (c.health || []).filter(x => x.t <= t + 3600000 && t - x.t < 3 * DAY).sort((a, b) => b.t - a.t)[0], jab: (c.done || []).some(x => t - x.t < 2 * DAY && t >= x.t - 3600000 && (c.items.find(i => i.id === x.id) || {}).kind === 'vacc'), flea: c.items.find(i => i.kind === 'flea' && dueOf(i) < t0), H: dayHours(d) };
+}
+function dayCheck(d, r, shot, said) {
+  if (!d || !r || !r.dog_visible && r.dog_visible != null) return; const t = shot.t, old = r.day || {}; said = said || old.said || null; if (r.conf0 == null) r.conf0 = r.confidence; r.confidence = r.conf0; const day = r.day = { t, how: shot.how, L: [], said, off: old.off || 0 }; if (!t || shot.how === 'unknown' || Date.now() - t > 55 * DAY) { day.none = 1; return; }
+  const F = dayFacts(d, t), P = pron(d), S0 = P.Subj, no = s => String(s || '').replace(/\b(no|not|without|isn.t|aren.t|never)\s+(\w+\s+){0,2}\w+/gi, ' '), see = no([...(r.clues || []).map(c => `${c.clue} ${c.why}`), ...(r.body || []).map(b => b.seen), ...(r.marks || []).map(m => m.label), r.sound && r.sound.summary].filter(Boolean).join('. ')), is = k => DAYX[k].test(see), st = r.state, uneasy = UNEASY.includes(st), out = [], add = (p, k, h, s, less) => { out.push([p, k, h, s]); if (less) day.less = 1; };
+  const hot = isBrachy(d) ? 20 : 25, food = DAYX.food.test(`${r.wants || ''} ${r.focus || ''}`) || st === 'begging', w = F.walk;
+  // something you wrote down about her health comes first
+  if (F.ill && (uneasy || is('lick') || is('stiff') || is('pant') || st === 'sleepy')) add(0, 'look', `You noted “${lcf(F.ill.type)}” ${ago(F.ill.t).toLowerCase()}`, `How ${P.subj} looks here could be part of the same thing. If it’s still going on, or ${P.subj} seems worse, ring the vet.`);
+  if (is('itch') && F.flea) add(1, 'look', 'The flea treatment’s overdue', `Worth ruling out before reading much into the scratching.`);
+  if (F.jab && (st === 'sleepy' || st === 'calm' || st === 'uncomfortable')) add(1, 'look', `${S0}’s had a vaccine in the last two days`, `A quiet day or two afterwards is common. Swelling, vomiting or anything that worries you is one for the vet.`);
+  // a plain physical reason for something that can look like a feeling
+  if (is('pant') && w && (w.on || w.gap <= 40)) add(2, 'body', w.on ? `${S0} was on a walk` : `${S0}’d finished a ${w.dur ? `${w.dur}-minute ` : ''}walk ${w.gap < 2 ? 'just before' : `${durT(w.gap)} before`}`, `Panting is how ${P.subj} cools down, so it says less about ${P.pos} mood than it would on the sofa.`, uneasy || KEYED.includes(st));
+  else if (is('pant') && F.play && F.play.gap <= 25) add(2, 'body', `${S0}’d just been playing`, 'The panting could be nothing more than that.', uneasy || KEYED.includes(st));
+  if (is('pant') && F.temp != null && F.temp >= hot) add(2, 'body', `It was about ${F.temp}° out`, isBrachy(d) ? `That’s warm for a short-nosed dog. If the panting’s heavy and ${P.subj}’s been resting, cool ${P.obj} down first and wonder about ${P.pos} feelings after.` : 'Heat makes dogs pant whatever mood they’re in.', uneasy);
+  if (is('lick') && F.meal && F.meal.gap <= 25) add(2, 'body', `${S0}’d eaten ${durT(F.meal.gap)} before`, 'Lip-licking then is mostly about lunch, so I’ve leaned on it less.'.replace('lunch', F.h < 11 ? 'breakfast' : F.h < 16 ? 'lunch' : 'dinner'), uneasy);
+  // what she might be after
+  const due = F.usual.find(q => F.h > q - 1.2 && F.h < q + 3 && !F.today.some(x => x.k === 'meal' && Math.abs(hOf(x.t) - q) < 2)), fed = F.meal && F.meal.gap <= 60, ate = said === 'ate';
+  if (food && (fed || ate)) add(3, 'want', ate && !fed ? `${S0}’s been fed, you said` : `${S0}’d eaten ${durT(F.meal.gap)} before`, 'So this is wanting, and not hunger. It’s a performance.');
+  else if (food && due != null && (said === 'hungry' || F.h <= due + .3)) add(3, 'want', F.h > due + .3 ? `${S0} hasn’t eaten yet` : `It’s nearly ${P.pos} usual time for ${due < 12 ? 'breakfast' : 'dinner'}`, `${S0} normally eats around ${clockT(due)}, so “food” is a fair guess.`);
+  else if (food && due != null && F.keepsMeals && !said) day.q = { h: `Has ${P.subj} had ${due < 12 ? 'breakfast' : 'dinner'}?`, s: 'Nothing’s logged, and it would change what I make of this.', o: [['ate', 'Yes'], ['hungry', 'Not yet']] };
+  if ((is('rest') || st === 'frustrated' || st === 'attention-seeking') && F.pooUsual && !F.poo && !(F.ill && /diarr/i.test(F.ill.type))) add(3, 'want', `No poo logged yet today`, `${S0}’s usually been by now, so ${P.subj} may be asking to go out.`);
+  if ((KEYED.includes(st) || is('rest')) && F.keepsWalks && !F.walks.length && F.h > F.H.w + 3.5) add(4, 'want', `${S0} hasn’t had a walk yet today`, `Not one that’s logged, anyway. Some of this could be saved-up energy.`);
+  // how it compares with an ordinary day
+  if (st === 'sleepy' || (st === 'calm' && DAYX.sleep.test(see))) { const tgt = exTarget(d).min; if (F.min >= tgt * 1.3 && F.min >= 40) add(5, 'usual', `${F.min} minutes of walking so far that day`, `More than ${P.pos} usual, and well earned.`); else if (F.h >= F.H.b - .5 || F.h < F.H.w) add(5, 'usual', `It’s ${P.pos} bedtime`, `${S0}’s normally asleep by about ${clockT(F.H.b)}.`); }
+  if (['affectionate', 'excited', 'attention-seeking'].includes(st) && d.alone >= 4 && F.h >= 16 && F.h < 19.5 && (d.aloneN || 0) >= 4 && ![0, 6].includes(new Date(t).getDay())) add(5, 'usual', `${S0}’s often been on ${P.pos} own for a few hours by now`, `Dogs greet people harder after a few hours apart, so expect a bit of theatre.`);
+  { const x = new Date(t), md = (x.getMonth() + 1) * 100 + x.getDate(); if (uneasy && F.h >= 16 && (md === 1031 || md === 1105 || md === 1231 || md === 101)) add(2, 'body', md === 1031 ? 'It was Halloween' : md === 1105 ? 'It was bonfire night' : 'It was New Year’s', `There could have been bangs you’d stopped noticing. ${S0} wouldn’t have.`); }
+  { const R = S.readings.filter(x => (!x.dogId || x.dogId === d.id) && x.state && t - x.t < 120 * DAY && x.t < t - 6e4), n = R.length, k = R.filter(x => x.state === st).length; if (n >= 8 && !k && uneasy) add(1.5, 'look', `Not a usual look for ${P.obj}`, `It’s the first time in ${n} readings. One’s nothing much, but a few close together would be worth a think.`); else if (n >= 8 && k >= n * .4) add(6, 'usual', `A familiar one`, `${k} of ${P.pos} last ${n} readings came out the same.`); }
+  day.L = out.sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x.slice(1)); day.seen = F.n ? 1 : 0; if (day.less && day.L.some(x => x[0] === 'body')) r.confidence = Math.max(12, r.conf0 - 12); else delete day.less;
+}
+// when a clip was really taken: from inside the file where it says, otherwise from the phone
+async function shotTime(f) {
+  const now = Date.now(); if (!f) return { t: now, how: 'now' }; const ok = t => t > 1e12 && t < now + 36e5 ? Math.min(t, now) : 0; let t = 0;
+  try {
+    const rd = async (a, b) => new Uint8Array(await f.slice(a, b).arrayBuffer()), txt = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return s; };
+    if (/^image\//.test(f.type)) { const s = txt(await rd(0, 1 << 20)), i = s.indexOf('Exif\0\0'), m = i >= 0 && s.slice(i, i + 65536).match(/(20\d\d):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/); if (m) t = ok(new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime()); }
+    else { let p = 0; for (let n = 0; n < 40 && p < f.size - 8 && !t; n++) { const h = await rd(p, p + 16), v = new DataView(h.buffer), k = txt(h.subarray(4, 8)); let z = v.getUint32(0); if (z === 1 && h.length >= 16) z = v.getUint32(8) * 4294967296 + v.getUint32(12); if (k === 'moov') { const s = txt(await rd(p, Math.min(p + z, p + 3e6))), q = s.match(/20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d(?:[+-]\d\d:?\d\d|Z)/); if (q) t = ok(Date.parse(q[0].replace(/([+-]\d\d)(\d\d)$/, '$1:$2'))); if (!t) { const j = s.indexOf('mvhd'); if (j > 0) { const b = [...s.slice(j + 4, j + 16)].map(c => c.charCodeAt(0)), u = (a, l) => b.slice(a, a + l).reduce((x, y) => x * 256 + y, 0), sec = b[0] === 1 ? u(4, 8) : u(4, 4); if (sec > 2082844800 + 1e9) t = ok((sec - 2082844800) * 1000); } } break; } if (!z) break; p += z; } }
+  } catch {}
+  if (t) return { t, how: now - t < 9e5 ? 'now' : 'file' }; const m = f.lastModified || 0; return m && now - m < 9e5 ? { t: m, how: 'now' } : ok(m) ? { t: m, how: 'phone' } : { t: 0, how: 'unknown' };
+}
+const DICON = { look: 'cone', body: 'route', want: 'bowl', usual: 'sun' };
+function dayCard(r) {
+  const b = $('dayCard'), d = activeDog(), Q = r && r.day; if (!b) return; b.hidden = !Q || !d; if (b.hidden) return; const P = pron(d), when = !Q.t ? '' : Q.how === 'now' ? '' : `${new Date(Q.t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. `;
+  const body = Q.off || Q.none ? `<p class="dcn">${Q.off ? 'Left out for this one. The reading is from the picture alone.' : `I couldn’t tell when this was taken${Q.t ? ', or it’s too long ago' : ''}, so I’ve left ${P.pos} day out of it.`}</p>` : (Q.L.length ? `<ul class="dcl">${Q.L.map(([k, h, s]) => `<li class="${k}">${zi(DICON[k] || 'sun', 30)}<p><b>${esc(h)}</b>${esc(s)}</p></li>`).join('')}</ul>` : Q.q ? '' : `<p class="dcn">${Q.seen ? `Nothing in ${P.pos} day changes what I saw.` : 'Nothing’s logged around then, so this is from the picture alone.'}</p>`) + (Q.less ? `<p class="dcn">There’s a plainer explanation, so I’ve marked myself down a bit on how sure I am.</p>` : '') + (Q.q ? `<div class="dcq"><p><b>${esc(Q.q.h)}</b>${esc(Q.q.s)}</p><div>${Q.q.o.map(([k, l]) => `<button type="button" data-dq="${k}">${esc(l)}</button>`).join('')}</div></div>` : '');
+  b.innerHTML = `<h3>What ${P.pos} day adds</h3><p class="dci">${esc(when)}I read the picture first, knowing none of this. It can’t change the feeling, only what might be behind it.</p>${body}<div class="dcf"><button type="button" data-dq="${Q.off ? 'on' : 'off'}">${Q.off ? 'Put it back' : Q.none ? '' : 'Not taken then? Leave this out'}</button><details><summary>Why it’s done this way</summary><p>In <a href="https://news.asu.edu/20250311-science-and-technology-think-you-understand-your-dog-dont-be-so-sure" target="_blank" rel="noopener">a 2025 study</a>, people watching the same dog changed their minds about its mood when the background changed. Knowing it’s nearly dinner could tilt me the same way. But walks, warm weather and food do change how a dog’s body looks, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10944520/" target="_blank" rel="noopener">which researchers have to allow for too</a>. So it’s looked at second.</p></details></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-dq]'); if (!b) return; const r = lastResult, d = activeDog(), k = b.dataset.dq; if (!r || !r.day || !d) return; haptic(5); if (k === 'off' || k === 'on') { r.day.off = k === 'off' ? 1 : 0; r.confidence = k === 'off' ? r.conf0 ?? r.confidence : r.day.less ? Math.max(12, (r.conf0 ?? r.confidence) - 12) : r.confidence; } else dayCheck(d, r, { t: r.day.t, how: r.day.how }, k);
+  dayCard(r); $('confPct').textContent = lcf(sureT(r.confidence)); trConf(r); if (currentRec) { currentRec.day = r.day; currentRec.confidence = r.confidence; Store.putReading(d.id, currentRec).catch(() => {}); }
+});
 
 
 startUI();
