@@ -276,17 +276,19 @@ details.ev[open] summary::after{content:"–"}
         <div class="small muted surel">How sure I am: <b id="confPct" style="color:var(--ink)"></b>. The best published systems get 43–70% right on simpler tasks, so treat it as a good guess, not a fact.</div>
       </div>
       <div class="card">
-        <h3>How I can tell</h3>
+        <h3>What I saw</h3><p class="small muted" style="margin:4px 0 0">What was there comes first. What it could mean is only my reading of it.</p>
         <ul class="clues" id="clues"></ul>
         <p class="small" id="mixedWrap" style="margin:12px 0 0"><b>Mixed signals: </b><span id="mixed"></span></p>
-        <details class="ev"><summary>Full head-to-tail evidence</summary><p class="small muted" id="contextTxt" style="margin:8px 0 0"></p><ul class="body" id="bodyMap"></ul><div class="frames" id="frames"></div></details>
+        <details class="ev"><summary>Head to tail, and put me right</summary><p class="small muted" id="contextTxt" style="margin:8px 0 0"></p><ul class="body" id="bodyMap"></ul><div class="frames" id="frames"></div></details>
       </div>
+      <div class="card"><h3>Could also be</h3><div class="alt" id="alts"></div></div>
+      <div class="card" id="actCard"></div>
       <div class="card dayc" id="dayCard" hidden></div>
       <div class="card fb" id="fbCard"></div>
       <div class="card"><h3>What I heard</h3>
         <div class="sp"><canvas id="spec" width="720" height="256"></canvas><span style="left:10px;top:6px">4 kHz</span><span style="right:10px;bottom:6px" id="specDur"></span></div>
         <div class="chips" id="evs"></div><p id="soundTxt" style="margin:10px 0 0"></p></div>
-      <div class="card"><h3>Could also be</h3><div class="alt" id="alts"></div><h3 style="margin-top:18px">Research behind this reading</h3><div class="refs" id="basis"></div></div>
+      <div class="card"><h3>Research behind this reading</h3><div class="refs" id="basis"></div></div>
       <div id="a2hsSlot"></div>
     </div>
   </div>
@@ -1142,10 +1144,10 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   </div>
 </div>
 
-<script src="dsp.js?v=1798038882"></script>
-<script src="breeds.js?v=1798038882"></script>
-<script src="config.js?v=1798038882"></script>
-<script src="app.js?v=1798038882"></script>
+<script src="dsp.js?v=1798040071"></script>
+<script src="breeds.js?v=1798040071"></script>
+<script src="config.js?v=1798040071"></script>
+<script src="app.js?v=1798040071"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>.top .wrap{height:60px}
 .reward{position:fixed;left:50%;right:auto;top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);margin:0}
@@ -3698,6 +3700,12 @@ button.zcn{display:block!important;width:100%;padding:14px 18px!important;text-a
 
 @media (max-height:620px){.htc{padding:10px 16px 12px}.htc h2{font-size:20px!important;margin-top:6px!important}.htc>p{font-size:15.500px!important;margin-top:4px!important}.htg{margin-top:9px;min-height:46px}.htf{width:46px;height:46px}.htv{grid-template-columns:46px 1fr 44px;min-height:46px}}
 .dirsearch{position:sticky!important;top:0!important;z-index:5!important;height:auto!important;margin:0 -4px 6px!important;padding:12px 4px 10px!important;background:var(--oat)!important}#dirSheet::before{content:"";position:sticky;top:-30px;display:block;height:0}#dirSheet .dirsearch{box-shadow:0 -40px 0 var(--oat)!important}
+
+/* what's changing */
+.zcg{margin:0 0 10px;padding:16px 18px 14px;border-radius:26px;background:var(--card)}.zcg.hot{box-shadow:inset 0 0 0 2px var(--sun)}.zcg.off{opacity:.72}.zcgh{display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:center}.zcgh h3{margin:0!important;font-size:17px!important;font-weight:500!important;line-height:1.25;color:var(--muted)}.zcg .v{margin:4px 0 10px!important;font:500 26px/1.12 var(--dog)!important;letter-spacing:-.015em;color:var(--ink)}.zcg h4{margin:12px 0 2px!important;font-size:15px!important;font-weight:600!important;color:var(--lead)!important}.zcg p{margin:0;font-size:16.500px;line-height:1.42}.zcg ul{margin:2px 0 0;padding:0 0 0 18px;font-size:16.500px;line-height:1.42}.zcg .n{margin-top:6px!important;font-size:15px!important;color:var(--muted)}.zcgq{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:15px;color:var(--muted)}.zcgq .zchips{margin:0!important;flex:none}.zknl .r{display:grid;grid-template-columns:34px 1fr;gap:14px;align-items:start;padding:15px 0}.zknl .r+.r{border-top:1px solid var(--line)}
+.obn{margin:4px 0 0!important;padding:0!important;min-height:34px;background:none!important;border:0!important;font-size:14.500px!important;color:var(--lead)!important;text-decoration:underline;text-underline-offset:3px}#bodyMap .no>div>p{text-decoration:line-through;opacity:.55}#bodyMap .no .obn{text-decoration:none;font-weight:600}
+
+.zcgq .zchips button{background:var(--oat)!important}.zcgq .zchips [aria-pressed=true]{background:#231c10!important;color:#fffaf0!important}
 
 /* older sheets, in the paper look */
 .nptitle,.nptitle h2{max-width:none!important;text-wrap:balance}.nptitle h2{padding-right:70px}
