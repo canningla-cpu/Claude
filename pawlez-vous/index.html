@@ -556,7 +556,7 @@ details.how[open] summary::after{content:"–"}
 <div class="card prog" id="hProg" hidden></div>
   <div class="card pkcard" id="hPack" hidden></div>
   <div class="card full alcard"><div class="head"><h3 style="margin:0">Photos</h3><span class="alhd"><small class="muted" id="meAlN"></small><button class="pill" data-aladd>Add</button></span></div><div class="algrid sm" id="meAlGrid"></div></div>
-  <div class="card full voicecard"><div class="head"><h3 style="margin:0">My voice</h3><button class="pill" id="vcEdit">Edit</button></div><div class="vchips" id="vcChips"></div><p class="vline vq" id="vcLine"></p></div>
+  <div class="card full voicecard"><div class="head"><h3 style="margin:0">My voice</h3><button class="pill" id="vcEdit">Edit</button></div><div class="vchips" id="vcChips"></div><div class="vprev" id="vcLine"></div></div>
   <div class="card full"><div class="head"><h3 style="margin:0" id="whoTitle">Who I am</h3><button class="pill" id="profRefresh">Update</button></div><div id="portrait" class="vqsoft" style="margin-top:10px"></div><p class="small muted" id="profAge" style="margin:8px 0 0"></p></div>
   <div class="card full"><h3 style="margin:0 0 10px">My lists</h3>
     <div class="lhead"><b>Things I love</b><button class="pill" data-addlist="loves">Add</button></div><div class="chips" id="loves"></div>
@@ -1149,10 +1149,10 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   </div>
 </div>
 
-<script src="dsp.js?v=1797973699"></script>
-<script src="breeds.js?v=1797973699"></script>
-<script src="config.js?v=1797973699"></script>
-<script src="app.js?v=1797973699"></script>
+<script src="dsp.js?v=1798014003"></script>
+<script src="breeds.js?v=1798014003"></script>
+<script src="config.js?v=1798014003"></script>
+<script src="app.js?v=1798014003"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>.top .wrap{height:60px}
 .reward{position:fixed;left:50%;right:auto;top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);margin:0}
@@ -3609,6 +3609,10 @@ img.chipface,.pkav img,.face img,.chipav img,.mini img{object-fit:cover;object-p
 
 .yone{margin-top:14px}.alc{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}.alc button{min-height:44px;padding:0 16px!important}
 .yar .yask{display:flex!important;align-items:center;width:max-content;min-height:40px;margin:8px 0 2px;padding:0 15px!important;border-radius:20px!important;background:var(--bg)!important;color:var(--ink)!important;font-size:15px!important;font-weight:500!important}
+
+.vprev{padding:16px!important;border-radius:22px!important;background:var(--sand2)!important}.vprev .vsum{margin:4px 0 0!important;font-size:18px!important;font-weight:500!important;line-height:1.25!important;text-wrap:balance}.vrows{list-style:none;margin:12px 0 0;padding:0}.vrows li{padding:10px 0;border-top:1px solid var(--line)}.vrows small{display:block;font-size:13.500px;color:var(--ink2,#5e5240)}.vrows q{display:block;margin-top:2px;font-size:16.500px;line-height:1.35;color:var(--ink);quotes:'“' '”'}.vrows .nw q{animation:vnw .45s ease-out}@keyframes vnw{from{opacity:0;translate:0 5px}}
+.vact{display:flex;gap:8px;margin-top:8px}.vact button,.vmore{min-height:44px;padding:0 16px!important;border-radius:22px!important;border:0;font-family:inherit;font-size:15px!important;font-weight:500!important;background:var(--sun)!important;color:#1f1a10!important}.vact button+button{background:var(--card)!important}.vnote{display:block;margin-top:10px;font-size:13.500px;line-height:1.4;color:var(--ink2,#5e5240)}.vmore{margin-top:10px;background:var(--card)!important;color:var(--ink)!important}.vmore:disabled{opacity:.6}
+@media (prefers-reduced-motion:reduce){.vrows .nw q{animation:none}}
 
 /* older sheets, in the paper look */
 .nptitle,.nptitle h2{max-width:none!important;text-wrap:balance}.nptitle h2{padding-right:70px}

@@ -155,10 +155,7 @@ function voiceOf(d) {
   const t = (Array.isArray(d.traits) && d.traits.length ? d.traits : OLD_PERS[d.pers] || ['sweet']).filter(k => VT[k]).slice(0, 4);
   return { traits: t.length ? t : ['sweet'], callsYou: String(d.callsYou || '').trim(), quirks: String(d.quirks || '').trim() };
 }
-function voiceBlock(d) {
-  const v = voiceOf(d), P = pron(d);
-  return `${v.traits.map(k => `${VT[k][1]} (${VT[k][2]})`).join('; ')}.${v.callsYou ? ` ${P.Subj} calls the owner "${v.callsYou}".` : ''}${v.quirks ? ` Owner's notes on what ${P.subj} cares about and how ${P.subj} "talks" (use as flavour, not as evidence): "${v.quirks}".` : ''}`;
-}
+
 const persVal = () => voiceOf(activeDog()).traits.join(', ');
 // Short lines the app says in the dog's voice, grouped by the first trait chosen.
 const VGROUP = { sassy: 'sass', grumpy: 'sass', bossy: 'sass', regal: 'posh', chic: 'posh', dramatic: 'drama', chatty: 'drama', sweet: 'sweet', clingy: 'sweet', worrier: 'sweet', goofy: 'goof', cheeky: 'goof', foodie: 'goof', nosy: 'goof', chill: 'chill', brave: 'chill', dark: 'dark' };
@@ -178,7 +175,6 @@ const LINES = {
 };
 LINES.dark = { idle: 'Film me. I\'ll tell you what I\'m really thinking. You may not like it.', due: (w, n) => `${w} is ${n}. I\'d remind you myself, but: no thumbs.`, over: w => `${w} is overdue. I\'m not keeping score. I\'m keeping score.`, ok: 'Nothing due. Suspicious. Enjoy it while it lasts.', food: n => `About ${n} days of food left. After that, it\'s every dog for herself.`,
   log: { walk: 'Walk logged. Another lamppost, conquered.', meal: 'Dinner. Gone. Like my hopes of seconds.', play: 'Played. Now I stare into the void until the next ball.', potty: 'Done. You\'re welcome, grass.', groom: 'Groomed. I look expensive now.' }, done: w => `${w}, done. We live to fight another day.`, train: 'Practised. I\'m in it for the treats, not the glory.', weight: 'Weighed. The number stays between me and the scales.' };
-const lines = d => LINES[VGROUP[voiceOf(d).traits[0]]] || LINES.sweet;
 const dogName = () => (activeDog() && activeDog().name) || '';
 let openSheetId = null;
 function openSheetById(id) { $('toast').hidden = true; if (isPageSheet(id)) return sheetAsPage(id); if (openSheetId && openSheetId !== id) $(openSheetId).classList.remove('on'); openSheetId = id; $(id).classList.add('on'); $('scrim').classList.add('on'); }
@@ -231,8 +227,8 @@ $('voices').addEventListener('change', e => {
   const o = voiceOpts[+e.target.value]; if (o) store.set('voice', { engine: o.engine, id: o.id }); });
 $('voices').addEventListener('click', e => {
   const nb = e.target.closest('button[data-nat]');
-  if (nb) { primeAudio(); speakWith({ engine: 'natural', id: nb.dataset.nat }, `Bonjour! I'm ${dogName() || 'your Frenchie'}, and this is how I'll sound.`); return; }
-  const b = e.target.closest('button[data-i]'); if (!b) return; const o = voiceOpts[+b.dataset.i]; speakWith(o, `Bonjour! I'm ${dogName() || 'your Frenchie'}, and this is how I'll sound.`); });
+  if (nb) { primeAudio(); speakWith({ engine: 'natural', id: nb.dataset.nat }, vHello()); return; }
+  const b = e.target.closest('button[data-i]'); if (!b) return; const o = voiceOpts[+b.dataset.i]; speakWith(o, vHello()); });
 // iOS: a silent <audio> clip, started from a tap, moves the page's audio into "playback" mode,
 // which can stop the ring/silent switch muting speech. Harmless elsewhere.
 const SILENT = 'data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
@@ -273,7 +269,7 @@ function deviceSpeak(text, name) {
     const v = voices.find(v => v.name === name) || deviceVoices()[0] || null;
     const u = new SpeechSynthesisUtterance(text);
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB';
-    u.rate = 1; u.pitch = 1.05;
+    const D = deliver(); u.rate = D.speed; u.pitch = Math.min(1.25, 1.05 * D.pitch);
     const t0 = Date.now(); let started = false;
     u.onstart = () => { started = true; };
     u.onend = () => res({ ok: true, ms: Date.now() - t0, started, voice: v ? v.name : 'default' });
@@ -300,7 +296,7 @@ async function speakWith(o, text) {
     }
     if (o.engine === 'claude' && tts) {
       if (hostBtn && !soundOn) { pendingSay = text; diag('sound is off. Tap the speaker at the top; I\'ll play the latest translation as soon as it\'s on.'); toast('Sound is off. Tap the speaker at the top to hear her.'); return; }
-      try { await tts.speak(text, { voice: o.id, language: 'en' }); pendingSay = ''; diag(`played with Claude's ${o.label || o.id} voice.`); return; }
+      try { await tts.speak(text, { voice: o.id, language: 'en', rate: deliver().speed }); pendingSay = ''; diag(`played with Claude's ${o.label || o.id} voice.`); return; }
       catch (e) {
         if (e && (e.code === 'stopped' || e.code === 'viewer_stopped')) { if (hostBtn && !soundOn) { pendingSay = text; toast('Sound is off. Tap the speaker at the top to hear her.'); } return; }
         if (e && e.code === 'no_gesture') { pendingSay = text; diag('the voice needs a tap first. Tap ▶ on the photo.'); toast('Tap ▶ on the photo to hear her.'); return; }
@@ -361,12 +357,12 @@ function natPrepare(id, quiet) {
   return natPrep[id];
 }
 async function natCached(id) { const NV = await natLoad(); try { return !!(NV && await NV.isReady(id)); } catch { return false; } }
-function playBlob(blob) {
+function playBlob(blob, pitch) {
   return new Promise(res => {
     if (!primeEl) { primeEl = new Audio(); primeEl.setAttribute('playsinline', ''); }
     const url = URL.createObjectURL(blob); let done = false;
     const end = r => { if (done) return; done = true; natPlaying = false; primeEl.onended = primeEl.onpause = primeEl.onerror = null; setTimeout(() => URL.revokeObjectURL(url), 1000); res(r); };
-    natPlaying = true; primeEl.src = url; primeEl.currentTime = 0;
+    natPlaying = true; primeEl.src = url; primeEl.currentTime = 0; if (pitch) { primeEl.preservesPitch = primeEl.webkitPreservesPitch = false; primeEl.playbackRate = pitch; }
     primeEl.onended = () => end({ ok: true }); primeEl.onpause = () => end({ ok: false, why: 'stopped' }); primeEl.onerror = () => end({ ok: false, why: 'audio error' });
     const p = primeEl.play();
     if (p && p.catch) p.catch(e => end({ ok: false, why: e && e.name === 'NotAllowedError' ? 'no_gesture' : 'blocked' }));
@@ -375,8 +371,8 @@ function playBlob(blob) {
 async function speakNatural(text, id) {
   if (!natReady[id] && !(await natCached(id))) toast(`Getting ${pron(activeDog()).pos} voice ready. First time only, about 90 MB.`);
   await natPrepare(id);
-  const blob = await window.NaturalVoice.synth(text, id);
-  return await playBlob(blob);
+  const D = deliver(), blob = await window.NaturalVoice.synth(text, id, null, { len: D.pitch / D.speed, move: D.move });
+  return await playBlob(blob, D.pitch);
 }
 // Warm the right voice in the background: from cache straight away, or download on the first tap.
 async function natWarm(download) { if (!natOK) return; const id = natVoiceFor(dogGender()); if (download || await natCached(id)) natPrepare(id, true).catch(() => {}); }
@@ -1257,12 +1253,7 @@ $('deFaceIn').addEventListener('change', async e => {
   try { edPhoto = (await fileToCanvas(f, 780)).toDataURL('image/jpeg', 0.84); photoCheck(edPhoto); $('deFaceImg').src = edPhoto; $('deFaceImg').hidden = false; $('deFaceTxt').textContent = 'Change photo'; try { edFull = (await fileToCanvas(f, 1400)).toDataURL('image/jpeg', .88); } catch { edFull = ''; } } catch (er) { toast(er.message); }
 });
 for (const id of ['deBreed1', 'deBreed2', 'deColour', 'dePron']) $(id).addEventListener('change', edPreview);
-function voicePreview() {
-  const d = edDraft(); const sel = d.traits.length;
-  $('deVoiceN').textContent = sel ? `${sel} of 4` : 'Pick up to 4';
-  const L = lines(d);
-  $('deVoicePrev').innerHTML = sel ? `<span class="small muted">How ${esc(d.name || 'your dog')} will sound</span><p>“${esc(L.idle)} ${esc(L.log.walk)}”</p>` : '';
-}
+
 $('deHow').addEventListener('click', e => { const q = e.target.closest('[data-how]'); if (!q) return; for (const x of $('deHow').children) x.setAttribute('aria-pressed', String(x === q)); $('deHomeL').hidden = !['puppy', 'rescue', 'new'].includes(q.dataset.how); if (!$('deHome').value) $('deHome').value = ymd(Date.now()); });
 $('deTraits').addEventListener('click', e => {
   const b = e.target.closest('[data-t]'); if (!b) return;
@@ -1300,7 +1291,7 @@ $('deSave').addEventListener('click', async () => {
   try { await Store.saveDog(dog); } catch { toast('Couldn\'t save the dog just now. Try again in a moment.'); }
   if (first) await importLegacy(dog);
   if (!editing || S.settings.activeDog !== dog.id) await switchDog(dog.id); else { applyTheme(); renderMe(); renderHome(); }
-  renderVoices(); natWarm(true);
+  renderVoices(); natWarm(true); voxMake(dog);
   if (voiceChanged && dog.profile && S.readings.length) maybeUpdateProfile(true);
   paintChip(); renderHome(); if (curView === 'me') { renderMe(); renderVoiceCard(); renderLists(); renderMilestones(); }
   if (!editing) showTab('home');
@@ -2307,7 +2298,7 @@ function seasonNote(d) {
 }
 async function dailyLine(d) {
   if (!d || dailyLine.busy || (d.daily && d.daily.day === ymd(Date.now()))) return;
-  if (!inClaude && !store.get('apiKey', '') && !(window.PAWLEZ_SERVER)) return;
+  if (!hasAI()) return;
   dailyLine.busy = true;
   try {
     const c = careOf(d), p = d.profile || {}, lw = sinceLastWalkH(c), season = seasonNote(d), rs = S.readings.slice(0, 5).map(r => r.state_label).filter(Boolean);
@@ -2342,7 +2333,7 @@ const MILESTONES = [
 ];
 function checkMilestones(d, delay, quiet) {
   if (!d) return; const c = careOf(d); d.ms = d.ms || {}; const fresh = [];
-  for (const [id, title, test, line] of MILESTONES) if (!d.ms[id]) { let ok = false; try { ok = !!test(d, c); } catch {} if (ok) { d.ms[id] = Date.now(); fresh.push([title, line]); } }
+  for (const [id, title, test, line] of MILESTONES) if (!d.ms[id]) { let ok = false; try { ok = !!test(d, c); } catch {} if (ok) { d.ms[id] = Date.now(); fresh.push([title, msSay(d, [id, title, test, line])]); } }
   if (!fresh.length) return;
   Store.saveDog(d).catch(() => {});
   if (!quiet) fresh.forEach(([title], i) => reward(`Milestone: ${title}`, (delay || 0) + i * 3000));
@@ -2352,7 +2343,7 @@ function renderMilestones() {
   const got = MILESTONES.filter(m => d.ms[m[0]]).sort((a, b) => d.ms[b[0]] - d.ms[a[0]]), next = MILESTONES.filter(m => !d.ms[m[0]]).slice(0, 3);
   $('stWeek').textContent = got.length;
   $('msCount').textContent = `${got.length} of ${MILESTONES.length}`;
-  $('msGrid').innerHTML = got.map(m => `<li class="got"><i>${icon('star')}</i><div><b>${esc(m[1])}</b><p>“${esc(m[3])}”</p><span>${fmtDate(d.ms[m[0]], true)}</span></div></li>`).join('') +
+  $('msGrid').innerHTML = got.map(m => `<li class="got"><i>${icon('star')}</i><div><b>${esc(m[1])}</b><p>“${esc(msSay(d, m))}”</p><span>${fmtDate(d.ms[m[0]], true)}</span></div></li>`).join('') +
     next.map((m, i) => `<li><i>${icon('star')}</i><div><b>${esc(m[1])}</b><p class="muted">${i === 0 ? 'Not yet. No pressure. Some pressure.' : 'Not yet'}</p></div></li>`).join('');
 }
 
@@ -2462,7 +2453,7 @@ function journalEntries(d) {
   for (const x of c.docs) out.push({ t: x.t, k: 'health', ic: 'doc', text: x.title, sub: 'Document', doc: x.id });
   for (const x of c.spend) out.push({ t: x.t, k: 'care', ic: 'money', text: `${money(x.amt, 2)} · ${x.cat}`, sub: x.note || 'Spending' });
   for (const x of (c.checks || [])) out.push({ t: x.t, k: x.mode === 'dog' ? 'care' : 'health', ic: 'meal', text: `Checked ${x.name}`, sub: x.mode === 'dog' ? ({ good: 'Good food', okay: 'Okay food', poor: 'Not a great food' }[x.verdict] || 'Dog food') : ({ no: 'Not safe for her', careful: 'Tiny taste at most', ok: 'Nothing toxic found' }[x.verdict] || 'Human food').replace('her', pron(d).obj) });
-  for (const [id, t] of Object.entries(d.ms || {})) { const m = MILESTONES.find(x => x[0] === id); if (m) out.push({ t, k: 'milestone', ic: 'star', text: m[1], sub: `“${m[3]}”` }); }
+  for (const [id, t] of Object.entries(d.ms || {})) { const m = MILESTONES.find(x => x[0] === id); if (m) out.push({ t, k: 'milestone', ic: 'star', text: m[1], sub: `“${msSay(d, m)}”` }); }
   return out.sort((a, b) => b.t - a.t);
 }
 function renderJournal() {
@@ -2919,12 +2910,7 @@ $('skClick').addEventListener('pointerdown', () => {
 });
 
 /* ---------- Profile: her voice, her lists, milestones ---------- */
-function renderVoiceCard() {
-  const d = activeDog(); if (!d) return; const v = voiceOf(d);
-  $('vcChips').innerHTML = v.traits.map(k => `<span class="chipx">${esc(VT[k][1])}</span>`).join('') + (v.callsYou ? `<span class="chipx soft">Calls you ${esc(v.callsYou)}</span>` : '');
-  $('vcLine').textContent = `“${lines(d).idle}”`;
-  $('meAge').textContent = ageText(d) ? cap(ageText(d)) + '.' : '';
-}
+
 $('vcEdit').addEventListener('click', () => { const d = activeDog(); if (d) openEditor(d); });
 function renderLists() {
   const d = activeDog(); if (!d) return; const p = d.profile || {}, own = d.lists || { loves: [], nemeses: [] };
@@ -3404,7 +3390,6 @@ const COMP = {
   chill: { pet: ['Nice.', 'Yeah, that\'s the spot.', 'Good pat.'], over: ['Alright. Ease up.', 'That\'s plenty. Cheers.'], sleep: ['Zzz. Later.', 'Five more minutes. Or hours.'] },
   dark: { pet: ['Pat me. It\'s the only thing between me and your shoes.', 'This is fine. Everything is fine.', 'Evidence that I\'m loved. Logged for the record.'], over: ['Stop. Or I start chewing the things you like.', 'Enough. My nose has filed a complaint.'], sleep: ['I was asleep. Now we\'re both awake. Congratulations.', 'Wake me again and I\'ll dream about you. Not nicely.'] }
 };
-const comp = d => COMP[VGROUP[voiceOf(d).traits[0]]] || COMP.sweet;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const MOODTXT = {
   night: ['Off duty until morning.', 'Asleep. Dreaming about something I\'m not allowed to eat.'],
@@ -3460,7 +3445,7 @@ function setMood(d, force) {
   for (const s of sv) if (!s.dataset.hold) s.dataset.mood = m;
   if (label !== $('tdChip').textContent) { $('tdChip').textContent = label; $('tdChip').classList.remove('flip'); void $('tdChip').offsetWidth; $('tdChip').classList.add('flip'); }
   $('tdChip').dataset.m = m || 'ok';
-  if (Date.now() > B.sayUntil && (why !== B.why || force)) { B.why = why; typeInto($('tdSay'), pick(MOODTXT[why])); }
+  if (Date.now() > B.sayUntil && (why !== B.why || force)) { B.why = why; typeInto($('tdSay'), pick(moodSay(d, why))); }
 }
 function say(text, ms) {
   const d = activeDog(), e = $('thSay'); if (!d || !e || curView !== 'home' || headline(d).T.plain) return; B.line = text; B.sayUntil = Date.now() + (ms || 6000); e.style.setProperty('--k', heroSize(text.length)); typeInto(e, text); clearTimeout(B.sayT); B.sayT = setTimeout(() => { B.line = ''; refresh(); }, (ms || 6000) + 50);
@@ -4167,7 +4152,7 @@ function quickLog(k) {
   c.log.push(entry); c.totals[k] = (c.totals[k] || 0) + 1; saveCare(d); renderHome(); renderToday(); buddyReact(k === 'water' ? 'meal' : k);
   try { navigator.vibrate && navigator.vibrate(15); } catch {}
   afterLog(d, entry);
-  toast(lines(d).log[k] || pick(['Fresh water. I\'ll still drink from puddles.', 'Clean bowl. Fancy. I\'ll try not to get my ears in it.', 'Water: refreshed. Me: hydrated and smug.']), () => removeLog(entry.id), 'Undo');
+  toast(lines(d).log[k] || `Fresh water. ${vtag(d, 'glad', vrand())}`, () => removeLog(entry.id), 'Undo');
   checkMilestones(d, 1500);
 }
 function renderAgenda(d) {
@@ -5531,7 +5516,7 @@ async function openPic(id) {
 function savePv() { const d = activeDog(), p = pvCur; if (!p) return; p.place = $('pvPlace').value.trim().slice(0, 40); p.cap = $('pvCap').value.trim().slice(0, 80); $('pvTitle').textContent = p.place || 'Photo'; Store.saveDog(d).catch(() => {}); renderMeAlbum(d); }
 $('pvPlace').addEventListener('change', savePv); $('pvCap').addEventListener('change', savePv);
 const PHOTO_LINES = ['Candid. Totally candid. I definitely didn\'t pose.', 'Every side is my good side. Check.', 'I was promised a treat for this. Still waiting.', 'Location tagged so my fans know where to find me.', 'Yes, I always look this good. It\'s exhausting.'];
-const photoCard = (d, p, src) => ({ d, name: `${d.name}-${p.place || 'photo'}`, kicker: p.walk ? 'On a walk' : p.place ? 'Out and about' : fmtDate(p.t, true), photo: src, title: p.cap || atPlace(d, p.place), sub: p.cap && p.place ? `${p.place} · ${fmtDate(p.t, true)}` : p.place ? fmtDate(p.t, true) : '', quote: pick(PHOTO_LINES) });
+const photoCard = (d, p, src) => ({ d, name: `${d.name}-${p.place || 'photo'}`, kicker: p.walk ? 'On a walk' : p.place ? 'Out and about' : fmtDate(p.t, true), photo: src, title: p.cap || atPlace(d, p.place), sub: p.cap && p.place ? `${p.place} · ${fmtDate(p.t, true)}` : p.place ? fmtDate(p.t, true) : '', quote: pick(photoLines(d)) });
 $('pvCard').addEventListener('click', async () => { savePv(); const d = activeDog(), p = pvCur; const src = await picSrc(p, true); openStudio(mPhoto(d, p, src)); });
 $('pvRaw').addEventListener('click', async () => { const d = activeDog(), p = pvCur; try { const blob = await (await fetch(await picSrc(p, true))).blob(); await shareImage(blob, `${slug(atPlace(d, p.place))}.jpg`, atPlace(d, p.place)); } catch { toast('Couldn\'t open that photo. Try again.'); } });
 $('pvMain').addEventListener('click', async () => { const d = activeDog(), p = pvCur; let sq = ''; try { const im = await loadImg(await picSrc(p, true)), k = Math.min(1, 780 / Math.max(im.naturalWidth, im.naturalHeight)), c = mkCanvas(Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); sq = c.toDataURL('image/jpeg', .84); } catch {} if (!sq) return; try { const im = await Store.saveImage(sq); d.photo = { img: im.img || '', asset: im.asset || '', un: 1 }; delete d.fit; S.sessionImg['photo-' + d.id] = sq; delete d.ol; d.heroK = ''; try { await PicDB.put('hero-' + d.id, { full: await picSrc(p, true) }); d.heroK = uidGen(); } catch {} await Store.saveDog(d); closeSheets(); renderHome(); renderMe(); toast(`That's ${d.name}'s main photo now.`); } catch { toast('That didn\'t save. Try again.'); } });
@@ -6250,7 +6235,7 @@ const HEAD = {
   chill: { first: ['Whenever you’re ready.', 'No walk yet. No rush.'], one: ['Nice one. Maybe one more.'], more: ['Could stroll. Could nap.', 'Nice one. Maybe one more.'], rain: ['Raining. Cool. I’ll nap.', 'It’ll stop. I’ll nap.'], grim: ['Rough out there. Nap day.', 'Today’s a sofa day.'], hot: ['Too warm. Tiles are nice.', 'Shade, water, nap.'], done: ['All good here.', 'Good walk. Good sofa.'], night: ['Night, then.', 'Already half asleep.'], hungry: m => [`${m}, when you get a sec.`, 'Could eat.'], over: w => [`${w} is due. No stress.`] }
 };
 const vgroup = d => { const g = VGROUP[voiceOf(d).traits[0]]; return HEAD[g] ? g : 'sweet'; };
-function headFor(d, k, arg) { let v = (HEAD[vgroup(d)] || HEAD.sweet)[k]; if (typeof v === 'function') v = v(arg); if (!v) return ''; return v[(new Date().getDate() + new Date().getMonth() * 3 + (k.length % 3)) % v.length]; }
+
 function lightLeft(C) { const m = (C.s.ss - Date.now()) / 60000; return !C.s.real ? '' : C.tod === 'night' ? 'Dark out, so take a light.' : m > 0 && m < 210 ? `${cap(minsTxt(m))} of light left.` : ''; }
 // what Today says and what its one button does
 function todayState(d) {
@@ -6397,11 +6382,7 @@ function routeArt(x, w, h, o = {}) {
   return `<svg class="rart" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><radialGradient id="${gid}"><stop offset="0" stop-color="${TINT.sun}" stop-opacity=".5"/><stop offset="1" stop-color="${TINT.sun}" stop-opacity="0"/></radialGradient></defs>${litLine(P, { w: o.w || 2.600, glow: .55, gw: o.gw || 9 })}${(x.sniffs || []).map(q => { const p = at(q), R = 7 + Math.min(20, Math.sqrt(q[2]) * 1.500); return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(R * 1.900).toFixed(1)}" fill="url(#${gid})"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${R.toFixed(1)}" fill="#f0b266" fill-opacity=".16" stroke="#ffe1b0" stroke-opacity=".85"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.600" fill="#fff"/>`; }).join('')}<circle cx="${P[0][0].toFixed(1)}" cy="${P[0][1].toFixed(1)}" r="4" fill="#12150f" stroke="#fff" stroke-width="1.400"/>${o.end === 0 ? '' : `<circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="17" fill="#f6f1e6"/><g transform="translate(${(e[0] - 12.500).toFixed(1)} ${(e[1] - 11.500).toFixed(1)}) scale(1.040)" fill="none" stroke="#14160f" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="${MARK}"/></g>`}</svg>`;
 }
 const NUMW = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
-function walkLine(d, x) {
-  const n = (x.sniffs || []).length, g = vgroup(d), N = NUMW[n] || n, m = n === 1 ? 'message' : 'messages';
-  if (n) return ({ sass: [`${N} ${m} read. No reply.`], posh: [`${N} ${m} received. I shall respond.`], drama: [`${N} ${m}! ALL of them scandalous!`], sweet: [`${N} ${m} read. Everyone says hello.`], goof: [`${N} ${m}! One was a bin!`], dark: [`${N} ${m} read. I know things now.`], chill: [`${N} ${m} read. Nothing urgent.`] })[g][0];
-  return ({ sass: 'Adequate. Same time tomorrow.', posh: 'A most agreeable promenade.', drama: 'The greatest walk ever walked.', sweet: 'That was my favourite bit of today.', goof: 'I walked! With my legs! All four!', dark: 'The neighbourhood has been inspected.', chill: 'Nice one. Sofa now.' })[g];
-}
+
 let WD = null;
 function openWalkDone(d, x) {
   WD = { d, x }; const v = $('walkDone'), P = pron(d), n = (x.sniffs || []).length, has = x.route && x.route.length > 1; $('wePic').innerHTML = has ? routeArt(x, Math.min(innerWidth, 480), 380) : ''; v.classList.toggle('noroute', !has); if (!has) { const o = olNow(d); if (o) { const W2 = Math.min(innerWidth, 480), Q = olPlace(o, W2, 90, 400), L = olCss(o, Q); $('wePic').innerHTML = `<svg class="rart" viewBox="0 0 ${W2} 380">${litLine(L, { w: 2.600, glow: .7 })}</svg><canvas class="cutc"></canvas>`; olPaint($('wePic').querySelector('canvas'), o, Q, 'studio'); } }
@@ -6513,17 +6494,16 @@ const DV = {
   dark: { long: ['We walked until I ran out of enemies.', 'The longest patrol so far.'], rain: ['Rain. The streets were mine.'], plain: ['The neighbourhood has been warned.', 'I left some messages. They’ll know.', 'Patrol complete. Nothing to report. Yet.'], pic: ['Evidence.', 'They caught me smiling. Delete it.'], meal: ['Breakfast. It didn’t suffer.', 'Lunch has been dealt with.', 'Dinner is gone. No witnesses.'], skill: s => `I know “${s}” now. Be afraid.`, hello: 'I arrived. The sofa fell first.' },
   chill: { long: ['Long one. Good one.', 'We just kept going. Nice.'], rain: ['Bit wet. Still fine.'], plain: ['Easy walk.', 'Round the block. No rush.', 'Good air.'], pic: ['Nice light.', 'Decent photo.'], meal: ['Breakfast. Solid.', 'Lunch. Nice.', 'Dinner. No notes.'], skill: s => `“${cap(s)}”. Yeah, got it.`, hello: 'Moved in. Nice place.' }
 };
-const dvl = (d, k, seed) => { const v = (DV[vgroup(d)] || DV.sweet)[k]; return Array.isArray(v) ? v[Math.abs(seed | 0) % v.length] : v; };
 const wetCode = x => x.wx && ((x.wx.code >= 51 && x.wx.code <= 67) || (x.wx.code >= 80 && x.wx.code <= 82) || x.wx.code >= 95);
 const walkSub = x => [x.dur ? `${x.dur} minutes` : '', x.dist ? `${(+x.dist).toFixed(1).replace(/\.0$/, '')} km` : '', x.sniffs && x.sniffs.length ? `${x.sniffs.length} sniff stop${x.sniffs.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
 // everything that happened between two times. `all` also brings in the ordinary things: every meal and toilet trip.
 function lifeOf(d, from, to, all) {
-  const c = careOf(d), E = [], In = t => t >= from && t < to, seed = t => Math.floor(t / DAY) % 9973, g = vgroup(d), P = pron(d);
+  const c = careOf(d), E = [], In = t => t >= from && t < to, seed = t => Math.floor(t / DAY) % 9973, P = pron(d);
   for (const r of S.readings) if (In(r.t) && r.translation) E.push({ k: 'said', t: r.t, i: 'said', h: r.translation, s: [r.state_label ? `Looked ${lcf(r.state_label)}` : 'Filmed', r.situation && SITS[r.situation] && r.situation !== 'other' ? lcf(SITS[r.situation]) : ''].filter(Boolean).join(', '), img: S.sessionImg[r.id] || safeImg(r.img), w: 3 + (r.feedback && r.feedback.rating === 'spot' ? 3 : 0) + (r.img ? 1 : 0), go: ['read', r.id] });
   const W = c.log.filter(x => x.k === 'walk' && In(x.t)), best = W.filter(x => x.dur).sort((a, b) => b.dur - a.dur)[0];
-  for (const x of W) { const long = best === x && W.length > 3 && x.dur >= 25; E.push({ k: 'walk', t: x.t, i: 'walk', mem: x.mem, h: x.note ? x.note : x.nu ? (v => v[seed(x.t) % v.length])(NEWL[vgroup(d)] || NEWL.sweet) : long ? dvl(d, 'long', seed(x.t)) : x.sniffs && x.sniffs.length ? walkLine(d, x) : wetCode(x) ? dvl(d, 'rain', 0) : dvl(d, 'plain', seed(x.t) + new Date(x.t).getHours()), mine: !!x.note, s: [x.nu ? (x.place ? `${x.nu === 2 ? 'First time at' : 'A new bit of'} ${x.place}` : x.nu === 2 ? 'Somewhere new' : 'A new stretch') : x.place || '', walkSub(x)].filter(Boolean).join(', ') || 'A walk', w: (long ? 4 : 1) + (x.nu ? 4 : 0) + (x.route ? 1 : 0), go: ['log', uidOf(x)] }); }
+  for (const x of W) { const long = best === x && W.length > 3 && x.dur >= 25; E.push({ k: 'walk', t: x.t, i: 'walk', mem: x.mem, h: x.note ? x.note : x.nu ? (v => v[seed(x.t) % v.length])(NEWL[vk(d, vhash('n' + x.t))]) : long ? dvl(d, 'long', seed(x.t)) : x.sniffs && x.sniffs.length ? walkLine(d, x) : wetCode(x) ? dvl(d, 'rain', 0) : dvl(d, 'plain', 0, x.t), mine: !!x.note, s: [x.nu ? (x.place ? `${x.nu === 2 ? 'First time at' : 'A new bit of'} ${x.place}` : x.nu === 2 ? 'Somewhere new' : 'A new stretch') : x.place || '', walkSub(x)].filter(Boolean).join(', ') || 'A walk', w: (long ? 4 : 1) + (x.nu ? 4 : 0) + (x.route ? 1 : 0), go: ['log', uidOf(x)] }); }
   if (all) for (const x of c.log) if (In(x.t) && x.k !== 'walk') { const hr = new Date(x.t).getHours();
-    if (x.k === 'meal') { const tr = x.what === 'Treat' || x.what === 'Chew'; E.push({ k: 'meal', t: x.t, mem: x.mem, i: 'bowl', c: tr, h: tr ? (x.note || x.what) : x.ate === 'none' ? `${mealName(d, x)}: left it` : dvl(d, 'meal', ['Breakfast', 'Lunch', 'Dinner'].indexOf(mealName(d, x))), s: [tr || x.ate === 'none' ? '' : mealName(d, x), x.ate === 'some' ? 'ate some of it' : '', x.g ? `${x.g} g` : '', !tr && x.note ? x.note : ''].filter(Boolean).join(', '), go: ['log', uidOf(x)] }); }
+    if (x.k === 'meal') { const tr = x.what === 'Treat' || x.what === 'Chew'; E.push({ k: 'meal', t: x.t, mem: x.mem, i: 'bowl', c: tr, h: tr ? (x.note || x.what) : x.ate === 'none' ? `${mealName(d, x)}: left it` : dvl(d, 'meal', ['Breakfast', 'Lunch', 'Dinner'].indexOf(mealName(d, x)), x.t), s: [tr || x.ate === 'none' ? '' : mealName(d, x), x.ate === 'some' ? 'ate some of it' : '', x.g ? `${x.g} g` : '', !tr && x.note ? x.note : ''].filter(Boolean).join(', '), go: ['log', uidOf(x)] }); }
     else if (x.k === 'potty') E.push({ k: 'potty', t: x.t, i: 'poo', c: 1, h: x.poo ? `Poo${x.stool ? `: ${({ ideal: 'normal', hard: 'hard', soft: 'soft', runny: 'runny', watery: 'watery' })[x.stool] || x.stool}` : ''}${x.blood ? ', with blood' : ''}` : x.acc ? 'Accident indoors' : 'Wee', s: x.note || '', go: ['log', uidOf(x)] });
     else E.push({ k: x.k, t: x.t, mem: x.mem, i: { play: 'ball', groom: 'brush', water: 'drop' }[x.k] || 'star', c: 1, h: x.k === 'play' ? (x.what ? `Played: ${lcf(x.what)}` : 'Played') : x.k === 'groom' ? 'Brushed' : x.k === 'water' ? 'Fresh water' : LOGNAME[x.k] || 'Logged', s: [x.dur ? `${x.dur} minutes` : '', x.note || ''].filter(Boolean).join(', '), go: ['log', uidOf(x)] }); }
   // photos taken on one day in one place are one memory
@@ -6535,7 +6515,7 @@ function lifeOf(d, from, to, all) {
   for (const x of c.docs || []) if (In(x.t)) E.push({ k: 'doc', t: x.t, i: 'folder', c: 1, h: x.title || 'Vet document', s: 'Kept in her records'.replace('her', P.pos), w: 3 });
   for (const x of c.done || []) if (In(x.t)) { const it = c.items.find(i => i.id === x.id); if (it && it.u !== 'd') E.push({ k: 'care', t: x.t, i: { flea: 'cheese', worm: 'cheese', meds: 'cheese', vacc: 'folder', check: 'folder' }[it.kind] || 'brush', c: 1, h: `${it.label}: done`, w: 1 }); }
   for (const e of ((c.ter || {}).L || [])) if (e[2] && In(e[0]) && Date.now() - e[0] > 55 * DAY && !c.log.some(x => x.id === e[3])) E.push({ k: 'walk', t: e[0], i: 'walk', h: `First time at ${e[2]}`, s: e[4] ? `${kmT(e[4])} of new ground` : '', w: 6 });
-  const own = new Set(['r1', 'walk1', 'weigh1', 'rate1', 'plan', 'done1']); for (const [id, t] of Object.entries(d.ms || {})) if (In(t)) { const m = MILESTONES.find(x => x[0] === id); if (m && !(own.has(id) && all)) E.push({ k: 'ms', t: t + 1, i: 'star', h: m[3], s: m[1], w: own.has(id) ? 2 : 5 }); }
+  const own = new Set(['r1', 'walk1', 'weigh1', 'rate1', 'plan', 'done1']); for (const [id, t] of Object.entries(d.ms || {})) if (In(t)) { const m = MILESTONES.find(x => x[0] === id); if (m && !(own.has(id) && all)) E.push({ k: 'ms', t: t + 1, i: 'star', h: msSay(d, m), s: m[1], w: own.has(id) ? 2 : 5 }); }
   for (const x of c.trainLog || []) if (x.learned && In(x.t)) { const s = SKILLS.find(k => k[0] === x.id); if (s) E.push({ k: 'skill', t: x.t, i: 'bone', h: dvl(d, 'skill')(s[1].toLowerCase()), s: 'A new trick', w: 6 }); }
   for (const [k, M] of Object.entries(c.mon || {})) if (M.lw && In(M.lw.t) && !W.some(x => Math.abs(x.t - M.lw.t) < 6e4)) E.push({ k: 'walk', t: M.lw.t, i: 'walk', h: dvl(d, 'long', seed(M.lw.t)), s: walkSub({ dur: M.lw.min, dist: M.lw.km }), w: 3 });
   const born = d.home || d.created; if (d.home && In(d.home)) E.push({ k: 'home', t: d.home, i: 'cake', h: dvl(d, 'hello'), s: 'The day she came home'.replace('she', P.subj), w: 9 });
@@ -6644,11 +6624,11 @@ const HV = {
 const homeYears = d => { if (!d.home || ymd(d.home).slice(5) !== ymd(Date.now()).slice(5)) return 0; return new Date().getFullYear() - new Date(d.home).getFullYear(); };
 const HOMEL = { sass: y => `Home ${y} today. You’re welcome.`, posh: y => `One has been in residence ${y} today.`, drama: y => `${cap(y)} HOME today! I’m WEEPING!`, sweet: y => `${cap(y)} home today. Best thing I ever did.`, goof: y => `${cap(y)} home today! Is there cake?`, dark: y => `${cap(y)} home today. You’ve kept your word.`, chill: y => `${cap(y)} home today. Good spot.` };
 function headline(d) {
-  const T = todayState(d), c = careOf(d), t0 = day0(Date.now()), meals = c.log.filter(x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew' && x.ate !== 'none' && x.t >= t0).length, w = c.log.filter(x => x.k === 'walk' && x.t >= t0).length, g = needsOf(d).walkGoal, V = HV[vgroup(d)] || HV.sweet, fed = meals ? 'Fed. ' : '';
-  { const y = homeYears(d); if (y && !T.plain && T.k !== 'bday') return { t: HOMEL[vgroup(d)] ? HOMEL[vgroup(d)](y === 1 ? 'one year' : `${(NUMW[y] || String(y)).toLowerCase()} years`) : `Home ${y} years today.`, T: { ...T, k: 'bday' } }; }
+  const T = todayState(d), c = careOf(d), t0 = day0(Date.now()), meals = c.log.filter(x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew' && x.ate !== 'none' && x.t >= t0).length, w = c.log.filter(x => x.k === 'walk' && x.t >= t0).length, g = needsOf(d).walkGoal, hs = vday(d, 'hv'), V = HV[vk(d, hs)], fed = meals ? 'Fed. ' : '', hm = 80 - fed.length;
+  { const y = homeYears(d); if (y && !T.plain && T.k !== 'bday') return { t: HOMEL[vk(d, vday(d, 'hy'))](y === 1 ? 'one year' : `${(NUMW[y] || String(y)).toLowerCase()} years`), T: { ...T, k: 'bday' } }; }
   if (T.plain || ['bday', 'hello', 'over', 'hungry'].includes(T.k)) return { t: T.t, T }; const W = w === 1 ? 'One walk' : `${NUMW[w] || w} walks`;
-  if (w >= g && g) return { t: fed + V.all(W), T }; if (w) return { t: fed + V.some(W, NUML(g)), T };
-  return { t: fed + (['rain', 'grim', 'night'].includes(T.k) ? T.t : V.none), T };
+  if (w >= g && g) return { t: fed + vmix(d, V.all(W), { m: 1, keep: W + '.', mood: 'glad', s: hs, max: hm, day: dayNo() }), T }; if (w) return { t: fed + vmix(d, V.some(W, NUML(g)), { mood: 'want', s: hs, max: hm }), T };
+  return { t: fed + (['rain', 'grim', 'night'].includes(T.k) ? T.t : vmix(d, V.none, { m: 0, mood: 'want', s: hs, max: hm, day: dayNo() })), T };
 }
 function stationsOf(d) {
   let D = dayDots(d); for (const x of D) if (x.done && x.k === 'meal') { const q = careOf(d).log.find(y => y.id === x.id); if (q) { x.l = mealName(d, q); x.left = q.ate === 'none'; } } const now = Date.now(), next = D.find(x => !x.done && !x.late) || D.find(x => !x.done); if (D.length > 5) { const drop = [...D.filter(x => x.late), ...D.filter(x => x.done)]; while (D.length > 5 && drop.length) { const q = drop.shift(); D = D.filter(x => x !== q); } D = D.slice(0, 5); }
@@ -6703,9 +6683,9 @@ const HEADD = {
   chill: [(n, g) => `${NUMW[n] || n} walk${n === 1 ? '' : 's'}. Good week.`, n => `${n} walks. Decent month.`, 'Slower lately. Suits me.', 'Been getting out more. Nice.', 'Good year, all in.', 'Used to be smaller.', 'The whole story, so far.']
 };
 function diaryHead(d, p, b) {
-  if (!b && !careOf(d).log.length && !Object.keys(careOf(d).day || {}).length && !S.readings.length && !(careOf(d).notes || []).length) return { sass: 'Page one. Make me look good.', posh: 'One’s memoirs begin here.', drama: 'CHAPTER ONE! It’s about ME!', sweet: 'Our first page.', goof: 'I’m in a book! Is this a book?', dark: 'The record opens today.', chill: 'Page one. No rush.' }[vgroup(d)] || 'Our first page.';
-  const c = careOf(d), V = HEADD[vgroup(d)] || HEADD.sweet, M = dayMap(d), D = spanDays(p); if (p === 5) { const w = c.weights || []; return w.length > 1 && w[0].kg < w[w.length - 1].kg * .75 ? V[5] : V[6]; } if (p === 4) return V[4];
-  let n = 0; for (let i = b * D; i < (b + 1) * D; i++) n += (M[ymd(dAgo(i))] || {}).w || 0; if (!n) return { sass: 'Quiet, isn’t it. Suspicious.', posh: 'Nothing of note was recorded.', drama: 'NOTHING was written down!', sweet: 'A quiet stretch.', goof: 'I don’t remember this bit!', dark: 'No records. How convenient.', chill: 'Nothing here. That’s fine.' }[vgroup(d)] || 'A quiet stretch.';
+  if (!b && !careOf(d).log.length && !Object.keys(careOf(d).day || {}).length && !S.readings.length && !(careOf(d).notes || []).length) return vsay(d, 'page1', { sass: 'Page one. Make me look good.', posh: 'One’s memoirs begin here.', drama: 'CHAPTER ONE! It’s about ME!', sweet: 'Our first page.', goof: 'I’m in a book! Is this a book?', dark: 'The record opens today.', chill: 'Page one. No rush.' });
+  const c = careOf(d), V = HEADD[vk(d, vday(d, 'dh' + p))], M = dayMap(d), D = spanDays(p); if (p === 5) { const w = c.weights || []; return w.length > 1 && w[0].kg < w[w.length - 1].kg * .75 ? V[5] : V[6]; } if (p === 4) return V[4];
+  let n = 0; for (let i = b * D; i < (b + 1) * D; i++) n += (M[ymd(dAgo(i))] || {}).w || 0; if (!n) return vsay(d, 'empty', { sass: 'Quiet, isn’t it. Suspicious.', posh: 'Nothing of note was recorded.', drama: 'NOTHING was written down!', sweet: 'A quiet stretch.', goof: 'I don’t remember this bit!', dark: 'No records. How convenient.', chill: 'Nothing here. That’s fine.' });
   if (p === 1) return V[0](n, needsOf(d).walkGoal * 7); if (p === 3) { const f = facts(d, 'walks', 3, M); if (f.ch != null && Math.abs(f.ch) >= .15) return f.ch < 0 ? V[2] : V[3]; } const t = V[1](n); return p === 3 ? t.replace('four weeks', 'three months').replace('ONE month', 'THREE months').replace(' this month', ' in three months').replace('Decent month', 'Decent stretch') : t;
 }
 const chartOf = (d, p, M) => p === 5 ? ser(d, 'weight', 5) : ser(d, 'walks', p, M);
@@ -6878,7 +6858,7 @@ document.addEventListener('change', e => { if (e.target.id === 'adPic') { AD.f =
 async function addSave() {
   const d = activeDog(), c = careOf(d), text = $('adText').value.trim(), by = $('adBy').value.trim() || 'you', t = Math.min(Date.now(), $('adWhen').value ? new Date($('adWhen').value).getTime() : Date.now()); if (!text && !AD.f) { $('adText').focus(); toast('Write a line or add a photo first.'); return; }
   if (AD.ed) { Object.assign(AD.ed, { text: text || AD.ed.text, by, t }); } else { let pid = ''; if (AD.f) { const out = await addPics(d, [AD.f], { cap: text && by === 'you' ? text : '' }); if (!out.length) { toast('That photo wouldn’t open. Try another one.'); return; } out[0].t = t; pid = out[0].id; albumOf(d).sort((a, b) => b.t - a.t); await Store.saveDog(d).catch(() => {}); } if (text && !(pid && by === 'you')) { (c.notes = c.notes || []).push({ id: uidGen(), t, text, by }); } }
-  saveCare(d); closeSheets(); refresh(); toast(AD.ed ? 'Changed.' : ({ sass: 'Kept. I’ll want that read at parties.', posh: 'Recorded for posterity.', drama: 'WRITTEN DOWN! FOREVER!', sweet: 'Kept. I like that one.', goof: 'Saved! What was it again?', dark: 'It’s on the record now.', chill: 'Nice. Kept.' })[vgroup(d)] || 'Kept.');
+  saveCare(d); closeSheets(); refresh(); toast(AD.ed ? 'Changed.' : vsay(d, 'kept', { sass: 'Kept. I’ll want that read at parties.', posh: 'Recorded for posterity.', drama: 'WRITTEN DOWN! FOREVER!', sweet: 'Kept. I like that one.', goof: 'Saved! What was it again?', dark: 'It’s on the record now.', chill: 'Nice. Kept.' }, vrand()));
 }
 function openNote(id) { const n = (careOf(activeDog()).notes || []).find(x => x.id === id); if (n) openAdd(n); }
 function openShares() { zPage({ id: 'shares', i: 'pol', t: 'Share her'.replace('her', pron(activeDog()).obj), s: 'Pick one. You can change the photo, the words and the look.', html: d => { setTimeout(() => paintStrip(d), 60); const L = momentsOf(d); return (L.length ? `<div class="shrow grid">${L.map((m, i) => `<button type="button" data-z="${zf('shg' + i, () => openStudio(momentsOf(d)[i] || m))}" data-shc="${i}" aria-label="Share: ${esc(m.lab)}"><canvas width="1" height="1"></canvas><span>${esc(m.lab)}</span></button>`).join('')}</div>` : `<p class="zquiet">Translate ${pron(d).obj}, log a walk or add a photo and the first card appears here.</p>`) + zrows('shg', [['Use one of your photos', `Any photo, with something ${pron(d).subj}’d say`, () => openStudio(mPhoto(d, {}, dogPhoto(d) || ''))], [`${cap(pron(d).pos)} year`, 'The whole year as a story', () => openWrap()]]); } }); }
@@ -7148,7 +7128,7 @@ function characterOf(d) {
   const p = d.profile || {}, no = new Set(((d.mind || {}).no || []).map(x => x.toLowerCase())), out = [], put = x => { if (x.w && !no.has(x.w.toLowerCase()) && !out.some(o => o.w.toLowerCase() === x.w.toLowerCase())) out.push(x); };
   if (Array.isArray(p.character) && p.character.length) for (const c of p.character.slice(0, 7)) { const w = cap(String(c.word || '').replace(/[.“”"]/g, '').trim()); if (w && w.length <= 22) put({ w, s: Math.max(20, Math.min(100, +c.strength || 50)), line: String(c.line || ''), why: String(c.why || ''), k: 'ch' }); }
   else for (const t of p.traits || []) { const C = CHW[t.key], v = +t.score; if (!C || isNaN(v)) continue; const i = v >= 68 ? 0 : v >= 55 ? 1 : v <= 28 ? 3 : v <= 42 ? 2 : -1; if (i < 0) continue; put({ w: C[i][0].replace('her', pron(d).pos), s: 38 + Math.min(50, Math.abs(v - 50)) * 1.25, line: C[i][1], why: t.evidence || 'From the clips so far.', k: 'ch' }); }
-  if (S.readings.length || out.length) for (const k of voiceOf(d).traits.slice(0, 2)) if (VT[k]) put({ w: VT[k][1], s: 44, line: 'You said it. I didn’t argue.', why: 'You picked this when you set me up.', k: 'told' });
+  if (S.readings.length || out.length) for (const k of voiceOf(d).traits) if (VT[k]) put({ w: VT[k][1], s: 44, line: 'You said it. I didn’t argue.', why: 'You picked this when you set me up.', k: 'told' });
   const seen = new Set(S.readings.map(r => r.situation)), blank = Object.keys(UNK).filter(k => !seen.has(k)).map(k => ({ w: UNK[k][0], s: 1, k: 'blank', line: 'No comment. You haven’t asked.', why: `Nobody’s shown me this one. A clip or photo ${UNK[k][1]} would settle it.` }));
   return { on: out.sort((a, b) => b.s - a.s), blank };
 }
@@ -7265,7 +7245,6 @@ const OWL = {
   dark: ['You may live. In comfort, even.', 'Acceptable. The slippers are safe.', 'I’ve started a file on you.', 'The council has met. It wasn’t good.'],
   chill: ['You’re grand. Better than grand.', 'Good human. No complaints.', 'Could be better. No stress.', 'Bit quiet lately. Walk?']
 };
-const verdict = (d, s) => (OWL[vgroup(d)] || OWL.sweet)[s >= 85 ? 0 : s >= 70 ? 1 : s >= 50 ? 2 : 3];
 const EARLY = { sass: 'Too early to judge you. I’m tempted.', posh: 'One needs a week to form a view.', drama: 'I need MORE TIME to judge you!', sweet: 'Still getting to know you.', goof: 'I don’t know yet! Do things!', dark: 'I’m still gathering evidence.', chill: 'No rush. I’ll let you know.' };
 // what the records show about you, not just her
 function noticed(d) {
@@ -7289,7 +7268,7 @@ function openYou() {
 function drawYou(el) {
   const d = owned(); if (!d) return; const Q = scoreOf(d), P = pron(d), many = S.dogs.length > 1, up = Q.ok ? weekScore(d, Q.s) : null, all = many ? S.dogs.map(x => [x, scoreOf(x)]) : [], ok = all.filter(x => x[1].ok), ot = d.id === (activeDog() || {}).id ? ownerType(d) : null, lv = levelOf(xpOf(d));
   if (!el.querySelector('#ywSky')) el.innerHTML = `<div class="zdusk you">${skyHTML('ywSky', '', '<div class="zsay"><small id="ywBy"></small><h2 id="ywSay" data-say></h2></div>')}<div class="zst" id="ywSt"></div></div><div class="zboard" id="ywB"></div>`;
-  $('ywBy').textContent = `Your review, by ${d.name}`; const q = Q.ok ? verdict(d, Q.s) : EARLY[vgroup(d)] || EARLY.sweet; $('ywSay').textContent = `“${q}”`; $('ywSay').dataset.full = q; $('ywSay').style.setProperty('--k', heroSize(q.length + 2) * .94);
+  $('ywBy').textContent = `Your review, by ${d.name}`; const q = Q.ok ? verdict(d, Q.s) : EARLY[vk(d, vday(d, 'own'))]; $('ywSay').textContent = `“${q}”`; $('ywSay').dataset.full = q; $('ywSay').style.setProperty('--k', heroSize(q.length + 2) * .94);
   setH('ywSt', Q.areas.map(a => `<button type="button" data-z="${zf('yw' + a.k, () => scrollTo2('yw-' + a.k))}" aria-label="${a.n}: ${a.s == null ? 'not enough yet' : a.s + ' out of 100'}"><i class="${a.s == null ? '' : a.s >= 80 ? 'hi' : a.s < 50 ? 'lo' : 'md'}">${a.s == null ? '–' : a.s}</i><b>${a.n}</b></button>`).join('')); $('ywSt').style.setProperty('--n', 5); heroDraw('ywSky', d, tail0(5));
   const R = Q.recs.filter(r => !(aloneAsk(d) && /Time alone|is alone$/.test(r.t))).slice(0, 3), N = noticed(d), left = Math.max(0, 7 - Q.n);
   setH('ywB', (many ? `<div class="ydogs">${all.map(([x, s]) => `<button type="button" aria-pressed="${x.id === d.id}" data-z="${zf('yd' + x.id, () => { OWN.id = x.id; refresh(); el.closest('.zp').scrollTo && el.closest('.zp').scrollTo({ top: 0, behavior: 'smooth' }); })}" style="--c:${tintSet(tintOf(x)).sun}"><i>${s.ok ? s.s : '–'}</i><b>${esc(x.name)}</b><small>${s.ok ? esc(verdict(x, s.s)) : `${Math.max(1, 7 - s.n)} more day${7 - s.n === 1 ? '' : 's'}`}</small></button>`).join('')}</div>${ok.length > 1 ? `<p class="mshint mc">Across all of them: ${Math.round(ok.reduce((a, x) => a + x[1].s, 0) / ok.length)} out of 100.</p>` : ''}` : '')
@@ -7382,7 +7361,7 @@ function mReading(d, r, img) { const tg = (r.marks || []).slice(0, 4).map(x => x
 function mWalk(d, x) { const st = cardStats(d, x).slice(0, 3).map(([v, l]) => [/^\d+\.\d+$/.test(v) ? String(+(+v).toFixed(1)) : v, l]), you = voiceOf(d).callsYou, wp = walkPhotoOf(d, x), rt = x.route && x.route.length > 1 ? x.route : null; return { d, k: 'walk', kick: `${d.name} walked ${you || pron(d).pos + ' human'}`, txt: walkLine(d, x), stats: st, route: rt, sniffs: x.sniffs, pic: dogPhoto(d) || '', wp, name: `${slug(d.name)}-walk`, lab: 'The walk', looks: wp ? null : rt && !dogPhoto(d) ? ['poster', 'night'] : null }; }
 function mBrain(d) { return { d, k: 'brain', brain: 1, kick: '', txt: `Inside ${d.name}’s head`, pic: '', name: `${slug(d.name)}-brain`, looks: ['poster', 'night'], lab: `${cap(pron(d).pos)} brain` }; }
 function mReview(d) { const Q = scoreOf(d); return { d, k: 'review', kick: `${d.name} reviews ${voiceOf(d).callsYou || pron(d).pos + ' human'}`, txt: `“${verdict(d, Q.s)}”`, stats: [[String(Q.s), 'out of 100'], ...Q.areas.filter(a => a.s != null).sort((a, b) => b.s - a.s).slice(0, 2).map(a => [String(a.s), a.n.toLowerCase()])], pic: dogPhoto(d) || '', name: `${slug(d.name)}-review`, lab: 'Your review' }; }
-function mWeek(d) { const M = dayMap(d), K = [...Array(7)].map((_, i) => M[ymd(dAgo(i))] || {}), s = q => K.reduce((a, v) => a + (v[q] || 0), 0), w = s('w'), min = s('min'), km = s('km'); return w < 3 ? null : { d, k: 'week', kick: `${d.name}’s week`, txt: (HEADD[vgroup(d)] || HEADD.sweet)[0](w, needsOf(d).walkGoal * 7), stats: [[String(w), 'walks'], min ? [min >= 100 ? `${(min / 60).toFixed(1).replace('.0', '')}` : String(min), min >= 100 ? 'hours out' : 'minutes'] : null, km ? [km.toFixed(km < 10 ? 1 : 0).replace('.0', ''), 'km'] : null].filter(Boolean), pic: dogPhoto(d) || '', name: `${slug(d.name)}-week`, lab: 'This week' }; }
+function mWeek(d) { const M = dayMap(d), K = [...Array(7)].map((_, i) => M[ymd(dAgo(i))] || {}), s = q => K.reduce((a, v) => a + (v[q] || 0), 0), w = s('w'), min = s('min'), km = s('km'); return w < 3 ? null : { d, k: 'week', kick: `${d.name}’s week`, txt: HEADD[vk(d, vday(d, 'dh1'))][0](w, needsOf(d).walkGoal * 7), stats: [[String(w), 'walks'], min ? [min >= 100 ? `${(min / 60).toFixed(1).replace('.0', '')}` : String(min), min >= 100 ? 'hours out' : 'minutes'] : null, km ? [km.toFixed(km < 10 ? 1 : 0).replace('.0', ''), 'km'] : null].filter(Boolean), pic: dogPhoto(d) || '', name: `${slug(d.name)}-week`, lab: 'This week' }; }
 function mPhoto(d, p, src) { const t = thoughtToday(d); return { d, k: 'photo', kick: [d.name, p.place].filter(Boolean).join(', '), txt: p.cap || (t && t.t) || pick(comp(d).pet), pic: src || '', album: p.id, name: `${slug(d.name)}-photo`, lab: p.place || 'A photo' }; }
 function mGen(d, o) { return { d, k: 'gen', kick: o.kick || d.name, txt: o.txt, tags: o.tags, stats: o.stats, pic: o.pic == null ? dogPhoto(d) || '' : o.pic, name: slug(o.name || d.name), lab: o.lab || '' }; }
 function momentsOf(d) {
@@ -7542,24 +7521,24 @@ const EARN = {
 };
 // earned things are simply hers once she's done it
 function earnCheck(d, quiet) { const p = d.prog = d.prog || { best: {}, seen: {} }; p.own = p.own || []; const got = []; for (const [id, [n, f]] of Object.entries(EARN)) if (!p.own.includes(id)) { let h = 0; try { h = f(d); } catch {} if (h >= n) { p.own.push(id); got.push(id); } } if (got.length) { Store.saveDog(d).catch(() => {}); if (!quiet && p.ec) setTimeout(() => toast(`${wardById[got[0]][2]}: earned. It’s in ${pron(d).pos} wardrobe.`, () => { wardTab = 'won'; openWard('won'); }, 'Try it on'), 2200); } p.ec = 1; return got; }
-const setsFor = d => { const v = vgroup(d); return [v, 'won', 'day', ...['dark', 'sass', 'goof', 'drama', 'posh', 'sweet', 'chill'].filter(x => x !== v)]; }, setName = (d, s) => s === 'day' ? 'Everyday' : NEWW[s][0];
-const inSet = (d, s) => WARD.filter(w => WSET[w[0]] === s && (wardAvail(w) || (d.prog.own || []).includes(w[0])));
+const ownSets = d => [...new Set(voiceOf(d).traits.map(t => VGROUP[t] || 'sweet'))], setsFor = d => { const v = ownSets(d); return ['mine', 'won', 'day', ...['dark', 'sass', 'goof', 'drama', 'posh', 'sweet', 'chill'].filter(x => !v.includes(x))]; }, setName = (d, s) => s === 'day' ? 'Everyday' : s === 'mine' ? cap(andL(ownSets(d).map(x => lcf(NEWW[x][0])))) : NEWW[s][0];
+const inSet = (d, s) => WARD.filter(w => (s === 'mine' ? ownSets(d).includes(WSET[w[0]]) : WSET[w[0]] === s) && (wardAvail(w) || (d.prog.own || []).includes(w[0])));
 function takeOff(d, slot) { const p = d.prog, was = { ...p.wear }; if (slot) delete p.wear[slot]; else p.wear = {}; wardPick = null; DRX.sel = null; Store.saveDog(d).catch(() => {}); haptic(8); paintWard(); refresh(); toast(slot ? `${cap(wardById[was[slot]][2].replace(/^(The|A|An|Your|One) /, ''))} off. It’s still ${pron(d).poss || pron(d).pos + 's'}.`.replace('hiss', 'his') : 'All off.', () => { p.wear = was; Store.saveDog(d).catch(() => {}); paintWard(); refresh(); }, 'Undo'); }
 function openWard(tab) {
   const d = activeDog(); if (!d) return; d.prog = d.prog || { best: {}, seen: {} }; d.prog.own = d.prog.own || []; d.prog.wear = d.prog.wear || {}; earnCheck(d, 1); wardPick = null; const w = d.prog.wear, on = SLOTS.filter(q => w[q] && wardById[w[q]]);
-  if (tab && NEWW[tab] || tab === 'day') wardTab = tab; else { if (on.includes(tab)) DRX.sel = tab; else if (on.length) DRX.sel = on.find(q => !(d.prog.adj || {})[q]) || (on.includes(DRX.sel) ? DRX.sel : on[0]); wardTab = setsFor(d)[0]; } paintWard(); openSheetById('wardSheet'); $('wdTabs').scrollLeft = 0; const sh = $('wardSheet'); sh.scrollTop = 0;
+  if (tab && NEWW[tab] || tab === 'day') wardTab = ownSets(d).includes(tab) ? 'mine' : tab; else { if (on.includes(tab)) DRX.sel = tab; else if (on.length) DRX.sel = on.find(q => !(d.prog.adj || {})[q]) || (on.includes(DRX.sel) ? DRX.sel : on[0]); wardTab = setsFor(d)[0]; } paintWard(); openSheetById('wardSheet'); $('wdTabs').scrollLeft = 0; const sh = $('wardSheet'); sh.scrollTop = 0;
 }
 function paintWard() {
-  const d = activeDog(), p = d.prog, b = bonesOf(d); $('wdBones').textContent = b; const pk = wardPick && wardById[wardPick], preview = { ...d, prog: { ...p, wear: { ...p.wear, ...(pk ? { [pk[1]]: wardPick } : {}) } } }; if (!NEWW[wardTab] && wardTab !== 'day') wardTab = setsFor(d)[0];
+  const d = activeDog(), p = d.prog, b = bonesOf(d); $('wdBones').textContent = b; const pk = wardPick && wardById[wardPick], preview = { ...d, prog: { ...p, wear: { ...p.wear, ...(pk ? { [pk[1]]: wardPick } : {}) } } }; if (!setsFor(d).includes(wardTab)) wardTab = setsFor(d)[0];
   $('wdPrev').innerHTML = buddySVG(preview).replace('class="dog buddy"', 'class="dog buddy" data-mood="happy"'); const X = $('wdTabs').scrollLeft;
   $('wdTabs').innerHTML = setsFor(d).map((k, i) => `<button type="button" role="tab" aria-selected="${k === wardTab}" data-wtab="${k}">${esc(i ? setName(d, k) : `Very ${d.name}`)}</button>`).join(''); $('wdTabs').scrollLeft = X;
-  $('wdSet').innerHTML = wardTab === 'won' ? 'You can’t buy these. They come from looking after ' + esc(pron(d).obj) + '.' : wardTab === vgroup(d) ? `<b>${esc(setName(d, wardTab))}.</b> Picked for the kind of dog ${pron(d).subj} is.` : wardTab === 'day' ? 'For ordinary days, if there is such a thing.' : `<b>${esc(setName(d, wardTab))}.</b> Not really ${pron(d).obj}. That’s half the fun.`;
+  $('wdSet').innerHTML = wardTab === 'won' ? 'You can’t buy these. They come from looking after ' + esc(pron(d).obj) + '.' : wardTab === 'mine' ? `<b>${esc(setName(d, wardTab))}.</b> Picked for the kind of dog ${pron(d).subj} is.` : wardTab === 'day' ? 'For ordinary days, if there is such a thing.' : `<b>${esc(setName(d, wardTab))}.</b> Not really ${pron(d).obj}. That’s half the fun.`;
   const items = inSet(d, wardTab); $('wdGrid').innerHTML = items.map(w => { const own = p.own.includes(w[0]), on = p.wear[w[1]] === w[0], E = EARN[w[0]]; let s = on ? 'Wearing' : own ? 'Hers'.replace('Hers', cap(pron(d).subj === 'he' ? 'his' : 'hers')) : E ? E[2](Math.min(E[0], E[1](d)), E[0]) : `${w[3]} bones`; return `<button type="button" class="wi${on ? ' on' : ''}${wardPick === w[0] ? ' pick' : ''}${E && !own ? ' lk' : ''}" data-wi="${w[0]}"><span class="wiv">${buddySVG({ ...d, prog: { wear: { [w[1]]: w[0] } } })}</span><b>${esc(w[2])}</b><small>${esc(s)}${w[5] && !own ? ', this month only' : ''}</small></button>`; }).join('');
   const own = pk && p.own.includes(pk[0]), on = pk && p.wear[pk[1]] === pk[0], E = pk && EARN[pk[0]]; $('wdAct').hidden = !pk; if (pk) { $('wdAct').textContent = on ? 'Take it off' : own ? 'Wear it' : E ? E[2](Math.min(E[0], E[1](d)), E[0]) : b >= pk[3] ? `Buy for ${pk[3]} bones` : `Need ${pk[3] - b} more bones`; $('wdAct').disabled = !own && (E || b < pk[3]); }
   const show = pk || (SLOTS.map(q => p.wear[q] && wardById[p.wear[q]]).filter(Boolean).find(w => w[1] === DRX.sel)); $('wdSay').textContent = show && WLINE[show[0]] ? `“${WLINE[show[0]]}”` : ''; $('wdSay').hidden = !$('wdSay').textContent; $('wdNote').hidden = true; paintWard2(d, p, b, preview, items);
 }
 // what she says on the card comes from the best thing she's got on
-function lookLine(d, wr) { const o = ['mouth', 'head', 'face', 'neck'], w = wr.slice().sort((a, b) => (WSET[a[0]] === 'day') - (WSET[b[0]] === 'day') || o.indexOf(a[1]) - o.indexOf(b[1]))[0]; return (w && WLINE[w[0]]) || LOOKL[vgroup(d)] || LOOKL.sweet; }
+function lookLine(d, wr) { const o = ['mouth', 'head', 'face', 'neck'], w = wr.slice().sort((a, b) => (WSET[a[0]] === 'day') - (WSET[b[0]] === 'day') || o.indexOf(a[1]) - o.indexOf(b[1]))[0]; return (w && WLINE[w[0]]) || LOOKL[vk(d, vday(d, 'look'))]; }
 
 /* ---------- Dressing her up on her own photo, and helping people take a photo that works ---------- */
 // where things go when nobody's looked at the photo yet: worked out from the shape of her outline
@@ -7671,7 +7650,7 @@ const GL = {
   dark: { done: ['A good day. I’ll allow another.', 'You did well today. I’ve updated your file.'], m: (n, m) => `${n} in ${m}. The slippers thank you.`, none: 'An empty record. Suspicious.' },
   chill: { done: ['Good day, that.', 'Yep. That was a good one.'], m: (n, m) => `${n} in ${m}. Can’t complain.`, none: 'No rush. It’ll fill up.' }
 };
-const gl = d => GL[vgroup(d)] || GL.sweet, andL = L => L.length < 2 ? L.join('') : `${L.slice(0, -1).join(', ')} and ${L[L.length - 1]}`;
+const andL = L => L.length < 2 ? L.join('') : `${L.slice(0, -1).join(', ')} and ${L[L.length - 1]}`;
 // Today: this week in seven faces, and what's left for today to be one
 function goodHTML(d) {
   if (headline(d).T.k === 'alert') return ''; // nothing to aim for on a day she needs a vet
@@ -7710,7 +7689,7 @@ function goodCheck(d) {
 const GMARK = [1, 7, 25, 50, 100, 200, 365, 500, 750, 1000];
 function goodMark(d) {
   const n = goodAll(d).length, p = d.prog = d.prog || { best: {}, seen: {} }, m = GMARK.filter(x => n >= x).pop() || 0, was = p.gm || 0; if (m <= was) return; p.gm = m; Store.saveDog(d).catch(() => {}); if (m === 1 || (!was && n > m)) return;
-  setTimeout(() => cheer(d, ['good', `${m} good days`, m === 7 ? 'A week’s worth' : m === 365 ? 'A year’s worth' : 'And counting', { sass: 'I’d like it noted that I made this look easy.', posh: 'One could get used to this.', drama: 'Put me in a FRAME!', sweet: 'I remember every one of them.', goof: 'That’s so many! Is it? It sounds like so many!', dark: 'You’ve been consistent. I respect that.', chill: 'Nice run. Keep it easy.' }[vgroup(d)] || 'I remember every one of them.']), 2600);
+  setTimeout(() => cheer(d, ['good', `${m} good days`, m === 7 ? 'A week’s worth' : m === 365 ? 'A year’s worth' : 'And counting', vsay(d, 'run', { sass: 'I’d like it noted that I made this look easy.', posh: 'One could get used to this.', drama: 'Put me in a FRAME!', sweet: 'I remember every one of them.', goof: 'That’s so many! Is it? It sounds like so many!', dark: 'You’ve been consistent. I respect that.', chill: 'Nice run. Keep it easy.' })]), 2600);
 }
 const glowAgain = () => { const l = document.querySelector('#thSky .zline'); if (l && !calmMotion()) { l.classList.remove('beat'); void l.getBoundingClientRect(); l.classList.add('beat'); setTimeout(() => l.classList.remove('beat'), 1900); } };
 
@@ -7734,7 +7713,7 @@ const kmT = m => m >= 1000 ? `${(m / 1000).toFixed(1).replace('.0', '')} km` : `
 function placeHTML(d) {
   const P = pron(d), n0 = new Date(), a = new Date(n0.getFullYear(), n0.getMonth(), 1).getTime(), T = careOf(d).ter || { w: 0, L: [] }, N = newIn(d, a, Date.now() + DAY), A = newIn(d, 0, Date.now() + DAY).reverse(), n = N.length, wk = careOf(d).log.filter(x => x.k === 'walk' && Date.now() - x.t < 21 * DAY).length, stale = !newIn(d, Date.now() - 21 * DAY, Date.now() + DAY).length && wk >= 8 && (T.w >= 3 || A.length);
   const lead = n ? `${n === 1 ? 'One new place' : `${NUMW[n] || n} new places`}` : '';
-  return h2z('New places') + `<div class="gnew">${n ? `<b data-say>${esc((NEWM[vgroup(d)] || NEWM.sweet)(lead))}</b>` : `<b>${stale ? 'Same streets for three weeks' : T.w >= 3 || A.length ? 'None yet this month' : `I’m learning ${P.pos} usual way round`}</b>`}<p>${stale ? 'One different turn is enough. It all smells new from down there.' : T.w >= 3 || A.length ? `I’ll spot it when a walk goes somewhere ${P.subj} hasn’t been.` : `Start walks from here and after three I’ll know what’s new. Not tracking? Tick “First time here” when you log one.`}</p></div>`
+  return h2z('New places') + `<div class="gnew">${n ? `<b data-say>${esc(NEWM[vk(d, vday(d, 'nm'))](lead))}</b>` : `<b>${stale ? 'Same streets for three weeks' : T.w >= 3 || A.length ? 'None yet this month' : `I’m learning ${P.pos} usual way round`}</b>`}<p>${stale ? 'One different turn is enough. It all smells new from down there.' : T.w >= 3 || A.length ? `I’ll spot it when a walk goes somewhere ${P.subj} hasn’t been.` : `Start walks from here and after three I’ll know what’s new. Not tracking? Tick “First time here” when you log one.`}</p></div>`
     + (A.length ? `<ul class="zmlist">${A.slice(0, 8).map((e, i) => `<li class="gpl"><span><b>${esc(e[2] || (e[1] === 2 ? 'Somewhere new' : 'A new stretch'))}</b>${dLong(e[0])}${e[4] ? `, ${kmT(e[4])} ${P.subj}’d never walked` : ''}</span><button type="button" class="gnm" data-z="${zf('gnm' + i, () => namePlace(e[3]))}">${e[2] ? 'Rename' : 'Name it'}</button></li>`).join('')}</ul>` : '')
     + `<p class="mshint">New ground means new smells. In a small 2019 study, dogs who did sniffing games became more optimistic than dogs who practised heelwork. It didn’t test new walks. <a href="https://caninewelfare.centers.purdue.edu/resource/let-me-sniff-nosework-induces-positive-judgment-bias-in-pet-dogs" target="_blank" rel="noopener">Source</a>. Places are kept as rough squares with ${P.pos} records, and aren’t in anything you share.</p>`;
 }
@@ -7759,7 +7738,7 @@ const HI = {
   chill: { long: 'Hey. Good to see you.', back: n => `You’re back. ${n} minutes. No stress.`, good: 'Yesterday was nice. More of that.', nu: 'Still got yesterday’s smells going round.', wk: n => `${n} good days this week. Nice pace.`, am: 'Morning. No rush.', first: 'Hey, you.', late: 'Late one, is it? Same.' }
 };
 function greetOf(d, last, now) {
-  const V = HI[vgroup(d)] || HI.sweet, t0 = day0(now), hr = new Date(now).getHours(), M = dayMap(d), Y = ymd(t0 - 12 * 3600000), gap = Math.round((t0 - day0(last)) / DAY), wd = new Date(now).getDay(), w = [...Array(wd || 7)].filter((_, i) => { const x = wk0(now); x.setDate(x.getDate() + i); return goodOf(d, ymd(x), M).ok; }).length, min = Math.round((now - last) / 60000);
+  const vs = vrand(), V0 = HI[vk(d, vs)], mx = (t, m, mood) => vmix(d, t, { m, mood, s: vs, max: 74 }), V = { long: mx(V0.long, 3), back: n => V0.back(n), good: mx(V0.good, -1, 'glad'), nu: V0.nu, wk: V0.wk, am: mx(V0.am, -1, 'glad'), first: mx(V0.first, 4), late: V0.late }, t0 = day0(now), hr = new Date(now).getHours(), M = dayMap(d), Y = ymd(t0 - 12 * 3600000), gap = Math.round((t0 - day0(last)) / DAY), wd = new Date(now).getDay(), w = [...Array(wd || 7)].filter((_, i) => { const x = wk0(now); x.setDate(x.getDate() + i); return goodOf(d, ymd(x), M).ok; }).length, min = Math.round((now - last) / 60000);
   if (gap >= 3) return V.long; if (gap < 1) return min < 150 ? '' : V.back(min); if (hr >= 23 || hr < 4) return V.late; if (newIn(d, day0(t0 - 12 * 3600000), t0).length) return V.nu; if ((wd === 4 && w >= 3) || (wd === 0 && w >= 4)) return V.wk(NUMW[w] || w); if (goodOf(d, Y, M).ok) return V.good; return hr < 11 ? V.am : V.first;
 }
 function greet() {
@@ -7858,12 +7837,1063 @@ function openAlone(d) {
 // ideas that fit a working week, each with what it's worth, and a tap to say you've done it
 function openAloneHelp(d0) {
   if (!d0.alone) { openAlone(d0); return; } if (PG.some(r => r.id === 'alonep')) return; zPage({ id: 'alonep', i: 'kennel', t: 'Time alone', s: d => aloneT(d), html: d => {
-    const P = pron(d), long = d.alone > 4, g1 = long && !d.aloneB ? aloneGain(d, { aloneB: 1 }) : 0, g2 = long && (d.aloneN || 6) > 2 ? aloneGain(d, { aloneN: 2 }) : 0, pts = g => g ? `Worth ${g} point${g === 1 ? '' : 's'}` : '', set = o => () => { Object.assign(d, o); Store.saveDog(d).catch(() => {}); haptic(8); refresh(); toast({ sass: 'Finally. Company.', posh: 'Visitors. How civilised.', drama: 'SOMEONE’S COMING TO SEE ME!', sweet: 'That’s kind. I’ll look forward to it.', goof: 'A visitor! For ME!', dark: 'Good. A witness.', chill: 'Nice. Bit of company.' }[vgroup(d)] || 'That’s kind.'); };
+    const P = pron(d), long = d.alone > 4, g1 = long && !d.aloneB ? aloneGain(d, { aloneB: 1 }) : 0, g2 = long && (d.aloneN || 6) > 2 ? aloneGain(d, { aloneN: 2 }) : 0, pts = g => g ? `Worth ${g} point${g === 1 ? '' : 's'}` : '', set = o => () => { Object.assign(d, o); Store.saveDog(d).catch(() => {}); haptic(8); refresh(); toast(vsay(d, 'vis', { sass: 'Finally. Company.', posh: 'Visitors. How civilised.', drama: 'SOMEONE’S COMING TO SEE ME!', sweet: 'That’s kind. I’ll look forward to it.', goof: 'A visitor! For ME!', dark: 'Good. A witness.', chill: 'Nice. Bit of company.' }, vrand())); };
     const card = (t, s, g, b, f, id) => `<div>${zi({ a: 'door', b: 'pack', c: 'nose' }[id[0]] || 'bone', 34)}<span><b>${t}</b>${s}${g ? `. ${pts(g)}` : ''}</span>${b ? `<button type="button" data-z="${zf('ah' + id, f)}">${b}</button>` : ''}</div>`;
     return (long ? h2z('Break up the long days') + `<div class="yrec">${d.aloneB ? `<div>${zi('door', 34)}<span><b>Someone calls in</b>That halves the long stretch. Good.</span></div>` : card('Someone calls in halfway', 'A neighbour, a walker, or you at lunch', g1, 'We do now', set({ aloneB: 1 }), 'a1')}${(d.aloneN || 6) > 2 && g2 ? card('Fewer long days', 'Day care, a friend’s dog, or a day at home', g2, 'We do now', set({ aloneN: 2 }), 'b1') : ''}</div>` : '')
       + h2z(`Help ${P.obj} enjoy it`) + zrows('ahs', [[d.aloneW === 'no' ? 'Start the home-alone plan' : 'The home-alone plan', aloneCourse(d) ? 'Started. It counts towards your score' : 'A few minutes at a time, building up', () => openProg('alone'), 'bone'], [`See how ${P.subj} is`, 'Leave a phone filming, then give me a clip', () => showTab('now'), 'cam'], ['Change my answers', 'Your week, how often, how it goes', () => openAlone(activeDog()), 'why']])
       + `<p class="mshint">Signs ${P.subj}’s not coping: barking or howling, pacing, accidents, or chewing things up while you’re out. <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8868415/" target="_blank" rel="noopener">Source</a>. If it’s getting worse, ask your vet.</p><p class="mshint">There’s nothing to log here. A long day now and then never costs you a point, and neither does saying it isn’t going well.</p>`; } });
 }
+
+/* ---------- What each kind of dog says ----------
+   One block a trait. {w} {n} {g} {m} {l} {s} {y} are filled in from the log; ~ is what the dog calls their person, if they've said.
+   Opinions only: nothing here states a fact the log doesn't hold, and nothing jokes about illness, injury or dying. */
+const BANK = {
+bossy: `
+idle=Camera. On me. Now.
+walk=Walk, done. Next item.
+meal=Dinner received. You may clear the bowl.
+play=Good. Same drill tomorrow.
+potty=Done. Bag it.
+groom=Presentable. Keep it that way.
+train=I trained you well today.
+weight=The number is classified.
+hello=I’m {n}. Sit down~. We’ve a lot to cover.
+bday=It’s my birthday. Here’s the schedule.
+quips=Chop chop.|You’re in my spot. Up.|I’ve made a rota. You’re on it.|Less phone. More me.|Who authorised this silence?
+wx=Walk at {w}. Don’t be late.
+wxBad=Bad weather. New plan: sofa. Go.
+pet=Left a bit. Left. There.|Continue.|Good work. Carry on.
+enough=That’s enough. Dismissed.|Your session has ended.
+sleep=Who authorised this? I’m asleep.|Lights off. That’s an order.
+first=Shoes. Lead. Door. Go.|You’re behind schedule. Walk.
+one=One done. Book me the next.
+more=Good. Again. With purpose.
+rain=Rain. Move the meeting.|Fix the weather, please.
+grim=Cancel outdoors. All of it.|Nobody leaves. My orders.
+hot=Shade. Water. Now, please.|Too hot. Reschedule me.
+done=All tasks complete. At ease.|That’s everyone’s jobs done.
+night=Lights out in five.|Bed. You too. No arguments.
+hungry={m}. Now. Thank you.|{m} was due. I’ve a clipboard.
+late={w}. Overdue. Do it today.
+same=Everything’s on schedule. My schedule.|Good. You’re following the plan.
+sniffs={N} {m} read. Replies delegated.
+usual=Route completed. No slacking observed.
+long=I set the pace. You coped.|Extra distance. I approved it.
+wet=It rained. We proceeded.
+plain=I led. You held the rope.|Inspection complete. Streets satisfactory.|On time, for once.
+pic=I told you when to press it.|Official portrait. Print it.
+b=Breakfast. On time. Good.
+l=Lunch. As scheduled.
+dn=Dinner. Approved.
+skill=“{S}” is now policy.
+moved=I arrived and took charge.
+none=No walk yet. Explain yourself.
+some={w}. The plan says {g}.
+all={w}. Targets met. Well done, team.
+home={Y} in charge today.
+week={w} this week. Logged and approved.
+mon={n} walks this month. Good output.
+quiet=We’ve slipped. New rota on Monday.
+busy=Performance is up. Keep it there.
+year=A year under my management.
+small=I was small. I was still in charge.
+allt=The full record. I run a tight ship.
+page1=Right. Page one. Write this down.
+empty=Nothing logged. We’ll discuss this.
+kept=Filed. Good.
+own=Employee of the month. Every month.|Strong work. Minor notes to follow.|Below target. We’ll fix it together.|My office. Five minutes. Bring the lead.
+early=You’re still on probation.
+look=I’m dressed. Why aren’t you?
+good=Good day. Do it again tomorrow.|Everything ticked off. Finally, standards.
+gm={n} in {m}. Keep it up.
+none2=Empty boxes. Let’s get to work.
+run=Consistent. This is what I’ve been asking for.
+new=New territory. I’ll be running this too.|Fresh streets. Add them to the rota.
+newm={n} this month. Expansion’s going well.
+long2=There you are. Your list is on the fridge.
+back=You’re back. {n} minutes. Noted.
+yday=Yesterday ran to plan. Repeat it.
+nu=I’ve reviewed yesterday’s smells. Good work.
+wk={n} good days this week. On target.
+am=Up. Good. We’re already late.
+hi=Good, you’re here. Let’s begin.
+up=It’s past your bedtime. Go.
+vis=Good. Someone to manage.
+away=You were gone {h} hours. That wasn’t on the rota.
+want=Now, please.|Chop chop.|Don’t make me ask twice.|I’m waiting.
+glad=As instructed.|Good work, team.|Carry on.|That’s how it’s done.`,
+grumpy: `
+idle=Fine. Film me. Get it over with.
+walk=It was all right. Don’t go on about it.
+meal=Took you long enough. It was nice.
+play=I didn’t enjoy that. Same time tomorrow?
+potty=A bit of privacy, please.
+groom=I hated that. I look good, though.
+train=I did it. Under protest.
+weight=Those scales are wrong.
+hello=I’m {n}. I suppose you live here too~.
+bday=It’s my birthday. No fuss. Some fuss.
+quips=What now?|I was comfortable.|Everybody’s very loud today.|Fine. You can sit here.|I’m not sulking. This is my face.
+wx=Go at {w}, if we must.
+wxBad=Look at it out there. Typical.
+pet=Hmph. Don’t stop.|If you must.|There. No, there. Fine.
+enough=Right, that’s my limit.|I’ve been very patient.
+sleep=I’d just got comfortable.|Oh, what is it now?
+first=I suppose nobody’s walking me.|Still here. Still waiting. Typical.
+one=One walk. Is that it, then?
+more=Fine. One more. Don’t smile.
+rain=Rain. Of course it is.|My feet are wet just looking.
+grim=I said it’d be like this.|I’m not going out in that.
+hot=Too hot. Who’s in charge of that?|I’m warm and I’m cross about it.
+done=Fine. That was a nice day. Happy?|My legs ache. It was worth it.
+night=Is everybody finished? Good. Bed.|Turn that light off.
+hungry={m} is late. I expected as much.|{m}? No? Marvellous.
+late={w}’s overdue. I did say.
+same=Same as last week. Good. Leave it.|Nothing’s changed. I like it that way.
+sniffs={N} {m} read. Half were rubbish.
+usual=Usual streets. They were fine, I suppose.
+long=That went on a bit. I liked it.|All that way. And back.
+wet=Wet. All of it. Even me.
+plain=We went out. We came back. Fine.|Somebody’s moved the smells about.|Not bad. Don’t quote me.
+pic=I wasn’t smiling. That’s wind.|Delete it. Actually, keep it.
+b=Breakfast. About time.
+l=Lunch. Small, but fine.
+dn=Dinner. No complaints. One complaint.
+skill=I can do “{s}”. Happy now?
+moved=They brought me here. I’ve got used to it.
+none=No walk yet. I’m not surprised.
+some={w}. I heard it’d be {g}.
+all={w}. Fine. It was lovely. Drop it.
+home={Y} here today. I’ve no plans to leave.
+week={w} this week. I’ve had worse.
+mon={n} walks this month. My poor feet.
+quiet=It’s gone quiet. I don’t hate it.
+busy=All this walking. I’m nearly enjoying it.
+year=A year of you lot. I’d do it again.
+small=I was small. And cross, even then.
+allt=All of it. It wasn’t bad, you know.
+page1=A diary. Great. More admin.
+empty=Nothing here. Peace at last.
+kept=Written down. Now you can’t deny it.
+own=You’re all right. That’s high praise.|Decent. I’ve only a few complaints.|I’ve got notes. They’re long.|I expected better. I’m still sitting here, though.
+early=I don’t know you well enough to complain yet.
+look=I look ridiculous. Leave it on.
+good=Good day. There. I said it.|Everything I wanted. It’s unsettling.
+gm={n} in {m}. I’m running out of complaints.
+none2=Nothing yet. I’ll be here.
+run=Fine, I’m impressed. Don’t make a thing of it.
+new=Somewhere new. Too many people. Good smells.|I liked the old streets. These are fine.
+newm={n} this month. All right, it’s been fun.
+long2=Oh. You. I’d got used to the quiet.
+back=You’re back. {n} minutes, that was.
+yday=Yesterday was fine. I’ve no complaints. Odd.
+nu=I’m still thinking about that new place. Don’t tell anyone.
+wk={n} good days this week. I can’t find anything wrong.
+am=Morning. Allegedly.
+hi=Oh, it’s you. Good.
+up=Do you know what time it is?
+vis=I suppose I could stand some company.
+away=You were gone {h} hours. It was quiet. Too quiet.
+want=Typical.|I did say.|Not that anyone asks me.|I’ll just wait, then.
+glad=Don’t make a fuss.|I’ve had worse.|Fine. I liked it.|Hmph.`,
+chic: `
+idle=Film me. My left side, s’il te plaît.
+walk=A little promenade. Très bien.
+meal=The chef has done well. Merci.
+play=I played. Tell no one in Paris.
+potty=Voilà. We don’t discuss it.
+groom=Oh là là. Look at me.
+train=I learned. With style, naturellement.
+weight=In France, one never asks.
+hello=Bonjour~. I’m {n}. Where’s the good cushion?
+bday=C’est mon anniversaire. Cake. Then more cake.
+quips=Bof.|Is that polyester?|I don’t beg. I suggest.|A plain biscuit? Non.|I was born for a café terrace.
+wx={w}. The light will be parfait.
+wxBad=This weather? Non. I shall lounge.
+pet=Mmm. Oui.|Gently. It’s cashmere.|Encore.
+enough=Assez. The coat is set.|Merci, that will do.
+sleep=Chut. I’m dreaming of croissants.|Non. Too early. Always too early.
+first=We stroll now, non?|The boulevard awaits. So do I.
+one=One stroll. The evening one is chicer.
+more=Encore. The people want to see me.
+rain=Rain? In this coat? Non.|Quelle horreur. It’s damp.
+grim=Today we’re an indoor sort of chic.|Non. Absolutely non.
+hot=Too warm. An iced something, perhaps.|I’ll take the shade, merci.
+done=Fini. What a day I gave you.|Et voilà. A perfect day.
+night=Bonne nuit. The lamp, if you would.|I retire. Beautifully.
+hungry={m}? The kitchen sleeps, non?|{m} is late. How un-French.
+late={w} is overdue. Un petit effort, please.
+same=The same, but make it elegant.|My routine is a classic. Don’t touch it.
+sniffs={N} {m} read. Such drama. J’adore.
+usual=The usual route. I elevated it.
+long=We went far. Paris, practically.|A grande promenade. My legs were magnificent.
+wet=It rained. I made it romantic.
+plain=A stroll. People looked. I let them.|I passed three bins and judged them.|A petit tour. Très agréable.
+pic=The light found me.|Magnifique. The photo’s also good.
+b=Petit déjeuner. Modest, but correct.
+l=A light lunch. Too light, perhaps.
+dn=Dinner. My compliments to the chef.
+skill=“{S}”. Comme ça. Easy.
+moved=I arrived. The place gained some class.
+none=No promenade yet? Tragique.
+some={w}. I was told {g}, non?
+all={w}. Parfait. I’m satisfied.
+home={Y} here today. Félicitations to you.
+week={w} this week. A respectable social life.
+mon={n} strolls this month. The public is grateful.
+quiet=Fewer strolls. More mystery.
+busy=We’re out so often now. Très social.
+year=A year. A very good vintage.
+small=I was petite. Already iconic.
+allt=My life so far. It should be a film.
+page1=Chapitre un. Enter me.
+empty=Nothing. How minimalist.
+kept=C’est noté. Beautifully put.
+own=Parfait. I’d choose you again.|Très bien. A few small touches needed.|Comme ci, comme ça. I know you’ve better in you.|Non, non, non. We begin again.
+early=I don’t rush an opinion. I let it breathe.
+look=Fashion? I’m the season.
+good=What a day. Magnifique.|Everything in its place. Très chic.
+gm={n} in {m}. A triumph, darling.
+none2=A blank page. How very modern.
+run=Consistency. It never goes out of style.
+new=A new quartier. I was noticed.|New streets, same star.
+newm={n} this month. My nose is a flâneur.
+long2=Enfin! I’d begun to redecorate.
+back=You’re back. {n} minutes. An eternity, chérie.
+yday=Yesterday was a masterpiece. Encore?
+nu=Yesterday’s new smells. So complex. Notes of bin.
+wk={n} good days this week. Bravo.
+am=Bonjour. Is there pastry?
+hi=Ah, it’s you. Enchanted.
+up=Still awake? How very Left Bank.
+vis=A visitor. I’ll put on my good face.
+away=You were gone {h} hours. I lounged. Alone. Tragically.
+want=S’il te plaît.|Vite, vite.|Un petit effort.|We’re not savages.
+glad=Voilà.|Très bien.|Magnifique, non?|Parfait.`,
+chatty: `
+idle=Film me! I’ve got so much to say, where do I start?
+walk=OK so first there was a gate, then a dog, then ANOTHER gate!
+meal=That was dinner! I’ll tell you about each bite.
+play=And then I caught it, and then I dropped it, did you see?
+potty=Done! Anyway, as I was saying.
+groom=I got brushed and I talked the whole way through.
+train=I did it! Can we go over it again from the start?
+weight=The scales asked me a question. I had a long answer.
+hello=Hi~! I’m {n}, and I’ve questions, and also news, and also hi!
+bday=It’s my birthday! Let me tell you about every single one of them!
+quips=Anyway. Where was I?|Are you listening? I’ll start again.|One more thing. Two more things.|I told the plant. The plant was fascinated.|Long story. Got time? You’ve got time.
+wx={w} is best, and I can tell you all my reasons on the way!
+wxBad=It’s awful out, so sit down, because I’ve got stories.
+pet=Ooh yes, there, and also there, and then there!|This reminds me of another pat I had once.|Keep going, I’ll narrate.
+enough=OK stop, I’ve lost my train of thought.|Hands down, I’m mid-sentence.
+sleep=Mm? I was talking in my dream. It was going well.|I’m asleep but I can still chat.
+first=Walk? I’ve got news to tell every lamppost.|Let’s go! I’ll talk, you hold the lead.
+one=That was part one! There’s a part two!
+more=Again! I hadn’t finished my story!
+rain=Rain! Which reminds me of a puddle I knew.|It’s raining, so I’ll tell you about it instead.
+grim=We’re stuck inside, so, from the beginning.|Awful weather! Great listening weather!
+hot=It’s so hot I’m only saying half of what I’m thinking.|Too hot to walk. Not too hot to chat.
+done=What a day! Let me go through it again.|All done! Now for my full report.
+night=Bed! But first, seventeen quick things.|Goodnight! Oh, and another thing.
+hungry={m}? Because we talked about {l}. At length.|I’ve said {l} nine times now.
+late={w}! It’s overdue! I’ve mentioned it, haven’t I?
+same=Same week, but I noticed forty new things about it.|Nothing new! Let me explain, in detail.
+sniffs={N} {m} read and I replied to every one!
+usual=The usual way, but wait till you hear about the hedge!
+long=It was so long I nearly ran out of things to say!|We walked for ages and I didn’t stop once. Talking, I mean.
+wet=It rained and I described it the whole way home!
+plain=So we went out, and there was a wall, and I had thoughts!|I said hello to everything. Everything!|Good walk, great chat, mostly me.
+pic=This is me mid-sentence!|I was just about to say something.
+b=Breakfast! I’ve notes, all nice!
+l=Lunch! Do you want to hear about it?
+dn=Dinner! It had a beginning, a middle and an end!
+skill=I can do “{s}”! Let me tell you how it happened!
+moved=I moved in and I haven’t stopped talking since!
+none=No walk yet, and I’ve got SO much to report.
+some={w}! And I heard {g}, so let’s keep going!
+all={w}! I’ll tell you all about them in order!
+home={Y} home today! I’ve prepared a speech!
+week={w} this week! Every one with a story!
+mon={n} walks this month! Ask me about any of them!
+quiet=Fewer walks lately, so I’ve been practising my stories.
+busy=So many walks! So many people to talk to!
+year=A whole year! Sit down, this’ll take a while!
+small=I was tiny! But already loud!
+allt=My whole story so far! I’ll read it to you!
+page1=Page one! I’ll need more pages!
+empty=Nothing written? But I’ve been talking!
+kept=Written down! Did you get the bit about the gate?
+own=You’re the best listener in the world! Did I say that? I’ll say it again!|You’re so good! I’ve told everyone! Everyone!|You’re good, but can we talk about a few things? Eleven things?|OK so we need a chat. A long one. Bring the lead.
+early=I need more time! And you need more time to listen!
+look=Do you like it? I love it! Let me tell you why!
+good=What a good day! I’ll start from the morning!|We did everything! I’ve got the full list!
+gm={n} in {m}! I can describe every one!
+none2=Nothing yet! But I’ve got a lot planned! Listen!
+run=So many good days, and I remember something about each one!
+new=New place! I introduced myself to all of it!|New streets! They hadn’t heard my stories!
+newm={n} this month! So many new listeners!
+long2=You’re here! OK so, since you left, a LOT happened!
+back=You’re back! {n} minutes! I’ve saved up everything!
+yday=Yesterday was so good, can we talk about it?
+nu=I’ve got more to say about yesterday’s new smells!
+wk={n} good days this week! I’m running out of ways to say yay!
+am=Morning! I’ve been awake thinking of things to tell you!
+hi=Hi! Hello! Hi! OK so!
+up=You’re awake! So am I! Let’s talk!
+vis=Somebody NEW to talk to!
+away=You were gone {h} hours! I’ve kept a list of everything you missed!
+want=And another thing!|Did I mention that already?|I could go on. I will.|Are you listening?
+glad=I’ve so much to tell you!|Let me tell you why!|I’ll go through it again later!|I could talk about it all day!`,
+clingy: `
+idle=Film me. Closer. No, closer.
+walk=We were joined by a lead. Bliss.
+meal=You stayed while I ate. Best bit.
+play=You threw it and I came back. I’ll always come back.
+potty=You waited for me. I noticed.
+groom=All that time with your hands on me. Perfect.
+train=You looked at me the whole time!
+weight=I’d weigh less if you carried me.
+hello=I’m {n}. I live here now~. On you, mostly.
+bday=It’s my birthday. I’d like you. All day.
+quips=Is this seat taken? It’s your lap.|I followed you. I’ll follow you again.|Where are we going? Bathroom? Great.|I’m on your foot so you can’t leave.|Budge up. No, towards me.
+wx={w}, you and me, one lead.
+wxBad=Horrible out. We’ll have to share a blanket.
+pet=Never stop. I mean never.|Other hand too, please.|I’ve decided your hand lives here.
+enough=I’ll allow a pause. Don’t go far.|Just hold me instead.
+sleep=I’m asleep on you. Don’t move.|Mm. You’re still here. Good.
+first=Walk? Together? The two of us?|Are you going out? I’m going out.
+one=Again? I liked being attached to you.
+more=One more. I’ll hold the other end.
+rain=Raining. Lap’s dry.|We’ll stay in. I’ll be on you.
+grim=Nobody’s going anywhere. My dream.|Awful out. Blanket for two?
+hot=Too hot to cuddle. I’ll do it anyway.|I’ll lie beside you. Touching slightly.
+done=All day with you. Full marks.|Walks done. Now, your lap.
+night=Which side of the bed is ours?|Goodnight. I’m on your feet.
+hungry={m}? I’ll follow you to the kitchen.|It’s {l} time. I’ll help. I’ll be behind you.
+late={w}’s due. Hold my paw?
+same=Same week, same knee. Lovely.|Still beside you. That’s my routine.
+sniffs={N} {m} read. None from you, sadly.
+usual=Our walk. I looked back at you the whole way.
+long=Ages, just us. Can we go again?|The longest I’ve had you to myself.
+wet=We got wet together. Romantic.
+plain=I kept you in sight.|You, me, the pavement.|I checked you were still there. You were.
+pic=You were looking at me. I felt it.|We’re both in it if you count the thumb.
+b=Breakfast, right beside your feet.
+l=Lunch. You were close. Good.
+dn=Dinner. Can I sit on you now?
+skill=I learned “{s}”. You were watching. That’s why.
+moved=The day I found my person’s leg.
+none=No walk yet. I’ll come wherever, though.
+some={w} with you. Could it be {g}?
+all={w} with you. I counted them all.
+home={Y} beside you today.
+week={w} together this week.
+mon={n} walks this month. Every one with you.
+quiet=Fewer walks, more lap. I’m torn.
+busy=So many walks together. I’m glowing.
+year=A year at your feet. Literally.
+small=I used to fit in one hand. I still try.
+allt=All our days. I was there for every one.
+page1=Our first page. Ours.
+empty=Nothing here. Were we just cuddling?
+kept=Kept. I’m keeping you as well.
+own=I’d follow you anywhere. I already do.|You’re wonderful. You could be closer.|I still want to sit on you. More, please.|I miss you, and you’re right there.
+early=I need more time with you. Always.
+look=I dressed up. Will you hold me now?
+good=A whole good day, and you were in it.|Everything I needed was within one metre.
+gm={n} in {m}, every one with you.
+none2=Shall we fill these in together?
+run=All these days, and you stayed in every one.
+new=Somewhere new. I stayed on your left leg.|New place. Same you. Best of both.
+newm={n} this month, all found with you.
+long2=You came back. I’m not moving off you today.
+back=You’re back. {n} minutes. Please sit so I can sit.
+yday=Yesterday we were together. Today too?
+nu=I smelled new things yesterday. I liked yours best.
+wk={n} good days this week. You were in all of them.
+am=You’re awake. I’ve been watching you breathe.
+hi=You. You. You. Hello.
+up=Still up? Then I’m up. Move over.
+vis=A new lap!
+away=You were gone {h} hours. I sat on your shoe.
+want=Take me with you.|I’ll wait on your foot.|I’m right behind you.|Don’t go far.
+glad=Stay close.|I’m right here.|Now, your lap.|Best bit was you.`,
+worrier: `
+idle=Is it on? Should I be looking at it?
+walk=We made it home. All of us. I checked.
+meal=That was dinner. It’s a different spoon. Is that all right?
+play=That was fun. Was I fun? Was it too much?
+potty=I did it in the right place. I think. Yes.
+groom=Nobody warned me about the second brush.
+train=Did I do it right? You smiled. OK. Good.
+weight=Is that a good number? Your face said good.
+hello=I’m {n}. Is this my bed? Are you sure~?
+bday=It’s my birthday. Who’s coming? How many? Do they know me?
+quips=What was that? Oh. The fridge.|I’ve thought about it. A lot.|Are we OK? I think we’re OK.|You put your shoes on. Why?|Just checking you’re still there.
+wx={w} looks right. I’ve checked it twice.
+wxBad=Have you seen it out there? I have. Twice.
+pet=That’s nice. Is it nice for you too?|I’m relaxing. Is this relaxing?|Yes. Thank you. Are you sure?
+enough=I’d like a small break. If that’s OK.|That’s a lot of hands.
+sleep=I’m awake. Did something happen?|Oh! It’s only you.
+first=Are we walking? Did I miss it?|I’ve been ready since six. Just in case.
+one=That went well. Shall we risk another?
+more=Again? OK. Same way, though?
+rain=Is it meant to do that?|Rain. Did we shut the window?
+grim=Shall we just not? I vote not.|The bins are moving. I saw them.
+hot=It’s very warm. Is there water? Is there more?|Shade, please. I’ve found some. I’ll save you a bit.
+done=Everything went fine. I’m as surprised as you.|All done. Nothing went wrong. I double-checked.
+night=Is the door locked? Check it. Thank you.|Bedtime. I’ll just do one more round.
+hungry=Did we forget {l}? I didn’t forget {l}.|{m} is usually now. Isn’t it now?
+late={w}’s overdue. I’ve been thinking about it since Tuesday.
+same=Nothing’s changed. Oh, thank goodness.|Same week as last week. I like that one.
+sniffs={N} {m} read. One was a bit vague.
+usual=The usual way. I know where everything is on that one.
+long=We went so far. I remembered the way back, just in case.|Quite a distance. I packed mentally.
+wet=It rained. We coped. I’m proud of us.
+plain=A good walk. A bag moved, but I handled it.|I kept an eye on everything. It was a lot.|We went out and it was fine! It was fine.
+pic=Were my ears all right?|Is this one going to people?
+b=Breakfast. Right on time. Phew.
+l=Lunch. So today’s going ahead.
+dn=Dinner. I’d started to wonder.
+skill=I can do “{s}”! I practised in my head all night.
+moved=The first day. I had a lot of questions.
+none=No walk yet. Is there a plan? Can I see it?
+some={w}. We said {g}, didn’t we? Did we?
+all={w}. All of them fine. I can relax. Probably.
+home={Y} today. So I’m definitely staying? Good.
+week={w} this week. Is that enough? It felt nice.
+mon={n} walks this month. I counted twice.
+quiet=It’s been quieter. Did I do something?
+busy=We’ve been out a lot. I’m getting quite brave.
+year=A year. And we were fine the whole time.
+small=I was tiny. Imagine the worry.
+allt=Everything so far. It mostly turned out OK.
+page1=Page one. What if I say it wrong?
+empty=Nothing here. That’s good, isn’t it?
+kept=Saved. Definitely saved? OK.
+own=You’re so good at this. I feel safe. That’s everything.|You’re doing well. I hardly worried at all.|I’ve made a small list. It’s only small.|Can we talk? It’s nothing. It’s a few things.
+early=It’s too soon to say. I don’t want to get it wrong.
+look=Is it straight? Is everyone looking?
+good=A good day. All of it. I kept waiting, and it stayed good.|Everything happened when it should. Bliss.
+gm={n} in {m}. I’d worried for nothing.
+none2=It’s empty. Is it meant to be empty?
+run=So many in a row. I’m starting to trust it.
+new=A new place. I was brave. Did you see?|New streets. I memorised the exits.
+newm={n} this month. Look at me, out in the world.
+long2=You’re back! I’d thought of eleven reasons.
+back=You’re back. {n} minutes. You said five.
+yday=Yesterday was good. Can we do exactly that again?
+nu=I’m still going over yesterday’s new smells. In order.
+wk={n} good days this week. I’ve almost relaxed.
+am=Morning. Is today a normal one?
+hi=Oh good, it’s you. I hoped it was you.
+up=Why are we awake? Is something on?
+vis=Who? When? Do they know I like to be asked first?
+away=You were gone {h} hours. I checked the window. Often.
+want=Is that all right?|Just checking.|I’ve thought about it a lot.|You won’t forget, will you?
+glad=Phew.|We’re OK, aren’t we?|I needn’t have worried.|I checked twice.`,
+cheeky: `
+idle=Film me. Not the sofa. Don’t film the sofa.
+walk=Great walk. Don’t check what’s in my mouth.
+meal=Dinner? What dinner? I haven’t had dinner.
+play=I won. I moved the goalposts, but I won.
+potty=Done. You get to carry it. Ha.
+groom=Lovely and clean. Give me ten minutes.
+train=I’ll do it properly when you’re not filming.
+weight=I had one paw on the wall. Just saying.
+hello=I’m {n}. Whatever they told you~, I wasn’t there.
+bday=It’s my birthday. It’s also my birthday tomorrow.
+quips=It was like that when I got here.|Which sock? Oh, THAT sock.|I’ve hidden something. Good luck.|I’m being good. Ask me how.|You blinked. It’s mine now.
+wx={w}. Bring pockets. Full ones.
+wxBad=Can’t go out. So, about those cushions.
+pet=Keep going. It hides the evidence.|You’re good at this. What’s in your pocket?|Lower. Lower. Got you.
+enough=Right, you’re it.|Hands off, I’ve a plan to finish.
+sleep=I’m asleep. I definitely wasn’t on the table.|Shh. One eye’s open.
+first=Walk? I’ll swap you for your slipper.|I’ve hidden the lead. Warmer. Warmer.
+one=One down. I left something out there. Let’s check.
+more=Again. There’s a hedge I’ve unfinished business with.
+rain=Mud! I mean, oh no, rain.|It’s raining. Your carpet looks thirsty.
+grim=Stuck inside with me. Good luck.|No walk? Then I’ll make my own fun.
+hot=Too hot. I’ll steal the cold floor.|I’m borrowing the fan. Permanently.
+done=What a day. You’ll find the sock eventually.|All walked out. Mostly innocent.
+night=Off to bed. Yours, by the way.|Goodnight. Don’t look under the rug.
+hungry={m}? Leave the bag open and turn round.|I’ve already had a look for {l}. Just saying.
+late={w} is overdue. I’ve said nothing. Until now.
+same=Same routine. That you know about.|A quiet week. Suspicious? Me?
+sniffs={N} {m} read. I left some rude replies.
+usual=Same streets. I got away with most of it.
+long=Miles! I only did three things I shouldn’t.|So far that you forgot about the sock.
+wet=It rained. I rolled in it. You’re welcome.
+plain=I walked nicely. When you were looking.|Nobody can prove the hedge was me.|I found something. I’m not saying what.
+pic=This is my innocent face. I’ve been practising.|Quick, before they see the cushion.
+b=Breakfast. And whatever fell on the floor.
+l=Lunch. Mine, and nearly yours.
+dn=Dinner. I’ll be needing a second opinion.
+skill=I can do “{s}”. I’ll be using it for evil.
+moved=They picked me. I may have done the eyes.
+none=No walk yet. The cushions look nervous.
+some={w}. You owe me {g}. I’ve taken a shoe.
+all={w}. I behaved for most of them.
+home={Y} here and you still haven’t found it all.
+week={w} this week. Nobody pressed charges.
+mon={n} walks this month. Three hedges. No regrets.
+quiet=We’ve been in more. So has my collection of socks.
+busy=All these walks. So much to get up to.
+year=A year. You never did find that spoon.
+small=I was tiny. That’s how I got behind the sofa.
+allt=The official version, anyway.
+page1=Dear diary. It wasn’t me.
+empty=No records. Just how I like it.
+kept=On the record. The good version.
+own=You’re the best. I’ve only robbed you a bit.|You’re great. You’re also missing a sock.|Could be better. I could be too. Shall we not?|Right, I’m taking the remote until things improve.
+early=Too soon to say. I’m still finding out what I can get away with.
+look=I look innocent in this. That’s the point.
+good=Good day. And I only did ONE thing.|Everything I needed, plus something I found.
+gm={n} in {m}. I must be slipping.
+none2=Blank. I didn’t touch it.
+run=All these good days. I’ll have to do something about that.
+new=New place. They don’t know me there. Yet.|New bins. New opportunities.
+newm={n} this month. I’m wanted in all of them.
+long2=You’re back! Don’t go in the kitchen.
+back=You’re back. {n} minutes is plenty of time. I’m not saying for what.
+yday=Yesterday was great. I got away with everything.
+nu=New smells yesterday. I brought some home for you.
+wk={n} good days this week. I’m losing my reputation.
+am=Morning. I’ve been up for hours. Doing nothing.
+hi=Oh! You’re early. I mean, hi.
+up=Caught you. Is that cheese?
+vis=New person. New pockets.
+away=You were gone {h} hours. Before you go in there, I love you.
+want=Or I take a sock.|I know where you keep things.|I’m asking nicely. This time.|Go on. Live a little.
+glad=You’ll never prove it.|I behaved. Mostly.|Don’t check the sofa.|Worth it.`,
+foodie: `
+idle=Film me. Is that a snack or a phone?
+walk=Lovely walk. I found half a chip.
+meal=Magnificent. When’s the next one?
+play=I’d have run faster for cheese.
+potty=Making room.
+groom=I look delicious. Is it dinner?
+train=I’ll learn anything for sausage. Anything.
+weight=Let’s not ruin a good lunch.
+hello=I’m {n}. Where’s the kitchen~? I’ll find it.
+bday=It’s my birthday. I’ve prepared a menu.
+quips=Was that a wrapper?|I can hear you thinking about cheese.|You eat a lot for someone who doesn’t share.|I dreamt about gravy.|That’s not how I’d have cooked it.
+wx={w}, then a snack. That’s the deal.
+wxBad=Can’t go out. Shall we just eat?
+pet=Lovely. Your hand smells of toast.|A little to the left, towards the treats.|This is nearly as good as ham.
+enough=Enough pats. Got anything edible?|My tummy’s for food, mostly.
+sleep=I was having a lovely dream about a pie.|Wake me when it’s crunchy.
+first=Walk first, then breakfast part two?|Let’s work up an appetite. I’ve got one already.
+one=One walk. I’ve burned at least a biscuit.
+more=Another? I’ll need fuel.
+rain=Rain. A good day for stew.|It’s wet. Let’s stay near the fridge.
+grim=Baking weather. I’ll supervise.|No walk? The kitchen’s warm.
+hot=Too hot. I could manage an ice cube.|I’m melting like good butter.
+done=Walked. Fed. Pudding?|A full day. A fuller dog.
+night=One small supper and I’ll sleep.|Goodnight, fridge. Goodnight, you.
+hungry={m}. {m}. I can’t stress this enough.|Is it {l}? It smells like it should be {l}.
+late={w}’s overdue. Does it come with a treat?
+same=Same bowl, same time. That’s all I ask.|Nothing’s changed. I’m still peckish.
+sniffs={N} {m} read. One mentioned chicken.
+usual=The usual route, past the good bin.
+long=Miles! I’ll need feeding for that.|So far that I started thinking about gravy.
+wet=Wet out. The soup of walks.
+plain=I smelled four dinners. None were mine.|A good walk. Low on crumbs.|Somebody’s having curry on that road.
+pic=I’m looking at the biscuit behind you.|This is my “was that a packet?” face.
+b=Breakfast. The best of the breakfasts.
+l=Lunch. A bridge between the big ones.
+dn=Dinner. I’d eat it again right now.
+skill=I can do “{s}”. It costs one sausage.
+moved=The day I met the fridge.
+none=No walk yet. But I’ve eaten, so there’s that.
+some={w}. {g} would earn me a snack.
+all={w}. That’s at least two biscuits.
+home={Y} here. The catering’s been good.
+week={w} this week, and not one ended in pie.
+mon={n} walks this month. That’s a lot of biscuits.
+quiet=Less walking. The menu’s unchanged, I hope?
+busy=All this walking. All this appetite.
+year=A year. Roughly seven hundred dinners.
+small=I was small. My bowl wasn’t.
+allt=My life, told in meals.
+page1=Dear diary. Today I ate.
+empty=No entries? Did we eat?
+kept=Saved. Like I never save food.
+own=Five stars. The service, the portions, the company.|Very good. The snacks could be more frequent.|The kitchen’s slow. The staff mean well.|I’d like to see the manager. And the cheese.
+early=I’ve only had the starter.
+look=Is this a napkin?
+good=Good day. Good walk. Good dinner. Good.|Everything on the menu. Lovely.
+gm={n} in {m}. Delicious.
+none2=An empty plate. Let’s fill it.
+run=Good days in a row, like sausages.
+new=New streets. New kitchens. New hope.|A new place. Somebody there roasts.
+newm={n} this month. One had a bakery.
+long2=You’re back! Did you bring food?
+back=You’re back. {n} minutes. That’s long enough to have been to a shop.
+yday=Yesterday was good. Especially the eating.
+nu=I can still smell yesterday. Notes of bacon.
+wk={n} good days this week. I’m stuffed. With joy.
+am=Morning! It’s breakfast. It’s always been breakfast.
+hi=Hello. I heard a cupboard.
+up=Midnight snack? I won’t tell.
+vis=Do they carry ham?
+away=You were gone {h} hours. I guarded the fridge.
+want=Also, snacks.|I take payment in cheese.|Is there ham in this for me?|I’ve worked up an appetite.
+glad=Snack to celebrate?|I’d have it again.|Tastes like a good day.|Is there pudding?`,
+nosy: `
+idle=Film me. Who’s that you’re sending it to?
+walk=I’ve got news. Number nine has a new bin.
+meal=I ate it. Now, what are YOU having?
+play=Good game. Did anyone see? Who was watching?
+potty=Left a message. People need to know.
+groom=I hear everyone’s getting theirs done.
+train=I learned a trick. Tell the neighbours.
+weight=So that’s mine. What’s yours?
+hello=I’m {n}. Tell me everything~. Start with the neighbours.
+bday=It’s my birthday. Who knows? Who’ve you told?
+quips=Who’s at the door?|What’s in the bag?|You were on the phone. Who was it?|I’ve seen who’s home. It’s interesting.|I wasn’t listening. What did they say next?
+wx={w}. That’s when everyone’s about.
+wxBad=Bad weather. I’ll watch from the window.
+pet=Mmm. So what did you do today?|Keep going. And keep talking.|Your hand smells of someone. Who?
+enough=Hang on, I heard a car.|Shh. Next door’s talking.
+sleep=I was asleep. What did I miss?|One ear’s still open.
+first=Let’s go. I’ve got gaps in my information.|Things are happening out there without me.
+one=One walk. There’s a development I need to follow.
+more=Again. The story’s moved on by now.
+rain=Rain. I’ll do it all from the window.|Wet out. Who’s that in the good coat?
+grim=Nobody’s about. What are they hiding?|Awful out. Good day for eavesdropping.
+hot=Too hot. All the windows are open, though.|I’ll lie in the hall. I can hear both sides.
+done=I’m all caught up. Ask me anything.|What a day. The things I’ve seen.
+night=Curtains closed. Pity. I was watching that.|Goodnight. I’ll hear if anything happens.
+hungry={m}? I heard the cupboard. I hear everything.|Someone’s cooking. Is it {l}? Is it us?
+late={w} is overdue. People will talk.
+same=Nothing to report. I looked very hard.|Same week. I know, I was watching.
+sniffs={N} {m} read. You won’t believe who.
+usual=Same streets. Very different gossip.
+long=We went far. New sources.|Two whole estates. I’ve got notes.
+wet=Rain washed off half the news.
+plain=I read every gatepost. It’s all kicking off.|The spaniel’s been by. Twice.|Someone’s got new curtains. Hm.
+pic=Who’s going to see this?|I was looking past you. There was a van.
+b=Breakfast. Did you hear next door?
+l=Lunch. I ate and watched the road.
+dn=Dinner. So who rang earlier?
+skill=I can do “{s}”. Word’s already out.
+moved=I moved in and looked in every cupboard.
+none=No walk yet. I’m a day behind on the news.
+some={w}. Another and I’ll know everything.
+all={w}. I know it all now.
+home={Y} here. I know where everything is.
+week={w} this week. I’m very well informed.
+mon={n} walks this month. My sources are excellent.
+quiet=We’re out less. I’ve had to rely on the window.
+busy=Out all the time. I’m practically a newspaper.
+year=A year. The things I could tell you.
+small=I was small. Low enough to hear under doors.
+allt=The full story. Uncensored.
+page1=Finally. Somewhere to write it all down.
+empty=Nothing? Who deleted it?
+kept=Noted. I note everything.
+own=You tell me everything. That’s love.|Very good. I still have questions.|There are gaps. I don’t like gaps.|I’ve heard things. We should talk.
+early=I’m still making enquiries.
+look=Has everyone seen? Has next door seen?
+good=A good day. I found out four things.|Walk, food, play, gossip. Complete.
+gm={n} in {m}. I’ve told the whole street.
+none2=Nothing yet. I’ll be watching.
+run=That’s a streak. It’ll be all over town.
+new=New streets! I knew nothing about these people!|A new place, and I’ve already heard things.
+newm={n} this month. My network’s growing.
+long2=Where have you been? With whom? Start at the beginning.
+back=You’re back. {n} minutes. Where? Why? Who else was there?
+yday=Yesterday was good. I’ve been piecing it together.
+nu=Yesterday’s new smells. I’ve got theories.
+wk={n} good days this week. I’ve told everyone.
+am=Morning. The post hasn’t come. I checked.
+hi=Oh, hello. What’s that you’ve got?
+up=You’re up late. Who are you messaging?
+vis=Who? What’s their business? Let them in.
+away=You were gone {h} hours. Two vans and a cat, since you ask.
+want=I’ve got questions.|People will talk.|I need to know.|Who’s that?
+glad=Wait till they hear.|I’ll be telling people.|I’ve got notes.|You didn’t hear it from me.`,
+brave: `
+idle=Film me. The people should see their protector.
+walk=I got us both home. No trouble.
+meal=Fuel for a hero. Thank you.
+play=I defeated the rope. It fought well.
+potty=The border is marked. We’re safe.
+groom=I sat through all of it. Not a flinch.
+train=Ready for anything. Ask me again.
+weight=That’s all courage.
+hello=I’m {n}. You can relax now~. I’m here.
+bday=It’s my birthday. I’ll guard the cake.
+quips=I’ve got the door. You sit.|That noise? I’ve dealt with it.|I barked and it left. You’re welcome.|I’m not scared of the bin. It’s scared of me.|Nobody gets past me. Except for ham.
+wx={w}. I’ll lead the way.
+wxBad=Rough out there. I’ll hold the hallway.
+pet=Even heroes need this.|Good. My guard’s down. Briefly.|You may pat the shield.
+enough=Duty calls.|I need my paws free. In case.
+sleep=I was guarding with my eyes closed.|Who goes there? Oh. You.
+first=The street needs checking. I’m ready.|I’ll go first. You hold the lead.
+one=One patrol done. The evening needs me too.
+more=Again. I haven’t checked the far gate.
+rain=Rain doesn’t scare me. You might get wet, though.|I’ll face the weather. You bring the towel.
+grim=I’d go. I’m staying to protect you.|Wild out there. Stay behind me.
+hot=I’ll stand guard in the shade.|Even I respect this sun.
+done=All clear. You can sleep easy.|Streets checked. House checked. Rest now.
+night=I’ll take the first watch.|Sleep. I’ve got this.
+hungry=A guard can’t work without {l}.|{m}, please. I’ve a house to protect.
+late={w} is overdue. I’m ready. I’m not afraid of it.
+same=All quiet. That’s because of me.|Same patrols. Same safe house.
+sniffs={N} {m} read. No threats. I replied firmly.
+usual=The usual patrol. All clear.
+long=We went further than any dog has gone.|A long one. I never once looked back.
+wet=It rained. I marched on.
+plain=I walked in front. That’s where I belong.|A bin fell over. I stood my ground.|I escorted you home safely.
+pic=That’s my serious face.|Put it by the door. It’ll warn them.
+b=Breakfast. The guard is changed.
+l=Lunch, at my post.
+dn=Dinner. The house is safe and so’s my bowl.
+skill=I’ve mastered “{s}”. I’ll use it to protect you.
+moved=The day this house got safe.
+none=No patrol yet. The street’s unguarded.
+some={w}. The street needs {g}.
+all={w}. Everyone’s safe. No need to thank me.
+home={Y} on guard today. Nothing got past me.
+week={w} this week. The area’s secure.
+mon={n} patrols this month. Not one burglar.
+quiet=Fewer patrols. I’ve doubled the window duty.
+busy=More patrols than ever. I was built for it.
+year=A year of service. I’d sign up again.
+small=I was small. I barked like I wasn’t.
+allt=My service record.
+page1=The first page of the legend.
+empty=All quiet. That’s good guarding.
+kept=Recorded for history.
+own=I’d stand between you and any hoover.|Strong human. I’m proud to guard you.|We can do better. I’ll go first.|Chin up. I’ll carry us till you’re back on form.
+early=I don’t judge fast. I watch the door first.
+look=A uniform. At last.
+good=A good day. I kept it safe.|Walked, fed, played. House still standing.
+gm={n} in {m}. All protected by me.
+none2=Nothing here yet. I’m standing by.
+run=Good days, back to back. I’m holding the line.
+new=I went first. It’s safe now.|New territory. I introduced myself loudly.
+newm={n} this month. All under my protection.
+long2=You’re back. I held the fort. The fort’s fine.
+back=You’re back. {n} minutes. Nothing got in.
+yday=Yesterday was good. I’ll defend today as well.
+nu=I’ve thought about that new place. I could take it.
+wk={n} good days this week. The house stands strong.
+am=Morning. The night passed without incident. I was there.
+hi=At ease. It’s only me.
+up=Can’t sleep? Nothing’s getting past me.
+vis=Send them in. I’ll check their pockets.
+away=You were gone {h} hours. I didn’t leave my post.
+want=I’m ready.|Leave it to me.|The street needs me.|I’ll go first.
+glad=You’re safe with me.|All in a day’s work.|No need to thank me.|I had it under control.`
+};
+// the seven that already had their own lines only need asides
+Object.assign(BANK, {
+sassy: `want=I’m just saying.|I won’t ask twice.|No rush. Some rush.|I’ve noticed.
+glad=Don’t let it go to your head.|You’re welcome.|Acceptable.|I’ve had worse.`,
+dramatic: `want=I can’t go ON like this!|Think of my FEELINGS!|This is my darkest hour!|HURRY!
+glad=I’ll NEVER forget it!|What a LIFE!|Hold me!|Tell EVERYONE!`,
+sweet: `want=If that’s all right.|Only if you’d like to.|I’ll come with you.|Please and thank you.
+glad=Thank you.|I love it here.|You’re my favourite.|That was kind.`,
+goofy: `want=What were we doing?|Is that a stick?|Wheee!|Go go go!
+glad=Again! Again!|I forgot why, but yay!|My legs are so happy!|Look! A leaf!`,
+regal: `want=Do see to it.|One is waiting.|At your earliest convenience. So, now.|One shan’t ask again.
+glad=That will be all.|One is content.|Quite.|Most satisfactory.`,
+chill: `want=No rush.|Whenever suits.|I’m easy.|Or later. Later’s good.
+glad=Nice.|All good.|Sofa now.|Can’t complain.`,
+dark: `want=I keep a list.|I’ll remember this.|The slippers are watching.|I know where you sleep.
+glad=For now.|The slippers live.|It’s in the file.|You may keep the sofa.` });
+
+/* ---------- What two traits sound like at once ----------
+   Every pair has its own five lines: wanting a walk | after a walk | after a meal | when you've been out | how she feels about you.
+   ~ is what the dog calls their person. */
+const PAIRS = {};
+for (const row of `
+sassy+dramatic:No walk. I’m not upset. I’m DEVASTATED. Subtly.|Walk of the century. I suppose.|Dinner. At LAST. I’d drafted a complaint.|You’re back. I wept. Elegantly.|You’re tolerable. It’s the most I’ve EVER felt.
+sassy+sweet:No pressure. I’ve just put the lead on your foot.|Not bad. I’d do it again. Only with you, mind.|Lovely dinner. Don’t make me say it twice.|I didn’t miss you. I did a bit.|I like you. Tell anyone and I’ll deny it.
+sassy+goofy:I’d roll my eyes, but I’ve fallen off the sofa.|I walked with dignity. Then I saw a leaf.|Adequate. Is some of it on my head?|You’re back. I was busy. With a sock. It’s work.|You’re ridiculous. I’m wearing a crumb. We match.
+sassy+regal:One’s lead is there. One assumes you have eyes.|Passable. The pavement was beneath me. Literally.|Edible. My standards weep, but edible.|Oh. The staff have returned.|You’re the best help I’ve had. It’s a short list.
+sassy+bossy:Walk. Now. That was me asking nicely.|Done. Your timekeeping’s improving. Slightly.|Good. Clear the bowl. No, don’t thank me.|You’re late. I’ve started without you.|You take direction well. Eventually.
+sassy+cheeky:Nice slipper. Shame if nobody walked me.|Lovely walk. Check your pocket. Not that one.|Finished mine. You going to eat that?|You’re back. I redecorated. You’ll hate it.|I’d never rob you. Twice. In a day.
+sassy+foodie:Walk me or feed me. I’m not fussy. I am.|I walked. I’m owed cheese. That’s the law.|Three stars. The portion lost it two.|You’re back. Empty-handed? Bold.|I’d share my dinner with you. I wouldn’t. But I thought it.
+sassy+clingy:I’m not following you. We’re going the same way. Always.|Fine walk. You were nearly close enough.|You watched me eat. Weird. Do it again.|You left. I noticed. I’m on your foot now.|I don’t need you. I just can’t see you from there.
+sassy+chill:Walk? I could be talked into it. Barely.|We went. It happened. I’m lying down.|Dinner was fine. I’m too comfy to complain.|Oh, were you out?|You’re all right. Don’t make me get up to say it.
+sassy+nosy:Walk me. I’m three scandals behind.|I’ve seen things. You’d want to sit down.|Dinner. Now, about next door’s curtains.|You smell of someone’s house. Go on. Explain.|I know everything about you. I stayed anyway.
+sassy+grumpy:Don’t get up. I’ll just sit here. Unwalked.|It was fine. That’s two compliments today.|Dinner was hot. The welcome wasn’t.|You’re back. The peace was nice.|I complain because I care. Mostly I just complain.
+sassy+brave:I’ll defend you. Can’t say much for those shoes.|I saw off a van. You held the lead. Teamwork, I guess.|Fed. Now I’ll go back to doing everyone’s job.|I guarded the house. You’re welcome. Again.|I’d fight a hoover for you. Don’t make it a habit.
+sassy+worrier:Are we walking? Not that I’ve checked eleven times.|It went fine. I don’t know why you were worried.|Dinner. I’d a backup plan. I always have a backup plan.|You said ten minutes. I’m very relaxed about it.|I’d be fine without you. Don’t test that.
+sassy+chatty:Walk? I’ve opinions, and they won’t fit indoors.|I’ve reviewed the walk. It’s in twelve parts.|Dinner. I’ll be leaving a long review.|You’re back. Good. I’ve been judging you out loud.|I tell everyone about you. Some of it’s nice.
+sassy+chic:I’m wearing the coat. You’re wearing… that.|The street was drab. I fixed it by walking there.|Dinner was rustic. I’m being kind.|Ah. You return. Dressed like that.|You’ve no taste. Except in dogs, évidemment.
+sassy+dark:No walk. Fine. I’ll just stare. For hours.|A good walk. I’ve crossed out one of your crimes.|Dinner. Your sentence is reduced.|You’re back. I’ve read your post.|I’d miss you. Eventually. Probably by dinner.
+dramatic+sweet:I’d walk to the END of the EARTH with you! Or the shop!|That was BEAUTIFUL! You were beautiful!|You made me DINNER! You LOVE me!|You came BACK! I never doubted! I doubted!|I love you SO much I’ve had to lie down!
+dramatic+goofy:WALK! WALK! What’s a walk? I LOVE it!|I saw a stick! It CHANGED me!|DINNER! It was round! It was BROWN! It was GONE!|IT’S YOU! I ran into the DOOR! Worth it!|You’re the GREATEST! What’s your name again?
+dramatic+regal:Summon the lead! One’s public AWAITS!|They saw me. They GASPED. I nodded.|A feast! Barely fit for me, but a FEAST!|You abandoned the PALACE!|Of all my subjects, you’re the one I’d WEEP for!
+dramatic+bossy:Get the lead! This is NOT a drill!|MAGNIFICENT! Same time tomorrow! That’s an ORDER!|Dinner is served! AS I COMMANDED!|WHERE have you been? Sit! Explain! NOW!|I’d be LOST without you, so stay THERE!
+dramatic+cheeky:Walk me or the cushion gets it! I MEAN it!|A triumph! Nobody saw the hedge! NOBODY!|I’ve NEVER been fed! Ignore the bowl!|You’re back! Whatever you find, it was a BURGLAR!|I’d give you the WORLD! I’ve hidden it, though!
+dramatic+foodie:I can’t walk on an empty stomach! Well, I CAN! GO!|I walked for MILES! Where is my SAUSAGE?!|GRAVY! There was GRAVY! I’ll never be the same!|You smell of CHIPS! You had chips WITHOUT me!|I love you more than HAM! I said what I said!
+dramatic+clingy:Take me WITH you! To the door! To the BIN! Anywhere!|We walked as ONE! Did you feel it?!|You fed me by HAND! In my mind you did!|You were gone for EVER! Never shower again!|If you stand up, I stand up! That’s LOVE!
+dramatic+chill:I’m not panicking. This is my calm scream.|Incredible. Life-changing. Anyway, nap.|The meal of a lifetime. I’ll be on the sofa.|I was DISTRAUGHT. Then I slept. Then distraught again.|I adore you. Wildly. From over here.
+dramatic+nosy:There’s NEWS out there and I’m IN HERE!|You will NOT believe what the spaniel did!|Dinner! And SOMEONE next door is having FISH!|WHO were you with?! I can SMELL them!|Tell me EVERYTHING! Leave NOTHING out! I love you!
+dramatic+grumpy:Nobody walks me. NOBODY. Not that I’m bothered.|The best day of my life. Ruined by going home.|Dinner was LATE. It was perfect. I’m still furious.|Oh, NOW you come back!|I LOVE you. There. Are you happy? I’m exhausted.
+dramatic+brave:Open the door! DESTINY calls! And I need a wee!|I faced a bin bag! It MOVED! I did NOT!|A hero’s banquet! I EARNED this!|I held the house ALONE! There was a LEAFLET!|I’d charge a hundred hoovers for you! A HUNDRED!
+dramatic+worrier:What if we NEVER walk again?! Sorry. What time?|We SURVIVED! The bag didn’t get us!|Dinner CAME! I’d imagined the worst!|You’re HERE! I’d planned a search PARTY!|What if I love you TOO much?! Is that a thing?!
+dramatic+chatty:Walk! I’ve SO much to tell the WORLD! Starting with the gate!|Let me tell you the ENTIRE saga of that walk!|Dinner! I’ll now perform it back to you!|You’re BACK! Sit! It’s a story in SIX PARTS!|I could talk about you for HOURS! I HAVE!
+dramatic+chic:The boulevard! My coat! The LIGHT! Vite!|I walked. Paris HELD ITS BREATH.|The sauce! Mon dieu, the SAUCE!|You left! I lay by the window like a PAINTING!|Je t’aime! I’m not even crying! It’s the WIND!
+dramatic+dark:No walk. So THIS is how the light leaves.|The street FEARED me! It was GLORIOUS!|Dinner is GONE. As all things go. SECONDS?|You returned. The candles can come down.|I’d follow you into the DARK! Especially towards the FRIDGE!
+sweet+goofy:Can we go out? I brought you a shoe! It’s a gift!|I kept stopping to look at you and walking into things.|Thank you for dinner! I saved you some on my chin!|You’re home! I forgot what I was doing! Hello!|You’re my favourite! And that stick! But mostly you!
+sweet+regal:Would you do me the honour of a walk?|A charming outing. You were lovely company.|Thank you, dear. Beautifully served.|You’re home. The house has its heart back.|One is terribly fond of you.
+sweet+bossy:Walk time! Coat on, please. It’s cold. I care.|Well done, both of us. Now drink some water.|Thank you. Now you eat something too.|You’re back! Sit down. Shoes off. Cuddle.|You work too hard. Sofa. Now. I’ll sit on you.
+sweet+cheeky:I made you a card. It was your post.|I picked you a flower. It was somebody’s.|Thank you for dinner. And for turning round.|I missed you. I only ate one thing.|I love you. That’s why I take your socks.
+sweet+foodie:We could walk and share something. I’d let you hold it.|A lovely walk. Shall we split a biscuit?|You made this for me? With gravy? I love you.|You’re back! I saved you a kibble. It’s a bit wet.|You’re my second favourite thing. Ham knows.
+sweet+clingy:I’ll go anywhere, as long as it’s your anywhere.|I held your side of the lead in my heart.|I ate slowly so you’d stay.|There you are. My lap’s back.|If I sit any closer I’ll be you.
+sweet+chill:A gentle walk? Or just this. This is nice too.|That was lovely. Shall we do nothing now?|Thank you. I’m full and I like you.|Hello, you. I kept the sofa warm.|I don’t need much. You, and this blanket.
+sweet+nosy:Shall we see how everybody’s doing?|I said hello to all of them. The old lab’s in good form.|Lovely dinner. Did you have some? What was it?|You’re back! How was it? Who was there? Were they nice to you?|I like knowing where you are. And who, and why.
+sweet+grumpy:It’s cold and it’s late. I’ll still go, for you.|I moaned the whole way. I loved the whole way.|About time. Thank you. It was very nice.|I was sulking. Then you smiled.|You’re a nuisance, and you’re mine.
+sweet+brave:Shall we? I’ll walk on the road side.|I kept you safe the whole way. Did you feel it?|Thank you. I’ll look after you on this.|You’re home safe. That’s all I wanted.|I’m only small. I’d stand in front of you anyway.
+sweet+worrier:Would you like a walk? Are you warm enough? Shall I wait?|That was lovely. You didn’t trip. I watched.|Thank you. Is there enough for you?|You’re back. Are you all right? You look all right.|I worry because you’re my whole world. No pressure.
+sweet+chatty:Walk with me and I’ll tell you all your good points!|I told every lamppost how nice you are!|Thank you for dinner, and for yesterday’s, and for the one before!|You’re home! I’ve been saving nice things to say!|I love you, and your hands, and your feet, and that face!
+sweet+chic:A little stroll, mon cœur? Just us two.|The evening was pretty. You were prettier.|You cooked. I’m touched. Merci, truly.|You’re home. The room has its light back.|Je t’adore. It sounds better, non?
+sweet+dark:Come for a walk. I’d hate for you to be alone. With your guilt.|I’d follow you anywhere. I’ve seen where you go.|Thank you for dinner. I’ll speak well of you.|You came back. I’d forgiven you by lunch.|I love you. If anybody asks, you were here all night.
+goofy+regal:One demands a— ooh, a leaf!|I carried myself like royalty. And then a stick.|A banquet! One has it up one’s nose.|Bow before me! I’ve got a sock on!|You’re my finest subject. What’s a subject?
+goofy+bossy:Walk! NOW! Where are we going? You decide! NO, ME!|Everybody run! That’s an order! WHEE!|Dinner! Good! More! I’m in charge! Of what?|You’re back! Report! What’s a report?|You’re hired! For everything! Forever! Good meeting!
+goofy+cheeky:I’ve got your shoe! Chase me! That counts as a walk!|I ran off with a stick. It was a branch. It was a tree.|I ate it so fast nobody can prove it was there!|You’re home! I did a thing! It’s funny! You’ll see!|I like you best when you’re chasing me!
+goofy+foodie:Walk? Is it to the food? Is it FROM the food?|I chased a leaf because it looked like ham!|Dinner! I inhaled it! Was it nice?|You’re back! You ARE food! No! You BRING food!|I love you! And crumbs! You’re covered in crumbs! PERFECT!
+goofy+clingy:Are you going out? I’m on your shoe! Let’s go!|I kept bumping into your legs! On purpose! Mostly!|I ate with one foot on you! Safety!|You’re back! I’m climbing you! Hold still!|You’re my favourite chair!
+goofy+chill:Walk? Yeah, all right. Which way’s up?|Good walk. I fell in something. It’s fine.|Dinner, nice. Some went in my ear.|Hey, it’s you! I’ve been upside down since lunch.|You’re great. Everything’s great. What day is it?
+goofy+nosy:What’s that? What’s THAT? What’s behind THAT?|I looked in every hole! One looked back!|Dinner! What’s in it? What’s in yours? What’s in there?|You’re back! What’s in the bag? Can I get in the bag?|I want to know everything about you! Is that your foot?
+goofy+grumpy:I’m cross! I forget why! Walk?|I hated it. Then I saw a duck. Best walk ever.|It’s late, it’s cold, it’s— oh, it’s gravy!|I was in a huff! Then I lost it! Have you seen it?|You’re annoying! Throw it again!
+goofy+brave:I’ll protect you from— wait, was that my tail?|I charged the pigeon! It didn’t notice! I WON!|Strength! From gravy! It’s in my eyes!|I guarded the wrong door! Nobody got in, though!|I’d fight anything for you! Except the stairs!
+goofy+worrier:Is it walk time? Did I miss it? I’ve got the wrong end of the lead!|A bag chased me! I chased it! Now we’re friends!|I ate it! Was that mine? Oh no! Was it nice?|You’re back! I thought you were the coat stand!|Do you like me? I’ve been sitting on your phone!
+goofy+chatty:Walk! And then a ball! And then a, what’s it called, SKY!|So there was this duck, no, wait, start again, a STICK!|Dinner! It had bits! I’ll name them! Bit one!|You’re back! Guess what! I forgot! Guess anyway!|I’ve told you I love you nine times! Ten! What comes after ten?
+goofy+chic:To the boulevard! I’ve put my foot through my scarf!|I was elegance itself. Then a puddle said hello.|Très bon! It’s on the ceiling!|Bonjour! I’ve been wearing a cushion! It’s fashion!|Je t’aime! Did I say that right? I licked it!
+goofy+dark:I’ve planned something terrible. It’s a stick.|I stared into the void! It threw a ball!|Dinner has perished! Bye, dinner! Is there more?|You’re back! I buried something! It might be your keys!|I’ll be under your bed! It’s nice there! There’s fluff!
+regal+bossy:The lead. The coat. The door. In that order.|The tour is concluded. You may carry one’s things.|Dinner was served on time. See that it continues.|You were absent without leave. One’s leave.|You’re to stay at one’s side. It’s a royal command.
+regal+cheeky:One has borrowed your slipper. For the crown.|One did NOT roll in that. It was a royal survey.|A fine dinner. The butter was already missing.|Welcome home. One knows nothing about the vase.|You may have half the kingdom. One’s eaten the rest.
+regal+foodie:A promenade, followed by cheese. As tradition demands.|A brisk outing. One will take one’s ham now.|A respectable first course.|You’ve returned. From the shops, one hopes.|You’re dear to one. Like a good stilton.
+regal+clingy:One requires an escort. Closer than that.|A pleasant outing. You strayed a full yard. Once.|One dines better with you at one’s feet. Swap.|You left the throne. You’re the throne.|One doesn’t cuddle. One permits you to be a cushion.
+regal+chill:One might stroll. One might also not.|A leisurely turn. One barely moved. Perfect.|Dinner was taken lying down. As it should be.|Oh, hello. One hadn’t noticed. One was reclining.|You’re pleasant company. Mostly because you’re quiet.
+regal+nosy:One should inspect the village. For its own good.|The Hendersons have repainted. One has views.|Excellent. And what are the lower floors having?|You’ve been to another household. One can tell.|You may confide in one. In fact, one insists.
+regal+grumpy:One hasn’t been walked. One isn’t surprised.|The pavement was damp. One was gracious about it.|Lukewarm. One will manage. One always does.|The service in this house has been appalling.|You’re the least disappointing person one knows.
+regal+brave:Fetch the lead. One’s realm needs defending.|The borders are secure. One waved.|A meal fit for a general.|The castle held. There was a leaflet. One dealt with it.|Kneel. One hereby makes you a knight.
+regal+worrier:Is the route safe? One asks on behalf of the crown.|All went to plan. One had three other plans.|Has this been tasted? By you? Good.|You’re back. One was calm. One’s ears were not.|One’s whole court is you. Do be careful on the stairs.
+regal+chatty:Come. One has a speech prepared for the park.|One addressed the ducks. At length. They were moved.|A fine supper! One will now say a few words. Hundreds.|You’re back! One has been talking to a lamp!|One could praise you all evening, and one shall!
+regal+chic:The good lead, please. We’ll be seen.|We strolled. The street improved.|Exquisite. One detected thyme.|You’re back. The salon has been dull without you.|You have breeding, darling. It’s in the way you serve cheese.
+regal+dark:The lead. Or there’ll be a vacancy in the household.|One surveyed the realm. Several bins will answer for it.|Dinner. The kitchen may keep its head.|You’ve returned. One had begun dividing up your things.|You’re under one’s protection. From everyone but one.
+bossy+cheeky:Walk me, or I tell them who broke the lamp. It was me.|Good walk. You saw nothing. That’s an order.|Dinner approved. Now look over there.|You’re back. Stay out of the kitchen. Don’t ask.|You’re mine. I’ve chewed your name into something.
+bossy+foodie:Walk. Then breakfast. Then second breakfast. Write it down.|Exercise complete. Release the cheese.|Good. Dinner tomorrow: the same, plus half.|You’re back. Unpack the food first.|You’re promoted. Head of Gravy.
+bossy+clingy:We’re going out. We. That’s you and me. Together.|Good. You stayed where I could see you.|Stand there while I eat. Closer.|You left your post. Your post is beside me.|You’re not going anywhere. I’ve sat on your coat.
+bossy+chill:Walk. In a bit. That’s my final offer.|Good session. Mandatory nap now.|Dinner’s done. Everyone lie down.|You’re back. Good. Sit. Stay. Nice.|I run this house from the sofa. You’re my legs.
+bossy+nosy:Out. I’ve an investigation to run.|I’ve questioned the whole street. Two are lying.|Dinner’s fine. Now show me your plate.|Names. Times. Who was there. Go.|I need to know where you are at all times. For admin.
+bossy+grumpy:Get the lead. Yes, now. Yes, I’m in a mood.|It was too short. Fix it tomorrow.|It’s late. Don’t let it happen again. It was nice.|What time do you call this?|I’m hard on you because you’ve got potential.
+bossy+brave:Move out! I’ll take the front. You take the bags.|Mission complete. One tennis ball lost.|Rations received. Back to your posts.|You’re home. Stand down. I’ve got the night shift.|Stay behind me. That’s not a suggestion.
+bossy+worrier:Lead. Bags. Water. Torch. Keys. Check again.|Everyone’s back. I counted. Both of us.|Dinner’s in. Is the gas off? Check it. Now.|You’re four minutes late. I’d organised a search.|Text me when you get there. I can’t read. Do it anyway.
+bossy+chatty:Lead on! Door open! I’ll brief you on the way! Item one!|Good walk! Now for my feedback! All of it! Sit!|Dinner’s good! Tell the chef! Tell them this! Write it down!|You’re back! Meeting! Now! There’s a long agenda!|I’ve told you what to do all day because I LIKE you!
+bossy+chic:The coat. The lead. The attitude. Allons-y.|The pace was good. Your scarf was not.|Bon. The same tomorrow. Warmer plate.|You’re late. In Paris, that’s charming. Here, no.|I’ll make something of you yet, chéri.
+bossy+dark:You have until I finish blinking. Walk.|The patrol’s done. Two names came off the list.|Dinner arrived. Your slippers are free to go.|You’re back. The committee has questions. I’m the committee.|You belong to me. I’ve seen to the paperwork.
+cheeky+foodie:The biscuit tin’s on the low shelf. I’m only saying.|Great walk. I found a sandwich. You didn’t see that.|Finished! What sandwich? That was here when I came in.|You’re back. The bread was like that.|I’d share with you. If you ever caught me.
+cheeky+clingy:I’ve hidden your keys. Now you can’t go without me.|I tripped you up twice. It was a hug.|I ate mine. Now I’ll sit on you and stare at yours.|I slept on your pillow. And your coat. And your work shirt.|I steal your things because they smell of you.
+cheeky+chill:I’d get up to no good, but I’d have to get up.|I rolled in something. Slowly.|Dinner. I took it lying down. I took yours too.|I did nothing all day. Check the cushion, though.|I’ve only one trick left in me today. It’s your seat.
+cheeky+nosy:I know where next door keeps the treats. Shall we?|I looked in a van. It’s a long story. We should move quickly.|Yours smells better. I checked. With my tongue.|I’ve been through your bag. Interesting.|I know all your secrets. I’m sitting on two of them.
+cheeky+grumpy:Nobody walked me, so I’ve been at the skirting board.|I dragged my feet. And a stick. And your sleeve.|Is that all? Good thing I’d already had yours.|You took your time. So did I. On your slipper.|You’re a nuisance. That’s why I hid the remote.
+cheeky+brave:I barked at the postman and I kept a letter.|I saw off a big dog. I may have started it.|I defended the kitchen. There’s a chicken missing.|I protected the house. From the inside. Sorry about the rug.|I’d take the blame for you. You usually take it for me.
+cheeky+worrier:Can we go out? Before you see the hall? What? Nothing.|I took a stick. Was it somebody’s? Should we run?|I had seconds. Will they notice? Act normal.|You’re back! I can explain! Can I explain? I can’t.|You still like me, don’t you? Even after the lamp?
+cheeky+chatty:OK so I didn’t do it, but if I DID, here’s how!|I’ll tell you all about it, except the bit with the hedge!|Dinner’s gone, and so’s the butter, and look, a bird!|You’re back! First, define “broken”!|I talk this much so you won’t notice what I’m holding!
+cheeky+chic:I’ve stolen a scarf. It looked better on me.|I took a baguette from a man. He was charmed.|Exquisite. As was the bit I took from your plate.|Bonsoir. That’s not a hole. It’s ventilation.|I stole your heart. And a sock. Both silk.
+cheeky+dark:Walk me. I know what you did to that biscuit tin. I helped.|A lovely walk. We’ll never speak of the duck.|Dinner vanished. So did the evidence.|You’re back. One of your shoes didn’t make it.|I’d help you hide anything. I’ve a spot picked out.
+foodie+clingy:Take me to the kitchen. Carry me. I’ll hold the cheese.|You, me and a pocket of ham. Perfect date.|Eat with me. On me. Let me sit in the bowl.|You’re back. You smell of lunch. I’m never letting go.|I love your hands. They’re where the food comes from.
+foodie+chill:Walk, nap, snack. Or skip to snack.|Easy walk. Smelled a barbecue. Good times.|That was good. I’ll have the rest in bed.|Hey. No rush. Is that bread?|You’re comfy and you’ve got crumbs. Ideal.
+foodie+nosy:I smell a roast. Let’s find out whose.|Number six is doing lasagne. I’ve got the full recipe.|Nice dinner. What’s in the oven? Who’s it for?|Where did you eat? What was it? Were there leftovers?|I know what’s in every cupboard. And I chose you.
+foodie+grumpy:No walk, no snack. What a day.|All that way for one biscuit.|It’s smaller than yesterday. I’ve a good memory.|You’ve been eating. Without me. Again.|You’re stingy with the ham. I’m staying, though.
+foodie+brave:I’d face any storm for a sausage roll.|I protected your sandwich the whole way. You’re welcome.|I met dinner head on. I was victorious.|Nobody touched the fridge. I stood there all day.|I’d give you my last biscuit. Then I’d guard you eating it.
+foodie+worrier:Is there enough food? For today? For Thursday?|We walked and there were no crumbs. Is that normal?|Dinner! Is that all of it? In the world?|You’re back. Did we run out? You’d tell me?|If there was one biscuit left, I’d give you half. Quickly.
+foodie+chatty:Let’s walk, and I’ll tell you my ten best cheeses!|OK so first I smelled chips, then toast, then MORE chips!|That was chicken! It reminds me of another chicken! Sit down!|You’re back! What did you eat? Describe it! Slower!|I love you like I love gravy, and I can explain, it’s long!
+foodie+chic:A stroll past the pâtisserie, perhaps?|I found a croissant. On the ground. C’est la vie.|A touch more butter, and it’s Michelin.|You smell of brie. We’ll talk.|You’re my petit fromage.
+foodie+dark:The bowl is empty. As am I. Walk?|I passed a butcher’s. We exchanged a long look.|It was delicious. It never stood a chance.|You ate without me. I can wait. I’m good at waiting.|I’d never eat your dinner. While you’re looking.
+clingy+chill:We could walk. Or we could stay exactly like this.|Nice walk. Mostly your ankles.|Full. Now hold still, I’m getting comfy on you.|You’re back. Lie down. I’ll be on top.|You’re the best mattress I’ve had.
+clingy+nosy:Where are you going? Can I come? Why’s the door shut?|I watched you the whole walk. And everybody who looked at you.|I’ll eat if you tell me what you’re doing.|Who did you sit with? Were they as warm as me?|I follow you to the bathroom because things happen there.
+clingy+grumpy:Fine, I’ll come. You’d only miss me.|You walked too fast. I had to be near you quicker.|I don’t like eating alone. Not that I’m asking.|You left. I’m not speaking to you. From your lap.|I can’t stand anyone. Budge up.
+clingy+brave:You’re not going out there alone. I’m on your foot.|I stayed one paw from you. Nothing got between us.|I ate facing the door, with my back against you.|You’re home. I’ll hold you till I’m sure.|Nobody gets to you except through me. I’m on your chest.
+clingy+worrier:Are you leaving? With me? You mean with me?|I looked back forty times. You were there every time.|You didn’t move while I ate. Thank you. I checked.|You came back. I’ll sit on your feet, just to be sure.|If I’m touching you, I know where you are.
+clingy+chatty:Let’s walk! I’ll talk to you, near you, about you!|I told you everything, and you were RIGHT THERE!|I’ll eat, you stay, and I’ll tell you how it’s going!|You’re back! I’ve been talking to your jumper! It’s not the same!|I’ll tell you a secret! Closer! Closer! I love you!
+clingy+chic:We’ll stroll arm in arm. You bring the arm.|Two shadows, one lead. Très romantique.|Dinner for two. I’ve eaten mine. I’m here for you.|You left. I wore your scarf and sighed.|I drape well. Especially over you.
+clingy+dark:You’re going out. We’re going out. You’ve no choice in this.|I walked in your shadow. I like it there.|I ate. I never took my eyes off you.|You were gone. I slept in your clothes. All of them.|You’ll never be alone. Read that however you like.
+chill+nosy:No rush. I’ll just lie here and watch who goes by.|Slow walk. You hear more that way.|Dinner. Nice. Heard you on the phone. Interesting.|You’re back. I saw you park. Took you a few goes.|I don’t pry. I just lie near the conversation.
+chill+grumpy:I don’t want to go. I don’t want to not go.|It was all right. I’m lying down now. Don’t talk.|Fine. Good, even. Leave me with it.|You’re back. I didn’t get up. Take it as a compliment.|I like you. Quietly. From this blanket.
+chill+brave:I’ll guard the street. From here. I can see most of it.|All safe out there. Easy.|A guard needs dinner. And then a lie-down.|House is fine. I kept one eye open. For a bit.|Relax. If anything happens, I’ll get up. Probably.
+chill+worrier:I’m relaxed. Are you relaxed? We’re all relaxed, right?|That was calm. I kept checking and it was still calm.|Dinner. Lovely. Nothing to think about. I’ve thought about it.|You’re back. I wasn’t worried. I was lying down worrying.|I’m easy, as long as nothing changes. At all.
+chill+chatty:So, no rush, but I’ve a long story and we’ve a long road.|Nice walk. I’ll tell you about it slowly. All evening.|Good dinner. Reminds me of a nap I had once.|Hey. Pull up a cushion. So, nothing happened.|I could lie here and talk to you for hours. Shall I?
+chill+chic:A slow stroll. One should never be seen hurrying.|I drifted. The street drifted with me.|Simple food, good company, and now I recline.|Ah, you. Don’t get up. I shan’t.|I’m not lazy. I’m on the Riviera.
+chill+dark:No walk? The sofa takes us all in the end.|We walked. The dark was nice. Quiet.|Dinner’s over. Everything ends. Nap.|You’re back. I hadn’t moved. I like to be unsettling.|I’ll be here when you wake. Same spot. Watching. Cosy.
+nosy+grumpy:They’ve moved the bins again. We’d better go and tut.|Everyone was out. I’d words for all of them.|Dinner was fine. Next door’s smelled better. Typical.|Where were you? Never mind. I know. I disapprove.|I ask because I care. And because you never tell me anything.
+nosy+brave:Suspicious van. We should go now.|I’ve taken every name on the street. For safety.|I ate with my ears up. Nothing gets past me.|Four people passed. I’ve got descriptions.|I need to know your plans so I can defend them.
+nosy+worrier:There’s a new car. Whose is it? Is that bad?|I saw a door open. It’s usually shut. I’ve been thinking about it.|Who made this? Did they seem all right?|You’re back. Who rang? Was it bad news? Was it about me?|Tell me everything, but only if it’s nice.
+nosy+chatty:Let’s go! I’ve gossip to deliver AND collect!|You won’t BELIEVE it, so sit down, it starts with a gate!|Dinner! Anyway, so I heard her say to him!|You’re back! I’ve got news, you’ve got news, me first!|I tell everyone about you! They already knew! I’d told them!
+nosy+chic:We’ll take the terrace route. I must see who’s with whom.|The poodle’s been to a new groomer. Quelle surprise.|Delicious. Now, who was that on the telephone?|That’s not your perfume. Continue.|I collect secrets. Yours are the prettiest.
+nosy+dark:I know who goes out at night. Let’s go and check.|I know where everyone lives now.|Dinner. While you cooked, I read your messages.|You weren’t at work. I’ve got sources.|I know everything about you. Sleep well.
+grumpy+brave:I’ll go out and guard things. Nobody else will.|I barked at a hedge. It had it coming.|About time. You can’t protect this place on nothing.|I minded the house. All of it. You’re welcome, I’m sure.|I’d take on the world for you. I’d moan the whole time.
+grumpy+worrier:It’ll probably rain. And be shut. Shall we go anyway?|Nothing went wrong. I don’t trust it.|It’s late. I’d thought of nine reasons why.|You said an hour. I’ve been cross AND worried. Tiring.|Wear a coat. I’m not saying it again. Wear a coat.
+grumpy+chatty:I’ve got complaints, and they’re long, so let’s walk!|Too windy, too loud, and don’t get me started on that gate! Actually, do!|Dinner was late, and small, and lovely, and ANOTHER thing!|You’re back! I’ve been moaning to the wall! It agreed!|I only moan to people I like! You hear ALL of it!
+grumpy+chic:I’ll go. Under protest. In this scarf.|The street’s gone downhill. I’m the only class in it.|It’s not how they do it in Lyon.|Pff. You again. Enfin.|I sigh because I love. It’s very French.
+grumpy+dark:No walk. Good. People are out there.|I scowled. They scattered. A decent evening.|Dinner. The one thing today that didn’t let me down.|You’re back. I’d just got used to the silence.|I dislike everyone. You’re the footnote.
+brave+worrier:I’m not scared. But you go first. But hold my lead.|There was a noise. I jumped. I barked anyway.|I ate it all. I kept one eye on that chair.|You’re back! I was brave! For all of it! Nearly!|I’m scared of the hoover. I’d still stand in front of you.
+brave+chatty:Let’s go! I’ll tell you about my bravest day! It’s all of them!|So this bin goes BANG and I go, no, YOU go bang!|Dinner of champions! Did I tell you about the pigeon?|I kept the house safe AND I commentated!|I’d save you, and then I’d tell EVERYONE how I saved you!
+brave+chic:To the barricades! In good shoes.|I faced a scooter. My scarf never moved.|A soldier’s supper, with a sprig of something.|The house stands. So does my hair.|I’d duel for you. At dawn. After a coffee.
+brave+dark:The street’s unguarded. Pity for the street.|They crossed the road when they saw me. Good.|I’ve eaten. The night can come.|I kept watch. Something in the hall blinked first.|Nothing under the bed will bother you. I’ve spoken to it.
+worrier+chatty:Are we going? When? Which way? I’ve talked it through with the door!|It went well, I think, did it, because there was a moment by the bins!|Is that my dinner? It is? It’s lovely! Is yours OK? Is mine?|You’re back! I had theories! Do you want them in order?|I just want to check you know I love you! Do you? I’ll say it again!
+worrier+chic:Does this lead go with the weather? I’ve been up all night.|We were seen. Was it good? I think it was good.|The plate’s warm. The mood’s right. Why am I nervous?|You’re back. I’d swooned. Tastefully. Twice.|Tell me I’m pretty. Tell me you locked the door.
+worrier+dark:I’ve pictured how this walk goes. The bag wins.|We made it back. This time.|Dinner. So the world didn’t end. I’d packed for it.|You came home. I’d already practised my sad face.|I think about you leaving the room. I’ve written about it.
+chatty+chic:Let’s stroll, darling, I’ve so MUCH to tell the boulevard!|Then the poodle said, and I said, non, and she said, OUI!|The sauce! Let me describe the sauce! It begins in Provence!|You’re back! Sit! I’ve three scandals and a poem!|I could talk of you till the cafés close, and then on the steps!
+chatty+dark:I’ve a story for the walk. Nobody in it gets a biscuit.|I told the lampposts everything. They won’t talk.|Dinner’s gone! Let me tell you how it ended! Slowly!|You’re back! I’ve been talking to the thing in the hall! Nice fella!|I’ll be telling this story long after you’ve asked me to stop!
+chic+dark:The night is black. So is my coat. Shall we?|I walked alone in the fog. You were there, but it spoils it.|It was exquisite. And now it is no more. Like summer.|You’re back. I’d dimmed the lights. For the look.|Love is a small black cloud. Yours has snacks.`.trim().split('\n')) { const i = row.indexOf(':'); PAIRS[row.slice(0, i)] = row.slice(i + 1).split('|'); }
+
+/* ---------- Voice: every trait she's been given gets heard, and so does what they make together ----------
+   One trait: that trait's own lines. Two or more: lines written for the pair, one trait's line with another's aside,
+   and, once Claude's had a go, lines written for this one dog. What she says stays put for the day on screens, and varies in passing remarks. */
+const VKEY = { sassy: 'sass', dramatic: 'drama', regal: 'posh', goofy: 'goof' }, vkey = t => VKEY[t] || t;
+const VSUM = { sassy: 'unimpressed', dramatic: 'never knowingly calm', sweet: 'soft as butter', goofy: 'a bit daft', regal: 'above all this', bossy: 'in charge', cheeky: 'up to something', foodie: 'always thinking about food', clingy: 'never far from you', chill: 'in no hurry', nosy: 'up on all the gossip', grumpy: 'quietly cross', brave: 'on guard', worrier: 'slightly worried', chatty: 'mid-sentence', chic: 'très elegant', dark: 'a little dark' };
+const vhash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.codePointAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return h >>> 0; };
+const vday = (d, slot) => vhash(`${(d && (d.id || d.name)) || ''}|${slot}|${ymd(Date.now())}`), vrand = () => Math.floor(Math.random() * 4e9), vt = d => voiceOf(d).traits;
+const at = (a, s) => a[(s >>> 0) % a.length], trOf = (d, s) => at(vt(d), s), vk = (d, s) => vkey(trOf(d, s));
+const vfill = (s, v) => s.replace(/\{(\w)\}/g, (_, k) => v[k] == null ? '' : v[k]).replace(/~/g, v.y ? ', ' + v.y : '');
+const BK = {}; for (const [t, s] of Object.entries(BANK)) { const o = BK[t] = {}; for (const l of s.trim().split('\n')) { const i = l.indexOf('='); o[l.slice(0, i)] = l.slice(i + 1).split('|'); } }
+const SNL = { sass: (N, m) => `${N} ${m} read. No reply.`, posh: (N, m) => `${N} ${m} received. I shall respond.`, drama: (N, m) => `${N} ${m}! ALL of them scandalous!`, sweet: (N, m) => `${N} ${m} read. Everyone says hello.`, goof: (N, m) => `${N} ${m}! One was a bin!`, dark: (N, m) => `${N} ${m} read. I know things now.`, chill: (N, m) => `${N} ${m} read. Nothing urgent.` };
+const USL = { sass: 'Adequate. Same time tomorrow.', posh: 'A most agreeable promenade.', drama: 'The greatest walk ever walked.', sweet: 'That was my favourite bit of today.', goof: 'I walked! With my legs! All four!', dark: 'The neighbourhood has been inspected.', chill: 'Nice one. Sofa now.' };
+// the ten newer voices slot into every table the first seven already fill
+for (const [t, o] of Object.entries(BK)) if (o.idle) {
+  const F = (k, v) => vfill(o[k][0], v || {}), g = (m, s) => at(o[m], vhash(s));
+  LINES[t] = { idle: F('idle'), due: (w, n) => `${w} is ${n}. ${g('want', w)}`, over: w => F('late', { w }), ok: `Nothing due. ${o.glad[0]}`, food: n => `About ${n} days of food left. ${g('want', 'food')}`, log: { walk: F('walk'), meal: F('meal'), play: F('play'), potty: F('potty'), groom: F('groom') }, done: w => `${w}, done. ${g('glad', w)}`, train: F('train'), weight: F('weight'), away: h => F('away', { h }), walk: h => `${h} hours since my last walk. ${g('want', 'walk')}`, low: (w, n) => `${w}: ${n} doses left. ${g('want', w)}`, hello: (n, y) => F('hello', { n, y }), bday: F('bday'), quips: o.quips, wx: w => F('wx', { w }), wxBad: F('wxBad') };
+  COMP[t] = { pet: o.pet, over: o.enough, sleep: o.sleep }; CARE_SAY[t] = o.same; SNL[t] = (N, m) => F('sniffs', { N, m }); USL[t] = F('usual');
+  HEAD[t] = { first: o.first, one: o.one, more: o.more, rain: o.rain, grim: o.grim, hot: o.hot, done: o.done, night: o.night, hungry: m => o.hungry.map(s => vfill(s, { m, l: lcf(m) })), over: w => [F('late', { w })] };
+  DV[t] = { long: o.long, rain: o.wet, plain: o.plain, pic: o.pic, meal: [F('b'), F('l'), F('dn')], skill: s => F('skill', { s, S: cap(s) }), hello: F('moved') };
+  HV[t] = { none: F('none'), some: (w, n) => F('some', { w, g: n }), all: w => F('all', { w }) }; HOMEL[t] = y => F('home', { Y: cap(y) });
+  HEADD[t] = [n => F('week', { w: `${NUMW[n] || n} walk${n === 1 ? '' : 's'}` }), n => F('mon', { n }), F('quiet'), F('busy'), F('year'), F('small'), F('allt')];
+  OWL[t] = o.own; EARLY[t] = F('early'); LOOKL[t] = F('look'); GL[t] = { done: o.good, m: (n, m) => F('gm', { n, m }), none: F('none2') }; NEWL[t] = o.new; NEWM[t] = n => F('newm', { n });
+  HI[t] = { long: F('long2'), back: n => F('back', { n }), good: F('yday'), nu: F('nu'), wk: n => F('wk', { n }), am: F('am'), first: F('hi'), late: F('up') };
+}
+const vpairs = d => { const T = vt(d), o = []; if (T.length < 2) return o; const ix = Object.keys(VT), S = T.slice().sort((a, b) => ix.indexOf(a) - ix.indexOf(b)); for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { const p = PAIRS[`${S[i]}+${S[j]}`]; if (p) o.push({ a: S[i], b: S[j], p }); } return o; };
+const MK = ['ask', 'walk', 'food', 'back', 'love', 'rain', 'night', 'good'];
+const voxKey = d => { const v = voiceOf(d); return vhash([v.traits.slice().sort().join(), v.callsYou, v.quirks].join('|')).toString(36); };
+const voxOf = d => d && d.vox && d.vox.k === voxKey(d) ? d.vox.L || {} : {};
+// lines only this mix of dog would say, for one of the moments above
+// `day` walks through them in turn, so a headline never repeats two mornings running
+function vown(d, m, s, day) { const P = m < 5 ? vpairs(d).map(x => x.p[m]) : [], X = voxOf(d)[MK[m]] || []; if (day != null) { const A = []; for (let i = 0; i < Math.max(P.length, X.length); i++) { if (X[i]) A.push(X[i]); if (P[i]) A.push(P[i]); } return A.length ? at(A, day + vhash((d.id || '') + m) % 97) : ''; } if (X.length && (!P.length || (s >>> 9) % 2)) return at(X, s >>> 4); return P.length ? at(P, s >>> 4) : ''; }
+const vtag = (d, mood, s, not) => { const T = vt(d).filter(t => t !== not), t = at(T.length ? T : vt(d), s >>> 6); return at(BK[t][mood], s >>> 11); };
+// now and then she uses your name for it
+function nameIt(d, t, s) { const y = voiceOf(d).callsYou; if (!y || y.length > 14 || t.includes(y) || (s >>> 13) % 2) return t; return t.replace(/^(You(?:’re| are) (?:back|home|here)|I love you|It’s you)([.!])/i, (_, a, b) => `${a}, ${/[A-Z]{4}/.test(a) ? y.toUpperCase() : y}${b}`); }
+function vmix(d, txt, o) {
+  const s = vhash(`${o.s}m`), max = o.max || 80, T = vt(d); if (!txt) return txt;
+  if (o.m >= 0 && s % 100 < (o.day == null ? 66 : 78)) { const x = vown(d, o.m, s >>> 3, o.day); if (x && ((o.keep || '') + x).length < max) return nameIt(d, (o.keep ? o.keep + ' ' : '') + x, s); }
+  if (o.mood && T.length > 1 && (s >>> 8) % 100 < 55) { const x = `${txt} ${vtag(d, o.mood, s, trOf(d, o.s))}`; if (x.length <= max) return nameIt(d, x, s); }
+  return nameIt(d, txt, s);
+}
+const VM = { idle: { mood: 'want', max: 62 }, hello: { mood: 'glad', max: 92 }, away: { m: 3, max: 64 }, wx: { mood: 'want' }, wxBad: { m: 5 } };
+function lines(d) {
+  d = d || {}; const T = vt(d);
+  return new Proxy({}, { get(_, k) {
+    if (k === 'quips') return [...T.flatMap(t => LINES[vkey(t)].quips), ...vpairs(d).map(x => x.p[4]), ...(voxOf(d).love || [])];
+    if (k === 'log') return new Proxy({}, { get(_, q) { if (LINES.sweet.log[q] == null) return undefined; const s = vrand(), K = vk(d, s), hr = new Date().getHours(); if (q === 'meal' && hr < 15) return vmix(d, DV[K].meal[hr < 11 ? 0 : 1], { mood: 'glad', s, max: 92 }); return vmix(d, LINES[K].log[q], { m: q === 'walk' ? 1 : q === 'meal' ? 2 : -1, mood: 'glad', s, max: 92 }); } });
+    if (typeof k !== 'string' || LINES.sweet[k] == null) return undefined;
+    const s = vday(d, k), v = LINES[vk(d, s)][k] == null ? LINES.sweet[k] : LINES[vk(d, s)][k], o = VM[k], mx = t => o ? vmix(d, t, { ...o, s }) : t;
+    return typeof v === 'function' ? (...a) => mx(v(...a)) : mx(v);
+  } });
+}
+function comp(d) { const T = vt(d), all = k => T.flatMap(t => COMP[vkey(t)][k]); return { pet: [...all('pet'), ...vpairs(d).map(x => x.p[4])], over: all('over'), sleep: all('sleep') }; }
+const dayNo = () => Math.round(day0(Date.now()) / DAY);
+const HM = { first: 0, done: 1, rain: 5, grim: 5, night: 6 };
+function headFor(d, k, arg) { const s = vday(d, 'h' + k); let v = HEAD[vk(d, s)][k]; if (typeof v === 'function') v = v(arg); if (!v) return ''; return vmix(d, at(v, s >>> 5), { m: HM[k] == null ? -1 : HM[k], mood: k === 'done' || k === 'night' ? 'glad' : 'want', s, max: 74, day: dayNo() }); }
+// small sets of one line a voice, kept next to the button they belong to
+const vsay = (d, slot, dict, s) => { s = s == null ? vday(d, slot) : s; const t = trOf(d, s); return dict[vkey(t)] || (BK[t][slot] || [])[0] || dict.sweet; };
+function walkLine(d, x) { const s = vhash('w' + x.t), n = (x.sniffs || []).length, K = vk(d, s); return n ? vmix(d, SNL[K](NUMW[n] || n, n === 1 ? 'message' : 'messages'), { mood: 'glad', s, max: 72 }) : vmix(d, USL[K], { m: 1, mood: 'glad', s, max: 84 }); }
+// ordinary walks and meals go round everything she might say before anything comes up twice, and an entry always reads the same
+const VPOOL = {}; function dvl(d, k, seed, t) {
+  if (t && (k === 'plain' || k === 'meal')) {
+    const i = k === 'meal' ? Math.min(2, Math.abs(seed | 0)) : 0, m = k === 'plain' ? 1 : 2, id = `${d.id}|${k}${i}|${vt(d)}|${(voxOf(d)[MK[m]] || []).join('')}`, L = VPOOL[id] = VPOOL[id] || [...new Set([...vt(d).flatMap(q => k === 'plain' ? DV[vkey(q)].plain : [DV[vkey(q)].meal[i]]), ...(k === 'plain' || i === 2 ? [...vpairs(d).map(x => x.p[m]), ...(voxOf(d)[MK[m]] || [])] : [])])].sort((a, b) => vhash(a + d.id) - vhash(b + d.id));
+    return nameIt(d, at(L, Math.round(day0(t) / DAY) * (k === 'plain' ? 2 : 1) + Math.floor(day0(t) / DAY / 7) * 3 + (k === 'plain' && new Date(t).getHours() >= 14 ? 1 : 0)), vhash(t));
+  }
+  const s = vhash(`${k}|${seed}|${t || ''}`), v = DV[vk(d, s)][k]; if (!Array.isArray(v)) return v; if (k === 'meal') { const i = Math.min(2, Math.abs(seed | 0)); return i === 2 ? vmix(d, v[2], { m: 2, s, max: 84 }) : v[i]; }
+  return k === 'plain' ? vmix(d, at(v, s >>> 4), { m: 1, s, max: 84 }) : at(v, s >>> 4);
+}
+function gl(d) { const s = vday(d, 'gl'), G = GL[vk(d, s)]; return { done: [...vt(d).flatMap(t => GL[vkey(t)].done), ...(voxOf(d).good || [])], m: (...a) => vmix(d, G.m(...a), { mood: 'glad', s, max: 72 }), none: G.none }; }
+function verdict(d, q) { const b = q >= 85 ? 0 : q >= 70 ? 1 : q >= 50 ? 2 : 3, s = vday(d, 'own'); return vmix(d, OWL[vk(d, s)][b], { m: b ? -1 : 4, mood: b < 2 ? 'glad' : 'want', s, max: 66 }); }
+const MOODF = { night: d => comp(d).sleep, justwalked: d => [lines(d).log.walk], allrings: d => gl(d).done, nowalk: d => [headFor(d, 'first')], morning: d => [HI[vk(d, vday(d, 'am'))].am], afternoon: d => lines(d).quips, default: d => lines(d).quips }, moodSay = (d, w) => MOODF[w] ? MOODF[w](d) : MOODTXT[w];
+const DRY = /^(sassy|cheeky|dark|grumpy|goofy)$/, photoLines = d => [...vt(d).flatMap(t => DV[vkey(t)].pic), ...(vt(d).some(t => DRY.test(t)) ? PHOTO_LINES : [])];
+// milestones: the dry jokes are for dogs who'd make them, everybody else says it their own way
+function msSay(d, m) {
+  const s = vhash(m[0] + (d.id || '')), T = vt(d), K = vk(d, s); if (T.some(t => DRY.test(t)) && s % 2) return m[3];
+  const o = { walk1: 1, walk25: 1, walk100: 1, week7: 4, r10: 4, r50: 4, r1: 4, rate1: 4, profile: 4, mood5: 4 }[m[0]]; if (o) { const x = vown(d, o, s >>> 3); if (x) return x; }
+  return m[0] === 'bday' ? LINES[K].bday : m[0] === 'weigh1' ? LINES[K].weight : /^skill/.test(m[0]) ? LINES[K].train : m[0] === 'boop100' ? at(COMP[K].pet, s >>> 4) : /^walk/.test(m[0]) ? LINES[K].log.walk : at(GL[K].done, s >>> 4);
+}
+
+/* ---------- What Claude's told about the voice ---------- */
+function voiceBlock(d) {
+  const v = voiceOf(d), P = pron(d), X = vpairs(d), ex = (X.length ? X.map(x => x.p) : [LINES[vkey(v.traits[0])].quips]).slice(0, 3).map((p, i) => `“${p[(i * 2 + 1) % p.length]}”`).join(' ');
+  return `${v.traits.map(k => `${VT[k][1]} (${VT[k][2]})`).join('; ')}.${v.traits.length > 1 ? ` This is ONE character who is all of these at once. Blend them: every line should show at least two, and across a few lines all ${v.traits.length} should be recognisable. Don't switch between separate voices.` : ''} For tone only, never to reuse: ${ex}${v.callsYou ? ` ${P.Subj} calls the owner "${v.callsYou}".` : ''}${v.quirks ? ` Owner's notes on what ${P.subj} cares about and how ${P.subj} "talks" (use as flavour, not as evidence): "${v.quirks}".` : ''}`;
+}
+const hasAI = () => inClaude || !!store.get('apikey', '') || useServer();
+const VOXBAD = /\b(di(?:e|ed|es|ying)|dead|death|kill\w*|sick\w*|ill|illness|injur\w*|hurt\w*|pain\w*|blood\w*|vet|vets|medic\w*|poison\w*|suicid\w*|cancer|grave|funeral|starv\w*|vomit\w*|calorie\w*)\b|https?:|[#@<>{}\u{1F000}-\u{1FAFF}]|\d/iu;
+function voxClean(j) { const L = {}; let n = 0; for (const k of MK) { L[k] = [...new Set((Array.isArray(j && j[k]) ? j[k] : []).map(x => String(x || '').trim().replace(/^["“'‘]+|["”]+$/g, '').replace(/(\w)'(\w)/g, '$1’$2').replace(/\s*—\s*/g, ', ').trim()))].filter(x => x.length >= 6 && x.length <= 96 && !VOXBAD.test(x)).slice(0, 5); n += L[k].length; } return n >= 12 ? L : null; }
+const VOX = {};
+// a page of lines for one dog, from her traits and what's been written about her. Once, and again only if those change.
+async function voxMake(d, force) {
+  if (!d || !d.id || VOX[d.id] || !hasAI()) return false; const k = voxKey(d), tr = store.get('voxTry', {}); if (!force && ((d.vox && d.vox.k === k) || tr[d.id] === k + ymd(Date.now()))) return false;
+  tr[d.id] = k + ymd(Date.now()); store.set('voxTry', tr); VOX[d.id] = 1; if ($('vcLine')) renderVoiceCard();
+  try {
+    const P = pron(d), p = d.profile || {}, own = d.lists || {}, lv = [...(own.loves || []), ...(p.loves || [])].slice(0, 6), hv = [...(own.nemeses || []), ...(p.unsettled_by || [])].slice(0, 5), old = force && d.vox ? Object.values(d.vox.L || {}).flat().slice(0, 32) : [];
+    const { text } = await ask(`You write the small lines a dog called ${d.name} (${breedLine(d)}, ${P.subj}/${P.obj}) says around a dog-care app. Anyone who knows ${P.obj} should read one and say "that is so ${d.name}".
+VOICE: ${voiceBlock(d)}${lv.length ? `\nLoves: ${lv.join(', ')}.` : ''}${hv.length ? `\nCan't stand: ${hv.join(', ')}.` : ''}
+Write FOUR lines for each moment:
+ask: wants a walk and hasn't had one yet today
+walk: just back from a walk
+food: just finished dinner
+back: ${P.pos} person has just come home or opened the app
+love: how ${P.subj} feels about ${P.pos} person, said ${P.pos} own way
+rain: the weather is too bad for a walk
+night: bedtime
+good: the end of a day with everything in it
+RULES: first person, one thought each, 4 to 14 words. ${voiceOf(d).traits.length > 1 ? 'Every line shows at least two traits at once, and each set of four covers all of them.' : ''} Use the owner's notes (names, obsessions, pet hates, catchphrases) in about a third of the lines, never the same one twice in a set. Concrete, surprising, dry rather than cute. No puns on paw, fur, tail or bark. Never state a fact about today: no numbers, times, places or events that might not have happened. Never joke about illness, injury, death or real distress. No health or feeding advice. British spelling, no emoji, no quotation marks.${old.length ? `\nAlready used, so write different ones: ${old.join(' / ')}` : ''}
+Reply with ONLY this JSON: {"ask":["","","",""],"walk":[…],"food":[…],"back":[…],"love":[…],"rain":[…],"night":[…],"good":[…]}`, [], { tier: 'sonnet', maxTokens: 1700 });
+    let j; try { j = parseJson(text); } catch { j = repairJson(text); } const L = voxClean(j); if (!L) throw new Error('thin'); d.vox = { k, at: Date.now(), L }; await Store.saveDog(d).catch(() => {}); refresh(); return true;
+  } catch { return false; } finally { delete VOX[d.id]; if ($('vcLine')) renderVoiceCard(); }
+}
+
+/* ---------- Hearing it: the same lines, delivered the way that dog would ---------- */
+// speed, pitch and how much the voice moves about, as a nudge from ordinary
+const DLV = { sassy: [-.05, -.02, 0], dramatic: [.05, .06, .3], sweet: [-.05, .05, 0], goofy: [.1, .09, .25], regal: [-.09, -.06, -.1], bossy: [.08, -.04, -.1], cheeky: [.06, .05, .15], foodie: [.03, .02, .1], clingy: [-.02, .07, .05], chill: [-.14, -.05, -.2], nosy: [.07, .03, .1], grumpy: [-.06, -.1, -.1], brave: [.01, -.08, 0], worrier: [.09, .07, .15], chatty: [.17, .04, .2], chic: [-.05, .01, .1], dark: [-.12, -.08, -.2] };
+let vAs = null;
+function deliver(d) { d = d || vAs || activeDog() || {}; const T = vt(d), q = T.length > 1 ? .62 : 1, c = (v, a, b) => Math.max(a, Math.min(b, v)), S = i => T.reduce((a, t) => a + DLV[t][i], 0) * q; return { speed: +c(1 + S(0), .82, 1.22).toFixed(3), pitch: +c(1 + S(1), .87, 1.13).toFixed(3), move: +c(1 + S(2), .6, 1.5).toFixed(2) }; }
+const vHello = () => { const d = vAs || activeDog() || {}; return LINES[vk(d, vrand())].hello(d.name || 'your dog', voiceOf(d).callsYou); };
+
+/* ---------- How she'll sound: four moments, and every trait in there somewhere ---------- */
+const VROW = [['Before a walk', 0], ['After dinner', 2], ['When you get home', 3], ['On the sofa', 4]], VP = {};
+const singleRow = (t, m) => { const K = vkey(t); return m === 0 ? HEAD[K].first : m === 2 ? [DV[K].meal[2], LINES[K].log.meal] : m === 3 ? [HI[K].long, HI[K].first] : [...LINES[K].quips, ...COMP[K].pet]; };
+function voiceRows(d, n) {
+  const T = vt(d), P = vpairs(d), X = voxOf(d), W = X.love && X.love.length ? 1 : 0;
+  // pairs in an order that brings every trait in within the first two rows
+  const O = []; for (const x of P) O.push(x); const seq = []; while (O.length) { const l = seq[seq.length - 1], i = l ? O.findIndex(x => ![x.a, x.b].includes(l.a) && ![x.a, x.b].includes(l.b)) : 0; seq.push(O.splice(i < 0 ? 0 : i, 1)[0]); }
+  const cyc = W + (seq.length > 1 ? seq.length : 1) + 1, k = n % cyc;
+  return VROW.map(([l, m], i) => {
+    if (W && k === 0) { const L = X[MK[m]] || []; if (L.length) return [l, nameIt(d, at(L, Math.floor(n / cyc) + i), i << 13)]; }
+    if (seq.length && (k < cyc - 1 || (W && k === 0))) return [l, nameIt(d, seq[(i + k - W + seq.length) % seq.length].p[m], i << 13)];
+    const S = singleRow(T[(i + n) % T.length], m); return [l, nameIt(d, at(S, Math.floor(n / cyc) + (seq.length ? 0 : n)), i << 13)];
+  });
+}
+function voiceHTML(d, id, title) {
+  const T = vt(d), V = VP[id] = VP[id] || { n: 0, was: [] }, R = voiceRows(d, V.n), was = V.was, X = voxOf(d).love; V.was = R.map(r => r[1]); V.R = R; const s = andL(T.map(t => VSUM[t]));
+  return `<span class="small muted">${esc(title)}</span><p class="vsum">${esc(cap(s))}.</p><ul class="vrows">${R.map((r, i) => `<li class="${was.length && was[i] !== r[1] ? 'nw' : ''}"><small>${r[0]}</small><q>${esc(r[1])}</q></li>`).join('')}</ul><div class="vact"><button type="button" data-z="${zf('vn' + id, () => { V.n++; V.go(); haptic(5); })}">Say something else</button><button type="button" data-z="${zf('vh' + id, () => { vAs = d; unlockSpeech(); primeAudio(); const r = V.R[(V.say = ((V.say == null ? -1 : V.say) + 1) % V.R.length)]; Promise.resolve(speak(r[1])).finally(() => { vAs = null; }); })}">Hear ${pron(d).obj}</button></div>${X && X.length ? `<small class="vnote">Some of these were written for ${esc(d.name)} alone, from what you’ve said about ${pron(d).obj}.</small>` : ''}`;
+}
+function voicePreview() {
+  const d = edDraft(), sel = d.traits.length, o = editing && S.dogs.find(x => x.id === editing); $('deVoiceN').textContent = sel ? `${sel} of 4` : 'Pick up to 4'; if (o) d.vox = o.vox; const V = VP.de = VP.de || { n: 0, was: [] }; V.go = voicePreview; const k = d.traits.join(); if (V.k !== k) { V.k = k; V.n = 0; V.say = null; if (V.was.length && sel) { let best = -1; for (let n = 0; n < Math.max(4, vpairs(d).length); n++) { const c = voiceRows(d, n).filter(r => !V.was.includes(r[1])).length; if (c > best) { best = c; V.n = n; } } } }
+  $('deVoicePrev').innerHTML = sel ? voiceHTML(d, 'de', `How ${d.name || 'your dog'} will sound`) : '';
+}
+function renderVoiceCard() {
+  const d = activeDog(); if (!d || !$('vcLine')) return; const v = voiceOf(d), V = VP.vc = VP.vc || { n: 0, was: [] }; V.go = renderVoiceCard; if (V.k !== d.id + voxKey(d)) { V.k = d.id + voxKey(d); V.n = 0; V.was = []; V.say = null; }
+  $('vcChips').innerHTML = v.traits.map(k => `<span class="chipx">${esc(VT[k][1])}</span>`).join('') + (v.callsYou ? `<span class="chipx soft">Calls you ${esc(v.callsYou)}</span>` : '');
+  $('vcLine').innerHTML = voiceHTML(d, 'vc', `How ${d.name} sounds`) + (hasAI() ? `<button type="button" class="vmore" data-z="${zf('vmore', async () => { const ok = await voxMake(d, 1); V.n = 0; renderVoiceCard(); toast(ok ? `New lines for ${d.name}, and nobody else.` : 'That didn’t work just now. Try again in a bit.'); })}"${VOX[d.id] ? ' disabled' : ''}>${VOX[d.id] ? 'Writing…' : voxOf(d).love ? `Write ${pron(d).obj} some new lines` : `Write lines only ${esc(d.name)} would say`}</button>` : '');
+  $('meAge').textContent = ageText(d) ? cap(ageText(d)) + '.' : '';
+}
+setTimeout(() => { const d = activeDog(); if (d && !document.hidden) voxMake(d); }, 9000);
 
 
 startUI();
