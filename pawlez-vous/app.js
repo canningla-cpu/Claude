@@ -1192,7 +1192,7 @@ function applyTheme() {
 }
 
 /* ---------- Dog picker and editor ---------- */
-function breedLine(d) { return (d.breeds || []).map(id => (Breeds.byId[id] || {}).n).filter(Boolean).join(' × ') || 'Breed not set'; }
+function breedLine(d) { return d.breedX && (d.breeds || [])[0] === 'mixed' ? d.breedX : (d.breeds || []).map(id => (Breeds.byId[id] || {}).n).filter(Boolean).join(' × ') || 'Breed not set'; }
 function miniSVG(d) { return `<svg viewBox="8 -34 244 268" style="background:${palOf(d).stage[0]}" aria-hidden="true">${Breeds.dogSVG(Breeds.artFor(d.breeds), palOf(d)).replace('id="dogArt"', '')}</svg>`; }
 function renderDogList() {
   const a = activeDog();
@@ -1211,7 +1211,7 @@ function edDraft() {
   return { name: $('deName').value.trim(), pronoun: document.querySelector('input[name=depron]:checked')?.value || 'she',
     breeds: [$('deBreed1').value || 'mixed'].concat($('deMix').checked && $('deBreed2').value ? [$('deBreed2').value] : []),
     colour: document.querySelector('input[name=decol]:checked')?.value || 'fawn',
-    traits: [...$('deTraits').querySelectorAll('[aria-pressed=true]')].map(b => b.dataset.t), callsYou: $('deCalls').value.trim(), quirks: $('deQuirks').value.trim(), birthday: fromYmd($('deBday').value), ...(q => q ? { how: q.dataset.how, ...(!$('deHomeL').hidden && fromYmd($('deHome').value) ? { home: fromYmd($('deHome').value) } : {}) } : {})($('deHow').querySelector('[aria-pressed=true]')) };
+    breedX: $('deBreed1').value === 'mixed' && !$('deMix').checked ? $('deB1q').dataset.own || '' : '', size: (b => b ? b.dataset.sz : '')($('deSize').querySelector('[aria-pressed=true]')), traits: [...$('deTraits').querySelectorAll('[aria-pressed=true]')].map(b => b.dataset.t), callsYou: $('deCalls').value.trim(), quirks: $('deQuirks').value.trim(), birthday: fromYmd($('deBday').value), ...(q => q ? { how: q.dataset.how, ...(!$('deHomeL').hidden && fromYmd($('deHome').value) ? { home: fromYmd($('deHome').value) } : {}) } : {})($('deHow').querySelector('[aria-pressed=true]')) };
 }
 function edPreview() { const d = edDraft(); const pal = palOf(d); $('dePrev').style.setProperty('--pst1', pal.stage[0]); $('dePrev').style.setProperty('--pst2', pal.stage[1]); $('dePrev').innerHTML = Breeds.dogSVG(Breeds.artFor(d.breeds), pal).replace('id="dogArt"', ''); }
 function openEditor(dog, jump) {
@@ -1223,7 +1223,7 @@ function openEditor(dog, jump) {
   const pr = $('depron-' + (d.pronoun === 'he' ? 'he' : 'she')); if (pr) pr.checked = true;
   $('deBreed1').innerHTML = breedOpts(d.breeds[0] || '');
   $('deMix').checked = !!d.breeds[1]; $('deBreed2').hidden = !d.breeds[1]; $('deBreed2').innerHTML = breedOpts(d.breeds[1] || '');
-  const c = $('decol-' + (d.colour || 'fawn')); if (c) c.checked = true;
+  brOpen(d); const c = $('decol-' + (d.colour || 'fawn')); if (c) c.checked = true;
   const v = voiceOf(d);
   $('deTraits').innerHTML = VOICE_TRAITS.map(([k, l]) => `<button type="button" data-t="${k}" aria-pressed="${v.traits.includes(k) && (dog || d.pers) ? 'true' : 'false'}">${esc(l)}</button>`).join('');
   $('deCalls').value = v.callsYou; $('deQuirks').value = v.quirks;
@@ -1267,7 +1267,7 @@ $('deTraits').addEventListener('click', e => {
 });
 $('deName').addEventListener('input', voicePreview);
 // Picking a breed suggests its most typical colour, until the owner chooses a colour themselves.
-const TYPICAL_COLOUR = { bichon: 'white', maltese: 'white', samoyed: 'white', westie: 'white', dalmatian: 'white', bullterrier: 'white', jrt: 'white',
+const TYPICAL_COLOUR = { irishsetter: 'red', gordonsetter: 'blacktan', goldendoodle: 'golden', minigoldendoodle: 'golden', maltipoo: 'cream', cavachon: 'white', poochon: 'white', zuchon: 'white', japanesespitz: 'white', eskimodog: 'white', pyrenean: 'white', maremma: 'white', kuvasz: 'white', whiteswiss: 'white', havanese: 'cream', coton: 'white', bolognese: 'white', scottie: 'black', groenendael: 'black', giantschnauzer: 'black', flatcoat: 'black', schipperke: 'black', newfypoo: 'black', malinois: 'sable', tervueren: 'sable', roughcollie: 'sable', sheltie: 'sable', dutchshepherd: 'brindle', leonberger: 'sable', keeshond: 'grey', elkhound: 'grey', wolfhound: 'grey', deerhound: 'grey', blackcoonhound: 'blacktan', minpin: 'red', akitainu: 'red', irishterrier: 'red', ridgeback: 'red', bordeaux: 'red', toller: 'redwhite', kooiker: 'redwhite', brittany: 'redwhite', welshspringer: 'redwhite', corgicardi: 'brindle', cattledog: 'grey', kelpie: 'chocolate', canecorso: 'black', xlbully: 'grey', bernedoodle: 'tricolour', entlebucher: 'tricolour', greaterswiss: 'tricolour', appenzeller: 'tricolour', kerrybeagle: 'tricolour', foxhound: 'tricolour', harrier: 'tricolour', papillon: 'redwhite', parson: 'white', puggle: 'fawn', jug: 'fawn', chug: 'fawn', pomsky: 'greywhite', sheepadoodle: 'blackwhite', aussiedoodle: 'merle', miniaussie: 'merle', sprocker: 'chocolate', lagotto: 'cream', wheaten: 'golden', airedale: 'blacktan', welshterrier: 'blacktan', minidachshund: 'red', dachshundlong: 'red', beardedcollie: 'greywhite', kerryblue: 'grey', bedlington: 'grey', chow: 'red', eurasier: 'sable', borador: 'blackwhite', bichon: 'white', maltese: 'white', samoyed: 'white', westie: 'white', dalmatian: 'white', bullterrier: 'white', jrt: 'white',
   husky: 'grey', malamute: 'greywhite', oes: 'greywhite', weimaraner: 'grey', schnauzer: 'grey', borderterrier: 'grey', lurcher: 'grey', dane: 'grey', greyhound: 'grey',
   bernese: 'tricolour', beagle: 'tricolour', basset: 'tricolour', gsd: 'blacktan', rottweiler: 'blacktan', doberman: 'blacktan', yorkie: 'blacktan',
   stbernard: 'redwhite', cavalier: 'redwhite', corgi: 'redwhite', basenji: 'redwhite', bordercollie: 'blackwhite', boston: 'blackwhite', aussie: 'merle',
@@ -1284,7 +1284,7 @@ $('deMix').addEventListener('change', e => { $('deBreed2').hidden = !e.target.ch
 $('deSave').addEventListener('click', async () => {
   const d = edDraft();
   if (!d.name) { $('deName').focus(); toast('Every good dog needs a name. The bad ones too.'); return; }
-  if (!$('deBreed1').value) { $('deBreed1').focus(); toast('Choose a breed, or "Mixed or not sure".'); return; }
+  if (!$('deBreed1').value) { $('deB1q').focus(); toast('Choose a breed, or "Mixed or not sure".'); return; }
   if (!d.traits.length) d.traits = ['sweet'];
   let dog, voiceChanged = false;
   if (editing) { dog = S.dogs.find(x => x.id === editing); voiceChanged = JSON.stringify(voiceOf(dog)) !== JSON.stringify(voiceOf(d)); Object.assign(dog, d); }
@@ -2440,7 +2440,7 @@ function journalEntries(d) {
   const byDay = {};
   for (const x of c.log) { const k = day0(x.t); (byDay[k] = byDay[k] || { t: 0, n: {} }); byDay[k].t = Math.max(byDay[k].t, x.t); byDay[k].n[x.k] = (byDay[k].n[x.k] || 0) + 1; }
   const LBL = { walk: ['walk', 'walks'], meal: ['meal', 'meals'], play: ['play', 'plays'], potty: ['potty', 'potties'], groom: ['brush', 'brushes'] };
-  for (const x of c.log) { const flag = x.k === 'potty' && (x.blood || ['runny', 'watery'].includes(x.stool)); out.push({ t: x.t, k: x.k === 'walk' ? 'walk' : flag ? 'health' : 'care', ic: x.k, text: LOGNAME[x.k] + (x.k === 'potty' && x.poo ? ': poo' : ''), sub: logSummary(x) || 'Routine', logid: uidOf(x), route: x.route }); }
+  const tl = tailIds(c.log); for (const x of c.log) { const flag = x.k === 'potty' && (x.blood || (isRunny(x) && !tl.has(uidOf(x)))); out.push({ t: x.t, k: x.k === 'walk' ? 'walk' : flag ? 'health' : 'care', ic: x.k, text: LOGNAME[x.k] + (x.k === 'potty' && x.poo ? ': poo' : ''), sub: logSummary(x) || 'Routine', logid: uidOf(x), route: x.route }); }
   for (const x of c.done) { const it = c.items.find(i => i.id === x.id); out.push({ t: x.t, k: 'care', ic: it ? it.kind : 'custom', text: `${it ? it.label : 'Care'} done`, sub: 'Care' }); }
   for (const x of c.trainLog) { const s = SKILLS.find(k => k[0] === x.id); out.push({ t: x.t, k: 'care', ic: 'train', text: x.learned ? `${s ? s[1] : 'Trick'}: learned` : `Practised ${s ? s[1].toLowerCase() : 'training'}${x.reps && x.ok != null ? ` · ${Math.round(x.ok / x.reps * 100)}% right` : ''}`, sub: 'Training' }); }
   for (const x of c.weights) out.push({ t: x.t, k: 'health', ic: 'scale', text: `Weighed ${x.kg} kg`, sub: 'Weight' });
@@ -2560,9 +2560,9 @@ function trendNote(d) {
   const types = {}; for (const x of c.health.filter(x => now - x.t < 7 * DAY && x.type !== BETTER && x.type !== 'Other')) types[x.type] = (types[x.type] || 0) + 1;
   const rep = Object.entries(types).find(([, n]) => n >= 2);
   if (rep) return `${rep[0]} logged ${rep[1]} times this week. Worth a call to your vet, especially with any change in appetite or energy.`;
-  const st = c.log.filter(x => x.k === 'potty' && now - x.t < 7 * DAY); const blood = st.some(x => x.blood), loose = st.filter(x => ['runny', 'watery'].includes(x.stool) && now - x.t < 3 * DAY).length;
+  const st = c.log.filter(x => x.k === 'potty' && now - x.t < 7 * DAY); const blood = st.some(x => x.blood), loose = pooTrips(d).filter(o => o.v === 'bad' && now - o.t0 < 3 * DAY).length;
   if (blood) return `Blood logged in ${pron(d).pos} poo this week. Worth a call to your vet, sooner if it repeats or ${pron(d).subj} seems unwell.`;
-  if (loose >= 2) return `${loose} runny or watery poos in the last few days. If it carries on past a day or two, or ${pron(d).subj}'s off food or low on energy, call your vet.`;
+  if (loose >= 2) return `${loose} runny toilet trips in the last few days. If it carries on past a day or two, or ${pron(d).subj}'s off food or low on energy, call your vet.`;
   if (recent.length >= 3 && base.length >= 5 && avg(recent) < avg(base) - 0.3) return `This week's readings look more unsettled than ${d.name}'s usual. Think about what's changed; if appetite, energy or toilet habits have changed too, talk to your vet.`;
   const hn = c.health.filter(x => now - x.t < 7 * DAY && x.type !== BETTER); if (hn.length) return `Noted this week: ${[...new Set(hn.map(x => lcf(x.type === 'Other' ? x.note || 'something else' : x.type)))].join(', ')}. If it comes back or you're worried, call your vet.`;
   return recent.length ? `${d.name}'s readings this week look like ${pron(d).pos} usual ones. They can't tell you ${pron(d).subj}'s well, so go by what you see.` : `Readings and health notes are compared with ${d.name}'s usual, so changes stand out.`;
@@ -2940,14 +2940,14 @@ for (const sh of document.querySelectorAll('.sheet')) {
 
 /* ---------- What she needs: breed type, size and life stage ---------- */
 const ENERGY_HIGH = ['bordercollie', 'aussie', 'husky', 'malamute', 'springer', 'gsp', 'vizsla', 'weimaraner', 'dalmatian', 'jrt', 'lab', 'golden', 'gsd', 'boxer', 'doberman', 'labradoodle', 'cocker', 'basenji', 'samoyed', 'staffy', 'bullterrier'];
-const ENERGY_LOW = ['frenchie', 'pug', 'bulldog', 'shihtzu', 'basset', 'chihuahua', 'maltese', 'pom', 'newfoundland', 'stbernard', 'dane', 'bichon', 'yorkie'];
+const ENERGY_LOW = ['frenchie', 'pug', 'bulldog', 'shihtzu', 'basset', 'chihuahua', 'maltese', 'pom', 'newfoundland', 'stbernard', 'bichon', 'yorkie'];
 function needsOf(d) {
-  const ids = d.breeds || [], first = Breeds.byId[ids[0]] || {}, size = first.size || 'medium';
-  const energy = ids.some(i => ENERGY_HIGH.includes(i)) ? 'high' : ids.every(i => ENERGY_LOW.includes(i)) && ids.length ? 'low' : 'moderate';
+  const ids = d.breeds || [], first = Breeds.byId[ids[0]] || {}, size = sizeOf(d);
+  const energy = ids.some(i => ENERGY_HIGH.includes(i) || (Breeds.byId[i] && !Breeds.byId[i].old && Breeds.byId[i].ex >= 105)) ? 'high' : ids.length && ids.every(i => ENERGY_LOW.includes(i) || (Breeds.byId[i] && !Breeds.byId[i].old && (Breeds.byId[i].ex <= 30 || (Breeds.byId[i].skull === 'b' && Breeds.byId[i].ex <= 60)))) ? 'low' : 'moderate';
   const months = d.birthday ? ((Date.now() - d.birthday) / (30.44 * DAY)) : null;
   const seniorAt = { toy: 10, small: 10, medium: 8, large: 7, giant: 6 }[size] || 8, adultAt = size === 'giant' ? 18 : size === 'large' ? 15 : 12;
   const stage = d.how === 'old' ? 'senior' : months == null ? (d.how === 'puppy' && Date.now() - (d.home || d.created || Date.now()) < 300 * DAY ? 'puppy' : null) : months < adultAt ? 'puppy' : months >= seniorAt * 12 ? 'senior' : 'adult';
-  return { size, energy, stage, months, seniorAt, brachy: isBrachy(d), walkGoal: d.wgoal || (energy === 'high' ? 3 : 2), coat: String(first.coat || '') };
+  return { size, energy, stage, months, seniorAt, brachy: isBrachy(d),  coat: String(first.coat || '') };
 }
 function lastWeight(c) { const ws = c.weights.slice().sort((a, b) => b.t - a.t); return ws[0] || null; }
 function kcalRange(d, n) {
@@ -2960,9 +2960,7 @@ function renderNeeds() {
   const d = activeDog(); if (!d) return; if ($('bhEntryT')) $('bhEntryT').textContent = `Why does ${d.name} do that?`; const c = careOf(d), n = needsOf(d), P = pron(d), L = lines(d);
   const wkWalks = c.log.filter(x => x.k === 'walk' && Date.now() - x.t < 7 * DAY).length;
   const ex = n.stage === 'puppy' ? `Short, gentle play and training spread through the day, building up slowly as ${P.subj} grows. Lots of sleep is normal.`
-    : n.energy === 'high' ? `Breeds like ${P.obj} usually need well over an hour a day, often two, including off-lead running and brain games.`
-    : n.energy === 'low' ? `Up to about an hour a day in short, easy walks.${n.brachy ? ` Flat-faced dogs tire and overheat quickly, so go at cooler times and stop if ${P.subj} pants heavily.` : ''}`
-    : `About an hour a day, split into two or more walks, plus play.`;
+    : `${cap(exWord(exTarget(d).min))} of walking a day, plus play.${n.energy === 'high' ? ` Running off the lead and games that make ${P.obj} think count for a lot.` : ''}${n.brachy ? ` Flat-faced dogs tire and overheat quickly, so go at cooler times and stop if ${P.subj} pants heavily.` : ''}`;
   const senior = n.stage === 'senior' ? ` As a senior, keep ${P.obj} moving, but shorter and gentler.` : '';
   const kc = kcalRange(d, n), bcs = (c.bcs || []).slice().sort((a, b) => b.t - a.t)[0];
   const coat = /curl/i.test(n.coat) ? 'Brush every day or two and book a clip about every 6–8 weeks; curly coats mat fast.' : /double|thick|plush/i.test(n.coat) ? 'Brush a few times a week, daily when shedding.' : /long|silk|feather/i.test(n.coat) ? 'Brush most days to stop tangles.' : /wire|rough/i.test(n.coat) ? 'Brush weekly; wiry coats are often hand-stripped a few times a year.' : 'A quick brush once a week keeps the coat healthy.';
@@ -2972,7 +2970,7 @@ function renderNeeds() {
     : { t: `Adult, ${ageText(d)}`, b: `Keeping ${P.obj} lean is the single biggest thing you control: in a lifelong study, Labradors fed to stay lean lived a median of about two years longer than their littermates. Yearly check-ups, daily teeth brushing and steady exercise do the rest.`, a: `<a class="src" href="https://doi.org/10.2460/javma.2002.220.1315">Kealy et al. 2002</a>` };
   const cards = [
     { k: 'stage', ic: 'star', ...stageCard },
-    { k: 'ex', ic: 'walk', t: 'Exercise', b: ex + senior, a: `<span class="meter2"><b style="width:${Math.min(100, wkWalks / (n.walkGoal * 7) * 100)}%"></b></span><span class="small muted">${wkWalks} walk${wkWalks === 1 ? '' : 's'} logged this week${(() => { const m = c.log.filter(x => x.k === 'walk' && Date.now() - x.t < 7 * DAY).reduce((t, x) => t + (x.dur || 0), 0); return m ? `, ${m} minutes` : ''; })()} · aim for about ${n.walkGoal} a day</span>` },
+    { k: 'ex', ic: 'walk', t: 'Exercise', b: ex + senior, a: `<span class="meter2"><b style="width:${Math.min(100, c.log.filter(x => x.k === 'walk' && Date.now() - x.t < 7 * DAY).reduce((t, x) => t + (x.dur || 0), 0) / (exTarget(d).min * 7) * 100)}%"></b></span><span class="small muted">${wkWalks} walk${wkWalks === 1 ? '' : 's'} logged this week${(() => { const m = c.log.filter(x => x.k === 'walk' && Date.now() - x.t < 7 * DAY).reduce((t, x) => t + (x.dur || 0), 0); return m ? `, ${m} minutes` : ''; })()}</span>` },
     { k: 'food', ic: 'meal', t: 'Food', b: `${kc ? `At ${kc[2]} kg, ${d.name} probably needs roughly ${kc[0]}–${kc[1]} kcal a day (an estimate from ${P.pos} weight and life stage). ` : `Log ${P.pos} weight and I'll estimate ${P.pos} daily energy needs. `}Start from the pack's feeding guide, then adjust to keep ${P.obj} at an ideal body shape. Keep treats to about a tenth of ${P.pos} daily food.`, a: '', food: true },
     { k: 'body', ic: 'scale', t: 'Body shape', b: `Weight alone can mislead. Once a month, feel ${P.pos} ribs and look from above and the side. ${bcs ? `Last check: ${BCS[bcs.s][0].toLowerCase()}, ${fmtDate(bcs.t)}.` : ''}`, a: `<button class="pill" id="bcsBtn">Check ${P.pos} shape</button>` },
     { k: 'groom', ic: 'groom', t: 'Coat, nails and teeth', b: `${coat} Trim nails about every 3–4 weeks, or when you hear them click on the floor. Daily teeth brushing is the best home dental care.${n.brachy ? ` Wipe ${P.pos} face folds a few times a week and keep them dry.` : ''}`, a: '' },
@@ -3010,7 +3008,8 @@ function ringsFor(d, t) {
   let careV = careParts.reduce((a, b) => a + b, 0) / careParts.length; if (overdue) careV = Math.min(careV, .75);
   const careLeft = [meals < perDay ? (meals === 0 ? 'meals' : 'next meal') : '', water ? '' : 'fresh water', medsDone < daily.length ? 'medication' : '', overdue ? 'overdue plan item' : ''].filter(Boolean);
   const careDone = Math.min(meals, perDay) + (water ? 1 : 0) + Math.min(medsDone, daily.length), careTotal = perDay + 1 + daily.length;
-  return { walk: Math.min(1, walks / n.walkGoal), walks, goal: n.walkGoal, bond: Math.min(1, bondMin / BOND_GOAL), bondMin, bondGoal: BOND_GOAL, care: careV, careLeft, careDone, careTotal, meals, perDay, water, overdue };
+  const wm = walkMins(d, s, e), wt = exTarget(d).min;
+  return { walk: wm.un && !wm.min ? Math.min(1, walks / 2) : Math.min(1, wm.min / (wt * .92)), walks, wmin: wm.min, wun: wm.un, wt, bond: Math.min(1, bondMin / BOND_GOAL), bondMin, bondGoal: BOND_GOAL, care: careV, careLeft, careDone, careTotal, meals, perDay, water, overdue };
 }
 
 const ringSVG = (r, cls) => { const C = 2 * Math.PI * 16; return `<svg viewBox="0 0 40 40" class="ring ${cls}"><circle cx="20" cy="20" r="16" class="bg"/>${r > 0 ? `<circle cx="20" cy="20" r="16" class="fg" stroke-dasharray="${(C * Math.min(1, r)).toFixed(1)} ${C.toFixed(1)}"/>` : ''}</svg>`; };
@@ -3025,7 +3024,7 @@ function renderToday() {
   $('tdRingSvgs').innerHTML = ringSVG(R.walk, 'r1') + ringSVG(R.bond, 'r2') + ringSVG(R.care, 'r3');
   $('tdTitle').textContent = `${d.name}'s day`; mountBuddy(d); setMood(d);
   $('tdRows').innerHTML = [
-    ['r1', 'Walks', `${R.walks}/${R.goal}`, R.walk >= 1 ? 'Done' : 'Tap Walk, or track one live', R.walk >= 1],
+    ['r1', 'Walking', `${R.wmin}/${R.wt} min`, R.walk >= 1 ? 'Done' : 'Tap Walk, or track one live', R.walk >= 1],
     ['r2', 'Bond', `${Math.min(R.bondMin, R.bondGoal)}/${R.bondGoal} min`, R.bond >= 1 ? 'Bonded. Officially.' : `${R.bondGoal - R.bondMin} more minutes of play, training or brushing`, R.bond >= 1, R.bond >= 1 ? '' : 'data-ag="log:play"'],
     ['r3', 'Care', R.overdue && R.care < 1 ? 'Overdue' : `${R.careDone}/${R.careTotal} tasks`, R.care >= 1 ? 'Fed, watered and up to date' : `Still to do: ${R.careLeft.join(', ')}`, R.care >= 1, R.care >= 1 ? '' : R.overdue ? 'data-go="care" data-pane="plan"' : !R.water ? 'data-ag="log:water"' : 'data-ag="log:meal"'],
   ].map(([cls, t, v, sub, ok, act]) => `<${act ? 'button' : 'div'} class="tleg ${cls}${ok ? ' ok' : ''}" ${act || ''} title="${esc(sub)}"><i>${ringSVG({ r1: R.walk, r2: R.bond, r3: R.care }[cls], 'mini')}</i><span>${t}</span><b>${esc(v)}</b></${act ? 'button' : 'div'}>`).join('');
@@ -3265,7 +3264,7 @@ const wxIcon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const COLD_SENSITIVE = ['chihuahua', 'whippet', 'greyhound', 'lurcher', 'frenchie', 'pug', 'boston', 'dachshund', 'yorkie', 'maltese', 'pom', 'basenji', 'vizsla', 'weimaraner', 'dalmatian', 'boxer', 'staffy', 'bullterrier', 'doberman', 'jrt'];
 // Thresholds are the app's caution settings, stricter for flat-faced breeds (higher heatstroke risk in UK vet records) and for small or short-coated dogs in the cold.
 function wxLimits(d) {
-  const n = needsOf(d), brachy = n.brachy, coldy = (d.breeds || []).some(b => COLD_SENSITIVE.includes(b)) || n.size === 'toy';
+  const n = needsOf(d), brachy = n.brachy, coldy = (d.breeds || []).some(b => COLD_SENSITIVE.includes(b) || /[ks]/.test((Breeds.byId[b] || {}).f || '')) || n.size === 'toy';
   return { warm: brachy ? 19 : 23, hot: brachy ? 22 : 27, cool: coldy ? 4 : -2, cold: coldy ? -2 : -8, brachy, coldy };
 }
 function rateHour(d, h) {
@@ -3504,7 +3503,7 @@ function skyFor(hour) { return hour < 6 || hour >= 21 ? 'night' : hour < 9 ? 'da
 /* ---------- Second brain: stitches logs, readings, weather, food and plan into guidance ---------- */
 const SRC = {
   pdsaV: ['PDSA: vomiting in dogs', 'https://www.pdsa.org.uk/pet-help-and-advice/pet-health-hub/symptoms/vomiting-in-dogs'],
-  pdsaD: ['PDSA: diarrhoea in dogs', 'https://www.pdsa.org.uk/diarrhoea-in-dogs'],
+  pdsaD: ['PDSA: diarrhoea in dogs', 'https://www.pdsa.org.uk/pet-help-and-advice/pet-health-hub/symptoms/diarrhoea-in-dogs'],
   pdsaE: ['PDSA: my dog isn\'t eating properly', 'https://pdsa.org.uk/pet-help-and-advice/pet-health-hub/symptoms/my-dog-isn-t-eating-properly'],
   pdsaC: ['PDSA: dog constipation', 'https://pdsa.org.uk/pet-help-and-advice/pet-health-hub/conditions/dog-constipation'],
   pdsaF: ['PDSA: diarrhoea after a change of food', 'https://pdsa.org.uk/pet-help-and-advice/pet-health-hub/conditions/diarrhoea-after-a-change-of-food'],
@@ -3513,6 +3512,17 @@ const SRC = {
   pain: ['Reid et al. 2007, Glasgow pain scale', 'https://impact.ref.ac.uk/CaseStudies/CaseStudy.aspx?Id=35862'],
   aaha: ['AAHA weight management guidelines', 'https://www.aaha.org/aaha-guidelines/weight-management/'],
   bvna: ['BVNA Veterinary Nursing Journal 2022, on WSAVA guidance', 'https://vnj.bvna.org.uk/volume-38-july-2022/0150847001656508635/p29'],
+  vnow: ['Vets Now: diarrhoea in dogs', 'https://www.vets-now.com/?p=2756'],
+  pdsaO: ['PDSA: off their food', 'https://www.pdsa.org.uk/pet-help-and-advice/looking-after-your-pet/all-pets/why-is-my-pet-off-their-food'],
+  pdsaB: ['PDSA: struggling to breathe', 'https://www.pdsa.org.uk/pet-help-and-advice/pet-health-hub/other-veterinary-advice/first-aid-for-pets-struggling-to-breathe'],
+  pdsaL: ['PDSA: limping and stiffness', 'https://www.pdsa.org.uk/pet-help-and-advice/pet-health-hub/symptoms/limping-and-stiffness-in-dogs'],
+  pdsaK: ['PDSA: coughing', 'https://www.pdsa.org.uk/pet-help-and-advice/pet-health-hub/conditions/coughing-in-dogs'],
+  pdsaH: ['PDSA: kennel cough', 'https://www.pdsa.org.uk/pet-help-and-advice/pet-health-hub/conditions/kennel-cough'],
+  pdsaW: ['PDSA: drinking and weeing more', 'https://www.pdsa.org.uk/pet-help-and-advice/pet-health-hub/symptoms/is-my-dog-drinking-and-weeing-too-much'],
+  pdsaI: ['PDSA: bites and stings', 'https://www.pdsa.org.uk/pet-help-and-advice/pet-health-hub/conditions/insect-bites-and-stings-in-dogs'],
+  pdsaG: ['PDSA: blood in poo (HGE)', 'https://www.pdsa.org.uk/pet-help-and-advice/pet-health-hub/conditions/haemorrhagic-gastroenteritis-hge-in-dogs'],
+  pdsaT: ['PDSA: weight loss', 'https://www.pdsa.org.uk/pet-help-and-advice/pet-health-hub/symptoms/weight-loss-in-dogs'],
+  blueC: ['Blue Cross: why dogs cough', 'https://www.bluecross.org.uk/advice/dog/health-and-injuries/why-do-dogs-cough'],
   govlic: ['gov.ie: dog licences', 'https://www.gov.ie/en/service/1059161009-dog-licence'],
   wsava: ['WSAVA global nutrition guidelines', 'https://wsava.org/global-guidelines/global-nutrition-guidelines/'],
   akcOff: ['AKC: subtle signs your dog may need a vet', 'https://www.akc.org/articles/5-surprising-signs-your-pet-might-need-to-see-a-vet']
@@ -3538,20 +3548,14 @@ function insightsFor(d) {
   const fine = d.fine || {}, PR = pooRun(d), blood = recent('potty', 7 * DAY, x => x.poo && x.blood && x.t > (fine.blood || 0)), black = recent('potty', 7 * DAY, x => x.poo && x.black && x.t > (fine.black || 0)), lastB = Math.max(0, ...blood.map(x => x.t)), lastK = Math.max(0, ...black.map(x => x.t)), clean = lastB && pooRun(d, lastB).run >= 2;
   if (black.length) add({ id: 'black', at: lastK, lvl: now - lastK < 2 * DAY ? 'urgent' : 'warn', ic: 'health', title: `Black, tarry poo logged`, sum: `This can mean bleeding higher up in ${P.pos} gut. Call your vet today.`, what: `Very dark, sticky, tar-like poo can be digested blood. Some foods, supplements and medicines darken poo too, so tell the vet anything new ${P.subj}'s had.`, todo: ['Take a photo, or bag a sample in case the vet asks for it.', `Note whether ${P.subj}'s eating, drinking and behaving normally.`], vet: 'Call your vet today. Go straight away if she\'s weak, pale, vomiting or collapses.'.replace(/she/g, P.subj), src: ['pdsaD'], act: ['Vet summary', 'vet'] });
   if (blood.length) add({ id: 'blood', at: lastB, lvl: clean || now - lastB > 2 * DAY ? 'warn' : 'urgent', ic: 'health', title: `Blood in ${P.pos} poo`, sum: clean ? 'Two clean poos since, which is a good sign. PDSA still says to let your vet know about any blood.' : `Worth a call to your vet today, sooner if ${P.subj} seems unwell.`, what: `Blood or mucus can come from an irritated gut or colitis after eating something ${P.subj} shouldn't, but it can also be something more serious, such as haemorrhagic gastroenteritis.`, todo: ['Note the colour: bright red streaks or dark and tarry.', 'Keep fresh water available and skip treats.', 'Keep logging each poo so the vet can see the pattern.'], vet: `Call your vet today. Go straight away if ${P.subj}'s vomiting, very flat, or there's a lot of blood.`, src: ['pdsaD'], act: ['Vet summary', 'vet'] });
-  const loose = poos.filter(x => ['runny', 'watery'].includes(x.stool) && x.t > PR.ok), firm1 = loose.length && PR.run === 1, loose24 = loose.filter(x => now - x.t < DAY);
-  const switched = c.food && c.food.switched && now - c.food.switched < 14 * DAY;
-  if (loose24.length && !blood.length && !black.length) {
-    const first = Math.min(...loose.map(x => x.t)), ongoing = now - first > DAY, watery = loose24.some(x => x.stool === 'watery') || loose24.length >= 3;
-    const lvl = !firm1 && (ongoing || watery || vulnerable) ? 'warn' : 'info';
-    add({ id: 'loose', lvl, ic: 'potty', title: firm1 ? 'Firming up' : ongoing ? `Loose poo for more than a day` : `${loose24.length > 1 ? `${loose24.length} loose poos` : 'Loose poo'} today`,
-      sum: firm1 ? 'The last one was normal. One more like it and I’ll take this down.' : ongoing ? 'PDSA advises calling your vet once it\'s gone past 24 hours.' : vulnerable ? `${young ? 'Puppies' : 'Older dogs'} dehydrate faster, so check in with your vet sooner.` : `Often passes in a day or two if ${P.subj}'s otherwise bright. Here's what to watch.`,
-      what: `Common causes are eating something ${P.subj} shouldn't, a sudden change of food, stress or excitement, worms, or a gut infection.${switched ? ` ${N} switched food ${Math.round((now - c.food.switched) / DAY)} days ago: a sudden change very often causes soft poo or diarrhoea.` : ''}`,
-      todo: ['Fresh water, little and often.', 'No treats, chews or rich food until it settles.', switched ? 'If the new food was switched suddenly, ask your vet whether to go back and change over gradually.' : 'Ask your vet before fasting or changing food.', 'Log each poo with its consistency, so you can see if it\'s settling.'],
-      vet: `Call your vet if it's gone on more than 24 hours, it's very watery or frequent, there's blood or mucus, or ${P.subj}'s vomiting, off food, lethargic or not drinking.${vulnerable ? ` As a ${young ? 'puppy' : 'senior'}, ${P.subj} should be checked sooner.` : ''}`,
-      src: ['pdsaD', 'blue'].concat(switched ? ['pdsaF'] : []), act: ['Log a poo', 'potty'] });
+  const G = gutState(d), sickGut = openNotes(d, 2 * DAY).some(x => x.type === 'Diarrhoea'), TR = pooTrips(d).filter(o => o.v && now - o.t0 < 2 * DAY && o.t0 > PR.ok);
+  const switched = c.food && c.food.switched && now - c.food.switched < 14 * DAY, why = `Usual causes are eating something ${P.subj} shouldn’t, a sudden change of food, stress, worms or a gut bug.${switched ? ` ${N} changed food ${Math.round((now - c.food.switched) / DAY)} days ago, which often does it.` : ''}`;
+  if (G && !sickGut && !blood.length && !black.length && ['bad', 'long', 'tail', 'soft', 'firm'].includes(G.k)) {
+    const S = gutSay(d, G), lvl = G.k === 'long' ? 'urgent' : ['firm', 'soft'].includes(G.k) ? 'info' : G.k === 'tail' ? 'info' : vulnerable || G.watery ? 'warn' : 'info';
+    add({ id: 'loose', at: G.last ? G.last.t1 : 0, lvl, ic: 'potty', title: S ? S[0] : G.n > 1 ? `${cap(NUML(G.n))} runny toilet trips` : 'Runny poo', sum: S ? S[1] : vulnerable ? `${young ? 'Puppies' : 'Older dogs'} dry out faster, so ring your vet today for advice.` : `It often passes in a day if ${P.subj}’s bright otherwise. Start with small plain meals and plenty of water.`, what: why, todo: [], vet: '', src: [] });
   }
-  const soft = poos.filter(x => x.stool === 'soft' && now - x.t < 2 * DAY && x.t > PR.ok);
-  if (soft.length >= 2 && !loose24.length) add({ id: 'soft', lvl: 'info', ic: 'potty', title: 'Softer poos than ideal', sum: `${soft.length} soft poos in two days. Not urgent, worth watching.`, what: `Soft but formed poo often follows extra treats, scavenged snacks or a food change.${switched ? ` ${N} changed food recently.` : ''}`, todo: ['Cut back on treats and table scraps for a few days.', 'Keep logging consistency.'], vet: 'PDSA says to contact your vet if soft stools carry on for more than 24 hours.', src: ['pdsaD'] });
+  if (G && G.k === 'often') add({ id: 'often', lvl: 'info', ic: 'potty', title: 'Often runny by the end of a walk', sum: `${cap(NUML(G.n))} times in ten days it started normal and ended runny. Once is nothing. This often is worth sorting.`, what: 'Walking speeds the gut up, so a softer second poo is normal. Runny, again and again, can mean something in the food or the bowel isn’t quite right.', todo: [], vet: '', src: [] });
+  const softT = TR.filter(o => o.v === 'soft'); if (softT.length >= 2 && !G) add({ id: 'soft', lvl: 'info', ic: 'potty', title: 'Softer poos than ideal', sum: `${cap(NUML(softT.length))} toilet trips in two days started soft. Not urgent, and usually treats.`, what: `Soft but formed often follows extra treats, scavenging or a food change.${switched ? ` ${N} changed food lately.` : ''}`, todo: [], vet: '', src: [] });
   const lastI = Math.max(0, ...poos.filter(x => x.stool === 'ideal').map(x => x.t)), hard = poos.filter(x => x.stool === 'hard' && now - x.t < 3 * DAY && x.t > lastI);
   if (hard.length >= 2) add({ id: 'hard', lvl: 'info', ic: 'potty', title: 'Hard, dry poos', sum: `${hard.length} in three days. A hint ${P.subj} might need more water or movement.`, what: 'Anything that dehydrates a dog or slows the gut can make poo hard and difficult to pass.', todo: ['Make sure water is always available, and topped up after walks.', 'Regular walks help keep the gut moving.'], vet: `Contact your vet if ${P.subj}'s straining and passing only a little, or seems uncomfortable.`, src: ['pdsaC'] });
   const pooDays = loggedDays(c, 'potty', 8, x => x.poo), lastPoo = c.log.filter(x => x.k === 'potty' && x.poo).reduce((a, x) => Math.max(a, x.t), 0);
@@ -3576,7 +3580,7 @@ function insightsFor(d) {
   const target = young ? null : exTarget(d).min;
   const walkDays = loggedDays(c, 'walk', 21);
   if (walkDays >= 5 && !young) {
-    if (walks7.length < n.walkGoal * 7 * 0.5 && (!target || timed.length < walks7.length / 2 || mins < target * 7 * 0.5)) add({ id: 'lowwalk', lvl: 'info', ic: 'walk', title: 'Fewer walks than usual for her type'.replace('her', P.pos), sum: `${walks7.length} walk${walks7.length === 1 ? '' : 's'} logged this week; ${N} usually needs about ${n.walkGoal} a day${target ? `, around ${target} minutes in total` : ''}.`, what: `Under-exercised dogs often find their own entertainment: chewing, barking, restlessness at night. ${n.energy === 'high' ? 'High-energy breeds feel it fastest.' : ''}`, todo: [n.brachy ? 'Several short, easy walks beat one long one for flat-faced breeds.' : 'Split it into two or three walks, plus a few minutes of play or sniffing games.', 'Sniff walks and food puzzles count: mental work tires dogs out too.'], vet: '', src: [] , act: ['Start a walk', 'walk'] });
+    if (target && timed.length >= walks7.length * .6 && mins < target * 7 * 0.5 && !sickAcute(d)) add({ id: 'lowwalk', lvl: 'info', ic: 'walk', title: `Less walking than ${P.subj} needs`, sum: `${mins} minutes logged this week. ${exWord(target).replace(/^./, m => m.toUpperCase())} a day would be ${target * 7}.`, what: `Under-exercised dogs often find their own entertainment: chewing, barking, restlessness at night. ${n.energy === 'high' ? 'High-energy breeds feel it fastest.' : ''}`, todo: [`Add ten minutes to one walk a day this week, then another ten next week.`, exHow(d), 'Sniff walks and food puzzles count: mental work tires dogs out too.'], vet: '', src: [] , act: ['Start a walk', 'walk'] });
     if (n.energy === 'high' && !play7.length && loggedDays(c, 'play', 30) >= 3) add({ id: 'noplay', lvl: 'info', ic: 'play', title: 'No play logged this week', sum: `Breeds like ${P.obj} need brain work as well as miles.`, what: 'Play and training are how high-energy dogs burn off mental energy, not just physical.', todo: ['Five minutes of fetch, tug or a trick session counts.'], vet: '', src: [] });
   }
   const longOnes = walks7.filter(x => x.dur && (n.brachy ? x.dur > 60 : young ? x.dur > 30 : false));
@@ -3591,7 +3595,7 @@ function insightsFor(d) {
   // ---- readings ----
   const rs = S.readings.filter(r => now - r.t < 7 * DAY), UNEASY = ['anxious', 'fearful', 'appeasing', 'uncomfortable', 'frustrated', 'warning'];
   const notes = rs.filter(r => painNote(r) && r.t > (fine.care || 0) && rs.filter(q => q.t > r.t && !painNote(q)).length < 2), uneasy = rs.filter(r => UNEASY.includes(r.state));
-  const offFood = out.some(o => o.id === 'nomeal' || o.id === 'nomeal2'), tummy = out.some(o => ['loose', 'blood', 'black'].includes(o.id));
+  const offFood = out.some(o => o.id === 'nomeal' || o.id === 'nomeal2'), tummy = out.some(o => ['blood', 'black'].includes(o.id)) || (G && ['bad', 'long'].includes(G.k));
   if (notes.length) add({ id: 'care-' + notes[0].id, at: notes[0].t, lvl: (offFood || tummy) ? 'urgent' : 'warn', ic: 'health', title: notes.length > 1 ? `${notes.length} readings flagged possible discomfort` : 'A reading flagged possible discomfort', sum: cleanNote(notes[0].care_note), what: `The camera picked up signs vets use when assessing pain, such as a hunched or rigid posture, reluctance to move or vocalising.${offFood || tummy ? ` Together with ${offFood ? 'not eating' : 'an upset tummy'}, that's worth taking seriously.` : ''}`, todo: [`Watch how ${P.subj} moves, lies down and gets up.`, 'Gently check for any sore spot, but stop if it hurts.', 'Film again later to compare.'], vet: (offFood || tummy) ? `Signs of discomfort plus ${offFood ? 'not eating' : 'tummy trouble'}: call your vet today.` : `If it continues, or comes with limping, stiffness, appetite changes or yelping when touched, book a vet check.`, src: ['pain'] });
   else if (uneasy.length >= 3) add({ id: 'uneasy', lvl: 'info', ic: 'health', title: `Mostly uneasy readings this week`, sum: `${uneasy.length} of ${rs.length} readings read as worried or frustrated.`, what: `Repeated unease often has a trigger in the routine: noise, visitors, being left alone, other dogs. But pain often shows up as irritability, restlessness or withdrawal first.`, todo: ['Look for the pattern: same time, place or person?', 'Film in a calm moment too, to compare.'], vet: 'If this is new for her, or comes with changes in eating, sleeping or moving, get a vet check to rule out pain.'.replace('her', P.obj), src: ['pain'] });
   // ---- weight ----
@@ -3612,18 +3616,11 @@ function insightsFor(d) {
   const snooze = store.get('insSnooze', {});
   return out.filter(o => !(snooze[d.id + ':' + o.id] > now)).sort((a, b) => LVL[a.lvl] - LVL[b.lvl]);
 }
-function insightHTML(o, open) {
-  const src = (o.src || []).map(k => SRC[k]).filter(Boolean);
-  return `<div class="ins ins-${o.lvl}${open ? ' open' : ''}" data-ins="${esc(o.id)}"><button type="button" class="insh" aria-expanded="${!!open}"><i>${icon(o.ic || 'health')}</i><span><b>${esc(o.title)}</b><small>${esc(o.sum)}</small></span><em aria-hidden="true">›</em></button>
-  <div class="insb">${o.what ? `<h5>What it could mean</h5><p>${esc(o.what)}</p>` : ''}${o.todo && o.todo.length ? `<h5>What you can do</h5><ul>${o.todo.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${o.vet ? `<div class="insvet"><b>When to call the vet</b><p>${esc(o.vet)}</p></div>` : ''}
-  ${src.length ? `<p class="inssrc">Based on ${src.map(s => `<a href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a>`).join(' · ')}. General guidance, not a diagnosis.</p>` : ''}
-  <div class="insact">${o.act ? `<button type="button" class="btn dark" data-insact="${esc(o.act[1])}">${esc(o.act[0])}</button>` : ''}${/^(blood|black|care-)/.test(o.id) ? `<button type="button" class="btn" data-insdone="${esc(o.id)}">It’s sorted</button>` : `<button type="button" class="btn" data-insok="${esc(o.id)}">Got it</button>`}<button type="button" class="tlink inslink" data-askq="${esc(o.title)}">Ask about this</button></div></div></div>`;
-}
 function renderInsights(d) {
-  const box = $('hIns'); if (!box) return; const list = (d ? insightsFor(d) : []).map(o => o.id === 'symptoms' ? { ...o, title: 'What to do now', sum: 'What to tell the vet, and what to watch for' } : o);
+  const box = $('hIns'); if (!box) return; const list = (d ? insightsFor(d) : []).filter(o => o.id !== 'symptoms');
   box.hidden = !list.length; if (!list.length) { box.innerHTML = ''; return; }
   const show = box.dataset.all ? list : list.slice(0, 3), n = list.filter(o => o.lvl !== 'good').length;
-  box.innerHTML = `<div class="head"><h3 style="margin:0">${n ? `What I've noticed` : 'Good news'}</h3>${n ? `<span class="small muted">${n} thing${n === 1 ? '' : 's'}</span>` : ''}</div>` + show.map((o, i) => insightHTML(o, i === 0 && o.lvl === 'urgent')).join('') + (list.length > 3 ? `<button type="button" class="pill hlmore" data-insall>${box.dataset.all ? 'Show less' : `Show all ${list.length}`}</button>` : '');
+  box.innerHTML = `<div class="head"><h3 style="margin:0">${n ? `What I've noticed` : 'Good news'}</h3>${n ? `<span class="small muted">${n} thing${n === 1 ? '' : 's'}</span>` : ''}</div>` + show.map((o, i) => insightHTML(o, i === 0 && ['urgent', 'warn'].includes(o.lvl) && !sickNow(d))).join('') + (list.length > 3 ? `<button type="button" class="pill hlmore" data-insall>${box.dataset.all ? 'Show less' : `Show all ${list.length}`}</button>` : '');
 }
 document.addEventListener('click', e => {
   const hd = e.target.closest('.insh'); if (hd) { const el = hd.parentElement, o = el.classList.toggle('open'); hd.setAttribute('aria-expanded', String(o)); return; }
@@ -3707,7 +3704,7 @@ function ownerType(d) {
   if (now - first < 7 * DAY || c.log.length < 10) return null;
   const n = needsOf(d), L = c.log.filter(x => now - x.t < M);
   const sc = {
-    adventurer: L.filter(x => x.k === 'walk').length / (n.walkGoal * 30) + L.filter(x => x.k === 'walk' && (x.dist || x.route)).length / 30,
+    adventurer: L.filter(x => x.k === 'walk').reduce((a, x) => a + (x.dur || 20), 0) / (exTarget(d).min * 30) + L.filter(x => x.k === 'walk' && (x.dist || x.route)).length / 30,
     chef: (L.filter(x => x.k === 'meal' && x.g).length / 40) + (c.checks || []).filter(x => now - x.t < M).length / 4,
     gut: L.filter(x => x.k === 'potty' && x.stool).length / 25,
     coach: c.trainLog.filter(x => x.reps && now - x.t < M).length / 10,
@@ -3793,13 +3790,13 @@ addEventListener('resize', () => { if (FXS.kind) { fxSize(); fxSeed(); } });
 if ('ResizeObserver' in window) { let rw = 0, rh = 0; new ResizeObserver(es => { const r = es[0].contentRect; if (Math.abs(r.width - rw) < 2 && Math.abs(r.height - rh) < 2) return; rw = r.width; rh = r.height; if (FXS.kind) { fxSize(); fxSeed(); if (calmMotion()) fxDraw(0, true); } }).observe($('hHero')); }
 
 function walkNote(d) {
-  const P = pron(d), w2 = store.get('wx2', null), hr = new Date().getHours(), R = ringsFor(d, Date.now()), done = R.walks, goal = R.goal, L = wxLimits(d), V = lines(d);
+  const P = pron(d), w2 = store.get('wx2', null), hr = new Date().getHours(), R = ringsFor(d, Date.now()), done = R.walks, goal = R.walk >= 1 ? done : done + 1, L = wxLimits(d), V = lines(d);
   if (!w2 || !w2.hours || Date.now() - w2.at > 6 * 3600000) return { v: 'set', t: 'Tell me where we are and I\'ll tell you when to walk me. Bossily.', s: 'Set your location' };
   const now = wxNow(), r = now ? rateHour(d, now) : null, lab = now ? WMO(now.code)[0].toLowerCase() : '', temp = now ? Math.round(now.feels != null ? now.feels : now.temp) : null, tf = now && now.feels != null && Math.round(now.feels) !== Math.round(now.temp) ? `feels like ${temp}` : `${temp}`;
   const HD = dayHours(d), end = day0(Date.now()) + (HD.b - 1.5) * 3600000, later = bestWindow(d, w2.hours, Date.now() + 3600000, end), tmrw = bestWindow(d, w2.hours, day0(Date.now()) + DAY + HD.w * 3600000, day0(Date.now()) + DAY + (HD.b - 1.5) * 3600000);
   const win = x => x ? (x.end > x.start ? `${hh(x.start)}–${hh(x.end + 3600000)}` : `around ${hh(x.start)}`) : '';
   const soon = w2.hours.filter(x => x.t > Date.now() && x.t < Date.now() + 3 * 3600000), turns = soon.find(x => rateHour(d, x).s <= 1 && (x.pp >= 60 || x.rain >= 1));
-  const tally = done === 0 ? 'No walks yet today.' : done >= goal ? `${done} walk${done > 1 ? 's' : ''} done.` : `${done} of ${goal} walks so far.`;
+  const tally = done === 0 ? 'No walks yet today.' : !R.wmin ? `${done} walk${done > 1 ? 's' : ''} so far.` : done >= goal ? `${R.wmin} minutes done.` : `${R.wmin} of ${R.wt} minutes so far.`;
   if (hr >= Math.min(23, HD.b - 1) || hr < HD.w - 1) return { v: 'night', t: done >= goal ? `${tally} I'm off duty. Tomorrow's best: ${win(tmrw) || 'morning'}.` : `Too late now, I'm in my pyjamas. First thing tomorrow, ${win(tmrw) || 'morning'}. ${done < goal ? 'You owe me.' : ''}`.trim(), s: tally };
   if (done >= goal) return { v: 'done', t: r && r.s >= 3 && hr < 19 ? `${tally} But it's ${tf}° and ${lab}. A bonus sniff would not be refused.` : `${tally} I'm retiring to the sofa. Wake me for dinner.`, s: `${cap(tf)}° · ${lab}` };
   if (r && r.s >= 2) return { v: 'now', t: turns ? `Now. It's ${lab} and ${tf}°, but ${WMO(turns.code)[0].toLowerCase()} from ${hh(turns.t)}. Grab the lead.` : `Walk me now. ${cap(tf)}°, ${lab}. ${done ? 'One more would be lovely.' : 'I\'ve been very patient.'}${now && !now.day ? ' Bring a light.' : ''}`, s: tally };
@@ -3848,12 +3845,10 @@ function openNudge() { zPage({ id: 'nudge', i: 'said', t: 'A daily nudge', s: 'Y
 /* ---------- Up next: one prioritised list across today, this week and further ahead ---------- */
 function agendaFor(d) {
   const c = careOf(d), n = needsOf(d), now = Date.now(), t0 = day0(now), hr = new Date().getHours(), P = pron(d);
-  const meals = c.log.filter(x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew' && x.t >= t0).length;
-  const walks = c.log.filter(x => x.k === 'walk' && x.t >= t0).length, goal = n.walkGoal, wn = walkNote(d);
-  const perDay = n.stage === 'puppy' ? 3 : 2, today = [], week = [], later = [];
-  const slots = perDay === 3 ? [['Breakfast', 7, 11], ['Lunch', 12, 15], ['Dinner', 17, 20]] : [['Breakfast', 7, 11], ['Dinner', 17, 20]];
-  slots.forEach(([name, from, to], i) => { const done = meals > i, late = !done && hr >= to; today.push({ id: 'meal' + i, ic: 'meal', t: name, meta: done ? 'Logged' : late ? 'Not logged yet' : hr >= from ? 'Now-ish' : `Around ${hh(t0 + from * 3600000)}`, done, warn: late, act: 'log:meal', due: from }); });
-  for (let i = 0; i < goal; i++) { const done = walks > i, nextUp = walks === i; today.push({ id: 'walk' + i, ic: 'walk', t: goal > 1 ? `${['First', 'Second', 'Third', 'Fourth'][i] || 'Another'} walk` : 'Walk', meta: done ? 'Done' : nextUp && wn.v === 'now' ? 'Good time now' : nextUp && wn.v === 'later' ? (wn.win ? `Best ${wn.win}` : 'Later today') : nextUp && wn.v === 'skip' ? 'Keep it short today' : 'Later', done, act: 'log:walk', due: i === 0 ? 9 : 17 }); }
+  const wn = walkNote(d), E = exNow(d);
+  const today = [], week = [], later = [];
+  mealPlan(d).S.forEach((s, i) => { const done = !!s.x, late = !done && now > s.t + 9e6; today.push({ id: 'meal' + i, ic: 'meal', t: s.l, meta: done ? 'Logged' : late ? 'Not logged yet' : now >= s.t - 36e5 ? 'Now-ish' : `Around ${hh(s.t)}`, done, warn: late, act: 'log:meal', due: Math.floor(hOf(s.t)) }); });
+  if (!E.np) today.push({ id: 'walk0', ic: 'walk', t: 'Walk', meta: E.met ? 'Done' : wn.v === 'now' ? 'Good time now' : wn.v === 'later' ? (wn.win ? `Best ${wn.win}` : 'Later today') : wn.v === 'skip' ? 'Keep it short today' : 'Later', done: !!E.met, act: 'log:walk', due: E.n ? 17 : 9 });
   { const w = c.log.find(x => x.k === 'water' && x.t >= t0); today.push({ id: 'water', ic: 'water', t: 'Fresh water', meta: w ? `Done ${hh(w.t)}` : 'Wash the bowl, refill with fresh water', done: !!w, act: 'log:water', due: 8, warn: !w && hr >= 14 }); }
   for (const it of c.items) {
     const due = dueOf(it), days = Math.round((day0(due) - t0) / DAY), doneToday = it.last && it.last >= t0;
@@ -3942,7 +3937,7 @@ const fmtD = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', 
 async function handoverData(d, st) {
   const c = careOf(d), P = pron(d), p = d.profile || {}, v = voiceOf(d), n = needsOf(d), L = wxLimits(d), r = c.record || {}, ct = c.contacts || {}, H = d.house || {};
   const from = st.from || day0(Date.now()), to = st.to || from + 7 * DAY;
-  const mealHrs = typicalHours(c, 'meal', 2) , walkHrs = typicalHours(c, 'walk', n.walkGoal);
+  const mealHrs = typicalHours(c, 'meal', 2) , walkHrs = typicalHours(c, 'walk', 3);
   const perMeal = c.food && c.food.gPerDay ? Math.round(c.food.gPerDay / Math.max(1, mealHrs.length || 2)) : null;
   const meds = c.items.filter(i => i.kind === 'meds').map(m => ({ l: m.label, d: m.dose || '', e: everyText(m) + (m.how ? `. ${m.how}` : '') }));
   const due = c.items.filter(i => i.kind !== 'meds').map(i => ({ l: i.label, t: dueOf(i) })).filter(x => x.t >= from - DAY && x.t <= to + DAY).map(x => ({ l: x.l, t: day0(x.t) }));
@@ -3952,7 +3947,7 @@ async function handoverData(d, st) {
     v: 1, name: d.name, sex: P.subj, breeds: d.breeds, colour: d.colour, coat: d.coat, breed: breedLine(d), age: d.birthday ? ageText(d) : '', ph: await thumbOf(d), you: v.callsYou || 'my human',
     hi: `Hi. I'm ${d.name}.`, stay: { who: st.who || '', from, to },
     food: { name: (c.food && c.food.name) || '', perMeal, hrs: mealHrs, where: H.food || '', treats: 'No more than a few small treats a day.' },
-    walk: { n: n.walkGoal, mins: wmin, hrs: walkHrs, notes: H.walk || '', brachy: !!n.brachy, warm: L.warm, hot: L.hot, cold: L.coldy ? L.cool : null },
+    walk: { n: walkHrs.length || 2, day: exTarget(d).min, mins: wmin, hrs: walkHrs, notes: H.walk || '', brachy: !!n.brachy, warm: L.warm, hot: L.hot, cold: L.coldy ? L.cool : null },
     meds, due, cond: [r.conditions, r.meds].filter(Boolean).join('. '),
     loves: [...new Set([...(p.loves || []), ...((d.lists || {}).loves || [])])].slice(0, 8), hates: [...new Set([...(p.unsettled_by || []), ...((d.lists || {}).nemeses || [])])].slice(0, 8),
     tells: (p.tells || []).slice(0, 5).map(t => [t.signal, t.meaning]), cues: SKILLS.filter(s => (c.train[s[0]] || {}).done).map(s => s[1]), quirks: v.quirks || '',
@@ -4050,7 +4045,7 @@ function renderSitter(D, preview) {
     <section class="scard"><div class="shd"><h2>Food</h2></div>
       <p>${D.food.name ? `<b>${esc(D.food.name)}</b>` : 'Usual food'}${D.food.perMeal ? `, ${D.food.perMeal} g a meal. Weigh it if you can; scoops vary a lot.` : '.'}</p>${D.food.where ? `<p>${esc(D.food.where)}</p>` : ''}<p>${esc(D.food.treats)}</p>
       <div class="snever"><b>Never</b> chocolate, grapes, raisins, sultanas, onion, garlic, xylitol (sugar-free sweets and gum, some peanut butters), macadamias, alcohol, coffee, cooked bones.</div></section>
-    <section class="scard"><div class="shd"><h2>Walks</h2></div><p>${D.walk.n} a day${D.walk.mins ? `, about ${D.walk.mins} minutes each` : ''}.</p>${D.walk.notes ? `<p>${esc(D.walk.notes)}</p>` : ''}${wxLine ? `<p class="swarn">${esc(wxLine)}</p>` : ''}</section>
+    <section class="scard"><div class="shd"><h2>Walks</h2></div><p>${D.walk.day ? `About ${D.walk.day} minutes a day in all${D.walk.hrs.length && D.walk.mins ? `, usually ${D.walk.n === 1 ? 'one walk' : `${NUML(D.walk.n)} walks`} of about ${D.walk.mins}` : ''}` : `${D.walk.n} a day${D.walk.mins ? `, about ${D.walk.mins} minutes each` : ''}`}.</p>${D.walk.notes ? `<p>${esc(D.walk.notes)}</p>` : ''}${wxLine ? `<p class="swarn">${esc(wxLine)}</p>` : ''}</section>
     ${D.meds.length || dueSoon.length || D.cond ? `<section class="scard"><div class="shd"><h2>Medication and health</h2></div>${D.meds.map(m => `<p><b>${esc(m.l)}</b>${m.d ? `, ${esc(m.d)}` : ''} · ${esc(m.e)}</p>`).join('')}${dueSoon.map(x => `<p><b>${esc(x.l)}</b> · due ${esc(fmtD(x.t))}</p>`).join('')}${D.cond ? `<p>${esc(D.cond)}</p>` : ''}<p class="small muted">Normal for ${esc(D.name)}: eats every meal, firm poo, bright and nosy.</p></section>` : ''}
     ${D.loves.length || D.hates.length || D.tells.length || D.cues.length || D.quirks ? `<section class="scard"><div class="shd"><h2>How to read me</h2></div>${D.tells.map(t => `<p><b>${esc(t[0])}</b> ${esc(t[1])}</p>`).join('')}${D.loves.length ? `<p><b>I love</b> ${esc(D.loves.join(', '))}</p>` : ''}${D.hates.length ? `<p><b>I'm not keen on</b> ${esc(D.hates.join(', '))}</p>` : ''}${D.cues.length ? `<p><b>Cues I know</b> ${esc(D.cues.join(', '))}</p>` : ''}${D.quirks ? `<p>${esc(D.quirks)}</p>` : ''}</section>` : ''}
     ${D.house.bed || D.house.rules || D.house.other ? `<section class="scard"><div class="shd"><h2>House notes</h2></div>${D.house.bed ? `<p><b>Bedtime</b> ${esc(D.house.bed)}</p>` : ''}${D.house.rules ? `<p><b>Rules</b> ${esc(D.house.rules)}</p>` : ''}${D.house.other ? `<p>${esc(D.house.other)}</p>` : ''}</section>` : ''}
@@ -4700,14 +4695,14 @@ const WHY = [
   ['walk', 'Bored, under-exercised dogs go looking for fun elsewhere. Dogs Trust lists meeting exercise needs as one of the ways to stop a dog escaping.', 'dogstrust'],
   ['walk', 'For dogs that bolt, vets suggest walks, scent work and food puzzles to keep boredom at bay, alongside a secure harness.', 'akcrun'],
   ['walk', 'In one UK study, dogs in multi-dog homes were much less likely to get a daily walk. Every dog needs their own outing, even if they share a garden.', 'westgarth'],
-  ['walk', d => /bloat|dane|bernard|weimaraner|setter|doberman|gsd|rottweiler|standard|newfoundland|akita|greyhound|lurcher|boxer|gsp|vizsla/.test((d.breeds || []).join(' ')) ? `Deep-chested breeds like ${d.name}'s are prone to bloat. Cornell advises against exercising soon after eating, so leave a gap between dinner and the zoomies.` : 'Big meals followed by hard exercise raise the risk of bloat in deep-chested dogs, so vets suggest a gap between eating and running.', 'cornell'],
+  ['walk', d => /bloat|dane|bernard|wolfhound|deerhound|mastiff|bloodhound|leonberger|canecorso|boerboel|ridgeback|malamute|pointer|groenendael|malinois|tervueren|weimaraner|setter|doberman|gsd|rottweiler|standard|newfoundland|akita|greyhound|lurcher|boxer|gsp|vizsla/.test((d.breeds || []).join(' ')) ? `Deep-chested breeds like ${d.name}'s are prone to bloat. Cornell advises against exercising soon after eating, so leave a gap between dinner and the zoomies.` : 'Big meals followed by hard exercise raise the risk of bloat in deep-chested dogs, so vets suggest a gap between eating and running.', 'cornell'],
   ['play', 'Owners who added a little extra play every day for four weeks felt closer to their dogs, and the dogs started more interactions. Extra training didn\'t have the same effect.', 'jensen'],
   ['play', 'How dogs play reflects their relationship with you. Games with lots of body contact may be linked with how attached a dog is.', 'rooney'],
   ['play', 'Dogs that did more activities with their owners were the least fearful of new things, in a study of 9,600 Finnish dogs. Play counts as an activity.', 'hakanen'],
   ['meal', d => { const kg = kgOf(d); if (!kg) return 'Resting energy for a dog is 70 × weight in kg to the power of 0.75. Most pet dogs need 1.2 to 1.8 times that each day, depending on life stage and activity.'; const r = Math.round(70 * Math.pow(kg, .75)); return `At ${kg} kg, ${d.name} burns about ${r} kcal a day just resting (70 × kg^0.75). Most pet dogs need 1.2 to 1.8 times that: roughly ${Math.round(r * 1.2)}–${Math.round(r * 1.8)} kcal.`; }, 'aaha'],
   ['meal', 'Two dogs of the same weight can need very different amounts of food: one review found energy needs varied by about 40% either way. The scale and her waistline are the real judges.', 'bermingham'],
   ['meal', 'In the Dog Aging Project, dogs fed once a day had lower odds of several health problems than dogs fed more often. It\'s an association, not proof, so talk to your vet before changing anything.', 'bray'],
-  ['meal', d => /dane|bernard|weimaraner|setter|doberman|gsd|rottweiler|standard|newfoundland|akita|boxer|gsp|vizsla/.test((d.breeds || []).join(' ')) ? `For deep-chested breeds like ${d.name}'s, one big meal a day and eating fast are both listed as bloat risks. Two smaller meals are the safer pattern.` : 'Eating too fast is a risk factor for bloat in large, deep-chested dogs. A slow feeder or puzzle helps the speed-eaters.', 'cornell'],
+  ['meal', d => /dane|bernard|wolfhound|deerhound|mastiff|bloodhound|leonberger|canecorso|boerboel|ridgeback|malamute|pointer|groenendael|malinois|tervueren|weimaraner|setter|doberman|gsd|rottweiler|standard|newfoundland|akita|boxer|gsp|vizsla/.test((d.breeds || []).join(' ')) ? `For deep-chested breeds like ${d.name}'s, one big meal a day and eating fast are both listed as bloat risks. Two smaller meals are the safer pattern.` : 'Eating too fast is a risk factor for bloat in large, deep-chested dogs. A slow feeder or puzzle helps the speed-eaters.', 'cornell'],
   ['meal', 'One puzzle feeder made dogs take almost 20 times longer to finish their food. Slower eating may help stop overeating.', 'puzzle'],
   ['meal', 'In a study of military working dogs in kennels, a predictable routine was one of the factors that mattered most for welfare. Meals at the same times help.', 'kennel'],
   ['meal', 'In a UK study, dogs whose diet had recently changed had 3.5 times the odds of diarrhoea. Variety feels kind; a steady main food is kinder to the gut.', 'stavisky'],
@@ -4930,7 +4925,7 @@ function openLog(id, k) {
   const n = new Date(logEd.t); n.setMinutes(n.getMinutes() - n.getTimezoneOffset()); $('lgWhen').value = n.toISOString().slice(0, 16);
   const f = careOf(d).food; const P = pron(d);
   const F = {
-    walk: `<div class="row2"><label class="field"><span class="small muted fw">Minutes</span><input id="lgDur" type="number" min="1" max="600" inputmode="numeric" value="${logEd.dur || ''}"></label><label class="field"><span class="small muted fw">Distance (km)</span><input id="lgDist" type="number" min="0" step="0.1" inputmode="decimal" value="${logEd.dist || ''}"></label></div>
+    walk: `<div class="row2"><label class="field"><span class="small muted fw">Minutes</span><input id="lgDur" type="number" min="1" max="600" inputmode="numeric" value="${logEd.dur || ''}"></label><label class="field"><span class="small muted fw">Distance (km)</span><input id="lgDist" type="number" min="0" step="0.1" inputmode="decimal" value="${logEd.dist || ''}"></label></div><div class="zseg lgms">${[10, 20, 30, 45, 60].map(m => `<button type="button" data-lgm="${m}">${m}</button>`).join('')}</div>
       ${logEd.route ? `<div class="lgroute">${routeSVG(logEd.route, 320, 140)}</div>` : ''}<label class="photopick"><span>${logEd.route ? 'Replace route from a GPX file' : 'Import route from a GPX file (Strava, WorkOutDoors, Health export)'}</span><input id="lgGpx" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label><label class="field"><span class="small muted fw">Where? Optional</span><input id="lgPl" type="text" maxlength="40" value="${esc(logEd.place || '')}" placeholder="e.g. Killiney Hill"></label><div class="pickchips" style="margin-top:10px"><button type="button" data-fl="fresh" aria-pressed="${logEd.nu === 2}">First time here</button></div>`,
     meal: `<div class="row2"><label class="field"><span class="small muted fw">Amount (g)</span><input id="lgG" type="number" min="1" max="3000" inputmode="numeric" value="${logEd.g || ''}" placeholder="${f && f.gPerDay ? Math.round(f.gPerDay / 2) : ''}"></label><label class="field"><span class="small muted fw">What</span><select class="sel" id="lgWhat"><option>Main meal</option><option${logEd.what === 'Treat' ? ' selected' : ''}>Treat</option><option${logEd.what === 'Chew' ? ' selected' : ''}>Chew</option><option${logEd.what === 'Something else' ? ' selected' : ''}>Something else</option></select></label></div>`,
     potty: `<div class="pickchips" id="lgPP"><button type="button" data-pp="pee" aria-pressed="${!!logEd.pee}">Pee</button><button type="button" data-pp="poo" aria-pressed="${!!logEd.poo}">Poo</button></div>
@@ -4976,8 +4971,8 @@ $('lgSave').addEventListener('click', () => {
   const i = c.log.findIndex(e => uidOf(e) === x.id);
   if (i >= 0) c.log[i] = x; else { c.log.push(x); c.totals[x.k] = (c.totals[x.k] || 0) + 1; }
   saveCare(d); closeSheets(); renderHome(); renderToday(); if (curView === 'journal') renderJournal();
-  if (x.k === 'potty' && (x.blood || x.black || ['runny', 'watery', 'hard'].includes(x.stool))) { toast('Logged. There’s some guidance in Health.', () => { showTab('care'); setTimeout(() => $('hIns').scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }, 'Show me'); }
-  else if (isNew) { if (!(x.k === 'meal' && x.ate === 'none')) toast(lines(d).log[x.k] || 'Logged.'); else if (MS.left) { MS.left = 0; toast('Noted. One missed meal, written down.'); } afterLog(d, x); }
+  const pw = x.k === 'potty' && pooWord(d, x); if (pw) toast(pw[0], pw[1] ? () => showTab('care') : null, pw[1] ? 'What to do' : '');
+  else if (isNew) { if (x.k === 'walk' && !x.dur) toast('Logged. How long was it?', () => openLog(uidOf(x)), 'Add minutes'); else if (!(x.k === 'meal' && x.ate === 'none')) toast(lines(d).log[x.k] || 'Logged.'); else if (MS.left) { MS.left = 0; toast('Noted. One missed meal, written down.'); } afterLog(d, x); }
   checkMilestones(d, 1500);
 });
 $('lgDel').addEventListener('click', () => { closeSheets(); removeLog(logEd.id); });
@@ -5340,7 +5335,7 @@ function normalFor(d) {
     out.rows.push({ k, l, u, m, r, rel, moved, way, concern });
   }
   // poo quality and mood are shares, not counts
-  const sc = (lo, hi) => c.log.filter(x => x.k === 'potty' && x.poo && x.stool && x.t >= lo && x.t < hi);
+  const tl = tailIds(c.log), sc = (lo, hi) => c.log.filter(x => x.k === 'potty' && x.poo && x.stool && !tl.has(uidOf(x)) && x.t >= lo && x.t < hi);
   { const B = sc(t0 - 42 * DAY, t0 - 7 * DAY), R = sc(t0 - 7 * DAY, t0); if (B.length >= 8 && R.length >= 3) { const bad = v => v.filter(x => x.stool !== 'ideal').length / v.length, m = bad(B), r = bad(R), moved = r - m >= .25 && r >= .4; out.rows.push({ k: 'stool', l: 'Less-than-ideal poos', u: '%', m: m * 100, r: r * 100, rel: r - m, moved, way: r > m ? 'up' : 'down', concern: moved }); } }
   { const UN = ['anxious', 'fearful', 'appeasing', 'uncomfortable', 'frustrated', 'warning'], rs = S.readings.filter(x => x.dogId ? x.dogId === d.id : true), B = rs.filter(x => x.t >= t0 - 42 * DAY && x.t < t0 - 7 * DAY), R = rs.filter(x => x.t >= t0 - 7 * DAY);
     if (B.length >= 8 && R.length >= 3) { const sh = v => v.filter(x => UN.includes(x.state)).length / v.length, m = sh(B), r = sh(R), moved = r - m >= .25 && r >= .4; out.rows.push({ k: 'mood', l: 'Uneasy readings', u: '%', m: m * 100, r: r * 100, rel: r - m, moved, way: r > m ? 'up' : 'down', concern: moved }); } }
@@ -5356,7 +5351,7 @@ const NRM_TXT = {
   poos: ['Pooing a different amount', 'A change in how often {she} goes can follow a food change, scavenging or stress. Look at the consistency too.'],
   pees: ['Peeing a different amount', 'Peeing a lot more can go with drinking more, which is worth a vet check if it carries on.'],
   stool: ['More soft or runny poos than usual', 'Usually food, scavenging or stress. Blood, or several runny poos in a day or two, is worth a call to your vet.'],
-  mood: ['More uneasy readings than usual', 'Look for what\'s changed in {her} routine. Unease that comes with other changes can meanOf discomfort.']
+  mood: ['More uneasy readings than usual', 'Look for what\'s changed in {her} routine. Unease that comes with other changes can mean discomfort.']
 };
 function normalFlags(d) {
   const N = normalFor(d), P = pron(d), fill = s => s.replace(/\{she\}/g, P.subj).replace(/\{her\}/g, P.obj);
@@ -5873,6 +5868,7 @@ function sickNow(d) {
   const base = { list, kinds: real, said, when, tel, vet: num && num.n };
   if (!real.length) return { ...base, lvl: 'note', big: 'You noted something', small: when, t: `You noted something about ${P.obj} ${when}`, s: `${list[0].note ? `“${list[0].note.slice(0, 90)}”. ` : ''}If ${P.subj} seems unwell or you’re worried, call your vet.` };
   { const t0 = Math.min(...openNotes(d, 10 * DAY).filter(x => kinds.includes(x.type)).map(x => x.t)); if (list.some(x => x.still) && acute.length && now - t0 > (gut || acute.includes('Low energy') ? 1 : 2) * DAY) { const n = Math.round((day0(now) - day0(t0)) / DAY); return { ...base, lvl: 'urgent', big: real[0], small: `for ${n} days`, t: 'Ring your vet today', s: `${cap(said)} since ${n < 7 ? new Date(t0).toLocaleDateString([], { weekday: 'long' }) : dLong(t0)}. That’s long enough to have it looked at. Ring now if ${P.subj} collapses, struggles to breathe or keeps getting worse.` }; } }
+  if (real.length === 1 && real[0] === 'Diarrhoea') { const G = gutState(d), S = G && gutSay(d, G); if (S && (!frail || ['long', 'firm'].includes(G.k))) return { ...base, lvl: G.k === 'long' ? 'urgent' : 'warn', big: 'Diarrhoea', small: `noted ${when}`, t: S[0], s: S[1] }; }
   if (acute.length > 1 || sickTwice || (frail && gut)) return { ...base, lvl: 'urgent', big: real.length > 1 ? `${real.length} signs` : real[0], small: `noted ${when}`, t: 'Ring your vet today', s: `You’ve noted ${said}${sickTwice && real.length === 1 ? ' more than once' : ''} ${when}.${frail && acute.length < 2 && !sickTwice ? ` ${st === 'senior' ? 'Older dogs' : 'Puppies'} can get worse quickly.` : ''} Ring now if ${P.subj} collapses, struggles to breathe or keeps getting worse.` };
   return { ...base, lvl: 'warn', big: real[0], small: `noted ${when}`, t: `Keep a close eye on ${P.obj}`, s: `You’ve noted ${said} ${when}. Call your vet if it happens again, ${P.subj} has any other signs, or you’re worried.` };
 }
@@ -5927,7 +5923,7 @@ const vgroup = d => { const g = VGROUP[voiceOf(d).traits[0]]; return HEAD[g] ? g
 function lightLeft(C) { const m = (C.s.ss - Date.now()) / 60000; return !C.s.real ? '' : C.tod === 'night' ? 'Dark out, so take a light.' : m > 0 && m < 210 ? `${cap(minsTxt(m))} of light left.` : ''; }
 // what Today says and what its one button does
 function todayState(d) {
-  const c = careOf(d), A = agendaFor(d), wn = walkNote(d), C = sceneNow(), hr = new Date().getHours(), P = pron(d), T = A.today, walks = T.filter(r => r.ic === 'walk'), wd = walks.filter(r => r.done).length, left = walks.length - wd, L = lines(d);
+  const c = careOf(d), A = agendaFor(d), wn = walkNote(d), C = sceneNow(), hr = new Date().getHours(), P = pron(d), T = A.today, walks = T.filter(r => r.ic === 'walk'), left = walks.filter(r => !r.done).length, L = lines(d);
   const ins = insightsFor(d)[0], over = T.find(r => r.warn && r.act && r.act.startsWith('done:')), hungry = T.find(r => r.ic === 'meal' && r.warn && !r.done), w = C.w, tf = w ? String(Math.round(w.feels != null ? w.feels : w.temp)).replace('-', '−') : null, tn = w ? (w.feels != null ? w.feels : w.temp) : 0;
   const wx = w ? `${C.wet ? cap(WMO(w.code)[0].toLowerCase()) : C.kind === 'snow' ? 'Snow' : w.code >= 45 && w.code <= 48 ? 'Foggy' : 'Dry'} and ${tf}°.` : '', walked = c.log.filter(x => x.k === 'walk' && x.t >= day0(Date.now())), mins = walked.reduce((a, x) => a + (x.dur || 0), 0);
   const film = { t: `Translate ${d.name}`, a: 'film' }, go = { t: 'Start the walk', a: 'walk' }, fc = { t: w ? 'See the forecast' : 'Set your location', a: 'fc' };
@@ -5942,18 +5938,18 @@ function todayState(d) {
   if (wn.v === 'later') return { k: 'rain', t: headFor(d, C.wet ? 'rain' : w && tn >= wxLimits(d).warm ? 'hot' : 'grim'), s: `${cap(wn.win)} looks better. Quick loo trip till then.`, b: fc };
   if (wn.v === 'skip') { const hot = w && tn >= wxLimits(d).warm; return { k: 'grim', t: headFor(d, hot ? 'hot' : 'grim'), s: hot ? `Feels like ${tf}°. ${isBrachy(d) ? 'Flat-faced dogs overheat fast, so short trips in the shade.' : 'Short trips in the shade, and plenty of water.'}` : `${wx} Short trips only today.`.trim(), b: fc }; }
   const missed = homeMsg.away || (awayH >= 6 && awayH < 72 && !homeMsg.awaySaid ? (homeMsg.awaySaid = true, homeMsg.away = L.away(Math.round(awayH))) : '');
-  return { k: 'walk', t: !wd && missed && missed.length < 64 ? missed : headFor(d, !wd ? 'first' : wd === 1 && left === 1 ? 'one' : 'more'), s: `${wx} ${lightLeft(C)}`.trim() || 'A good time for a walk.', b: go };
+  return { k: 'walk', t: !walked.length && missed && missed.length < 64 ? missed : headFor(d, !walked.length ? 'first' : walked.length === 1 ? 'one' : 'more'), s: `${wx} ${lightLeft(C)}`.trim() || 'A good time for a walk.', b: go };
 }
 
 /* ---------- Her day, drawn along her outline: 7 in the morning at one side of her, 10 at night at the other ---------- */
 const DAY_A = 7, DAY_B = 22, dayF = t => { const d = new Date(t); return (d.getHours() + d.getMinutes() / 60 - DAY_A) / (DAY_B - DAY_A); };
 function dayDots(d) {
-  const c = careOf(d), t0 = day0(Date.now()), now = Date.now(), A = agendaFor(d).today, out = [], { S: W, extra, H } = walkPlan(d), mh = typicalHours(c, 'meal', 3), len = H.b - H.w;
-  for (const x of c.log) if (x.t >= t0 && x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew') out.push({ t: x.t, done: 1, k: 'meal', id: x.id, l: mealName(d, x), m: `${hh(x.t)}${x.g ? `, ${x.g} g` : ''}` });
-  for (const x of [...W.filter(s => s.x).map(s => s.x), ...extra]) out.push({ t: x.t, done: 1, k: 'walk', id: uidOf(x), l: 'Walk', m: `${hh(x.t)}${x.dur ? `, ${x.dur} min` : ''}` });
-  for (const s of W) if (!s.x) out.push({ t: s.t, k: 'walk', l: 'Walk', late: s.late, m: s.late ? 'Not logged' : `Around ${hh(s.t)}`, slot: s, act: 'walk', b: 'Start' });
-  for (const r of A) if (!r.done && r.ic === 'meal' && /^meal/.test(r.id)) { const at = { Breakfast: H.w + .75, Lunch: H.w + len * .38, Dinner: H.w + len * .72 }[r.t] || r.due + 1, u = mh.find(h => Math.abs(h - at) <= 3), t = t0 + Math.round((u == null ? at : u) * 4) / 4 * 3600000; out.push({ t, k: 'meal', l: r.t, late: t < now - 3600000, m: t < now ? 'Not logged yet' : `Around ${hh(t)}`, act: 'log:meal', b: 'Log' }); }
-  return out.sort((a, b) => a.t - b.t);
+  const now = Date.now(), out = [], W = walkPlan(d), M = mealPlan(d), s = W.next;
+  for (const x of [...M.S.filter(s => s.x).map(s => s.x), ...M.extra]) out.push({ t: x.t, done: 1, k: 'meal', id: x.id, l: mealName(d, x), m: `${hh(x.t)}${x.g ? `, ${x.g} g` : ''}` });
+  for (const x of W.done) out.push({ t: x.t, done: 1, k: 'walk', id: uidOf(x), l: 'Walk', dur: x.dur, m: `${hh(x.t)}${x.dur ? `, ${x.dur} min` : ''}` });
+  if (s) out.push({ t: s.t, k: 'walk', l: 'Walk', left: W.E.left, none: s.none, m: s.none ? 'Not logged' : `${W.E.left} min left`, slot: s, act: 'walk', b: 'Start' });
+  for (const s of M.S) if (!s.x) out.push({ t: s.t, k: 'meal', l: s.l, late: s.t < now - 3600000, m: s.t < now ? 'Not logged yet' : `Around ${hh(s.t)}`, act: 'log:meal', b: 'Log' });
+  return dayOrder(pairOrder(d, out));
 }
 const TD = { k: '', P: null };
 function stageBox(el) { const w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight; return { W: Math.min(w, 520), ox: (w - Math.min(w, 520)) / 2, w, h }; }
@@ -6092,11 +6088,11 @@ const ZICON={today:'<circle cx="24" cy="27" r="9.500"/><path d="M16.500 20.500L1
    The full detail of a walk or a meal (routes, exact times) is kept for 60 days. After that each day is
    folded into a line of about 40 bytes, so a week in March can still be looked at next March. */
 function rollDays(c, old) {
-  if (!old.length) return; c.day = c.day || {}; const live = !('log' in c), F = live ? null : new Set(c.folded || []);
+  if (!old.length) return; c.day = c.day || {}; const TL = tailIds(old), live = !('log' in c), F = live ? null : new Set(c.folded || []);
   for (const x of old) { if (F) { const id = x.id || x.k + x.t; if (F.has(id)) continue; F.add(id); } const k = ymd(x.t), D = c.day[k] || (c.day[k] = {}), up = (q, v) => { if (v) D[q] = Math.round(((D[q] || 0) + v) * 10) / 10; };
     if (x.k === 'walk') { up('w', 1); up('min', x.dur || 0); up('km', x.dist || 0); if (!x.dur) up('nd', 1); if (x.sniffs) up('sn', x.sniffs.length); }
     else if (x.k === 'meal') { if (x.what === 'Treat' || x.what === 'Chew') up('tr', 1); else if (x.ate === 'none') up('rf', 1); else { up('m', 1); up('g', x.ate === 'some' ? (x.g || 0) / 2 : x.g || 0); if (!x.g) up('ng', 1); if (x.ate) up('lf', 1); } }
-    else if (x.k === 'potty') { if (x.poo) { up('p', 1); if (['runny', 'watery'].includes(x.stool)) up('ru', 1); } else up('pe', 1); }
+    else if (x.k === 'potty') { if (x.poo) { up('p', 1); if (isRunny(x) && !TL.has(uidOf(x))) up('ru', 1); } else up('pe', 1); }
     else if (x.k === 'play') up('pl', x.dur || 1); else if (x.k === 'groom') up('gr', 1); else if (x.k === 'water') up('wa', 1); }
   if (F) c.folded = [...F].slice(-400);
 }
@@ -6225,7 +6221,7 @@ const spanT = (d, p, back) => { const b = back || 0, n = new Date(); if (p === 4
 const bornOf = d => d.home || Math.min(d.created || Date.now(), ...careOf(d).log.slice(0, 1).map(x => x.t), ...careOf(d).weights.map(x => x.t), ...albumOf(d).map(p => p.t));
 const whenT = (t, p) => { const n = Math.round((day0(Date.now()) - day0(t)) / DAY); if (p === 0) return hh(t); if (p === 1 && n < 7) return n === 0 ? `Today, ${hh(t)}` : n === 1 ? 'Yesterday' : new Date(t).toLocaleDateString([], { weekday: 'long' }); if (p === 5) return new Date(t).toLocaleDateString([], { month: 'long', year: 'numeric' }); return p === 4 ? dLong(t) : dLong(t); };
 // the second of two meals is dinner, even at three in the afternoon
-function mealName(d, x) { const a = day0(x.t), M = careOf(d).log.filter(y => y.k === 'meal' && y.what !== 'Treat' && y.what !== 'Chew' && y.t >= a && y.t < a + DAY).sort((p, q) => p.t - q.t), h = new Date(x.t).getHours(); if (M.length === 2 && M[1] === x && h >= 13) return 'Dinner'; return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : 'Dinner'; }
+function mealName(d, x) { const a = day0(x.t), M = careOf(d).log.filter(y => y.k === 'meal' && y.what !== 'Treat' && y.what !== 'Chew' && y.t >= a && y.t < a + DAY).sort((p, q) => p.t - q.t), h = new Date(x.t).getHours(); if (M.length === 2 && M[1] === x && h >= 13) return 'Dinner'; return h < 11 || (M[0] === x && h < 13) ? 'Breakfast' : h < 16 ? 'Lunch' : 'Dinner'; }
 
 /* ---------- The front of the app ----------
    Today: what's happened and what's due. Diary: her life. Care: what we do for her. Health: how she is. Behaviour: why she does it.
@@ -6303,32 +6299,31 @@ const HV = {
   sass: { none: 'No walk yet. I’ve noticed.', some: (w, g) => `${w}. I was promised ${g}.`, all: w => `${w}. A contract is a contract.` },
   posh: { none: 'One has yet to be walked.', some: (w, g) => `${w}. I was led to expect ${g}.`, all: w => `${w}. Most satisfactory.` },
   drama: { none: 'NO walk. I’m fading.', some: (w, g) => `${w}. I was promised ${g}! ${cap(g)}!`, all: w => `${w}! Best day of my life!` },
-  sweet: { none: 'Is it walk time soon?', some: w => `${w}. Another one later?`, all: w => `${w}. Thank you for today.` },
+  sweet: { none: 'Is it walk time soon?', some: w => `${w}. A bit more later?`, all: w => `${w}. Thank you for today.` },
   goof: { none: 'Walk? Did somebody say walk?', some: w => `${w}! Again! Again!`, all: w => `${w}! Legs empty. Heart full.` },
   dark: { none: 'No walk yet. I’m keeping a list.', some: (w, g) => `${w}. I was promised ${g}. I keep records.`, all: w => `${w}. The slippers live.` },
-  chill: { none: 'No walk yet. No rush.', some: w => `${w}. Maybe one more.`, all: w => `${w}. All good here.` }
+  chill: { none: 'No walk yet. No rush.', some: w => `${w}. Maybe a bit more.`, all: w => `${w}. All good here.` }
 };
 // the biggest words on the screen answer the question people open the app with: has she been fed, has she been out?
 const homeYears = d => { if (!d.home || ymd(d.home).slice(5) !== ymd(Date.now()).slice(5)) return 0; return new Date().getFullYear() - new Date(d.home).getFullYear(); };
 const HOMEL = { sass: y => `Home ${y} today. You’re welcome.`, posh: y => `One has been in residence ${y} today.`, drama: y => `${cap(y)} HOME today! I’m WEEPING!`, sweet: y => `${cap(y)} home today. Best thing I ever did.`, goof: y => `${cap(y)} home today! Is there cake?`, dark: y => `${cap(y)} home today. You’ve kept your word.`, chill: y => `${cap(y)} home today. Good spot.` };
 function headline(d) {
-  const T = todayState(d), c = careOf(d), t0 = day0(Date.now()), meals = c.log.filter(x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew' && x.ate !== 'none' && x.t >= t0).length, w = c.log.filter(x => x.k === 'walk' && x.t >= t0).length, g = needsOf(d).walkGoal, hs = vday(d, 'hv'), V = HV[vk(d, hs)], fed = meals ? 'Fed. ' : '', hm = 80 - fed.length;
+  const T = todayState(d), c = careOf(d), t0 = day0(Date.now()), meals = c.log.filter(x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew' && x.ate !== 'none' && x.t >= t0).length, w = c.log.filter(x => x.k === 'walk' && x.t >= t0).length, E = exNow(d), hs = vday(d, 'hv'), V = HV[vk(d, hs)], fed = meals ? 'Fed. ' : '', hm = 80 - fed.length;
   { const y = homeYears(d); if (y && !T.plain && T.k !== 'bday') return { t: HOMEL[vk(d, vday(d, 'hy'))](y === 1 ? 'one year' : `${(NUMW[y] || String(y)).toLowerCase()} years`), T: { ...T, k: 'bday' } }; }
-  if (T.plain || ['bday', 'hello', 'over', 'hungry'].includes(T.k)) return { t: T.t, T }; const W = w === 1 ? 'One walk' : `${NUMW[w] || w} walks`;
-  if (w >= g && g) return { t: fed + vmix(d, V.all(W), { m: 1, keep: W + '.', mood: 'glad', s: hs, max: hm, day: dayNo() }), T }; if (w) return { t: fed + vmix(d, V.some(W, NUML(g)), { mood: 'want', s: hs, max: hm }), T };
+  if (T.plain || ['bday', 'hello', 'over', 'hungry'].includes(T.k)) return { t: T.t, T }; const W = E.min ? `${E.min} minutes` : w === 1 ? 'One walk' : `${NUMW[w] || w} walks`;
+  if (w && E.met) return { t: fed + vmix(d, V.all(W), { m: 1, keep: W + '.', mood: 'glad', s: hs, max: hm, day: dayNo() }), T }; if (w) return { t: fed + vmix(d, V.some(W, exWord(E.X.min)), { mood: 'want', s: hs, max: hm }), T };
+  if (E.np) return { t: fed + T.t, T };
   return { t: fed + (['rain', 'grim', 'night'].includes(T.k) ? T.t : vmix(d, V.none, { m: 0, mood: 'want', s: hs, max: hm, day: dayNo() })), T };
 }
 function stationsOf(d) {
   let D = dayDots(d); for (const x of D) if (x.done && x.k === 'meal') { const q = careOf(d).log.find(y => y.id === x.id); if (q) { x.l = mealName(d, q); x.left = q.ate === 'none'; } } const now = Date.now(), next = D.find(x => !x.done && !x.late) || D.find(x => !x.done); if (D.length > 5) { const drop = [...D.filter(x => x.late), ...D.filter(x => x.done)]; while (D.length > 5 && drop.length) { const q = drop.shift(); D = D.filter(x => x !== q); } D = D.slice(0, 5); }
-  // a walk to come is only morning, afternoon or evening; the time appears once it's happened
-  const PT = h => h < 12 ? 0 : h < 17 ? 1 : 2, PW = ['Morning', 'Afternoon', 'Evening']; let lp = -1; const W = D.filter(x => x.k === 'walk'); W.forEach((x, i) => { let p = PT(hOf(x.t)); if (p <= lp && p < 2) p = lp + 1; const left = W.length - 1 - i; if (!x.done && W.length <= 3) p = Math.min(p, 2 - Math.min(left, 2)); lp = p; x.p = Math.max(0, Math.min(2, p)); });
-  return D.map(x => ({ ...x, ic: x.k === 'walk' ? 'walk' : 'bowl', due: x === next, n: x.left ? 'Left it' : x.done ? (x.k === 'walk' ? 'Walked' : x.l === 'Breakfast' ? 'Fed' : x.l) : x.k === 'walk' ? 'Walk' : x.l, s: x.done ? hh(x.t) : x.k === 'walk' ? PW[x.p] : x.late ? 'Not logged' : 'Not yet' }));
+  return D.map(x => ({ ...x, ic: x.k === 'walk' ? 'walk' : 'bowl', due: x === next, n: x.left && x.k === 'meal' ? 'Left it' : x.done ? (x.k === 'walk' ? (x.dur ? `${x.dur} min` : 'Walked') : x.l === 'Breakfast' ? 'Fed' : x.l) : x.l, s: x.done ? hh(x.t) : x.k === 'walk' ? (x.none ? 'Not logged' : sickAcute(d) ? 'Short, easy' : `${x.left} min left`) : x.late ? 'Not logged' : 'Not yet' }));
 }
 const tail0 = N => (E, W, H) => { const cy = H + 21, xs = [...Array(N)].map((_, i) => 8 + (i + .5) / N * (W - 16)).reverse(), P = []; let p = E; xs.concat([-10]).forEach((x, i) => { const y = i === xs.length ? cy - 5 : cy, sw = i % 2 ? -10 : 9; P.push(...(i ? bez(p, [p[0] - (p[0] - x) * .36, p[1] + sw], [x + (p[0] - x) * .36, y + sw], [x, y], 12) : bez(p, [p[0] + 1, p[1] + 20], [x + 26, cy], [x, cy], 12))); p = [x, y]; }); return P; };
 function drawToday(d) {
   const st = stationsOf(d), H = headline(d), v = $('vToday'); if (!$('thSky')) { v.innerHTML = `<div class="zdusk">${skyHTML('thSky', '<canvas id="hFx" aria-hidden="true"></canvas><div id="thHd"></div>', '<button type="button" class="zface" id="thFace"></button><span id="thFx" aria-hidden="true"></span><div class="zsay"><h2 id="thSay" data-say></h2></div>')}<div class="zst" id="thSt"></div></div><div class="zboard"><div id="thSoon"></div><div id="thNotes"></div></div><div class="zday" id="thDay"></div><div id="thLow"></div>`; for (const k of ['hSetup', 'hAlert', 'hWrapN']) if ($(k)) $('thNotes').append($(k)); }
   setH('thHd', zhead(d, '', 1)); const say = $('thSay'); if (!(B.line && Date.now() < B.sayUntil) || H.T.plain) { clearInterval(typing.get(say)); say.removeAttribute('aria-label'); say.textContent = say.dataset.full = H.t; say.classList.toggle('plain', !!H.T.plain); say.style.setProperty('--k', heroSize(H.t.length)); } $('thFace').dataset.z = zf('boop', () => petBuddy()); $('thFace').setAttribute('aria-label', `Boop ${d.name}`);
-  setH('thSt', st.map((x, i) => `<button type="button" class="${x.done ? 'dn' : x.due ? 'due' : ''}" data-z="${zf('st' + i, () => x.done ? openLog(x.id) : x.k === 'walk' ? openWalkSlot(x.slot, x.s) : openLog(null, 'meal'))}" aria-label="${esc(x.l)}, ${x.done ? 'done at ' + esc(x.s) : esc(x.s)}"><i>${zi(x.ic, 30)}${x.done ? '<svg class="tk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M4.500 8.300l2.400 2.400 4.600-5"/></svg>' : ''}</i><b>${esc(x.n)}</b>${esc(x.s)}</button>`).join('')); $('thSt').style.setProperty('--n', st.length || 1);
+  setH('thSt', st.map((x, i) => `<button type="button" class="${x.done ? 'dn' : x.due ? 'due' : ''}" data-z="${zf('st' + i, () => x.done ? openLog(x.id) : x.k === 'walk' ? openWalkSlot(x.slot) : openLog(null, 'meal'))}" aria-label="${esc(x.l)}, ${x.done ? 'done at ' + esc(x.s) : esc(x.s)}"><i>${zi(x.ic, 30)}${x.done ? '<svg class="tk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M4.500 8.300l2.400 2.400 4.600-5"/></svg>' : ''}</i><b>${esc(x.n)}</b>${esc(x.s)}</button>`).join('')); $('thSt').style.setProperty('--n', st.length || 1);
   v.firstElementChild.classList.toggle('zill', H.T.k === 'alert');
   heroDraw('thSky', d, tail0(st.length || 1));
   const su = $('hSetup'), low = setupItems(d).filter(x => x.done).length >= 5, home = $(low ? 'thLow' : 'thNotes'); if (su && su.parentElement !== home) home.prepend(su);
@@ -6370,11 +6365,12 @@ const HEADD = {
   dark: [(n, g) => n >= g ? `${NUMW[n] || n} patrols. As agreed.` : `${NUMW[n] || n} walk${n === 1 ? '' : 's'}. It’s been noted.`, n => `${n} patrols this month. The area is secure.`, 'The walks are getting shorter. Interesting.', 'More patrols. They fear me.', 'A year. I remember all of it.', 'I was small. Then I grew.', 'The full file.'],
   chill: [(n, g) => `${NUMW[n] || n} walk${n === 1 ? '' : 's'}. Good week.`, n => `${n} walks. Decent month.`, 'Slower lately. Suits me.', 'Been getting out more. Nice.', 'Good year, all in.', 'Used to be smaller.', 'The whole story, so far.']
 };
+const weekMet = (d, M, b) => { let m = 0; for (let i = b * 7; i < b * 7 + 7; i++) m += (M[ymd(dAgo(i))] || {}).min || 0; return m >= exTarget(d).min * 7 * .8; };
 function diaryHead(d, p, b) {
   if (!b && !careOf(d).log.length && !Object.keys(careOf(d).day || {}).length && !S.readings.length && !(careOf(d).notes || []).length) return vsay(d, 'page1', { sass: 'Page one. Make me look good.', posh: 'One’s memoirs begin here.', drama: 'CHAPTER ONE! It’s about ME!', sweet: 'Our first page.', goof: 'I’m in a book! Is this a book?', dark: 'The record opens today.', chill: 'Page one. No rush.' });
   const c = careOf(d), V = HEADD[vk(d, vday(d, 'dh' + p))], M = dayMap(d), D = spanDays(p); if (p === 5) { const w = c.weights || []; return w.length > 1 && w[0].kg < w[w.length - 1].kg * .75 ? V[5] : V[6]; } if (p === 4) return V[4];
   let n = 0; for (let i = b * D; i < (b + 1) * D; i++) n += (M[ymd(dAgo(i))] || {}).w || 0; if (!n) return vsay(d, 'empty', { sass: 'Quiet, isn’t it. Suspicious.', posh: 'Nothing of note was recorded.', drama: 'NOTHING was written down!', sweet: 'A quiet stretch.', goof: 'I don’t remember this bit!', dark: 'No records. How convenient.', chill: 'Nothing here. That’s fine.' });
-  if (p === 1) return V[0](n, needsOf(d).walkGoal * 7); if (p === 3) { const f = facts(d, 'walks', 3, M); if (f.ch != null && Math.abs(f.ch) >= .15) return f.ch < 0 ? V[2] : V[3]; } const t = V[1](n); return p === 3 ? t.replace('four weeks', 'three months').replace('ONE month', 'THREE months').replace(' this month', ' in three months').replace('Decent month', 'Decent stretch') : t;
+  if (p === 1) return V[0](n, weekMet(d, M, b) ? n : n + 1); if (p === 3) { const f = facts(d, 'walks', 3, M); if (f.ch != null && Math.abs(f.ch) >= .15) return f.ch < 0 ? V[2] : V[3]; } const t = V[1](n); return p === 3 ? t.replace('four weeks', 'three months').replace('ONE month', 'THREE months').replace(' this month', ' in three months').replace('Decent month', 'Decent stretch') : t;
 }
 const chartOf = (d, p, M) => p === 5 ? ser(d, 'weight', 5) : ser(d, 'walks', p, M);
 function tailC(s) { const V = s.v, ok = V.filter(x => x != null).length > 1; return (E, W, H) => { const B = H + 58, x0 = 24, x1 = W - 66, n = V.length, mx = Math.max(...V.filter(x => x != null), 1e-6), pts = []; V.forEach((v, i) => { if (v != null) pts.push([x0 + (x1 - x0) * fx(s, i), B - v / mx * 58]); }); tailC.pts = V.map((v, i) => [x0 + (x1 - x0) * fx(s, i), v == null ? B : B - v / mx * 58]); tailC.B = B; const P = ok ? monoPts(pts, 6).reverse() : [[x1, B - 22], [x0, B - 22]], a = P[0]; return bez(E, [E[0] + 1, Math.max(E[1] + 12, a[1])], [a[0] + 24, a[1]], a, 14).concat(P); }; }
@@ -6439,7 +6435,7 @@ function openFood() {
 }
 function openWalks() {
   zPage({ id: 'walks', i: 'walk', t: 'Walks', s: d => { const k = totKm(d); return k ? `${Math.round(k)} km so far` : 'Routes, weather and distance'; }, html: d => {
-    const n = walkNote(d), P = pron(d), g = progsActive(d).length; return zrows('walks', [['Start a walk', 'Timer, distance and route', () => startWalk()], ['Best time to walk', n.v === 'now' ? 'Now' : n.v === 'later' ? (n.win || 'Later today') : n.v === 'set' ? 'Set your location first' : n.v === 'skip' ? 'Keep it short today' : 'See today and tomorrow', () => { renderForecast(); openSheetById('fcSheet'); }], ['Log a walk you’ve done', '', () => openLog(null, 'walk')], [`How ${P.pos} day runs`, (h => `Up ${clockT(h.w)}, bed ${clockT(h.b)}, ${NUML(needsOf(d).walkGoal)} walk${needsOf(d).walkGoal > 1 ? 's' : ''}, ${exTarget(d).min} min`)(dayHours(d)), () => openHours()], [`All ${P.pos} walks`, 'Routes, sniff stops and distance', openWalkList], ['Plan a walk with a friend', 'Send them a time and a place', () => openPw()], ['Won’t come back, or pulls', 'Step-by-step training', openTraining]]) + blockHTML(d, 'walks', BKP.walks || 3) + placeHTML(d); } });
+    const n = walkNote(d), P = pron(d), g = progsActive(d).length; return zrows('walks', [['Start a walk', 'Timer, distance and route', () => startWalk()], ['Best time to walk', n.v === 'now' ? 'Now' : n.v === 'later' ? (n.win || 'Later today') : n.v === 'set' ? 'Set your location first' : n.v === 'skip' ? 'Keep it short today' : 'See today and tomorrow', () => { renderForecast(); openSheetById('fcSheet'); }], ['Log a walk you’ve done', '', () => openLog(null, 'walk')], [`How ${P.pos} day runs`, (h => `Up ${clockT(h.w)}, bed ${clockT(h.b)}, ${pupNoWalk(d, ymd(Date.now())) ? 'no walks until the vet says so' : `${exTarget(d).min} min of walking`}`)(dayHours(d)), () => openHours()], [`All ${P.pos} walks`, 'Routes, sniff stops and distance', openWalkList], ['Plan a walk with a friend', 'Send them a time and a place', () => openPw()], ['Won’t come back, or pulls', 'Step-by-step training', openTraining]]) + blockHTML(d, 'walks', BKP.walks || 3) + placeHTML(d); } });
 }
 function openWalkList() { zPage({ i: 'route', t: 'All walks', s: 'Tap one to see its route or share it', html: d => { const L = lifeOf(d, 0, Date.now() + DAY).filter(e => e.k === 'walk'); return L.length ? `<ol class="dy pg">${L.slice(0, 120).map(e => entryHTML(d, e, 2)).join('')}</ol>` : `<p class="zquiet">No walks yet. Start one and it lands here.</p>`; } }); }
 function openToilet() {
@@ -6494,7 +6490,7 @@ function openJournal() { showTab('diary'); }
 
 /* ---------- Care ---------- */
 function drawCare(d) {
-  const c = careOf(d), P = pron(d), n = c.log.filter(x => x.k === 'potty' && x.poo && x.t >= day0(Date.now())), bad = n.some(x => x.blood || x.black || ['runny', 'watery'].includes(x.stool)), fd = foodDays(c), J = itemsOf(d).filter(j => j.days <= 120 && !(j.meta || '').startsWith('Done today')).slice(0, 6); if (fd != null && fd <= 21) J.push({ id: 'order', ic: 'meal', t: `Order ${P.pos} food`, meta: `${Math.max(0, fd)} days left. By ${dLong(Date.now() + Math.max(0, fd - 2) * DAY)}`, act: 'fuelinfo', warn: fd <= 3 });
+  const c = careOf(d), P = pron(d), n = c.log.filter(x => x.k === 'potty' && x.poo && x.t >= day0(Date.now())), bad = pooTrips(d).some(o => o.t1 >= day0(Date.now()) && ['bad', 'red', 'tail'].includes(o.v)), fd = foodDays(c), J = itemsOf(d).filter(j => j.days <= 120 && !(j.meta || '').startsWith('Done today')).slice(0, 6); if (fd != null && fd <= 21) J.push({ id: 'order', ic: 'meal', t: `Order ${P.pos} food`, meta: `${Math.max(0, fd)} days left. By ${dLong(Date.now() + Math.max(0, fd - 2) * DAY)}`, act: 'fuelinfo', warn: fd <= 3 });
   setH('vCare', zhead(d, 'Care') + zsix('care', [['bowl', 'Food', 'What’s safe to eat', openFood], ['walk', 'Walks', 'Routes and weather', openWalks], ['poo', 'Toilet', n.length ? `${NUMW[n.length] || n.length} today${bad ? '' : ', normal'}` : 'None logged today', openToilet], ['brush', 'Grooming', 'Nails, coat, teeth', openGroom], ['family', `${cap(P.pos)} pack`, 'Sitters, family, friends', openPackPage], ['umb', `${cap(P.pos)} breed`, isBrachy(d) ? 'Heat, breathing, coat' : 'Coat, exercise, age', () => setPane('needs')]]) + `<div class="zsec ttl"><h2>Coming up</h2><button type="button" class="zgh" data-z="${zf('remind', () => openCareItem(null, 'custom'))}">Add</button></div>` + (J.length ? jobsHTML(d, J) : zrows('care0', [['Flea and tick treatment', 'Set it once, and I’ll keep count', () => openCareItem(null, 'flea'), 'cheese'], ['Worming', 'Usually every three months', () => openCareItem(null, 'worm'), 'cheese'], ['Vaccines', 'Scan the card, or type the date', () => openCareItem(null, 'vacc'), 'folder']])));
 }
 
@@ -6632,25 +6628,43 @@ function dayHours(d) {
   const L = Object.values(by).filter(a => a.length >= 3 && Math.max(...a) - Math.min(...a) > 6); if (L.length < 7) return { w: 7.5, b: 22, how: 'guess' }; return { w: Math.max(5, Math.min(10, Math.round((med(L.map(a => Math.min(...a))) - .5) * 4) / 4)), b: Math.max(21, Math.min(24.5, Math.round((med(L.map(a => Math.max(...a))) + 2) * 4) / 4)), how: 'learned' };
 }
 const clockT = h => hh(day0(Date.now()) + (h % 24) * 3600000);
-// one place in the day for each walk. A missed one stays missed: it never gets piled on to the end of the night.
-function walkPlan(d) {
-  const c = careOf(d), now = Date.now(), t0 = day0(now), H = dayHours(d), n = needsOf(d).walkGoal, len = H.b - H.w, last = H.b - 2.5, base = ({ 1: [.07], 2: [.05, .66], 3: [.05, .41, .71] })[n] || [.05, .33, .57, .8].slice(0, n), wh = typicalHours(c, 'walk', n).filter(h => h >= H.w - 1 && h <= last), HR = 3600000;
-  let S = base.map(f => Math.min(last, H.w + f * len)); if (wh.length === n && wh.every((h, i) => !i || h - wh[i - 1] >= 3)) S = wh.map(h => h + .25); else S = S.map(s => { const h = wh.find(h => Math.abs(h + .25 - s) <= 2); return h == null ? s : h + .25; }); S = S.map(s => ({ t: t0 + Math.round(s * 4) / 4 * HR }));
-  const done = c.log.filter(x => x.k === 'walk' && x.t >= t0).sort((a, b) => a.t - b.t), extra = []; for (const x of done) { const o = S.filter(s => !s.x).sort((a, b) => Math.abs(a.t - x.t) - Math.abs(b.t - x.t))[0]; if (o) o.x = x; else extra.push(x); }
-  const wx = store.get('wx2', null), W = wx && wx.hours ? wx.hours : [], lastDone = done.length ? done[done.length - 1].t : 0;
-  for (const s of S) { if (s.x) continue; if (s.t < now - 1.5 * HR) { s.late = 1; continue; }
-    const others = S.filter(o => o !== s && !o.late).map(o => o.x ? o.x.t : o.t), ok = t => t >= now - 30 * 6e4 && t >= t0 + (H.w + .25) * HR && t <= t0 + (H.b - 2) * HR && others.every(o => Math.abs(o - t) >= 2.5 * HR); if (lastDone && s.t - lastDone < 2.5 * HR && ok(lastDone + 3 * HR)) s.t = lastDone + 3 * HR;
-    const near = W.filter(h => Math.abs(h.t - s.t) <= 2 * HR && ok(h.t)).map(h => ({ t: h.t, r: rateHour(d, h) })), at = W.find(h => s.t >= h.t && s.t < h.t + HR); if (at && near.length) { const r0 = rateHour(d, at), top = Math.max(...near.map(x => x.r.s)); s.wx = r0; if (top > r0.s) { const b = near.filter(x => x.r.s === top).sort((p, q) => Math.abs(p.t - s.t) - Math.abs(q.t - s.t))[0]; s.t = b.t; s.wx = b.r; s.moved = r0; } } }
+// when something usually happens, to the minute rather than the hour, so a walk at ten past eight and breakfast at half past stay in that order
+function usualTimes(c, k, want) { const t0 = day0(Date.now()); return !want ? [] : typicalHours(c, k, want).map(h => { const v = c.log.filter(x => x.k === k && !x.mem && x.what !== 'Treat' && x.what !== 'Chew' && x.t < t0 && x.t > t0 - 21 * DAY).map(x => hOf(x.t)).filter(q => q >= h - 1 && q < h + 2); return v.length > 1 ? med(v) : h + .25; }); }
+// meals: as many a day as this dog really gets, each one matched to the meal it was and not just counted off from breakfast
+function mealPlan(d) {
+  const c = careOf(d), t0 = day0(Date.now()), H = dayHours(d), len = H.b - H.w, HR = 3600000, is = x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew', by = {}; for (const x of c.log) if (is(x) && !x.mem && x.t < t0 && x.t > t0 - 21 * DAY) (by[day0(x.t)] = by[day0(x.t)] || []).push(hOf(x.t));
+  const V = Object.values(by), n = V.length >= 10 ? Math.max(1, Math.min(3, Math.round(med(V.map(a => a.length))))) : needsOf(d).stage === 'puppy' ? 3 : 2, mh = usualTimes(c, 'meal', Math.max(n, 2)), AT = { Breakfast: H.w + .75, Lunch: H.w + len * .38, Dinner: H.w + len * .72 }, L = n === 3 ? ['Breakfast', 'Lunch', 'Dinner'] : n === 2 ? ['Breakfast', 'Dinner'] : [med(V.flat()) < 14 ? 'Breakfast' : 'Dinner'];
+  const S = L.map(l => { const u = mh.find(h => Math.abs(h - AT[l]) <= 3); return { l, t: t0 + Math.round((u == null ? AT[l] : u) * 12) / 12 * HR }; }), extra = [];
+  for (const x of c.log.filter(x => is(x) && x.t >= t0).sort((a, b) => a.t - b.t)) { const free = S.filter(s => !s.x), o = free.filter(s => s.t <= x.t + 2 * HR).pop() || free.find(s => s.t - x.t <= 3.5 * HR); if (o) o.x = x; else extra.push(x); }
   return { S, extra, H };
 }
-function openHours(after) {
-  const d = activeDog(), P = pron(d), H = dayHours(d), X = exTarget(d), n = needsOf(d).walkGoal, f = h => { const q = Math.round((h % 24) * 60); return `${String(q / 60 | 0).padStart(2, '0')}:${String(q % 60).padStart(2, '0')}`; };
-  $('adTitle').textContent = `${cap(P.pos)} day`; $('adBody').innerHTML = `<div class="zrow2"><label class="zf2"><span>Gets up</span><input type="time" id="hrW" value="${f(H.w)}"></label><label class="zf2"><span>Goes to bed</span><input type="time" id="hrB" value="${f(H.b)}"></label></div><p class="zlb">Walks a day</p><div class="zseg" id="hrN" role="group">${[1, 2, 3, 4].map(k => `<button type="button" aria-pressed="${k === n}" data-z="${zf('hrn' + k, b => { for (const x of $('hrN').children) x.setAttribute('aria-pressed', String(x === b)); })}">${k}</button>`).join('')}</div><label class="zlb" for="hrM">Minutes of walking a day</label><input type="number" id="hrM" class="znum" inputmode="numeric" min="5" max="300" value="${X.min}"><p class="mshint">${esc(X.why)} If your vet has said something else, put that.</p><button type="button" class="zbtn wide" data-z="${zf('hrsave', () => { const g = id => { const [h, m] = ($(id).value || '').split(':').map(Number); return h + (m || 0) / 60; }, w = g('hrW'); let b = g('hrB'); if (!(w >= 0) || !(b >= 0)) { toast('Set both times first.'); return; } if (b < w || b < 5) b += 24; if (b - w < 8 || b - w > 21) { toast('Those two look too close together. Check them again.'); return; } const m = Math.round(+$('hrM').value), k = +($('hrN').querySelector('[aria-pressed=true]') || {}).textContent || n; if (!(m >= 5 && m <= 300)) { toast('Minutes should be between 5 and 300.'); return; } if (Math.abs(w - H.w) > .01 || Math.abs(b - H.b) > .01 || H.how === 'set' || !d.hours) d.hours = { w, b }; if (k !== n || d.wgoal) d.wgoal = k; if (m !== X.min) d.exMin = m; Store.saveDog(d).catch(() => {}); closeSheets(); toast('Saved. Her day is planned around that.'.replace('Her', cap(P.pos))); refresh(); })}">Save</button>`; openSheetById('adSheet');
+// what's been done, in the order it was done. Then what's left. Something missed only stays back in its old place once the next one of its kind has happened
+function dayOrder(out) {
+  const past = x => x.done || (x.late && out.some(y => y.done && y.k === x.k && y.t > x.t)), by = (a, b) => a.t - b.t; return [...out.filter(past).sort(by), ...out.filter(x => !past(x)).sort(by)];
 }
-// tap a walk that's still to come: the best time for it, why, and what you can do about it
-function openWalkSlot(s, part) {
-  const d = activeDog(), P = pron(d), { H } = walkPlan(d), r = s && s.wx, soon = s && !s.late && s.t <= Date.now() + 45 * 60000, why = !s || s.late ? `Nothing’s logged for this one. If it happened, log it. If not, now is as good a time as any.` : [`${soon ? 'Now suits' : `About ${hh(s.t)} suits`} ${P.obj} best. That keeps the walks apart and well before bed${H.how === 'guess' ? ', going by a guess at ' + P.pos + ' day' : ''}.`, r ? `It’s ${r.t}° then${r.lab ? `, ${String(r.lab).toLowerCase()}` : ''}.` : '', s.moved ? `I moved it off a worse hour${s.moved.why && s.moved.why[0] ? `: ${String(s.moved.why[0]).replace(/^-?\d+°: /, '').toLowerCase()}` : ''}.` : ''].filter(Boolean).join(' ');
-  $('adTitle').textContent = `${part || 'Next'} walk`; $('adBody').innerHTML = `<p class="zwhy">${esc(why)}</p><button type="button" class="zbtn wide" data-z="${zf('ws1', () => { closeSheets(); startWalk(); })}">Start a walk now</button><button type="button" class="zbtn alt wide" data-z="${zf('ws2', () => { closeSheets(); openLog(null, 'walk'); })}">Log one we’ve done</button><button type="button" class="zlnk" data-z="${zf('ws3', () => openHours())}">Change ${P.pos} day</button>`; openSheetById('adSheet');
+// walk first or food first? Whichever they do most mornings (and evenings)
+function pairOrder(d, out) {
+  const c = careOf(d), t0 = day0(Date.now()), HR = 3600000, near = (k, dd, h) => c.log.filter(x => x.k === k && !x.mem && x.what !== 'Treat' && x.what !== 'Chew' && x.t >= dd && x.t < dd + DAY && Math.abs(hOf(x.t) - h) <= 2.5).sort((a, b) => Math.abs(hOf(a.t) - h) - Math.abs(hOf(b.t) - h))[0];
+  for (const w of out) if (w.k === 'walk' && !w.done && !out.some(o => o.k === 'walk' && o.done) && !(w.slot && w.slot.moved)) for (const m of out) if (m.k === 'meal' && !m.done && Math.abs(m.t - w.t) <= HR) { let n = 0, f = 0; for (let i = 1; i <= 21; i++) { const dd = day0(t0 - i * DAY + 12 * HR), a = near('walk', dd, hOf(w.t)), b = near('meal', dd, hOf(m.t)); if (a && b) { n++; if (a.t < b.t) f++; } } if (n < 3) continue; if (f >= n * .6 && w.t >= m.t) w.t = m.t - 6e4; else if (f <= n * .4 && m.t >= w.t) m.t = w.t - 6e4; }
+  return out;
+}
+// what's been walked, and one place for what's left: at the time they usually go, moved off the worst of the weather
+function walkPlan(d) {
+  const c = careOf(d), now = Date.now(), t0 = day0(now), HR = 3600000, H = dayHours(d), len = H.b - H.w, last = t0 + (H.b - 2) * HR, E = exNow(d), done = c.log.filter(x => x.k === 'walk' && x.t >= t0).sort((a, b) => a.t - b.t), ld = done.length ? done[done.length - 1].t + (done[done.length - 1].dur || 0) * 6e4 : 0;
+  if (E.np || E.met || (ld && (now > last || (sickAcute(d) && E.min)))) return { done, H, E, next: null };
+  const wh = usualTimes(c, 'walk', 4).filter(h => h >= H.w - 1 && h <= H.b - 2), at = h => t0 + Math.round(h * 12) / 12 * HR, df = wh.length ? wh : [H.w + len * .07, H.w + len * .41, H.w + len * .66], ok = t => t >= now - .5 * HR && t >= t0 + (H.w + .25) * HR && t <= last && (!ld || t - ld >= 2.5 * HR);
+  const s = { t: !done.length ? at(df[0]) : at(df.find(h => at(h) >= Math.max(now - HR, ld + 2.5 * HR)) || Math.min(H.b - 2, hOf(Math.max(now, ld + 3 * HR)))) }; if (!done.length && s.t < now - HR) s.t = df.map(at).find(t => t >= now - HR) || now;
+  if (!done.length && now > last) s.none = 1; else { const wx = store.get('wx2', null), W = wx && wx.hours ? wx.hours : [], near = W.filter(h => Math.abs(h.t - s.t) <= 2 * HR && ok(h.t)).map(h => ({ t: h.t, r: rateHour(d, h) })), q = W.find(h => s.t >= h.t && s.t < h.t + HR); if (q && near.length) { const r0 = rateHour(d, q), top = Math.max(...near.map(x => x.r.s)); s.wx = r0; if (top > r0.s) { const b = near.filter(x => x.r.s === top).sort((p, z) => Math.abs(p.t - s.t) - Math.abs(z.t - s.t))[0]; s.t = b.t; s.wx = b.r; s.moved = r0; } } }
+  return { done, H, E, next: s };
+}
+function openHours(after) {
+  const d = activeDog(), P = pron(d), H = dayHours(d), X = exTarget(d), f = h => { const q = Math.round((h % 24) * 60); return `${String(q / 60 | 0).padStart(2, '0')}:${String(q % 60).padStart(2, '0')}`; };
+  $('adTitle').textContent = `${cap(P.pos)} day`; $('adBody').innerHTML = `<div class="zrow2"><label class="zf2"><span>Gets up</span><input type="time" id="hrW" value="${f(H.w)}"></label><label class="zf2"><span>Goes to bed</span><input type="time" id="hrB" value="${f(H.b)}"></label></div><label class="zlb" for="hrM">Minutes of walking a day</label><input type="number" id="hrM" class="znum" inputmode="numeric" min="5" max="300" value="${X.min}"><p class="mshint">${esc(X.why)} ${esc(exHow(d))} If your vet has said something else, put that.${X.how === 'set' ? ` <button type="button" class="zgh" data-z="${zf('hrauto', () => { delete d.exMin; Store.saveDog(d).catch(() => {}); refresh(); openHours(); })}">Work it out for me</button>` : ''}</p><button type="button" class="zbtn wide" data-z="${zf('hrsave', () => { const g = id => { const [h, m] = ($(id).value || '').split(':').map(Number); return h + (m || 0) / 60; }, w = g('hrW'); let b = g('hrB'); if (!(w >= 0) || !(b >= 0)) { toast('Set both times first.'); return; } if (b < w || b < 5) b += 24; if (b - w < 8 || b - w > 21) { toast('Those two look too close together. Check them again.'); return; } const m = Math.round(+$('hrM').value); if (!(m >= 5 && m <= 300)) { toast('Minutes should be between 5 and 300.'); return; } if (Math.abs(w - H.w) > .01 || Math.abs(b - H.b) > .01 || H.how === 'set' || !d.hours) d.hours = { w, b }; delete d.wgoal; if (m !== X.min) d.exMin = m; Store.saveDog(d).catch(() => {}); closeSheets(); toast('Saved. Her day is planned around that.'.replace('Her', cap(P.pos))); refresh(); })}">Save</button>`; openSheetById('adSheet');
+}
+// tap the walk that's still to come: how much is left, the best time for it, and why
+function openWalkSlot(s) {
+  const d = activeDog(), P = pron(d), { H, E } = walkPlan(d), r = s && s.wx, soon = s && s.t <= Date.now() + 45 * 60000, why = !s || s.none ? 'Nothing’s logged today. If there was one, log it and it counts.' : [E.min ? `${E.ab ? 'About ' : ''}${E.min} done, ${E.left} to go. It doesn’t have to be all at once.` : `${cap(exWord(E.X.min))} today, all at once or in bits.`, `${soon ? 'Now suits' : `About ${hh(s.t)} suits`} ${P.obj} best${H.how === 'guess' ? `, going by a guess at ${P.pos} day` : ''}.`, r ? `It’s ${r.t}° then${r.lab ? `, ${String(r.lab).toLowerCase()}` : ''}.` : '', s.moved ? `I moved it off a worse hour${s.moved.why && s.moved.why[0] ? `: ${String(s.moved.why[0]).replace(/^-?\d+°: /, '').toLowerCase()}` : ''}.` : ''].filter(Boolean).join(' ');
+  $('adTitle').textContent = E.min ? `${E.left} minutes left` : 'Today’s walking'; $('adBody').innerHTML = `<p class="zwhy">${esc(why)}</p><p class="mshint">${esc(exHow(d))}</p><button type="button" class="zbtn wide" data-z="${zf('ws1', () => { closeSheets(); startWalk(); })}">Start a walk now</button><button type="button" class="zbtn alt wide" data-z="${zf('ws2', () => { closeSheets(); openLog(null, 'walk'); })}">Log one we’ve done</button><button type="button" class="zlnk" data-z="${zf('ws3', () => openHours())}">Change ${P.pos} target</button>`; openSheetById('adSheet');
 }
 
 /* ---------- The reading: the frame she's best seen in, kept clear of the words, with a pointer to each thing that was read ---------- */
@@ -6690,29 +6704,46 @@ async function bestStill(th, first, o) {
 /* ---------- The two everyday jobs that have no set time: poos and the water bowl ---------- */
 const STW = { hard: 'hard', ideal: 'normal', soft: 'soft', runny: 'runny', watery: 'watery' };
 // minutes of walking a day. Published figures where there are any for the breed; a guide for the type otherwise.
-const EXM = { yorkie: 30, chihuahua: 30, minidachs: 30, dachshund: 60, bulldog: 60, cockapoo: 60, cocker: 60, cavalier: 60, frenchie: 60, pug: 60, minischnauzer: 60, schnauzer: 60, greyhound: 60, border: 60, borderterrier: 60, staffy: 90, westie: 90, bordercollie: 120, springer: 120, golden: 120, gsd: 120, lab: 120, boxer: 120 };
+// what's advised is time, not a number of walks, so time is what's counted. In one go or in five, it all goes towards it
+const EXW = { 30: 'half an hour', 45: 'three quarters of an hour', 60: 'an hour', 90: 'an hour and a half', 120: 'two hours' }, exWord = m => EXW[m] || `${m} minutes`;
+// where each figure comes from: k = the Royal Kennel Club's own, x = worked out from both sides of a cross, g = nobody publishes one, so it's from similar dogs
+const EXK = { 30: 'Up to half an hour', 60: 'Up to an hour', 90: 'One to two hours', 120: 'More than two hours' }, aAn = s => `${/^[aeiou]/i.test(s) ? 'an' : 'a'} ${s}`;
 function exTarget(d) {
-  const n = needsOf(d), ids = d.breeds || [], m = n.months, one = ids.length === 1 ? (Breeds.byId[ids[0]] || {}).n : ''; if (d.exMin) return { min: d.exMin, how: 'set', why: `You set this to ${d.exMin} minutes.`, cap: n.brachy || n.stage === 'puppy' };
-  if (n.stage === 'puppy') { const v = Math.max(10, Math.min(60, Math.round(m || 3) * 10)); return { min: v, how: 'puppy', cap: 1, why: `For a puppy: five minutes for each month of age, up to twice a day, is The Kennel Club’s rule of thumb.` }; }
-  const each = ids.map(i => EXM[i] || (ENERGY_HIGH.includes(i) ? 90 : ENERGY_LOW.includes(i) && ['toy'].includes((Breeds.byId[i] || {}).size) ? 40 : 60)); let v = each.length ? Math.round(each.reduce((a, x) => a + x, 0) / each.length / 5) * 5 : 60; const old = n.stage === 'senior'; if (old) v = Math.round(v * .75 / 5) * 5;
-  return { min: v, how: 'breed', cap: n.brachy, why: `${ids.includes('frenchie') && one ? 'Up to an hour a day is what The Kennel Club and PDSA say for French bulldogs.' : one && EXM[ids[0]] ? `${v >= 120 && !old ? 'Two hours or more' : v === 90 ? 'One to two hours' : v === 60 ? 'About an hour' : `About ${v} minutes`} a day is Petplan’s guide for the breed.` : `About ${v} minutes a day is a guide for dogs of ${pron(d).pos} type, not a rule.`}${old ? ` I’ve taken a quarter off for ${pron(d).pos} age.` : ''}` };
+  const n = needsOf(d), P = pron(d), m = n.months, B = (d.breeds || []).map(i => Breeds.byId[i]).filter(b => b && b.id !== 'mixed'), old = n.stage === 'senior'; if (d.exMin) return { min: d.exMin, how: 'set', why: `You set this to ${d.exMin} minutes.`, cap: n.brachy || n.stage === 'puppy' };
+  if (n.stage === 'puppy') { const v = Math.max(10, Math.min(60, Math.round(m || 3) * 10)); return { min: v, how: 'puppy', cap: 1, why: 'For a puppy: five minutes for each month of age, up to twice a day, is the Royal Kennel Club’s rule of thumb.' }; }
+  const E = B.map(b => b.ex || 60), one = B.length === 1 ? B[0] : null, base = E.length ? Math.round(E.reduce((a, x) => a + x, 0) / E.length / 5) * 5 : { toy: 30, small: 60, medium: 60, large: 90, giant: 60 }[n.size] || 60, v = old ? Math.round(base * .75 / 5) * 5 : base, nm = b => Breeds.shortName(b);
+  const src = !B.length ? `${cap(exWord(base))} a day is a starting point for a dog ${P.pos} size, not a rule.`
+    : one && one.id === 'frenchie' ? 'Up to an hour a day is what the Royal Kennel Club says for French bulldogs.'
+    : one && one.exs === 'k' ? `${EXK[one.ex]} a day is the Royal Kennel Club’s figure for the breed.`
+    : one && one.exs === 'x' && one.mix ? (([p, q]) => p.ex === q.ex ? `${EXK[p.ex] || cap(exWord(p.ex))} a day is the figure for ${aAn(nm(p))} and ${aAn(nm(q))} alike.` : `That’s halfway between the figures for ${aAn(nm(p))} (${exWord(p.ex)}) and ${aAn(nm(q))} (${exWord(q.ex)}).`)(one.mix.map(i => Breeds.byId[i]))
+    : B.length > 1 ? (E[0] === E[1] ? `${cap(exWord(base))} a day is the figure for both sides of the family.` : `That’s halfway between the figures for ${aAn(nm(B[0]))} (${exWord(E[0])}) and ${aAn(nm(B[1]))} (${exWord(E[1])}).`)
+    : `The Royal Kennel Club doesn’t list this breed, so ${exWord(base)} is what it advises for similar dogs.`;
+  return { min: v, how: 'breed', cap: n.brachy, why: src + (old ? ` I’ve taken a quarter off for ${P.pos} age.` : '') };
 }
+// how to split it up, for this dog
+function exHow(d) {
+  const n = needsOf(d), P = pron(d), m = exTarget(d).min; if (pupNoWalk(d, ymd(Date.now()))) return 'Puppies usually wait until about two weeks after their vaccinations are finished before walking where other dogs go. Your vet can give you the date.';
+  return n.stage === 'puppy' ? `Two short ones is plenty while ${P.subj}’s growing.` : n.stage === 'senior' ? 'Little and often suits older dogs best, because joints stiffen when they’ve been still for a while.' : n.brachy ? 'A few short ones are easier on a flat-faced dog than one long one.' : m >= 100 ? 'That’s a lot in one go. Most people split it up.' : 'In one go or split up, whichever suits you both.';
+}
+// a walk with no minutes against it counts as one of their usual ones, once there are enough timed ones to know
+const usualDur = c => { const v = c.log.filter(x => x.k === 'walk' && x.dur && Date.now() - x.t < 30 * DAY).map(x => x.dur); return v.length >= 3 ? Math.round(med(v)) : 0; };
+function walkMins(d, a, b) { const c = careOf(d), L = c.log.filter(x => x.k === 'walk' && x.t >= a && x.t < b), nd = L.filter(x => !x.dur).length, u = nd ? usualDur(c) : 0; return { n: L.length, nd, ab: nd && u ? 1 : 0, un: nd && !u ? nd : 0, min: L.reduce((q, x) => q + (x.dur || 0), 0) + nd * u }; }
 function exNow(d) {
-  const L = careOf(d).log.filter(x => x.k === 'walk' && x.t >= day0(Date.now())), X = exTarget(d), min = L.reduce((a, x) => a + (x.dur || 0), 0), nd = L.filter(x => !x.dur).length, H = dayHours(d), late = hOf(Date.now()) > H.b - 2.5, df = min - X.min, tol = Math.max(5, X.min * .08);
-  return { min, n: L.length, nd, X, late, df, over: df > tol, ok: Math.abs(df) <= tol, f: Math.min(1, min / X.min), s: sickAcute(d) && df <= 0 ? 'Rest is fine today' : !min && nd ? `${nd === 1 ? 'Not timed' : `${NUMW[nd]} walks, not timed`}` : df > tol ? `${df} min over ${X.min}` : Math.abs(df) <= tol ? `Right on ${X.min}` : late ? `${-df} min under ${X.min}` : min ? `${-df} to go of ${X.min}` : `Out of ${X.min} a day` };
+  const t0 = day0(Date.now()), W = walkMins(d, t0, t0 + 2 * DAY), X = exTarget(d), { min, ab, un } = W, H = dayHours(d), late = hOf(Date.now()) > H.b - 2.5, df = min - X.min, tol = Math.max(5, X.min * .08), np = pupNoWalk(d, ymd(Date.now())), met = df >= -tol || (un && W.n > 1);
+  return { min, n: W.n, nd: un, ab, X, late, df, np, met, left: Math.max(0, -df), over: df > tol, ok: Math.abs(df) <= tol, f: Math.min(1, min / X.min), s: np && !W.n ? 'After the jabs' : sickAcute(d) && df <= 0 ? 'Rest is fine today' : !min && un ? `${un === 1 ? 'Not timed' : `${NUMW[un] || un} walks, not timed`}` : df > tol ? `${df} min over ${X.min}` : Math.abs(df) <= tol ? `Right on ${X.min}` : late && !min ? 'None logged today' : late ? `${-df} min under ${X.min}` : min ? `${-df} min left of ${X.min}` : `${X.min} min a day` };
 }
 const PLAYK = [['Fetch', 'ball'], ['Tug', 'tug'], ['Sniffing game', 'nose'], ['Chase', 'chase'], ['Tricks', 'trick'], ['With another dog', 'dog']];
 function dailyHTML(d) {
   const c = careOf(d), t0 = day0(Date.now()), L = c.log.filter(x => x.t >= t0).sort((a, b) => a.t - b.t), P = L.filter(x => x.k === 'potty' && x.poo), p = P[P.length - 1], w = L.filter(x => x.k === 'water').pop(), E = exNow(d), pl = L.filter(x => x.k === 'play'), pm = pl.reduce((a, x) => a + (x.dur || 0), 0), pw = [...new Set(pl.map(x => x.what).filter(Boolean))];
   const pup = needsOf(d).stage === 'puppy', ps = !p ? 'None logged today' : `${P.length > 1 ? `${NUMW[P.length] || P.length}, last ${hh(p.t)}` : `${hh(p.t)}${p.stool ? `, ${STW[p.stool] || p.stool}` : ''}`}`, tk = '<svg class="tk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M4.500 8.300l2.400 2.400 4.600-5"/></svg>';
   const b = (id, i, t, s, on, cls, fn, al, f) => `<button type="button" class="${on ? 'dn' : ''} ${cls || ''}" data-z="${zf(id, fn)}" aria-label="${esc(al)}"><i${f != null ? ` class="rg" style="--f:${Math.round(f * 100)}"` : ''}>${zi(i, 28)}${on && cls !== 'bad' && cls !== 'ov' ? tk : ''}</i><span><b>${t}</b>${esc(s)}</span></button>`;
-  return `<div class="ztwo">${b('d2ex', 'walk', E.min ? `${E.min} min walked` : E.nd ? `${NUMW[E.nd]} walk${E.nd > 1 ? 's' : ''}` : 'Walking', E.s, E.ok || (E.over && !E.X.cap), E.over && E.X.cap ? 'ov' : '', openEx, `Walking today. ${E.min} minutes. ${E.s}`, E.f)}${b('d2pl', 'ball', 'Play', pl.length ? `${pm ? `${pm} min` : 'Done'}${pw.length ? `, ${lcf(pw[pw.length - 1])}` : ''}` : 'Not yet today', pl.length, '', openPlay, `Play. ${pl.length ? `${pm} minutes today` : 'Not yet today'}`)}${b('d2poo', 'poo', pup ? 'Toilet' : 'Poo', pup ? (q => q ? `Last trip ${ago(q.t)}` : 'No trips logged today')(L.filter(x => x.k === 'potty').pop()) : ps, pup ? L.some(x => x.k === 'potty') : !!p, P.some(badPoo) ? 'bad' : '', openPoo, `Log a poo. ${ps}`)}${b('d2wat', 'drop', 'Clean water', w ? `Washed ${hh(w.t)}` : 'Wash and refill', !!w, '', () => w ? openLog(uidOf(w)) : quickLog('water'), w ? `Clean water, done at ${hh(w.t)}. Change it` : 'Clean water. Mark the bowl washed and refilled')}</div>`;
+  return `<div class="ztwo">${b('d2ex', 'walk', E.min ? `${E.ab ? 'About ' : ''}${E.min} min${E.ab ? '' : ' walked'}` : E.nd ? `${NUMW[E.nd]} walk${E.nd > 1 ? 's' : ''}` : 'Walking', E.s, E.ok || (E.over && !E.X.cap), E.over && E.X.cap ? 'ov' : '', openEx, `Walking today. ${E.min} minutes. ${E.s}`, E.f)}${b('d2pl', 'ball', 'Play', pl.length ? `${pm ? `${pm} min` : 'Done'}${pw.length ? `, ${lcf(pw[pw.length - 1])}` : ''}` : 'Not yet today', pl.length, '', openPlay, `Play. ${pl.length ? `${pm} minutes today` : 'Not yet today'}`)}${b('d2poo', 'poo', pup ? 'Toilet' : 'Poo', pup ? (q => q ? `Last trip ${ago(q.t)}` : 'No trips logged today')(L.filter(x => x.k === 'potty').pop()) : ps, pup ? L.some(x => x.k === 'potty') : !!p, pooTrips(d).some(o => o.t1 >= t0 && ['bad', 'red'].includes(o.v)) ? 'bad' : '', openPoo, `Log a poo. ${ps}`)}${b('d2wat', 'drop', 'Clean water', w ? `Washed ${hh(w.t)}` : 'Wash and refill', !!w, '', () => w ? openLog(uidOf(w)) : quickLog('water'), w ? `Clean water, done at ${hh(w.t)}. Change it` : 'Clean water. Mark the bowl washed and refilled')}</div>`;
 }
 // how today's walking compares, and the week behind it
 function openEx() {
   const d = activeDog(), P = pron(d), E = exNow(d), M = dayMap(d), wk = [1, 2, 3, 4, 5, 6, 7].map(i => M[ymd(dAgo(i))]).filter(any), av = wk.length ? Math.round(wk.reduce((a, v) => a + (v.min || 0), 0) / wk.length) : null;
   const t = E.over ? (E.X.cap ? `That’s ${E.df} more than the usual advice for ${P.obj}. Let ${P.obj} rest, and watch for heavy panting or stiffness.` : `That’s ${E.df} more than ${P.subj} needs. ${cap(P.subj)} won’t have complained.`) : E.ok ? 'That’s today’s walking done.' : E.min || !E.nd ? `${-E.df} minutes ${E.late ? 'short today. One day won’t matter; it’s the week that counts.' : 'still to go. It doesn’t have to be all at once.'}` : 'Today’s walks weren’t timed. Tap one in “My day so far” to add the minutes.';
-  $('adTitle').textContent = `${E.min} of ${E.X.min} minutes`; $('adBody').innerHTML = `<div class="zexb"><i style="width:${Math.round(E.f * 100)}%" class="${E.over && E.X.cap ? 'ov' : ''}"></i></div><p class="zwhy">${esc(t)}${av != null && wk.length > 2 ? ` Over the last week it’s been about ${av} a day.` : ''}</p><p class="mshint">${esc(E.X.why)}</p><button type="button" class="zbtn wide" data-z="${zf('ex1', () => { closeSheets(); startWalk(); })}">Start a walk now</button><button type="button" class="zbtn alt wide" data-z="${zf('ex2', () => { closeSheets(); openLog(null, 'walk'); })}">Log one we’ve done</button><button type="button" class="zlnk" data-z="${zf('ex3', () => openHours())}">Change ${P.pos} target</button>`; openSheetById('adSheet');
+  $('adTitle').textContent = `${E.ab ? 'About ' : ''}${E.min} of ${E.X.min} minutes`; $('adBody').innerHTML = `<div class="zexb"><i style="width:${Math.round(E.f * 100)}%" class="${E.over && E.X.cap ? 'ov' : ''}"></i></div><p class="zwhy">${esc(t)}${av != null && wk.length > 2 ? ` Over the last week it’s been about ${av} a day.` : ''}</p><p class="mshint">${esc(E.X.why)} ${esc(exHow(d))}</p><button type="button" class="zbtn wide" data-z="${zf('ex1', () => { closeSheets(); startWalk(); })}">Start a walk now</button><button type="button" class="zbtn alt wide" data-z="${zf('ex2', () => { closeSheets(); openLog(null, 'walk'); })}">Log one we’ve done</button><button type="button" class="zlnk" data-z="${zf('ex3', () => openHours())}">Change ${P.pos} target</button>`; openSheetById('adSheet');
 }
 // play: what, then how long, and it's logged
 const PL = { w: '' };
@@ -6726,7 +6757,6 @@ function playSave(m) { const d = activeDog(), c = careOf(d), x = { id: uidGen(),
 const NONOTE = /\b(no|not|nothing|none|without|isn.t|aren.t|doesn.t|didn.t)\b[^.;]*\b(pain|distress|discomfort|signs?|concern|worr|problem|wrong|illness|symptom)/i, HURT = /\b(pain|sore|ache|hunch|rigid|stiff|limp|lame|guard|reluctan|yelp|whimper|groan|struggl|laboured|labored|wheez|collaps|overheat|heatstroke|swollen|swelling|vomit|retch|bloat|discomfort|distress|squint|trembl|shaking|bleed|blood|injur|wound|panting heavily|heavy pant|ill|unwell|vet)/i;
 const cleanNote = s => { s = String(s || '').trim(); if (/^(none|n\/?a|nil|nothing)\.?$/i.test(s)) return ''; return s.split(/(?<=[.!?;])\s+/).map(x => { const P = x.split(/,?\s+\b(?:but|though|however|although|except)\b\s*:?,?\s*/i), K = P.filter(q => q && !NONOTE.test(q)); return K.length === P.length ? x : K.join(', but ').trim(); }).filter(Boolean).join(' ').trim().replace(/^[a-z]/, m => m.toUpperCase()); };
 const painNote = r => HURT.test(cleanNote(r.care_note));
-const badPoo = x => x.blood || x.black || ['runny', 'watery'].includes(x.stool);
 // one tap on how it looked and it's logged
 function openPoo() {
   const d = activeDog(), P = pron(d), pup = needsOf(d).stage === 'puppy'; if (!d) return; const L = careOf(d).log.filter(x => x.k === 'potty' && x.t >= day0(Date.now())).sort((a, b) => b.t - a.t);
@@ -6735,9 +6765,9 @@ function openPoo() {
   openSheetById('adSheet');
 }
 function pooSave(o) {
-  const d = activeDog(), c = careOf(d), x = { id: uidGen(), t: Date.now(), k: 'potty', poo: true, ...o }, bad = badPoo(x), n = c.log.filter(y => y.k === 'potty' && Date.now() - y.t < 2 * DAY && badPoo(y)).length + (bad ? 1 : 0);
+  const d = activeDog(), c = careOf(d), x = { id: uidGen(), t: Date.now(), k: 'potty', poo: true, ...o };
   c.log.push(x); c.totals.potty = (c.totals.potty || 0) + 1; saveCare(d); closeSheets(); refresh(); haptic(10);
-  if (bad) toast(n > 1 ? `That’s ${n === 2 ? 'two' : n} loose ones in two days. Worth a call to your vet.` : 'Logged. If there’s another in the next day or two, it’s worth a call to your vet.', () => openIllPage(), 'What to do');
+  const pw = pooWord(d, x); if (pw) toast(pw[0], pw[1] ? () => showTab('care') : () => removeLog(x.id), pw[1] ? 'What to do' : 'Undo');
   else { toast(x.acc ? 'Noted. Out more often for a day or two usually fixes it.' : lines(d).log.potty || 'Logged.', () => removeLog(x.id), 'Undo'); afterLog(d, x); } checkMilestones(d, 1500);
 }
 
@@ -6776,7 +6806,7 @@ const HOWC = { loves: 'love', likes: 'like', unsure: 'meh', dislikes: 'no' };
 const PLAYL = { Fetch: 'You throw it. I bring it back. One of us is being trained.', Tug: 'I always win. Sometimes I let you think otherwise.', 'Sniffing game': 'Finally, a game that respects my talents.', Chase: 'The rules are simple. You lose.', Tricks: 'I know them all. I’m negotiating the fee.', 'With another dog': 'Somebody who speaks the language.' };
 // habits come straight from the log, so they're facts, not readings
 function habitsOf(d) {
-  const c = careOf(d), M = dayMap(d), P = pron(d), out = [], wh = typicalHours(c, 'walk', needsOf(d).walkGoal), last = wh[wh.length - 1], n30 = c.log.filter(x => Date.now() - x.t < 30 * DAY);
+  const c = careOf(d), M = dayMap(d), P = pron(d), out = [], wh = typicalHours(c, 'walk', 3), last = wh[wh.length - 1], n30 = c.log.filter(x => Date.now() - x.t < 30 * DAY);
   if (last != null) { const n = n30.filter(x => x.k === 'walk' && Math.abs(hOf(x.t) - last - .5) < 1.2).length; if (n >= 4) out.push({ w: `${last > 12 ? last - 12 : last || 12} o’clock`, line: `I start listening for the lead around ${last > 12 ? last - 12 : last || 12}.`, why: `${n} walks at about that time in the last month.`, k: 'like', s: 2, h: 1 }); }
   const f = playFav(d); if (f) out.push({ w: f.toLowerCase(), line: PLAYL[f] || 'The best game. No notes.', why: `Played ${n30.filter(x => x.k === 'play' && x.what === f).length} times in the last month, more than anything else.`, k: 'love', s: 3, h: 1 });
   const sn = n30.reduce((a, x) => a + (x.sniffs || []).length, 0); if (sn >= 8) out.push({ w: 'sniffing', line: `${sn} sniff stops this month. I’m very well read.`, why: 'Counted on walks you recorded.', k: 'love', s: 3, h: 1 });
@@ -7058,7 +7088,7 @@ function mReading(d, r, img) { const tg = (r.marks || []).slice(0, 4).map(x => x
 function mWalk(d, x) { const st = cardStats(d, x).slice(0, 3).map(([v, l]) => [/^\d+\.\d+$/.test(v) ? String(+(+v).toFixed(1)) : v, l]), you = voiceOf(d).callsYou, wp = walkPhotoOf(d, x), rt = x.route && x.route.length > 1 ? x.route : null; return { d, k: 'walk', kick: `${d.name} walked ${you || pron(d).pos + ' human'}`, txt: walkLine(d, x), stats: st, route: rt, sniffs: x.sniffs, pic: dogPhoto(d) || '', wp, name: `${slug(d.name)}-walk`, lab: 'The walk', looks: wp ? null : rt && !dogPhoto(d) ? ['poster', 'night'] : null }; }
 function mBrain(d) { return { d, k: 'brain', brain: 1, kick: '', txt: `Inside ${d.name}’s head`, pic: '', name: `${slug(d.name)}-brain`, looks: ['poster', 'night'], lab: `${cap(pron(d).pos)} brain` }; }
 function mReview(d) { const Q = scoreOf(d); return { d, k: 'review', kick: `${d.name} reviews ${voiceOf(d).callsYou || pron(d).pos + ' human'}`, txt: `“${verdict(d, Q.s)}”`, stats: [[String(Q.s), 'out of 100'], ...Q.areas.filter(a => a.s != null).sort((a, b) => b.s - a.s).slice(0, 2).map(a => [String(a.s), a.n.toLowerCase()])], pic: dogPhoto(d) || '', name: `${slug(d.name)}-review`, lab: 'Your review' }; }
-function mWeek(d) { const M = dayMap(d), K = [...Array(7)].map((_, i) => M[ymd(dAgo(i))] || {}), s = q => K.reduce((a, v) => a + (v[q] || 0), 0), w = s('w'), min = s('min'), km = s('km'); return w < 3 ? null : { d, k: 'week', kick: `${d.name}’s week`, txt: HEADD[vk(d, vday(d, 'dh1'))][0](w, needsOf(d).walkGoal * 7), stats: [[String(w), 'walks'], min ? [min >= 100 ? `${(min / 60).toFixed(1).replace('.0', '')}` : String(min), min >= 100 ? 'hours out' : 'minutes'] : null, km ? [km.toFixed(km < 10 ? 1 : 0).replace('.0', ''), 'km'] : null].filter(Boolean), pic: dogPhoto(d) || '', name: `${slug(d.name)}-week`, lab: 'This week' }; }
+function mWeek(d) { const M = dayMap(d), K = [...Array(7)].map((_, i) => M[ymd(dAgo(i))] || {}), s = q => K.reduce((a, v) => a + (v[q] || 0), 0), w = s('w'), min = s('min'), km = s('km'); return w < 3 ? null : { d, k: 'week', kick: `${d.name}’s week`, txt: HEADD[vk(d, vday(d, 'dh1'))][0](w, weekMet(d, M, 0) ? w : w + 1), stats: [[String(w), 'walks'], min ? [min >= 100 ? `${(min / 60).toFixed(1).replace('.0', '')}` : String(min), min >= 100 ? 'hours out' : 'minutes'] : null, km ? [km.toFixed(km < 10 ? 1 : 0).replace('.0', ''), 'km'] : null].filter(Boolean), pic: dogPhoto(d) || '', name: `${slug(d.name)}-week`, lab: 'This week' }; }
 function mPhoto(d, p, src) { const t = thoughtToday(d); return { d, k: 'photo', kick: [d.name, p.place].filter(Boolean).join(', '), txt: p.cap || (t && t.t) || pick(comp(d).pet), pic: src || '', album: p.id, name: `${slug(d.name)}-photo`, lab: p.place || 'A photo' }; }
 function mGen(d, o) { return { d, k: 'gen', kick: o.kick || d.name, txt: o.txt, tags: o.tags, stats: o.stats, pic: o.pic == null ? dogPhoto(d) || '' : o.pic, name: slug(o.name || d.name), lab: o.lab || '' }; }
 function momentsOf(d) {
@@ -7652,22 +7682,22 @@ const ASKT = { Vomiting: P => `Has ${P.subj} stopped being sick?`, Diarrhoea: P 
 const endsIt = (y, x) => y.type === BETTER && (!y.of || y.of === x.type) && (y.at || y.t) >= (x.at || x.t);
 const openNotes = (d, win) => { const H = careOf(d).health || [], now = Date.now(); return H.filter(x => x.type !== BETTER && now - x.t < win && x.t <= now + 6e4 && !H.some(y => endsIt(y, x))).sort((a, b) => b.t - a.t); };
 const sickAcute = d => openNotes(d, 2 * DAY).some(x => ILL_ACUTE.includes(x.type));
-// poos in a row with nothing wrong, and when that run reached two. One nobody looked at neither helps nor hurts.
-function pooRun(d, after) { let run = 0, ok = 0; for (const x of careOf(d).log.filter(x => x.k === 'potty' && x.poo && (x.stool || x.blood || x.black) && x.t > (after || 0)).sort((a, b) => a.t - b.t)) { if (badPoo(x) || x.stool === 'soft') run = 0; else { run++; if (run >= 2) ok = x.t; } } return { run, ok }; }
 const fullMeals = (d, after) => careOf(d).log.filter(x => x.k === 'meal' && x.what !== 'Treat' && x.what !== 'Chew' && x.t > after && x.ate !== 'none' && x.ate !== 'some');
 // what would show each thing is over
-const EASE = { Diarrhoea: (d, t) => pooRun(d, t).run >= 2 && 'Two normal poos in a row', 'Not eating': (d, t) => fullMeals(d, t).length >= 2 && 'Two full meals since' };
+const EASE = { Diarrhoea: (d, t) => pooRun(d, t).run >= 2 && 'Two normal toilet trips in a row', 'Not eating': (d, t) => fullMeals(d, t).length >= 2 && 'Two full meals since' };
 function easeCheck(d) {
   if (document.querySelector('.sheet.on') || document.body.classList.contains('walking')) return; const c = careOf(d), got = []; d.open = d.open || {}; let ch = 0;
   for (const type of Object.keys(EASE)) { const N = openNotes(d, 10 * DAY).filter(x => x.type === type); if (!N.length || N.some(x => x.keep)) continue; const why = EASE[type](d, Math.max(...N.map(x => x.t))); if (!why) continue; const n = Date.now(), en = { id: uidGen(), t: n, at: n, type: BETTER, of: type, auto: 1, note: `${cap(SIGNW[type].replace(/^the /, ''))} is over: ${lcf(why)}`, img: '' }; c.health.push(en); got.push([why, en, N, type]); delete d.open.loose; ch = 1; }
-  const P = pooRun(d), L = c.log.filter(x => x.k === 'potty' && ['runny', 'watery'].includes(x.stool) && Date.now() - x.t < 3 * DAY && x.t > P.ok); if (L.length && !d.open.loose) { d.open.loose = 1; ch = 1; } else if (!L.length && d.open.loose) { delete d.open.loose; ch = 1; if (P.run >= 2 && !got.length) got.push(['Two normal poos in a row']); }
+  // called over too soon: two on the same walk used to count as two. Put it back
+  for (const e of c.health.filter(x => x.type === BETTER && x.auto && x.of === 'Diarrhoea' && Date.now() - x.t < 2 * DAY && !x.chk)) { const N = c.health.filter(x => x.type === 'Diarrhoea' && (x.at || x.t) <= e.t && e.t - x.t < 10 * DAY); if (N.length && !pooRun(d, Math.max(...N.map(x => x.t))).ok) { c.health.splice(c.health.indexOf(e), 1); ch = 1; } else e.chk = 1; }
+  const P = pooRun(d), L = pooTrips(d).filter(o => o.v === 'bad' && Date.now() - o.t1 < 3 * DAY && o.t1 > P.ok); if (L.length && !d.open.loose) { d.open.loose = 1; ch = 1; } else if (!L.length && d.open.loose) { delete d.open.loose; ch = 1; if (P.run >= 2 && !got.length) got.push(['Two normal toilet trips in a row']); }
   if (!ch) return; saveCare(d); Store.saveDog(d).catch(() => {}); refresh(); renderInsights(d); if (!got.length) return;
   const left = sickNow(d), [why, en, N, type] = got[0]; setTimeout(() => toast(`${why}. ${left ? `That’s ${SIGNW[type] || 'one thing'} sorted. The rest stays in Health.` : 'I’ve called that over.'}`, en ? () => { for (const g of got) if (g[1]) { const i = c.health.indexOf(g[1]); if (i >= 0) c.health.splice(i, 1); g[2].forEach(x => { x.keep = 1; }); } saveCare(d); refresh(); renderInsights(d); } : null, en ? 'Not yet' : ''), 1500);
 }
 // where the log only hints, it's a question and never a decision
 function hintOf(d, N) {
   const last = Math.max(...N.map(x => x.t)), T = new Set(N.map(x => x.type)), P = pron(d), now = Date.now(), m = fullMeals(d, last).length, w = careOf(d).log.filter(x => x.k === 'walk' && x.t > last && x.dur).pop(), pl = careOf(d).log.some(x => x.k === 'play' && x.t > last), R = pooRun(d, last).run, o = [];
-  if (T.has('Diarrhoea') && R === 1) return 'The last poo was normal. One more like it and I’ll call it over.'; if (T.has('Not eating') && m === 1) return `${cap(P.subj)}’s eaten one full meal since. One more and I’ll call it over.`; if (now - last < DAY) return '';
+  if (N.every(x => x.type === 'Diarrhoea') && ['firm', 'tail', 'soft', 'long'].includes((gutState(d) || {}).k)) return ''; if (T.has('Diarrhoea') && R === 1) return 'The last toilet trip was normal. One more like it and I’ll call it over.'; if (T.has('Not eating') && m === 1) return `${cap(P.subj)}’s eaten one full meal since. One more and I’ll call it over.`; if (now - last < DAY) return '';
   if (T.has('Vomiting') && m) o.push(`eaten ${m === 1 ? 'a full meal' : `${NUML(m)} full meals`}`); if ((T.has('Limping') || T.has('Low energy')) && w) o.push(`walked ${w.dur} minutes`); if (T.has('Low energy') && pl) o.push('played');
   return `Nothing more noted since${o.length ? `, and ${P.subj}’s ${andL(o)}` : ''}.`;
 }
@@ -7684,7 +7714,7 @@ function stillGoing(d) { const c = careOf(d), n = Date.now(), T = [...new Set(op
 // Health: what's open, what the log says about it, and the two answers that matter
 function openHTML(d, sk) {
   const P = pron(d), better = `<button type="button" class="alt" data-better>${cap(P.subj)}’s better now</button>`, still = `<button type="button" class="alt" data-z="${zf('still', () => stillGoing(d))}">Still going</button>`; if (sk) { const h = sk.lvl === 'note' ? '' : hintOf(d, sk.list), old = Date.now() - Math.max(...sk.list.map(x => x.t)) > 12 * 3600000, q = alertNow(d).hid.some(a => a.id === 'symptoms');
-    return `<div class="zalert zfull"><h2>${esc(sk.t)}</h2><p>${esc(sk.s)}</p>${h ? `<p class="hn">${esc(h)}</p>` : ''}<div>${sk.lvl === 'note' ? '' : sk.tel ? `<a href="tel:${esc(sk.tel)}">Call ${esc(sk.vet || 'the vet')}</a>` : '<button type="button" data-sickvet>Add your vet’s number</button>'}${better}${old && sk.lvl !== 'note' ? still : ''}</div>${q ? '<small>You’ve read this, so it’s off Today. Anything new brings it back.</small>' : ''}</div>`; }
+    return `<div class="zalert zfull"><h2>${esc(sk.t)}</h2><p>${esc(sk.s)}</p>${h ? `<p class="hn">${esc(h)}</p>` : ''}<div>${sk.lvl === 'note' ? '' : sk.tel ? `<a href="tel:${esc(sk.tel)}">Call ${esc(sk.vet || 'the vet')}</a>` : '<button type="button" data-sickvet>Add your vet’s number</button>'}${better}${old && sk.lvl !== 'note' ? still : ''}</div>${q ? '<small>You’ve read this, so it’s off Today. Anything new brings it back.</small>' : ''}${sk.lvl === 'note' ? '' : planHTML(d, sickPlan(d, sk), 'sk') + sayHTML(d, sk, 'sk')}</div>`; }
   const N = staleNotes(d); if (!N.length) return ''; const T = [...new Set(N.map(x => x.type))], t = Math.max(...N.map(x => x.t)), dn = Math.round((day0(Date.now()) - day0(t)) / DAY), when = dn < 7 ? new Date(t).toLocaleDateString([], { weekday: 'long' }) : dLong(t);
   return `<div class="zalert zfull zask"><h2>${esc(T.length === 1 ? ASKT[T[0]](P) : `Is ${P.subj} better?`)}</h2><p>You noted ${esc(andL(T.map(k => k === 'Not eating' ? `${P.obj} not eating` : lcf(k))))} on ${esc(when)}. ${esc(hintOf(d, N))}</p><div>${better.replace('class="alt" ', '')}${still}</div></div>`;
 }
@@ -8213,7 +8243,7 @@ dn=Dinner. I’ll be needing a second opinion.
 skill=I can do “{s}”. I’ll be using it for evil.
 moved=They picked me. I may have done the eyes.
 none=No walk yet. The cushions look nervous.
-some={w}. You owe me {g}. I’ve taken a shoe.
+some={w}. We agreed {g}. I’ve taken a shoe.
 all={w}. I behaved for most of them.
 home={Y} here and you still haven’t found it all.
 week={w} this week. Nobody pressed charges.
@@ -8287,7 +8317,7 @@ dn=Dinner. I’d eat it again right now.
 skill=I can do “{s}”. It costs one sausage.
 moved=The day I met the fridge.
 none=No walk yet. But I’ve eaten, so there’s that.
-some={w}. {g} would earn me a snack.
+some={w}. Make it {g} and I’ve earned a snack.
 all={w}. That’s at least two biscuits.
 home={Y} here. The catering’s been good.
 week={w} this week, and not one ended in pie.
@@ -8361,7 +8391,7 @@ dn=Dinner. So who rang earlier?
 skill=I can do “{s}”. Word’s already out.
 moved=I moved in and looked in every cupboard.
 none=No walk yet. I’m a day behind on the news.
-some={w}. Another and I’ll know everything.
+some={w}. A few more and I’ll know everything.
 all={w}. I know it all now.
 home={Y} here. I know where everything is.
 week={w} this week. I’m very well informed.
@@ -8840,6 +8870,148 @@ document.addEventListener('click', e => {
   dayCard(r); $('confPct').textContent = lcf(sureT(r.confidence)); trConf(r); if (currentRec) { currentRec.day = r.day; currentRec.confidence = r.confidence; Store.putReading(d.id, currentRec).catch(() => {}); }
 });
 
+
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-lgm]'); if (!b) return; $('lgDur').value = b.dataset.lgm; for (const q of b.parentElement.children) q.setAttribute('aria-pressed', String(q === b)); haptic(5); });
+/* ---------- Finding a breed: type a few letters, or a name people actually use. Anything that isn't here can still be typed in ---------- */
+const BPICK = { deBreed1: 'deB1', deBreed2: 'deB2' };
+const SIZEN = [['toy', 'Tiny', 'Under 5 kg'], ['small', 'Small', '5 to 10 kg'], ['medium', 'Medium', '10 to 25 kg'], ['large', 'Large', '25 to 45 kg'], ['giant', 'Huge', 'Over 45 kg']];
+const sizeKg = kg => kg < 5 ? 'toy' : kg < 10 ? 'small' : kg < 25 ? 'medium' : kg < 45 ? 'large' : 'giant';
+// a mixed dog's size comes from the scales if there's a grown-up weight, then from what you've said, then from the breeds
+function sizeOf(d) {
+  const B = (d.breeds || []).map(i => Breeds.byId[i]).filter(Boolean), one = B.length === 1 && B[0].id !== 'mixed' && B[0].exs !== 'x', mo = d.birthday ? (Date.now() - d.birthday) / (30.44 * DAY) : null;
+  if (one) return B[0].size; const w = (careOf(d).weights || []).slice().sort((a, b) => b.t - a.t)[0]; if (w && w.kg && (mo == null ? d.how !== 'puppy' : mo >= 12)) return sizeKg(w.kg); if (d.size) return d.size;
+  const S = SIZEN.map(x => x[0]), I = B.filter(b => b.id !== 'mixed').map(b => S.indexOf(b.size)); return I.length ? S[Math.round(I.reduce((a, x) => a + x, 0) / I.length)] : 'medium';
+}
+function brName(sel) { const q = $(BPICK[sel.id] + 'q'), b = Breeds.byId[sel.value]; if (q) q.value = q.dataset.own ? q.dataset.own : b ? b.n : ''; if (sel.id === 'deBreed1') brSize(); }
+function brSize() { const v = $('deBreed1').value, on = v === 'mixed' && !$('deMix').checked; $('deSizeBox').hidden = !on; }
+function brList(sel, all) {
+  const k = BPICK[sel.id], q = $(k + 'q'), r = $(k + 'r'), t = q.value.trim(), L = t && !all ? Breeds.search(t, 30) : Breeds.COMMON.slice(0, 10).map(i => Breeds.byId[i]), ex = L.some(b => [b.n, ...(b.al || [])].some(x => x.toLowerCase() === t.toLowerCase())), row = (v, n, s, own) => `<button type="button" role="option" data-br="${v}"${own ? ` data-own="${esc(own)}"` : ''}><b>${esc(n)}</b>${s ? `<span>${esc(s)}</span>` : ''}</button>`;
+  const aka = b => { const p = t.toLowerCase(), a = (b.al || []).find(x => x.toLowerCase().startsWith(p)); return t && !all && a && !b.n.toLowerCase().includes(p) ? cap(a) : b.mix ? b.mix.map(i => Breeds.shortName(Breeds.byId[i])).join(' and ') : ''; };
+  r.innerHTML = (t && !all ? '' : '<p>Most common</p>') + L.map(b => row(b.id, b.n, aka(b))).join('') + (t && !all && !ex && k === 'deB1' && t.length > 1 ? row('mixed', `Use “${t}”`, L.length ? 'If it’s none of these' : 'I don’t know that one, so I’ll go by how they look', t) : '') + (L.some(b => b.id === 'mixed') || k !== 'deB1' ? '' : row('mixed', 'Mixed or not sure', 'I’ll go by how they look')); r.hidden = false; q.setAttribute('aria-expanded', 'true'); r.scrollTop = 0;
+}
+const brShut = k => { $(k + 'r').hidden = true; $(k + 'q').setAttribute('aria-expanded', 'false'); };
+function brPick(sel, v, own) { const k = BPICK[sel.id], q = $(k + 'q'); if (own) q.dataset.own = own.replace(/\s+/g, ' ').trim().slice(0, 40); else delete q.dataset.own; if (!Array.from(sel.options).some(o => o.value === v)) sel.add(new Option(v, v)); sel.value = v; brName(sel); brShut(k); q.blur(); sel.dispatchEvent(new Event('change', { bubbles: true })); }
+for (const [id, k] of Object.entries(BPICK)) {
+  const sel = $(id), q = $(k + 'q');
+  q.addEventListener('focus', () => { q.select(); brList(sel, 1); setTimeout(() => q.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' }), 250); }); q.addEventListener('input', () => { delete q.dataset.own; brList(sel); });
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = $(k + 'r').querySelector('[data-br]'); if (b && q.value.trim()) b.click(); } else if (e.key === 'Escape') { brShut(k); brName(sel); } });
+  // left with something half typed: keep it if it's a breed, otherwise put back what was there
+  q.addEventListener('blur', () => setTimeout(() => { if (document.activeElement && document.activeElement.closest && document.activeElement.closest(`#${k}r`)) return; if ($(k + 'r').hidden) return; const t = q.value.trim(), b = t && Breeds.search(t, 1)[0]; if (b && [b.n, ...(b.al || [])].some(x => x.toLowerCase() === t.toLowerCase())) return brPick(sel, b.id); brShut(k); brName(sel); }, 220));
+  $(k + 'r').addEventListener('mousedown', e => e.preventDefault()); $(k + 'r').addEventListener('click', e => { const b = e.target.closest('[data-br]'); if (b) { haptic(5); brPick(sel, b.dataset.br, b.dataset.own); } });
+  sel.addEventListener('change', () => { if ($(k + 'r').hidden) brName(sel); });
+}
+$('deSize').innerHTML = SIZEN.map(([k, n, s]) => `<button type="button" data-sz="${k}" aria-pressed="false"><b>${n}</b>${s}</button>`).join('');
+$('deSize').addEventListener('click', e => { const b = e.target.closest('[data-sz]'); if (!b) return; for (const x of $('deSize').children) x.setAttribute('aria-pressed', String(x === b)); haptic(5); });
+$('deMix').addEventListener('change', () => { $('deB2w').hidden = !$('deMix').checked; brSize(); });
+// called each time the editor opens
+function brOpen(d) { const q = $('deB1q'); if (d.breedX && d.breeds && d.breeds[0] === 'mixed') q.dataset.own = d.breedX; else delete q.dataset.own; brName($('deBreed1')); brName($('deBreed2')); $('deB2w').hidden = !$('deMix').checked; brShut('deB1'); brShut('deB2'); for (const x of $('deSize').children) x.setAttribute('aria-pressed', String(x.dataset.sz === d.size)); }
+
+/* ---------- Poos, counted by toilet trip ----------
+   Several on one walk are one trip. What it started like is what counts: walking speeds the gut up, so later ones hold more water and
+   come out softer. Starts normal, ends soft: normal. Starts normal, ends runny: not an alarm by itself, but not an all-clear either. */
+function isRunny(x) { return ['runny', 'watery'].includes(x.stool); }
+function pooTrips(d) { return tripsOf(careOf(d).log); }
+function tripsOf(log) {
+  const L = log.filter(x => x.k === 'potty' && x.poo).sort((a, b) => a.t - b.t), W = log.filter(x => x.k === 'walk' && x.dur), T = [], one = (a, b) => b - a <= 3600000 || W.some(w => a >= w.t - 6e5 && b <= w.t + w.dur * 6e4 + 9e5);
+  for (const x of L) { const o = T[T.length - 1]; if (o && one(o.t1, x.t)) { o.L.push(x); o.t1 = x.t; } else T.push({ t0: x.t, t1: x.t, L: [x] }); }
+  for (const o of T) { const S = o.L.filter(x => x.stool), f = S[0]; o.v = o.L.some(x => x.blood || x.black) ? 'red' : !f ? '' : isRunny(f) ? 'bad' : S.some(isRunny) ? 'tail' : f.stool === 'soft' ? 'soft' : 'ok'; }
+  return T;
+}
+function tailIds(log) { const s = new Set(); for (const o of tripsOf(log)) if (o.v === 'tail') for (const x of o.L) if (isRunny(x)) s.add(uidOf(x)); return s; }
+// normal trips in a row, and when that run reached two. A trip isn't finished until twenty minutes after the last one
+function pooRun(d, after) { let run = 0, ok = 0, n = 0; for (const o of pooTrips(d)) { if (!o.v || o.t0 <= (after || 0)) continue; n++; if (o.v !== 'ok') run = 0; else if (Date.now() - o.t1 > 12e5) { run++; if (run >= 2) ok = o.t1; } } return { run, ok, n }; }
+// where a runny spell has got to: bad, long (over a day), tail or soft (settling), firm (one normal trip since)
+function gutState(d) {
+  const now = Date.now(), PR = pooRun(d), A = pooTrips(d).filter(o => o.v), T = A.filter(o => now - o.t0 < 5 * DAY && o.t0 > PR.ok), B = T.filter(o => o.v === 'bad'), z = T[T.length - 1], note = openNotes(d, 5 * DAY).filter(x => x.type === 'Diarrhoea').map(x => x.t);
+  if (!B.length && !note.length) { const E = A.filter(o => now - o.t0 < 10 * DAY && o.v === 'tail'); return E.length >= 3 && now - E[E.length - 1].t1 < 2 * DAY ? { k: 'often', n: E.length, last: E[E.length - 1] } : null; }
+  const t0 = Math.min(...B.map(o => o.t0), ...note), last = z && z.t0 >= t0 ? z : null, n = B.length; if (!last) return note.length ? { k: 'note', t0, n } : null; if (now - last.t1 > 1.5 * DAY) return note.length ? { k: 'note', t0, n } : null;
+  return { k: last.v === 'ok' ? 'firm' : last.v === 'tail' ? 'tail' : last.v === 'soft' ? 'soft' : last.v === 'red' ? 'red' : now - t0 > DAY ? 'long' : 'bad', t0, n, last, watery: last.L.some(x => x.stool === 'watery') };
+}
+const dayWord = t => { const n = Math.round((day0(Date.now()) - day0(t)) / DAY), h = hOf(t), p = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; return n <= 0 ? `this ${p}` : n === 1 ? `yesterday ${p}` : `${new Date(t).toLocaleDateString('en-IE', { weekday: 'long' })} ${p}`; };
+const gutSay = (d, G) => { const P = pron(d); return { long: ['Ring your vet today', `Runny since ${dayWord(G.t0)}. The advice is to ring once it’s gone past 24 hours, even if ${P.subj} seems fine.`], tail: ['Settling, not over yet', `The last toilet trip started normal and ended runny. That’s common while a gut settles, and walking speeds it up too. If the next one starts runny, ring your vet that day.`], soft: ['Settling, not over yet', 'The last one was soft, which is a step up from runny. Two normal toilet trips in a row and I’ll call it over.'], firm: ['Nearly there', 'The last toilet trip was normal. One more like it and I’ll call it over.'] }[G.k]; };
+// what to say when a poo's just been logged
+function pooWord(d, x) {
+  const G = gutState(d), T = pooTrips(d), o = T.find(o => o.L.some(y => uidOf(y) === uidOf(x))) || {}; if (x.blood || x.black) return ['Logged. Ring your vet today and tell them.', 1]; if (!isRunny(x)) return null;
+  if (o.v === 'tail') return G && G.k === 'tail' ? ['Logged. It started normal, so it’s settling, but it isn’t over yet.', 1] : G && G.k === 'often' ? [`Logged. That’s ${NUML(G.n)} walks lately that ended runny. Worth asking your vet about.`, 1] : ['Logged. Runny after a normal one is usually just the walk moving things along. I’ll only bring it up if it keeps happening.', 0];
+  return G && G.k === 'long' ? ['Logged. That’s more than a day of it now, so ring your vet today.', 1] : ['Logged. Small plain meals and plenty of water for now.', 1];
+}
+
+/* ---------- What to actually do: steps first, then when to ring, then how you'll know it's over ----------
+   Steps are things you can do today, in order. Sources are named on every one that's about health. */
+const ACTS = { poo: () => openPoo(), meal: () => openLog(null, 'meal'), walk: () => startWalk(), play: () => openPlay(), wx: () => { renderForecast(); openSheetById('fcSheet'); }, food: () => openFood(), film: () => showTab('home'), note: () => openIll(), meds: () => openMeds(), weigh: () => openWeight(), vet: () => $('cVet').click() };
+const PAINK = 'No human painkillers. Some, like ibuprofen, are poisonous to dogs.';
+function gutPlan(d, G) {
+  const P = pron(d), sw = careOf(d).food && careOf(d).food.switched && Date.now() - careOf(d).food.switched < 14 * DAY, better = G && ['firm', 'tail', 'soft'].includes(G.k);
+  return { do: ['Fill a clean bowl with fresh water now, and top it up through the day.', `Feed ${P.obj} four to six small, plain meals a day instead of the usual ones: boiled chicken breast, no skin or bones, with plain white rice.`, 'No treats, chews, leftovers or anything fatty.', 'Short, slow walks only until it’s over.', [`Log the next toilet trip. How it starts is what matters most.`, 'Log it', 'poo'], sw ? `${cap(P.subj)} changed food lately, which often does this. Once it’s over, swap across again a bit at a time.` : `Once it’s over, mix ${P.pos} usual food back in over three to five days.`],
+    ring: [better ? 'The next toilet trip starts runny, or it isn’t back to normal by tomorrow' : 'It’s gone on for more than 24 hours', 'There’s blood or slime in it, or it’s black and sticky', 'It’s pouring out like water, or won’t stop', `${cap(P.subj)}’s being sick, off ${P.pos} food, very tired or sore in the belly`, `${cap(P.subj)} takes any medicine or has another condition`], over: 'It’s over when two toilet trips in a row are normal. I’ll spot that from the log.', src: ['pdsaD', 'vnow'] };
+}
+const SYM = {
+  Diarrhoea: d => gutPlan(d, gutState(d)),
+  Vomiting: d => { const P = pron(d); return { do: ['Offer a little water often, instead of one full bowl.', `Check what ${P.subj} could have got at: bins, plants, toys, chocolate, medicines. If anything’s missing, ring now.`, 'Feed small, plain, low-fat meals through the day: boiled chicken breast with plain white rice.', ['Note each time it happens and what it looked like.', 'Add a note', 'note']], ring: ['It happens again', `${cap(P.subj)} can’t keep water down`, 'There’s blood in it', `${cap(P.subj)} has the runs too, is very tired or has a sore belly`], now: `${cap(P.subj)} keeps trying to be sick and nothing comes up, or ${P.pos} belly’s swollen.`, over: `Tell me when ${P.subj}’s better. I can’t see that from the log.`, src: ['pdsaV'] }; },
+  'Not eating': d => { const P = pron(d); return { do: [`Warm ${P.pos} usual food a little to bring the smell out. Stir it, and check it isn’t hot.`, `Look in ${P.pos} mouth if ${P.subj}’ll let you: a broken tooth, sore gums, something stuck.`, `Check ${P.subj}’s drinking.`, `No treats, so you can tell if ${P.subj}’s really off ${P.pos} food.`, [`Log what ${P.subj} eats, even if it’s none.`, 'Log it', 'meal']], ring: [`It’s 24 hours since ${P.subj} last ate`, `${cap(P.subj)}’s also being sick, has the runs or is very quiet`, needsOf(d).stage === 'puppy' ? `${cap(P.subj)}’s a puppy, so ring the same day` : ''], now: `${cap(P.subj)}’s not drinking either.`, over: 'It’s over when two full meals are logged.', src: ['pdsaE', 'pdsaO'] }; },
+  'Low energy': d => { const P = pron(d); return { do: [`Let ${P.obj} rest somewhere quiet and not too warm. No walks beyond the toilet today.`, `Look at ${P.pos} gums. Pink and wet is normal. White, grey, blue or sticky means ring now.`, `Offer water and ${P.pos} usual food, and see if ${P.subj} takes them.`, 'Think back over two days: a very long walk, heat, a vaccination, a new medicine?'], ring: ['It lasts more than a day', `${cap(P.subj)}’s off ${P.pos} food, being sick or has the runs`, `${cap(P.subj)} seems sore, or doesn’t want to be touched`], now: `${cap(P.subj)} collapses, struggles to breathe, or ${P.pos} gums are pale.`, over: `Tell me when ${P.subj}’s back to normal.`, src: ['pdsaB', 'pdsaV'] }; },
+  Limping: d => { const P = pron(d); return { do: ['No walks, stairs, jumping or ball games today. On the lead for the toilet, then rest.', `Check the paw: between the pads, the nails, anything stuck. Stop if it hurts ${P.obj}.`, `Film ${P.obj} walking towards you and away from you. Dogs often walk normally in front of a vet.`, PAINK], ring: [`${cap(P.subj)}’s still limping tomorrow. Book it even if it looks mild, because dogs hide pain well`, 'There’s swelling, heat or a wound'], now: `${cap(P.subj)} won’t put the leg down, or is in a lot of pain.`, over: `Tell me when ${P.subj}’s walking normally.`, src: ['pdsaL'] }; },
+  'Coughing or sneezing': d => { const P = pron(d); return { do: [`Keep ${P.obj} away from other dogs, in case it’s kennel cough.`, 'Use a harness, or no collar, so nothing presses on the throat.', 'Film a bout of it. Your vet can tell a cough from a gag or a reverse sneeze.', 'Short, calm walks. Running sets it off.'], ring: ['It’s lasted more than a few days, or it’s getting worse', `${cap(P.subj)} seems unwell or is off ${P.pos} food`, `${cap(P.subj)} coughs up blood`, 'Say it’s a cough when you ring, and wait outside until they call you in'], now: `${cap(P.subj)}’s struggling to breathe, or can’t stop coughing.`, over: 'Tell me when it’s gone.', src: ['pdsaK', 'pdsaH', 'blueC'] }; },
+  'Drinking a lot': d => { const P = pron(d), w = lastWeight(careOf(d)), ml = w && w.kg ? Math.round(w.kg * 100 / 50) * 50 : 0; return { do: [`Never cut down ${P.pos} water.`, `Measure a day of it: fill the bowl from a jug, note how much, and take away what’s left tomorrow.${ml ? ` Over about ${ml >= 1000 ? `${(ml / 1000).toFixed(1).replace('.0', '')} litres` : `${ml} ml`} in 24 hours is a lot for ${P.pos} weight.` : ''}`, 'Catch some wee in a clean, dry jar on the morning of the appointment.', 'Book your vet, and bring the jar and the number.'], ring: [`Book it this week, even if ${P.subj} seems well`], now: `${cap(P.subj)}’s also being sick, very tired or not eating.`, over: `Tell me when ${P.subj}’s drinking normally.`, src: ['pdsaW'] }; },
+  'Itching or scratching': d => { const P = pron(d); return { do: [`Comb ${P.obj} over damp white kitchen roll. Dark specks that turn red are flea dirt.`, [`Check when ${P.pos} last flea treatment was.`, 'See medicines', 'meds'], 'Look for red, wet or bald patches, and look inside the ears.', 'Rinse paws and belly with plain water after walks.'], ring: ['The skin’s broken, wet, smelly or losing hair', `${cap(P.subj)} can’t settle for scratching`, 'It’s still going after a week'], now: `${P.pos === 'its' ? 'The' : cap(P.pos)} face swells, or lumps come up suddenly.`, over: 'Tell me when it’s stopped.', src: ['pdsaI'] }; }
+};
+// a plan for every other thing the app points out
+const PLANS = {
+  loose: (d, o) => gutPlan(d, gutState(d)),
+  often: d => { const P = pron(d); return { do: ['Two or three shorter walks for a week, instead of one long one.', 'Feed at least an hour before a walk, or wait until after.', `Cut treats for a week, then bring them back one kind at a time.`, ['Keep logging how each trip starts and ends.', 'Log it', 'poo']], ring: ['It’s still happening after a week of that. Not urgent, but worth asking', 'A trip starts runny, or there’s blood or slime', `${cap(P.subj)}’s losing weight or off ${P.pos} food`], over: 'I’ll take this down once it stops.', src: ['pdsaD'] }; },
+  soft: d => { const P = pron(d); return { do: ['No treats, chews or leftovers for three days.', `Keep ${P.pos} meals to the usual amount, weighed.`, careOf(d).food && careOf(d).food.switched && Date.now() - careOf(d).food.switched < 14 * DAY ? 'Go back to mostly the old food, then swap across a bit more each day for a week.' : 'Fresh water, topped up.'], ring: ['It stays soft for more than a day after that', 'It turns runny, or there’s blood or slime'], over: 'Two normal toilet trips in a row and I’ll take this down.', src: ['pdsaD'] }; },
+  hard: d => { const P = pron(d); return { do: [`Stir a few spoons of warm water into ${P.pos} next meals.`, 'Fill the bowl now, and put a second one somewhere else.', ['A walk today helps move things along.', 'Start a walk', 'walk']], ring: [`${cap(P.subj)}’s straining and only passing a little`, 'There’s been no poo for two days', `${cap(P.subj)}’s off ${P.pos} food or being sick`], over: 'One normal poo and I’ll take this down.', src: ['pdsaC'] }; },
+  nopoo: d => { const P = pron(d); return { do: [[`If ${P.subj} has been and it wasn’t logged, log it and this goes.`, 'Log it', 'poo'], 'If not, check the garden.', 'Fresh water and an easy walk.'], ring: [`${cap(P.subj)} really hasn’t been for two days`, `Sooner if ${P.subj}’s straining, off ${P.pos} food or being sick`], over: '', src: ['pdsaC'] }; },
+  nomeal: d => { const p = SYM['Not eating'](d), P = pron(d); return { ...p, do: [[`If ${P.subj} did eat, log it and this goes.`, 'Log it', 'meal'], ...p.do.slice(0, 4)], over: '' }; },
+  black: d => { const P = pron(d); return { do: ['Ring your vet now and say it’s black and sticky, like tar.', 'Keep some in a bag, or take a photo.', `Write down anything new ${P.subj}’s had: food, supplements, iron, painkillers.`], ring: [], now: `${cap(P.subj)}’s weak, pale, being sick or collapses. Go straight there.`, over: 'I won’t take this down myself. Tell me when your vet’s happy.', src: ['pdsaD'] }; },
+  blood: d => { const P = pron(d); return { do: ['Ring your vet today. Say how much, and whether it’s bright red or dark.', 'Keep some in a bag, or take a photo.', `Fresh water always. No treats.`, ['Log each poo, so you can tell them if it’s stopped.', 'Log it', 'poo']], ring: [], now: `There’s a lot of it, or ${P.subj}’s being sick, very flat or won’t eat.`, over: 'I won’t take this down myself. Tell me when it’s sorted.', src: ['pdsaD', 'pdsaG'] }; },
+  care: d => { const P = pron(d); return { do: ['Lead walks only today, and no jumping up or down.', `Watch ${P.obj} get up, lie down and take a step. Slower or stiffer than usual?`, `Run your hands gently over ${P.obj}. Stop at the first flinch, and remember where.`, ['Film again this evening, in the same place, and compare.', 'Translate', 'film'], PAINK], ring: [`${cap(P.subj)}’s still stiff or uneasy tomorrow`, `${cap(P.subj)}’s off ${P.pos} food, limping or yelps when touched`], now: `${cap(P.subj)} collapses, struggles to breathe or can’t settle at all.`, over: 'Two readings with no sign of it and this goes.', src: ['pain'] }; },
+  uneasy: d => { const P = pron(d); return { do: ['Look back at those readings. Same time, place, person or noise?', 'Change that one thing for a week, and leave the rest alone.', ['Film once when nothing’s going on, to compare.', 'Translate', 'film']], ring: [`This is new for ${P.obj}, and nothing obvious has changed. Pain often shows up as a bad mood first`, `${cap(P.subj)}’s eating, sleeping or moving differently too`], over: '', src: ['pain'] }; },
+  lowwalk: (d, o) => { const X = exTarget(d).min, t = Date.now(), m = careOf(d).log.filter(x => x.k === 'walk' && t - x.t < 7 * DAY).reduce((a, x) => a + (x.dur || 0), 0), g = Math.max(5, Math.round((X - m / 7) / 5) * 5), P = pron(d); return { do: [[`Add ${Math.min(10, g)} minutes a day this week${g > 10 ? `, and ${Math.min(20, g)} next week` : ''}. Build it up, don’t jump.`, 'Start a walk', 'walk'], exHow(d), 'Bad weather? Ten minutes of sniffing games indoors tires most dogs too.'], ring: [`${cap(P.subj)}’s the one who doesn’t want to go, is stiff, or lags behind`], over: '', src: [] }; },
+  noplay: d => { const P = pron(d); return { do: [[`Five minutes before dinner: hide some of ${P.pos} food around a room and let ${P.obj} find it.`, 'Log play', 'play'], 'Or practise one trick, three goes, then stop.'], ring: [], over: '', src: [] }; },
+  toolong: d => { const P = pron(d), b = needsOf(d).brachy; return { do: b ? ['Split the next long one in two, with a proper rest at home between.', 'Bring water, and stop in the shade.', `The moment ${P.pos} panting gets loud or raspy, stop and cool ${P.obj} down.`] : ['Keep each walk to five minutes for every month of age, up to twice a day.', 'Let the rest be free play and naps.'], ring: b ? [] : [`${cap(P.subj)}’s limping, or stiff the next morning`], now: b ? `${cap(P.subj)} won’t stop panting after a rest, is wobbly or collapses. Pour cool water over ${P.obj} and ring.` : '', over: '', src: b ? ['rvc'] : ['kcEx'] }; },
+  hotwalk: d => { const P = pron(d); return { do: [['Look up the coolest hour before you go.', 'See the forecast', 'wx'], 'Hold the back of your hand on the pavement for five seconds. Too hot for you, too hot for paws.', 'Bring water, and stop in the shade every ten minutes.'], ring: [], now: `${cap(P.subj)} won’t stop panting, is wobbly, sick or collapses. Pour cool water over ${P.obj} straight away and ring.`, over: '', src: ['rvc'] }; },
+  coldwalk: d => { const P = pron(d); return { do: ['Put a coat on that covers the chest and belly.', [`Go at the warmest hour.`, 'See the forecast', 'wx'], 'Rinse and dry paws and belly afterwards, to get the grit and salt off.'], ring: [`${cap(P.subj)}’s still shivering after half an hour somewhere warm`], over: '', src: [] }; },
+  storm: d => ({ do: ['Harness and lead, even in the garden, until it passes.', 'A quick toilet trip only.', 'Curtains shut and the telly on at home.'], ring: [], over: '', src: [] }),
+  treats: d => { const P = pron(d); return { do: ['That’s enough for today.', `Tomorrow, take a handful of kibble out of breakfast and use that as treats.`], ring: [], over: '', src: ['wsava'] }; },
+  grams: (d, o) => { const c = careOf(d), g = c.food && c.food.gPerDay, n = mealPlan(d).S.length || 2, P = pron(d); return { do: [g ? `Weigh tomorrow’s meals on kitchen scales: ${Math.round(g / n)} g each, ${NUML(n)} times.` : 'Weigh tomorrow’s meals on kitchen scales.', [`If the food’s changed, scan the new bag so the amount’s right.`, 'Open food', 'food'], [`Weigh ${P.obj} again in two weeks.`, 'Weight', 'weigh']], ring: [], over: '', src: ['aaha'] }; },
+  weight: (d, o) => { const P = pron(d), dn = /^Down/.test(o.title), q = +(o.title.match(/(\d+)%/) || [])[1] || 5; return { do: [[`Weigh ${P.obj} again tomorrow before breakfast, on the same scales.`, 'Weight', 'weigh'], dn ? `Weigh ${P.pos} food for a week, and check the bowl’s empty after.` : 'Weigh every meal for two weeks instead of using a scoop.', dn ? `Note any change in drinking, energy or poos.` : 'Take treats out of the daily amount, no more than a tenth of it.'], ring: dn ? [q >= 10 ? 'Book it this week. That’s a lot to lose without trying' : 'It’s still dropping when you weigh again', `${cap(P.subj)}’s drinking more, off ${P.pos} food or tired`] : ['It went on fast, or the belly looks swollen'], over: '', src: dn ? ['pdsaT', 'bvna'] : ['aaha'] }; },
+  'base-food': d => { const P = pron(d); return { do: [`Weigh tomorrow’s meals, and check what’s left in the bowl.`, `If ${P.subj}’s leaving it, warm it a little and try again.`, ['Log how much was eaten: all, some or none.', 'Log it', 'meal']], ring: [`${cap(P.subj)} goes 24 hours without eating`, `${cap(P.subj)}’s eating less and drinking more, or losing weight`], over: '', src: ['pdsaE'] }; },
+  'base-treats': d => PLANS.treats(d), 'base-stool': d => PLANS.soft(d), 'base-mood': d => PLANS.uneasy(d),
+  'base-poos': d => { const P = pron(d); return { do: ['Think what’s new this week: food, treats, scavenging, a new routine.', ['Log how each one looks, not only that it happened.', 'Log it', 'poo'], `Weigh ${P.pos} meals for a week.`], ring: [`${cap(P.subj)}’s straining, or it’s been two days with none`, 'It turns runny, or there’s blood or slime'], over: '', src: ['pdsaC', 'pdsaD'] }; },
+  'base-pees': d => { const p = SYM['Drinking a lot'](d), P = pron(d); return { ...p, ring: ['It’s more than usual for three days running'], now: `${cap(P.subj)} keeps trying to wee and little or nothing comes out.`, over: '' }; },
+  'base-play': d => { const P = pron(d); return { do: [[`Try ${P.pos} favourite for five minutes today.`, 'Log play', 'play'], `If ${P.subj} starts, then stops, watch how ${P.subj} moves: stiff, slow, sitting to one side?`], ring: [`${cap(P.subj)}’s lost interest in walks or food as well`, `${cap(P.subj)}’s stiff, or slower getting up`], over: '', src: ['akcOff'] }; },
+  claims: d => ({ do: ['Export the claim: Health, Insurance, Bills.', 'Send it to your insurer, and check their time limit while you’re there.', 'Mark it as sent, so I stop asking.'], ring: [], over: '', src: [] })
+};
+for (const k of ['walks', 'walkMin', 'km']) PLANS['base-' + k] = (d, o) => PLANS.lowwalk(d, o);
+PLANS.nomeal2 = PLANS.nomeal;
+const planOf = (d, o) => { const k = o.id.startsWith('care-') ? 'care' : o.id; if (o.id === 'symptoms') { const s = sickNow(d); return s ? sickPlan(d, s) : null; } return PLANS[k] ? PLANS[k](d, o) : null; };
+// more than one thing at once: ring first, then what helps while you wait
+function sickPlan(d, s) {
+  const K = s.kinds.filter(k => SYM[k]).sort((a, b) => (b === 'Vomiting') - (a === 'Vomiting')); if (!K.length) return null; const L = K.map(k => SYM[k](d)), P = pron(d); if (s.lvl !== 'urgent') return L[0];
+  const seen = new Set(), rest = [], sick = K[0] === 'Vomiting', LL = L.map((p, i) => sick && K[i] === 'Diarrhoea' ? { do: p.do.slice(2, 4) } : sick && K[i] === 'Not eating' ? { do: p.do.slice(1, 3) } : p); for (let i = 0; i < 3; i++) for (const p of LL) { const x = p.do[i]; if (x && !seen.has(String(x)) && !/Book your vet/.test(String(x))) { seen.add(String(x)); rest.push(x); } }
+  return { do: ['Ring your vet today. What to say is written out below.', ...rest.slice(0, 4)], ring: [], now: [...new Set(L.map(p => p.now).filter(Boolean))].slice(0, 2).join(' ') || `${cap(P.subj)} collapses, struggles to breathe or keeps getting worse.`, over: L.length === 1 ? L[0].over : `Tell me when ${P.subj}’s better.`, src: [...new Set(L.flatMap(p => p.src))].slice(0, 3) };
+}
+// the call, written out: who she is, what's been seen and when, what she's eaten, what she takes
+function vetSay(d, s) {
+  const c = careOf(d), P = pron(d), w = lastWeight(c), G = gutState(d), M = fullMeals(d, Date.now() - 3 * DAY).sort((a, b) => b.t - a.t)[0], meds = c.items.filter(i => i.kind === 'meds').map(i => i.label), at = t => `${dayWord(t).replace(/ (morning|afternoon|evening)$/, '').replace(/^this$/, 'today')} at ${hh(t)}`, S = [];
+  S.push(`${d.name}, ${[breedLine(d), ageText(d).replace(' old', ''), w && w.kg ? `${w.kg} kg` : ''].filter(Boolean).join(', ')}.`);
+  for (const k of s ? s.kinds : []) { if (k === 'Diarrhoea' && G && G.t0) continue; const N = openNotes(d, 10 * DAY).filter(x => x.type === k); S.push(`${k === 'Not eating' ? 'Not eating' : k} since ${dayWord(Math.min(...N.map(x => x.t)))}${N.length > 1 ? `, noted ${NUML(N.length)} times` : ''}.`); }
+  if (G && G.t0) S.push(`Runny poo since ${dayWord(G.t0)}${G.n > 1 ? `, ${NUML(G.n)} toilet trips that started runny` : ''}.${G.last ? ` The last trip, ${at(G.last.t0)}, ${{ tail: 'started normal and ended runny', ok: 'was normal', soft: 'was soft', bad: 'was runny', red: 'had blood in it' }[G.last.v]}.` : ''}`);
+  S.push(M ? `Last full meal ${at(M.t)}.` : 'No full meal logged in three days.'); S.push(meds.length ? `Takes ${andL(meds)}.` : 'No medicines on record.'); if ((c.record || {}).conditions) S.push(`Has ${lcf(c.record.conditions)}.`); return S.join(' ');
+}
+// drawn the same way everywhere: steps, then when to ring, then how you'll know
+function planHTML(d, p, key, o) {
+  if (!p) return ''; const v = vetTel(d), num = v.p || v.ep, R = (p.ring || []).filter(Boolean), src = (p.src || []).map(k => SRC[k]).filter(Boolean);
+  return `<div class="zplan"><h4>Do this</h4><ol>${p.do.filter(Boolean).map((x, i) => Array.isArray(x) ? `<li>${esc(x[0])}<button type="button" data-z="${zf(`pl${key}${i}`, ACTS[x[2]])}">${esc(x[1])}</button></li>` : `<li>${esc(x)}</li>`).join('')}</ol>${R.length ? `<h4>Ring your vet if</h4><ul>${R.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${p.now ? `<p class="now"><b>Ring now if</b> ${esc(p.now.replace(/^./, m => m.toLowerCase()).replace(/^there/, 'there'))}</p>` : ''}${o && o.call && (R.length || p.now) ? (num ? `<a class="zcallb" href="tel:${esc(num)}">Call ${esc(v.p ? v.n : v.en)}</a>` : `<button type="button" class="zcallb" data-z="${zf(`plv${key}`, () => $('ctEdit').click())}">Add your vet’s number</button>`) : ''}${p.over ? `<p class="ov">${esc(p.over)}</p>` : ''}${src.length ? `<p class="inssrc">From ${src.map(s => `<a href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a>`).join(', ')}. General advice, not a diagnosis.</p>` : ''}</div>`;
+}
+function sayHTML(d, s, key) { const t = vetSay(d, s); return `<div class="zscript"><h4>What to say when you ring</h4><p>${esc(t)}</p><button type="button" data-z="${zf('say' + key, async () => { try { await navigator.clipboard.writeText(t); toast('Copied.'); } catch { toast('Press and hold the text to copy it.'); } })}">Copy it</button></div>`; }
+function insightHTML(o, open) {
+  const d = activeDog(), p = planOf(d, o), k = o.id.replace(/[^\w]/g, ''), src = (o.src || []).map(q => SRC[q]).filter(Boolean);
+  const body = p ? `${planHTML(d, p, k, { call: 1 })}${o.what ? `<h5>Why it matters</h5><p>${esc(o.what)}</p>` : ''}` : `${o.todo && o.todo.length ? `<div class="zplan"><h4>Do this</h4><ol>${o.todo.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>` : ''}${o.vet ? `<div class="insvet"><b>When to call the vet</b><p>${esc(o.vet)}</p></div>` : ''}${o.what ? `<h5>Why it matters</h5><p>${esc(o.what)}</p>` : ''}${src.length ? `<p class="inssrc">From ${src.map(s => `<a href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a>`).join(', ')}.</p>` : ''}`;
+  return `<div class="ins ins-${o.lvl}${open ? ' open' : ''}" data-ins="${esc(o.id)}"><button type="button" class="insh" aria-expanded="${!!open}"><i>${icon(o.ic || 'health')}</i><span><b>${esc(o.title)}</b><small>${esc(o.sum)}</small></span><em aria-hidden="true">›</em></button>
+  <div class="insb">${body}<div class="insact">${o.act && !p ? `<button type="button" class="btn dark" data-insact="${esc(o.act[1])}">${esc(o.act[0])}</button>` : ''}${/^(blood|black|care-)/.test(o.id) ? `<button type="button" class="btn" data-insdone="${esc(o.id)}">It’s sorted</button>` : `<button type="button" class="btn" data-insok="${esc(o.id)}">Got it</button>`}<button type="button" class="tlink inslink" data-askq="${esc(o.title)}">Ask about this</button></div></div></div>`;
+}
 
 startUI();
 }
