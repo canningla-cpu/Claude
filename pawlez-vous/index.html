@@ -703,7 +703,7 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
     <div class="vprev" id="deVoicePrev"></div>
   </div>
   <div class="estep" data-s="4">
-    <h3 class="eq" id="deLivesT">Where do they sleep?</h3><div class="pickchips" id="deLives" style="margin-top:10px"></div><h3 class="eq">Where are you with them?</h3><div class="pickchips" id="deHow" style="margin-top:10px"></div><label class="field" id="deHomeL" hidden><span class="small muted" style="font-weight:600">Came home on</span><input id="deHome" type="date"></label>
+    <h3 class="eq" id="deLivesT">Where do they sleep?</h3><div class="pickchips" id="deLives" style="margin-top:10px"></div><h3 class="eq">Where do they spend the day?</h3><div class="pickchips" id="deDay" style="margin-top:10px"></div><h3 class="eq">Where are you with them?</h3><div class="pickchips" id="deHow" style="margin-top:10px"></div><label class="field" id="deHomeL" hidden><span class="small muted" style="font-weight:600">Came home on</span><input id="deHome" type="date"></label>
     <label class="field"><span class="small muted" style="font-weight:600">What do they call you? Optional</span><input id="deCalls" type="text" maxlength="24" autocomplete="off" placeholder="e.g. Mum, Dad, my human"></label>
     <label class="field"><span class="small muted" style="font-weight:600">Obsessions, pet hates, catchphrases. Optional</span><textarea id="deQuirks" maxlength="240" rows="3" placeholder="e.g. Lives for cheese. Hates the hoover. Thinks the cat next door is plotting something."></textarea></label>
     <label class="field"><span class="small muted" style="font-weight:600">Birthday, or best guess. Optional</span><input id="deBday" type="date"></label>
@@ -960,7 +960,7 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   <div class="shead"><h2>Plan a pack walk</h2><button class="btn" data-close>Cancel</button></div>
   <p class="small muted" style="margin:0 0 12px">You'll get a link to send. Friends don't need the app to open it, add it to their calendar or reply.</p>
   <label class="fl">When<input type="datetime-local" id="pwWhen"></label>
-  <label class="fl">Where<input id="pwWhere" placeholder="e.g. Marlay Park, main gate" maxlength="80"></label>
+  <label class="fl">Where<input id="pwWhere" placeholder="e.g. the park, main gate" maxlength="80"></label>
   <label class="fl">Anything else <span class="muted">(optional)</span><input id="pwNote" placeholder="e.g. Coffee after" maxlength="120"></label>
   <button class="btn dark wide" id="pwSend" style="margin-top:14px">Send invite</button>
 </div>
@@ -1047,7 +1047,7 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   <div class="grab"></div>
   <div class="shead"><h2 id="apTitle">Add photos</h2><button class="btn" data-close>Cancel</button></div>
   <div class="apprev" id="apPrev"></div>
-  <label class="field"><span class="small muted" style="font-weight:600">Where was this?</span><input id="apPlace" type="text" maxlength="40" autocomplete="off" placeholder="The beach, Gran's garden, Marlay Park…"></label>
+  <label class="field"><span class="small muted" style="font-weight:600">Where was this?</span><input id="apPlace" type="text" maxlength="40" autocomplete="off" placeholder="The beach, Gran's garden, the park…"></label>
   <div class="apchips" id="apChips"></div>
   <label class="field"><span class="small muted" style="font-weight:600">Caption. Optional</span><input id="apCap" type="text" maxlength="80" autocomplete="off"></label>
   <button class="btn dark wide" id="apSave" style="margin-top:16px;width:100%">Save</button>
@@ -1144,10 +1144,10 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   </div>
 </div>
 
-<script src="dsp.js?v=1798040071"></script>
-<script src="breeds.js?v=1798040071"></script>
-<script src="config.js?v=1798040071"></script>
-<script src="app.js?v=1798040071"></script>
+<script src="dsp.js?v=1798045227"></script>
+<script src="breeds.js?v=1798045227"></script>
+<script src="config.js?v=1798045227"></script>
+<script src="app.js?v=1798045227"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>.top .wrap{height:60px}
 .reward{position:fixed;left:50%;right:auto;top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);margin:0}
