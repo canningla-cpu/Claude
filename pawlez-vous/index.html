@@ -154,7 +154,7 @@ a{color:var(--pink);font-weight:700}
 .zz{font:800 1.294rem "Plus Jakarta Sans",sans-serif;fill:#3a2218;letter-spacing:-.002em}</style>
 <div id="viewNow" hidden>
 <div class="wrap a2hswrap" id="a2hsBar" hidden><div class="a2hs"><img class="appicon" src="apple-touch-icon.png" alt=""><div class="a2t"><b>Add to your Home Screen</b><span class="small muted">Opens full screen, like an app.</span></div><button class="btn dark" id="a2hsBtn">Add</button><button class="a2x" id="a2hsX" aria-label="Not now">&times;</button></div></div>
-<div class="zrd"><button type="button" id="rdOut">‹ Back</button></div>
+<div class="zrd"><button type="button" id="rdOut" aria-label="Back">‹ Back</button></div>
 <section class="tr" id="stage">
   <div class="trpic" id="trPic"><div class="trback" id="trBack"></div><img id="stageImg" alt=""><canvas id="trCut" class="cutc" hidden></canvas></div>
   <div class="trshade" aria-hidden="true"></div>
@@ -820,7 +820,7 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   <p class="small muted" id="fsHint" style="margin:10px 2px 0"></p>
   <div class="fsacts"><label class="fsbig"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></i><b>Scan barcode</b><input id="fsBar" type="file" accept="image/*" capture="environment"></label><label class="fsbig" for="fsLabel"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i><b>Photograph label</b></label></div>
   <input id="fsLabel" type="file" accept="image/*" capture="environment" class="vh">
-  <div class="fscode"><input id="fsCode" type="text" inputmode="numeric" autocomplete="off" placeholder="Or type the barcode number"><button class="btn" id="fsGo">Check</button></div>
+  <div class="fscode"><input id="fsCode" type="text" inputmode="numeric" autocomplete="off" placeholder="Barcode number"><button class="btn" id="fsGo">Check</button></div>
   <div id="fsOut"></div>
 </div>
 <div class="sheet" id="logSheet" role="dialog" aria-label="Log entry">
@@ -846,7 +846,7 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   <div class="row2"><label class="field"><span class="small muted fw">From</span><input id="hoFrom" type="date"></label><label class="field"><span class="small muted fw">Until</span><input id="hoTo" type="date"></label></div>
   <h3 class="owh" style="margin-top:18px">Things only you know</h3>
   <label class="field"><span class="small muted fw">Where the food and treats are</span><input id="hoFood" type="text" maxlength="160" placeholder="Kitchen press, left of the fridge"></label>
-  <label class="field"><span class="small muted fw">Walk notes</span><input id="hoWalk" type="text" maxlength="200" placeholder="Harness only. Pulls towards other dogs. Never off-lead."></label>
+  <label class="field"><span class="small muted fw">Walk notes</span><input id="hoWalk" type="text" maxlength="200" placeholder="Harness only, never off-lead"></label>
   <label class="field"><span class="small muted fw">Bedtime and sleeping spot</span><input id="hoBed" type="text" maxlength="160" placeholder="Last wee at 10, sleeps in her crate"></label>
   <label class="field"><span class="small muted fw">House rules</span><input id="hoRules" type="text" maxlength="200" placeholder="Allowed on the sofa, not the bed"></label>
   <label class="field"><span class="small muted fw">Anything else</span><textarea id="hoOther" rows="2" maxlength="300"></textarea></label>
@@ -895,7 +895,7 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
 <div class="sheet tall" id="dirSheet" role="dialog" aria-label="Search everything">
   <div class="grab"></div>
   <div class="shead"><h2>Everything</h2><button class="btn" data-close>Done</button></div>
-  <label class="dirsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="dirQ" type="search" placeholder="Search the app, or the whole record" autocomplete="off" enterkeyhint="search"></label>
+  <label class="dirsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="dirQ" type="search" placeholder="Search everything" autocomplete="off" enterkeyhint="search"></label>
   <div id="dirList"></div>
 </div>
 <div class="sheet tall" id="enSheet" role="dialog" aria-label="Food energy">
@@ -1114,10 +1114,10 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   </div>
 </div>
 
-<script src="dsp.js?v=1798120972"></script>
-<script src="breeds.js?v=1798120972"></script>
-<script src="config.js?v=1798120972"></script>
-<script src="app.js?v=1798120972"></script>
+<script src="dsp.js?v=1798125796"></script>
+<script src="breeds.js?v=1798125796"></script>
+<script src="config.js?v=1798125796"></script>
+<script src="app.js?v=1798125796"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>.top .wrap{height:60px}
 .reward{position:fixed;left:50%;right:auto;top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);margin:0}
@@ -3819,6 +3819,78 @@ html:has(body.nodogyet),body.nodogyet{background:#0d100d!important}
 @media(max-height:790px){.cw .zsky{aspect-ratio:390/182}.cw .zsay{top:36%}}@media(max-width:374px){.cw .zsay h2{font-size:21px;letter-spacing:-.002em}.cw .zsay p{font-size:14.5px;letter-spacing:.006em}}
 .zst.wk .lb,.zst.wk svg.lb{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.zst.wk .lb text{font:500 13px var(--ui);fill:#eadfca;letter-spacing:.006em}.zst.wk .dot i{width:13px;height:13px;margin:-6.5px 0 0 -6.5px;background:var(--core);border-color:var(--night)}.ztime .zpgr{margin-bottom:14px}.zbk .ztime .zpgr{margin:0 -6px 8px}.zbk .ztime .zpgr h2{font-size:17px;letter-spacing:-.002em}.ztime .zpgr button[disabled]{opacity:.3}
 
-.sheet .ztwo.lgt{padding:0;margin:0 0 20px}.lgt button{min-height:74px}</style>
+.sheet .ztwo.lgt{padding:0;margin:0 0 20px}.lgt button{min-height:74px}
+/* ---------- Built like an iPhone app ----------
+   Same pages, same places, same line. What changes is what it's made of: Apple's own text face, glass bars that float, flat grouped lists,
+   a system segmented control, sheets with a round close button, and round glass back buttons. Shadows belong to things that float; cards lie flat. */
+:root{--ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro",Geist,system-ui,sans-serif!important;--glass:color-mix(in srgb,var(--card) 82%,transparent);--gblur:blur(22px) saturate(1.8);--gl:inset 0 0 0 .5px rgba(255,255,255,.7),inset 0 1px .5px rgba(255,255,255,.9),0 0 0 .5px rgba(60,40,10,.06),0 8px 28px rgba(50,32,8,.16);--fill:rgba(120,92,48,.13);--fill2:rgba(120,92,48,.09);--sep:rgba(70,48,16,.14);--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='14' fill='none' stroke='%23817257' stroke-opacity='.62' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 1.500 6.500 7l-5 5.500'/%3E%3C/svg%3E")}
+/* the tab bar floats, and what's selected sits in its own pill */
+body #nav.znav{left:16px!important;right:16px!important;width:auto!important;max-width:528px;margin:0 auto;transform:none!important;bottom:calc(max(var(--sb,0px) - 12px,10px))!important;padding:4px!important;border-radius:33px!important;background:none!important;box-shadow:none!important}
+body #nav.znav::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:33px;background:var(--glass);-webkit-backdrop-filter:var(--gblur);backdrop-filter:var(--gblur);box-shadow:var(--gl);pointer-events:none}
+/* what scrolls underneath softens before it reaches the bars */
+body #nav.znav::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:-28px;bottom:-30px;background:linear-gradient(color-mix(in srgb,var(--oat) 0%,transparent),var(--oat) 38px);pointer-events:none}
+body .znav>button{min-height:56px!important;padding:5px 0 5px!important;gap:1px!important;border-radius:28px!important;font-size:11px!important;font-weight:500!important;color:color-mix(in srgb,var(--ink) 74%,transparent)!important;letter-spacing:.006em!important}
+body .znav>button .zi{width:28px;height:28px;stroke:currentColor}
+body .znav>.on{background:var(--fill)!important;color:var(--lead)!important}body .znav>.on span{text-decoration:none!important;font-weight:600!important}
+body .znav .dot{top:5px;border-color:var(--card)}
+body #nav.znav:has(.zbar)::before{top:-98px}
+/* the two actions ride above it, the way a player rides above the tabs in Music */
+body .znav .zbar{left:0;right:0;padding:0 0 8px;background:none!important;gap:8px}
+body .znav .zbar button{height:50px!important;border-radius:25px!important;font-size:17px!important;font-weight:600!important;box-shadow:var(--gl)!important;letter-spacing:-.002em!important}
+body .znav .zbar .zfab{background:var(--sun)!important;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.4),inset 0 1px .5px rgba(255,255,255,.6),0 8px 24px rgba(90,52,8,.24)!important}
+body .znav .zbar .zlogb{background:color-mix(in srgb,var(--card) 95%,transparent)!important}
+/* round glass buttons on her sky */
+body .zhd.dk :is(.zic,.zoff){background:rgba(34,25,14,.44)!important;-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2),inset 0 1px .5px rgba(255,255,255,.3)!important}
+body .zhd .zoff{font-size:16px!important;font-weight:500!important;letter-spacing:.006em!important}
+/* lists: flat, grouped, a chevron where there's somewhere to go */
+body :is(.zv,.zpg,.npbody,.sheet) :is(.zsix button,.zrows,.znx,.zfive,.znf,.zend,.zdue,.ztrs,.zbk,.zform,.zcg,.zknl,.zkn,.zport,.zcn,.zrec,.zrep,.zcm,.zds,.zqs,.zplan,.zcmp,.ztwo button,.zthink,.zmlist,.zmind,.yscore,.yrec,.zyou,.zfeed,.zupc,.zwx,.zgood,.zstay,.zlim,.zbars){box-shadow:none!important}
+body :is(.zrows,.znx,.zknl,.zdue,.ztrs) >*+*{border-color:var(--sep)!important}
+body .zrows button{padding:13px 22px 13px 0!important;min-height:52px!important;background:var(--chev) right 2px center/8px 14px no-repeat!important}
+body .zrows.ic button{padding-right:22px!important}
+body .zrows b,body .znx b{font-weight:500!important;font-size:17px!important;letter-spacing:-.002em!important}body .zrows small{font-size:15px!important;letter-spacing:.006em!important}
+body .zsix button{border-radius:24px!important}body .zsix b{font-weight:600!important;font-size:17px!important;font-family:var(--ui)!important;letter-spacing:-.002em!important}
+body .zh2{font-family:var(--ui)!important;font-weight:700!important;font-size:20px!important;letter-spacing:-.002em!important}
+/* the segmented control, at the system's size. The space around it still takes a tap */
+body .zper{height:38px;padding:2px!important;gap:0!important;border-radius:19px!important;background:var(--fill)!important;box-shadow:none!important}
+body .zper button{position:relative;height:34px!important;border-radius:17px!important;font-size:14px!important;font-weight:500!important;color:var(--ink)!important;letter-spacing:.006em!important}
+body .zper button::after{content:"";position:absolute;inset:-6px 0}
+body .zper [aria-pressed=true]{background:var(--card)!important;font-weight:600!important;box-shadow:0 0 0 .5px rgba(60,40,10,.05),0 2px 6px rgba(60,40,10,.14)!important}
+body .zpgr h2{font-family:var(--ui)!important;font-weight:600!important;font-size:17px!important;letter-spacing:-.002em!important}
+body .zflt button{border:0!important;background:var(--fill)!important;color:var(--ink)!important;font-weight:500!important;height:36px!important;min-height:36px!important;position:relative}body .zflt button::after{content:"";position:absolute;inset:-5px 0}body .zflt [aria-pressed=true]{background:var(--ink)!important;color:var(--card)!important}
+/* a page's own bar: a round glass back button, then a large title */
+body .npback{width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;border-radius:22px!important;display:grid!important;place-items:center!important;background:var(--glass)!important;-webkit-backdrop-filter:var(--gblur);backdrop-filter:var(--gblur);box-shadow:var(--gl)!important;color:var(--ink)!important}body .npback span{display:none}body .npback svg{width:24px;height:24px;margin-left:-2px}
+body .npbar{padding-left:16px!important;padding-top:calc(var(--st,0px) + 8px)!important}
+body .zpgh h1{font-size:32px!important;font-weight:600!important;letter-spacing:-.012em!important}body .zpgh p{font-size:15px!important;letter-spacing:.006em!important}
+/* sheets: rounder, a small centred title, a round close button */
+body .sheet{border-radius:38px 38px 0 0!important;box-shadow:inset 0 .5px 0 rgba(255,255,255,.6),0 -12px 50px rgba(30,18,4,.22)!important;padding-left:16px!important;padding-right:16px!important}
+body .sheet .grab{width:36px;height:5px;border-radius:3px;background:rgba(70,48,16,.26)!important;margin:-2px auto 6px!important}
+body .shead{position:relative;min-height:44px!important;margin-bottom:14px!important;padding-right:52px;justify-content:flex-start!important}
+body .shead h2{font-size:20px!important;font-weight:700!important;line-height:1.2!important;letter-spacing:-.002em!important}
+body :is(.shead [data-close],#sheetClose){position:absolute!important;right:0;top:0;width:44px!important;height:44px!important;min-width:0!important;min-height:44px!important;padding:0!important;border-radius:22px!important;font-size:0!important;background:var(--fill)!important;box-shadow:none!important}
+body :is(.shead [data-close],#sheetClose)::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23231c10' stroke-width='2.200' stroke-linecap='round'%3E%3Cpath d='M2.500 2.500l11 11M13.500 2.500l-11 11'/%3E%3C/svg%3E") center no-repeat}
+/* fields: white on the grouped background, no box drawn round them */
+body :is(.sheet,.zform) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea,select){background:var(--card)!important;border:0!important;box-shadow:none!important;border-radius:16px!important;font-size:17px!important;letter-spacing:-.002em!important}
+body .zform :is(input,textarea,select){background:var(--fill2)!important}
+body .btn.dark,body .zbtn:not(.alt){font-weight:600!important;box-shadow:none!important}body .zbtn.alt{background:var(--fill)!important;box-shadow:none!important}
+/* switches, the current shape */
+body .switch input{width:64px!important;height:28px!important}body .switch input::after{top:2px!important;left:2px!important;width:39px!important;height:24px!important;border-radius:12px!important;background:#fff!important}body .switch input:checked::after{transform:translateX(21px)!important}
+/* a touch dims, as it does everywhere else on the phone */
+@media (prefers-reduced-motion:no-preference){body :is(.zrows,.znx) button:active,body .zsix button:active{background-color:var(--fill2)!important;transform:none!important}}
+@media (max-width:374px){body #nav.znav{left:10px!important;right:10px!important}body .znav>button{font-size:10.500px!important;letter-spacing:.006em!important}body .zper button{font-size:13px!important;letter-spacing:.006em!important}body .ztint span{font-size:12px!important;letter-spacing:.006em!important}}
+@media (prefers-reduced-transparency:reduce){body #nav.znav::after,body .znav .zlogb,body .npback{background:var(--card)!important}}
+/* everything else that lay on the page lies flat too */
+body :is(.zv,.zpg,.npbody,.sheet) :is(.tlwhat,.zft,.zgh,.zcall,.gnew,.zso,.zhs,.zfam,.yar,.zcal,.zsw,.btn){box-shadow:none!important}
+/* long words on a button wrap less, separate cards keep a gap, and "Find anything" shows its whole title */
+body .ztwob .zbtn{padding:0 10px!important;font-size:16px!important;white-space:nowrap;letter-spacing:.006em!important}
+body .ndlist>.card.need+.card.need{margin-top:12px!important}
+body #dirSheet .dirsearch{box-shadow:0 -10px 0 var(--oat)!important}
+/* a search box is grey on the page, the way it is in Settings and Mail */
+body :is(.zpg,.npbody) :is(input[type=search],.zsearch input,.bhq input){background:var(--fill)!important;border:0!important;box-shadow:none!important;border-radius:14px!important;font-size:17px!important;letter-spacing:-.002em!important}
+body #sheet>div>h2{font-size:20px!important;font-weight:700!important;font-family:var(--ui)!important;letter-spacing:-.002em!important}
+body #sheet>div:has(>#sheetClose){position:relative;min-height:44px;margin-bottom:12px}
+body .zrd button{width:44px!important;padding:0!important;font-size:0!important;display:grid!important;place-items:center}body .zrd button::after{content:"";width:10px;height:18px;margin-left:-3px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='18' fill='none' stroke='%23fffaf0' stroke-width='2.400' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.300 1.700 1.800 9l6.500 7.300'/%3E%3C/svg%3E") center no-repeat}
+@media (max-width:374px){body :is(input,textarea)::placeholder{font-size:15px;letter-spacing:.006em}body .zbtn{padding:0 14px!important;font-size:15.500px!important;letter-spacing:.006em!important}body .ztwob .zbtn{font-size:15px!important;padding:0 6px!important;letter-spacing:.006em!important}}
+@media (max-width:374px){body .zhd.dk .zoff{font-size:14px!important;padding:0 12px!important;letter-spacing:.006em!important}body .zhd.zhd.zhd h1{font-size:clamp(16px,5.500vw,20px)!important;letter-spacing:-.002em!important}body .zsix b{font-size:16px!important;letter-spacing:.006em!important}body .zhd.dk .zic{width:40px!important;height:40px!important}}
+</style>
 </body>
 </html>
