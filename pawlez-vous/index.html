@@ -1128,10 +1128,10 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   </div>
 </div>
 
-<script src="dsp.js?v=1798107165"></script>
-<script src="breeds.js?v=1798107165"></script>
-<script src="config.js?v=1798107165"></script>
-<script src="app.js?v=1798107165"></script>
+<script src="dsp.js?v=1798108394"></script>
+<script src="breeds.js?v=1798108394"></script>
+<script src="config.js?v=1798108394"></script>
+<script src="app.js?v=1798108394"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>.top .wrap{height:60px}
 .reward{position:fixed;left:50%;right:auto;top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);margin:0}
@@ -3783,6 +3783,13 @@ html:has(body.nodogyet),body.nodogyet{background:#0d100d!important}
 .wdbar{background:linear-gradient(transparent,var(--oat) 18%)!important}.wdnote{text-align:center;color:var(--muted);font-size:14.5px;margin:2px 0 10px;letter-spacing:.006em}
 .zv .tlink,.npbody .tlink{min-height:44px;display:inline-flex;align-items:center;padding:0 6px!important}.npbody .btn{height:auto!important;min-height:44px!important}
 .shero,.shero :is(h1,.sk,.shi){color:#fff8ea!important}.scall i{color:#fffaf0!important}
+
+/* her line on Care and Health */
+.cw .zsky{aspect-ratio:390/190}.cw .zsay{top:38%}.cw .zsay h2{font-size:calc(clamp(22px,6.6vw,29px)*var(--k,1));letter-spacing:-.012em}
+.zst.wk{display:block;height:88px;padding:0;margin-top:0}.zst.wk button{position:absolute;top:0;width:44px;height:78px;margin-left:-22px;display:block;font-size:13px!important;letter-spacing:.006em!important}.zst.wk button i{position:absolute;left:50%;top:var(--y);width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--night);border:2px solid #d9c6a0;font:600 15px var(--ui);color:var(--cream);letter-spacing:.006em}.zst.wk .due i{width:34px;height:34px;margin:-17px 0 0 -17px;background:var(--night2);border-color:var(--sun);box-shadow:0 0 0 4px rgb(var(--sunc)/.22)}.zst.wk button span{position:absolute;left:-6px;right:-6px;bottom:2px;text-align:center}
+.hl .zst.wk{height:74px}.zst.wk>b{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--cream);border:2px solid var(--night)}.zst.wk>span{position:absolute;bottom:8px;font-size:13px;color:#eadfca;letter-spacing:.006em}.zst.wk>span.r{transform:translateX(-50%)}
+.cw+.zboard{padding:6px 0 14px}.cw .zst.wk>span{}
+@media(max-height:790px){.cw .zsky{aspect-ratio:390/182}.cw .zsay{top:36%}}@media(max-width:374px){.cw .zsay h2{font-size:21px;letter-spacing:-.002em}.cw .zsay p{font-size:14.5px;letter-spacing:.006em}}
 </style>
 </body>
 </html>
