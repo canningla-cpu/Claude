@@ -1043,7 +1043,7 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
     <p class="wkwet" id="wkWet" hidden></p>
     <div class="wktrip"><div><b id="wkLeft"></b><span>set off</span></div><div class="mid" id="wkGo"><b id="wkToGo"></b><span id="wkToGoS"></span></div><p id="wkMid" hidden></p><div class="end" id="wkEtaB"><b id="wkEta"></b><span id="wkEtaS"></span></div></div>
     <div class="wkbar" id="wkBar" role="img" aria-label="Today’s walking"><i></i><em id="wkFace" aria-hidden="true"></em></div>
-    <div class="wkstats" id="wkStats"><div><b id="wkTime">0:00</b><span>walking</span></div><div><b id="wkDist">0.00</b><span>km</span></div><div><b id="wkSniff">0</b><span>sniff stops</span></div><div id="wkTmpB" hidden><b id="wkTmp"></b><span id="wkFeel"></span></div></div>
+    <div class="wkstats" id="wkStats"><div><b id="wkTime">0:00</b><span>walking</span></div><div><b id="wkDist">0.00</b><span>km</span></div><div><b id="wkSniff">0</b><span>stops</span></div><div id="wkTmpB" hidden><b id="wkTmp"></b><span id="wkFeel"></span></div></div>
     <div class="wkbtns"><label class="btn wkcam" aria-label="Take a photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><em id="wkCamN" hidden></em><input id="wkCam" type="file" accept="image/*" capture="environment" class="vh"></label><button class="btn" id="wkPoo">Poo stop</button><button class="btn" id="wkPause">Pause</button><button class="btn dark" id="wkEnd">Finish</button></div>
     <p class="small muted" style="margin:10px 0 0;text-align:center">Keep this screen open: iPhone pauses location when the screen locks.</p>
   </div>
@@ -1114,10 +1114,10 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   </div>
 </div>
 
-<script src="dsp.js?v=1798115478"></script>
-<script src="breeds.js?v=1798115478"></script>
-<script src="config.js?v=1798115478"></script>
-<script src="app.js?v=1798115478"></script>
+<script src="dsp.js?v=1798118903"></script>
+<script src="breeds.js?v=1798118903"></script>
+<script src="config.js?v=1798118903"></script>
+<script src="app.js?v=1798118903"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>.top .wrap{height:60px}
 .reward{position:fixed;left:50%;right:auto;top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);margin:0}
@@ -3783,6 +3783,10 @@ body #toast.toast{bottom:calc(158px + var(--sb,0px))!important}body:has(#viewNow
 @media (max-width:374px),(max-height:600px){.zwxl{margin-top:2px!important}.zwxl span{display:none}}
 #adSheet .znx{margin-left:0;margin-right:0}.znf.one{margin:0 8px 16px}.mttl{padding:0 24px!important}
 .zst:not(.wk):not(.ch) button>span{max-width:calc(100% + 12px);padding:0}
+.wepoo:not([hidden]){display:block;min-height:48px;margin:24px 0 20px;padding:0 20px!important;border-radius:24px!important;font:500 16px/1.2 var(--ui)!important;text-align:left;letter-spacing:.006em!important}.walkdone .tdsub{line-height:1.4}
+.wetext{padding-top:52px}@media (max-width:350px){#weShare svg{display:none}}
+.zsince{margin:-8px 16px 16px!important;text-align:center;font-size:15px;line-height:1.35;color:var(--muted);text-wrap:balance;letter-spacing:.006em}.zsince button{min-height:44px;color:var(--lead)!important;font-size:15px!important;text-align:center!important;letter-spacing:.006em!important}.zbk .zsince{margin:-4px 0 12px!important}
+.zdusk.cw+.zboard{padding-top:20px}.cw+.zboard .ztime .zper{margin:0 20px 14px}
 
 /* older sheets, in the paper look */
 .nptitle,.nptitle h2{max-width:none!important;text-wrap:balance}.nptitle h2{padding-right:70px}

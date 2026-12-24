@@ -4150,7 +4150,7 @@ const DIRECTORY = [
     ['book2', 'The family', 'All your dogs on one page', 'everyone today summary overview multiple dogs household both two dogs together', () => S.dogs.length > 1 ? openHouse() : openEditor(null)],
     ['walk', 'Start a walk', 'Timer, distance and route map', 'gps track live tracker exercise', () => startWalk()],
     ['sun', 'Best time to walk', 'Weather, heat and rain, today and tomorrow', 'forecast weather rain heat cold pavement', () => { renderForecast(); openSheetById('fcSheet'); }],
-    ['walk', 'All her walks', 'Routes, sniff stops, new places', 'history map strava distance km calories share route instagram', () => openWalks()],
+    ['walk', 'All her walks', 'Routes, stops, new places', 'history sniff map strava distance km calories share route instagram', () => openWalks()],
     ['chat', 'Translate her', 'A clip or a photo in, her thoughts out', 'video camera reading mood film', () => showTab('now')],
     ['potty', 'Log a poo', 'With how it looked, so I can spot problems', 'stool diarrhoea toilet wee', () => openLog(null, 'potty')],
     ['ball', 'Log play', 'What you played, and for how long', 'play fetch tug game', () => openPlay()],
@@ -5224,7 +5224,7 @@ function routePath(g, r, bx, by, bw, bh) {
   const P = r.map(p => [ox + (p[1] * k - x0) * sc, oy + (y1 - p[0]) * sc]); g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); return P;
 }
 // three numbers, or six: never a row with a gap in it
-function cardStats(d, x) { const kc = walkKcal(d, x), n = (x.sniffs || []).length, base = walkStats(d, x), find = l => base.find(q => q[1].startsWith(l)), out = [find('km'), find('min') || find('h:mm'), n ? [String(n), n > 1 ? 'sniff stops' : 'sniff stop'] : null, kc ? [String(kc), 'kcal burned'] : null, find('min/km'), find('poo'), find('outside')].filter((q, i, a) => q && a.indexOf(q) === i); return out.length >= 6 ? out.slice(0, 6) : out.slice(0, 3); }
+function cardStats(d, x) { const kc = walkKcal(d, x), n = stopsOf(x).length, base = walkStats(d, x), find = l => base.find(q => q[1].startsWith(l)), out = [find('km'), find('min') || find('h:mm'), n ? [String(n), n > 1 ? 'stops' : 'stop'] : null, kc ? [String(kc), 'kcal burned'] : null, find('min/km'), find('poo'), find('outside')].filter((q, i, a) => q && a.indexOf(q) === i); return out.length >= 6 ? out.slice(0, 6) : out.slice(0, 3); }
 async function walkCard(d, x, tall) {
   await voiceFont(); const W = 1080, H = tall ? 1920 : 1350, cv = mkCanvas(W, H), g = cv.getContext('2d'), clear = sharePic === 'clear', wp = walkPhotoOf(d, x), src = clear || sharePic === 'art' ? '' : sharePic || (wp ? await picSrc(wp, true) : '');
   if (src) { try { await cvPhoto(g, d, src, W, H, H, 1); g.fillStyle = 'rgba(10,13,11,.34)'; g.fillRect(0, 0, W, H); } catch { cvGround(g, W, H); } cvShade(g, W, H, .3); } else if (!clear) cvGround(g, W, H);
@@ -5232,7 +5232,7 @@ async function walkCard(d, x, tall) {
   g.font = TF(400, 32); g.fillStyle = soft; g.fillText(`${partOfDay(x.t)} walk, ${new Date(x.t).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}`, 72, top); g.textAlign = 'right'; g.fillText(`${hh(x.t)} to ${hh(x.t + (x.dur || 0) * 60000)}`, W - 72, top); g.textAlign = 'left';
   const rT = top + 60, S2 = cardStats(d, x), rows = S2.length > 3 ? 2 : 1, sH = rows * 150, T = cvText(g, walkLine(d, x), 72, 0, W - 144, tall ? 108 : 92, 50, 3, 1.02, fV), foot = tall ? 250 : 84, yS = H - foot - 90 - sH, yT = yS - 46 - T.h, rB = yT - 50;
   if (x.route && x.route.length > 1) { const r = x.route, k = Math.cos(r[0][0] * Math.PI / 180), P = routePath(g, r, 130, rT + 30, W - 260, rB - rT - 60); cvLine(g, P, 'amber', 8); const lat = r.map(p => p[0]), lon = r.map(p => p[1] * k), x0 = Math.min(...lon), x1 = Math.max(...lon), y0 = Math.min(...lat), y1 = Math.max(...lat), bw = W - 260, bh = rB - rT - 60, sc = Math.min(bw / ((x1 - x0) || 1e-9), bh / ((y1 - y0) || 1e-9)), ox = 130 + (bw - (x1 - x0) * sc) / 2, oy = rT + 30 + (bh - (y1 - y0) * sc) / 2;
-    for (const q of x.sniffs || []) { const X = ox + (q[1] * k - x0) * sc, Y = oy + (y1 - q[0]) * sc, R = 20 + Math.min(54, Math.sqrt(q[2]) * 4), a = g.createRadialGradient(X, Y, 0, X, Y, R * 1.900); a.addColorStop(0, 'rgba(240,178,102,.55)'); a.addColorStop(1, 'rgba(240,178,102,0)'); g.fillStyle = a; g.beginPath(); g.arc(X, Y, R * 1.900, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,225,176,.85)'; g.lineWidth = 3; g.beginPath(); g.arc(X, Y, R, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, 7, 0, 7); g.fill(); }
+    for (const q of stopsOf(x)) { const X = ox + (q[1] * k - x0) * sc, Y = oy + (y1 - q[0]) * sc, R = 20 + Math.min(54, Math.sqrt(q[2]) * 4), a = g.createRadialGradient(X, Y, 0, X, Y, R * 1.900); a.addColorStop(0, 'rgba(240,178,102,.55)'); a.addColorStop(1, 'rgba(240,178,102,0)'); g.fillStyle = a; g.beginPath(); g.arc(X, Y, R * 1.900, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,225,176,.85)'; g.lineWidth = 3; g.beginPath(); g.arc(X, Y, R, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, 7, 0, 7); g.fill(); }
     const e = P[P.length - 1]; g.shadowBlur = 0; g.fillStyle = '#f6f1e6'; g.beginPath(); g.arc(e[0], e[1], 38, 0, 7); g.fill(); cvMark(g, e[0] - 28, e[1] - 26, 56, '#14160f', 1.700); } else if (!src && !clear) await cvHer(g, d, W, rT + 40, rB);
   T.draw(yT); const cw = (W - 144) / 3; S2.forEach(([v, l], i) => { const X = 72 + (i % 3) * cw, Y = yS + Math.floor(i / 3) * 150; g.font = NF(76); g.fillStyle = '#fff'; g.fillText(v, X, Y + 66); g.font = TF(400, 28); g.fillStyle = soft; g.fillText(l, X, Y + 106); });
   g.shadowBlur = 0; wordmark(g, 72, H - foot); if (S2.some(q => /kcal/.test(q[1]))) { g.textAlign = 'right'; g.font = TF(400, 24); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText('Calories are an estimate', W - 72, H - foot); g.textAlign = 'left'; } return blobOf(cv);
@@ -6034,23 +6034,26 @@ function paintMeHero(d) {
 }
 
 /* ---------- Walks: every pause becomes a glow on the map ---------- */
-// one trace, time-stamped: standing within about 12 m for 12 seconds or more counts as a sniff
+// one trace, time-stamped
+const STANDS = 20;
+// standing within 12 m for 20 seconds. Slower than that is a slow walk, and the phone can't tell a sniff from a red light, so the app only ever says "stop"
+function stopsOf(x) { const r = x.route || [], E = r.length > 1 ? [r[0], r[r.length - 1]] : []; return (x.sniffs || []).filter(q => q[2] >= STANDS && !E.some(e => hav([q[0], q[1]], [e[0], e[1]]) < .03)); }
 function sniffsOf(tr, poos) {
-  const out = []; let i = 0; while (tr && i < tr.length) { let j = i; while (j + 1 < tr.length && hav([tr[i][0], tr[i][1]], [tr[j + 1][0], tr[j + 1][1]]) < .012) j++; const s = (tr[j][2] - tr[i][2]) / 1000; if (s >= 12 && s < 900) { const k = tr.slice(i, j + 1), la = meanOf(k.map(p => p[0])), lo = meanOf(k.map(p => p[1])); if (!(poos || []).some(t => t >= tr[i][2] - 4000 && t <= tr[j][2] + 4000)) out.push([Math.round(la * 1e5) / 1e5, Math.round(lo * 1e5) / 1e5, Math.round(s)]); i = j + 1; } else i++; }
+  const out = []; let i = 0; while (tr && i < tr.length) { let j = i; while (j + 1 < tr.length && hav([tr[i][0], tr[i][1]], [tr[j + 1][0], tr[j + 1][1]]) < .012) j++; const s = (tr[j][2] - tr[i][2]) / 1000; if (s >= STANDS && s < 900) { const k = tr.slice(i, j + 1), la = meanOf(k.map(p => p[0])), lo = meanOf(k.map(p => p[1])); if (!(poos || []).some(t => t >= tr[i][2] - 4000 && t <= tr[j][2] + 4000)) out.push([Math.round(la * 1e5) / 1e5, Math.round(lo * 1e5) / 1e5, Math.round(s)]); i = j + 1; } else i++; }
   return out;
 }
 function routeArt(x, w, h, o = {}) {
   const r = x.route; if (!r || r.length < 2) return ''; const k = Math.cos(r[0][0] * Math.PI / 180), X = r.map(p => p[1] * k), Y = r.map(p => p[0]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), pd = o.pad || 34, sc = Math.min((w - pd * 2) / ((x1 - x0) || 1e-9), (h - pd * 2) / ((y1 - y0) || 1e-9)), ox = (w - (x1 - x0) * sc) / 2, oy = (h - (y1 - y0) * sc) / 2, at = p => [ox + (p[1] * k - x0) * sc, oy + (y1 - p[0]) * sc], P = r.map(at), e = P[P.length - 1], gid = 'sg' + (++olId);
-  return `<svg class="rart" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><radialGradient id="${gid}"><stop offset="0" stop-color="${TINT.sun}" stop-opacity=".5"/><stop offset="1" stop-color="${TINT.sun}" stop-opacity="0"/></radialGradient></defs>${litLine(P, { w: o.w || 2.600, glow: .55, gw: o.gw || 9 })}${(x.sniffs || []).map(q => { const p = at(q), R = 7 + Math.min(20, Math.sqrt(q[2]) * 1.500); return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(R * 1.900).toFixed(1)}" fill="url(#${gid})"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${R.toFixed(1)}" fill="#f0b266" fill-opacity=".16" stroke="#ffe1b0" stroke-opacity=".85"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.600" fill="#fff"/>`; }).join('')}<circle cx="${P[0][0].toFixed(1)}" cy="${P[0][1].toFixed(1)}" r="4" fill="#12150f" stroke="#fff" stroke-width="1.400"/>${o.end === 0 ? '' : `<circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="17" fill="#f6f1e6"/><g transform="translate(${(e[0] - 11).toFixed(1)} ${(e[1] - 10.500).toFixed(1)}) scale(.214)"><path d="${LOGO.small}" fill="#14160f"/></g>`}</svg>`;
+  return `<svg class="rart" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><radialGradient id="${gid}"><stop offset="0" stop-color="${TINT.sun}" stop-opacity=".5"/><stop offset="1" stop-color="${TINT.sun}" stop-opacity="0"/></radialGradient></defs>${litLine(P, { w: o.w || 2.600, glow: .55, gw: o.gw || 9 })}${stopsOf(x).map(q => { const p = at(q), R = 7 + Math.min(20, Math.sqrt(q[2]) * 1.500); return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(R * 1.900).toFixed(1)}" fill="url(#${gid})"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${R.toFixed(1)}" fill="#f0b266" fill-opacity=".16" stroke="#ffe1b0" stroke-opacity=".85"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.600" fill="#fff"/>`; }).join('')}<circle cx="${P[0][0].toFixed(1)}" cy="${P[0][1].toFixed(1)}" r="4" fill="#12150f" stroke="#fff" stroke-width="1.400"/>${o.end === 0 ? '' : `<circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="17" fill="#f6f1e6"/><g transform="translate(${(e[0] - 11).toFixed(1)} ${(e[1] - 10.500).toFixed(1)}) scale(.214)"><path d="${LOGO.small}" fill="#14160f"/></g>`}</svg>`;
 }
 const NUMW = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 
 let WD = null;
 function openWalkDone(d, x) {
-  WD = { d, x }; const v = $('walkDone'), P = pron(d), n = (x.sniffs || []).length, has = x.route && x.route.length > 1; $('wePic').innerHTML = has ? routeArt(x, Math.min(innerWidth, 480), 380) : ''; v.classList.toggle('noroute', !has); if (!has) { const o = olNow(d); if (o) { const W2 = Math.min(innerWidth, 480), Q = olPlace(o, W2, 90, 400), L = olCss(o, Q); $('wePic').innerHTML = `<svg class="rart" viewBox="0 0 ${W2} 380">${litLine(L, { w: 2.600, glow: .7 })}</svg><canvas class="cutc"></canvas>`; olPaint($('wePic').querySelector('canvas'), o, Q, 'studio'); } }
+  WD = { d, x }; const v = $('walkDone'), P = pron(d), n = stopsOf(x).length, has = x.route && x.route.length > 1; $('wePic').innerHTML = has ? routeArt(x, Math.min(innerWidth, 480), 380) : ''; v.classList.toggle('noroute', !has); if (!has) { const o = olNow(d); if (o) { const W2 = Math.min(innerWidth, 480), Q = olPlace(o, W2, 90, 400), L = olCss(o, Q); $('wePic').innerHTML = `<svg class="rart" viewBox="0 0 ${W2} 380">${litLine(L, { w: 2.600, glow: .7 })}</svg><canvas class="cutc"></canvas>`; olPaint($('wePic').querySelector('canvas'), o, Q, 'studio'); } }
   $('weWhen').textContent = `${hh(x.t)} to ${hh(x.t + (x.dur || 1) * 60000)}`; $('wePart').textContent = `${partOfDay(x.t)} walk`; $('weSay').textContent = walkLine(d, x); fitHead($('weSay'), 43, 30);
-  $('weSub').textContent = n ? `Bigger glow, longer sniff.` : has ? 'No long stops this time. Very businesslike.' : x.dist ? '' : 'No route this time, so just the minutes.'; const kc = walkKcal(d, x);
-  $('weStats').innerHTML = [[x.dist ? x.dist.toFixed(1) : '', 'km', 'Distance'], [x.dur || 0, 'min', 'Time'], n ? [n, '', n === 1 ? 'Sniff stop' : 'Sniff stops'] : kc ? [kc, 'kcal', 'Burned, about'] : ['', '', '']].filter(q => q[0] !== '').map(([a, u, l]) => `<div><b>${a}<small>${u}</small></b><span>${l}</span></div>`).join('');
+  $('weSub').textContent = n ? `Dogs leave each other messages in scent. ${n > 1 ? 'Each' : 'The'} glow is a stop long enough to read one, 20 seconds or more.` : has ? 'No long stops this time. Very businesslike.' : x.dist ? '' : 'No route this time, so just the minutes.'; const kc = walkKcal(d, x);
+  $('weStats').innerHTML = [[x.dist ? x.dist.toFixed(1) : '', 'km', 'Distance'], [x.dur || 0, 'min', 'Time'], n ? [n, '', n === 1 ? 'Stop' : 'Stops'] : kc ? [kc, 'kcal', 'Burned, about'] : ['', '', '']].filter(q => q[0] !== '').map(([a, u, l]) => `<div><b>${a}<small>${u}</small></b><span>${l}</span></div>`).join('');
   const np = W.potties ? W.potties.length : 0; walkNew(d, x); $('wePoo').hidden = !np; $('wePoo').textContent = np ? `Add how the ${np > 1 ? `${np} poos` : 'poo'} looked` : ''; { const b = $('weAlso'), O = S.dogs.filter(q => q.id !== d.id), done = {}; b.innerHTML = O.length ? `<p>Who else came?</p>${O.map((q, i) => `<button type="button" aria-pressed="false" data-z="${zf('wea' + i, e => { const c = careOf(q); if (done[q.id]) { c.log = c.log.filter(y => y !== done[q.id]); delete done[q.id]; } else { const y = { ...x, id: uidGen() }; delete y.route; c.log.push(done[q.id] = y); } e.setAttribute('aria-pressed', String(!!done[q.id])); saveCareOther(q); })}">${esc(q.name)}</button>`).join('')}` : ''; } v.hidden = false; document.body.classList.add('walking'); document.body.style.overflow = 'hidden';
 }
 function closeWalkDone() { $('walkDone').hidden = true; document.body.classList.remove('walking'); document.body.style.overflow = ''; WD = null; window.scrollTo(0, 0); }
@@ -6068,7 +6071,7 @@ const ZICON={today:'<circle cx="24" cy="27" r="9.500"/><path d="M16.500 20.500L1
 function rollDays(c, old) {
   if (!old.length) return; c.day = c.day || {}; const TL = tailIds(old), live = !('log' in c), F = live ? null : new Set(c.folded || []);
   for (const x of old) { if (F) { const id = x.id || x.k + x.t; if (F.has(id)) continue; F.add(id); } const k = ymd(x.t), D = c.day[k] || (c.day[k] = {}), up = (q, v) => { if (v) D[q] = Math.round(((D[q] || 0) + v) * 10) / 10; };
-    if (x.k === 'walk') { up('w', 1); up('min', x.dur || 0); up('km', x.dist || 0); if (!x.dur) up('nd', 1); if (x.sniffs) up('sn', x.sniffs.length); }
+    if (x.k === 'walk') { up('w', 1); up('min', x.dur || 0); up('km', x.dist || 0); if (!x.dur) up('nd', 1); if (x.sniffs) up('sn', stopsOf(x).length); }
     else if (x.k === 'meal') { if (x.what === 'Treat' || x.what === 'Chew') up('tr', 1); else if (x.ate === 'none') up('rf', 1); else { up('m', 1); up('g', x.ate === 'some' ? (x.g || 0) / 2 : x.g || 0); if (!x.g) up('ng', 1); if (x.ate) up('lf', 1); } }
     else if (x.k === 'potty') { if (x.poo) { up('p', 1); if (isRunny(x) && !TL.has(uidOf(x))) up('ru', 1); } else up('pe', 1); }
     else if (x.k === 'play') up('pl', x.dur || 1); else if (x.k === 'groom') up('gr', 1); else if (x.k === 'water') up('wa', 1); }
@@ -6105,15 +6108,16 @@ function ser(d, k, p, M) {
     return { v: L.map(w => w.kg), l: L.map(w => fmtDate(w.t, true)), x: L.map((w, i) => i === 0 || i === L.length - 1 || (L.length < 7 && p < 5) ? p === 5 ? (new Date(L[0].t).getFullYear() === new Date(L[L.length - 1].t).getFullYear() ? mShort(w.t) : String(new Date(w.t).getFullYear())) : p === 4 ? mShort(w.t) : fmtDate(w.t) : ''), t: L.map(w => w.t), u: 'kg' }; }
   if (k === 'ill') { const v = Array(n).fill(0), L = illOf(d).filter(e => at(e.t) >= 0); for (const e of L) v[at(e.t)]++; return { v, l, x, c: L, u: 'notes', day: Q.day }; }
   M = M || dayMap(d); const u = unitOf(d, k, M), val = a => dayVal(k, u, M[ymd(dAgo(a))]);
+  const LD = p === 5 ? logDays(d) : 1e9;
   if (Q.day) return { v: Q.P.map(q => val(q.a)), l, x, open: Q.open ? 1 : 0, u, day: 1 };
-  return { v: Q.P.map(q => { const a = []; for (let i = q.z; i <= q.a; i++) if (i) a.push(val(i)); return avg(a); }), l, x, u };
+  return { v: Q.P.map(q => { const a = []; for (let i = q.z, e = Math.min(q.a, LD); i <= e; i++) if (i) a.push(val(i)); return avg(a); }), l, x, u };
 }
 const nf = (u, v) => v == null ? '–' : u === 'kg' ? (Math.round(v * 10) / 10).toFixed(1) : (u === 'poos' || u === 'walks' || u === 'meals') && v % 1 ? (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '') : String(Math.round(v));
 const un = (u, v) => { const one = +nf(u, v) === 1; return u === 'poos' ? (one ? ' poo' : ' poos') : u === 'walks' ? (one ? ' walk' : ' walks') : u === 'meals' ? (one ? ' meal' : ' meals') : u === 'notes' ? (one ? ' note' : ' notes') : ' ' + u; };
 // the average of finished days in this stretch, and of the same length of time before it. Too few logged days on either side: no comparison.
 function meanOver(d, k, from, to, M) { const u = unitOf(d, k, M), a = []; for (let i = from; i < to; i++) a.push(dayVal(k, u, M[ymd(dAgo(TBK.d + i))])); const b = a.filter(x => x != null); return { m: avg(b), n: b.length, of: to - from }; }
 function facts(d, k, p, M) {
-  M = M || dayMap(d); const D = spanDays(p), s0 = TBK.d ? 0 : 1, a = meanOver(d, k, s0, D, M), b = p === 5 ? { n: 0 } : meanOver(d, k, D, 2 * D - s0, M), need = p === 1 ? 4 : D * .4, u = unitOf(d, k, M);
+  M = M || dayMap(d); const D = p === 5 ? Math.max(2, logDays(d)) : spanDays(p), s0 = TBK.d ? 0 : 1, a = meanOver(d, k, s0, D, M), b = p === 5 ? { n: 0 } : meanOver(d, k, D, 2 * D - s0, M), need = p === 1 ? 4 : D * .4, u = unitOf(d, k, M);
   const ok = a.n >= need && b.n >= need && b.m; return { u, now: a.m, n: a.n, was: ok ? b.m : null, ch: ok ? (a.m - b.m) / b.m : null };
 }
 function saySer(d, k, p, M) {
@@ -6156,13 +6160,13 @@ const DV = {
   chill: { long: ['Long one. Good one.', 'We just kept going. Nice.'], rain: ['Bit wet. Still fine.'], plain: ['Easy walk.', 'Round the block. No rush.', 'Good air.'], pic: ['Nice light.', 'Decent photo.'], meal: ['Breakfast. Solid.', 'Lunch. Nice.', 'Dinner. No notes.'], skill: s => `“${cap(s)}”. Yeah, got it.`, hello: 'Moved in. Nice place.' }
 };
 const wetCode = x => x.wx && ((x.wx.code >= 51 && x.wx.code <= 67) || (x.wx.code >= 80 && x.wx.code <= 82) || x.wx.code >= 95);
-const walkSub = x => [x.dur ? `${x.dur} minutes` : '', x.dist ? `${(+x.dist).toFixed(1).replace(/\.0$/, '')} km` : '', x.sniffs && x.sniffs.length ? `${x.sniffs.length} sniff stop${x.sniffs.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
+const walkSub = x => [x.dur ? `${x.dur} minutes` : '', x.dist ? `${(+x.dist).toFixed(1).replace(/\.0$/, '')} km` : '', (n => n ? `${n} stop${n > 1 ? 's' : ''}` : '')(stopsOf(x).length)].filter(Boolean).join(', ');
 // everything that happened between two times. `all` also brings in the ordinary things: every meal and toilet trip.
 function lifeOf(d, from, to, all) {
   const c = careOf(d), E = [], In = t => t >= from && t < to, seed = t => Math.floor(t / DAY) % 9973, P = pron(d);
   for (const r of S.readings) if (In(r.t) && r.translation) E.push({ k: 'said', t: r.t, i: 'said', h: r.translation, s: [r.state_label ? `Looked ${lcf(r.state_label)}` : 'Filmed', r.situation && SITS[r.situation] && r.situation !== 'other' ? lcf(SITS[r.situation]) : ''].filter(Boolean).join(', '), img: S.sessionImg[r.id] || safeImg(r.img), w: 3 + (r.feedback && r.feedback.rating === 'spot' ? 3 : 0) + (r.img ? 1 : 0), go: ['read', r.id] });
   const W = c.log.filter(x => x.k === 'walk' && In(x.t)), best = W.filter(x => x.dur).sort((a, b) => b.dur - a.dur)[0];
-  for (const x of W) { const long = best === x && W.length > 3 && x.dur >= 25; E.push({ k: 'walk', t: x.t, i: 'walk', mem: x.mem, h: x.note ? x.note : x.nu ? (v => v[seed(x.t) % v.length])(NEWL[vk(d, vhash('n' + x.t))]) : long ? dvl(d, 'long', seed(x.t)) : x.sniffs && x.sniffs.length ? walkLine(d, x) : wetCode(x) ? dvl(d, 'rain', 0) : dvl(d, 'plain', 0, x.t), mine: !!x.note, s: [x.nu ? (x.place ? `${x.nu === 2 ? 'First time at' : 'A new bit of'} ${x.place}` : x.nu === 2 ? 'Somewhere new' : 'A new stretch') : x.place || '', walkSub(x)].filter(Boolean).join(', ') || 'A walk', w: (long ? 4 : 1) + (x.nu ? 4 : 0) + (x.route ? 1 : 0), go: ['log', uidOf(x)] }); }
+  for (const x of W) { const long = best === x && W.length > 3 && x.dur >= 25; E.push({ k: 'walk', t: x.t, i: 'walk', mem: x.mem, h: x.note ? x.note : x.nu ? (v => v[seed(x.t) % v.length])(NEWL[vk(d, vhash('n' + x.t))]) : long ? dvl(d, 'long', seed(x.t)) : stopsOf(x).length > 1 ? walkLine(d, x) : wetCode(x) ? dvl(d, 'rain', 0) : dvl(d, 'plain', 0, x.t), mine: !!x.note, s: [x.nu ? (x.place ? `${x.nu === 2 ? 'First time at' : 'A new bit of'} ${x.place}` : x.nu === 2 ? 'Somewhere new' : 'A new stretch') : x.place || '', walkSub(x)].filter(Boolean).join(', ') || 'A walk', w: (long ? 4 : 1) + (x.nu ? 4 : 0) + (x.route ? 1 : 0), go: ['log', uidOf(x)] }); }
   if (all) for (const x of c.log) if (In(x.t) && x.k !== 'walk') { const hr = new Date(x.t).getHours();
     if (x.k === 'meal') { const tr = x.what === 'Treat' || x.what === 'Chew'; E.push({ k: 'meal', t: x.t, mem: x.mem, i: 'bowl', c: tr, h: tr ? (x.note || x.what) : x.ate === 'none' ? `${mealName(d, x)}: left it` : dvl(d, 'meal', ['Breakfast', 'Lunch', 'Dinner'].indexOf(mealName(d, x)), x.t), s: [tr || x.ate === 'none' ? '' : mealName(d, x), x.ate === 'some' ? 'ate some of it' : '', x.g ? `${x.g} g` : '', !tr && x.note ? x.note : ''].filter(Boolean).join(', '), go: ['log', uidOf(x)] }); }
     else if (x.k === 'potty') E.push({ k: 'potty', t: x.t, i: 'poo', c: 1, h: x.poo ? `Poo${x.stool ? `: ${({ ideal: 'normal', hard: 'hard', soft: 'soft', runny: 'runny', watery: 'watery' })[x.stool] || x.stool}` : ''}${x.blood ? ', with blood' : ''}` : x.acc ? 'Accident indoors' : 'Wee', s: x.note || '', go: ['log', uidOf(x)] });
@@ -6181,7 +6185,7 @@ function lifeOf(d, from, to, all) {
   for (const x of apptsOf(d)) if (In(x.t) && x.t < Date.now()) E.push({ k: 'visit', t: x.t, i: APK[x.k][1], h: apptN(x), s: [x.w, x.notes ? x.notes.slice(0, 120) : ''].filter(Boolean).join('. '), w: 5, go: ['appt', x.id] });
   for (const x of behOf(d)) if (In(x.t) && BDN[x.b]) E.push({ k: 'beh', t: x.t, i: 'ears', c: 1, h: BDN[x.b][1], s: [x.tr, x.n].filter(Boolean).join('. '), w: 2, go: ['beh', x.id] });
   for (const [k, M] of Object.entries(c.mon || {})) if (M.lw && In(M.lw.t) && !W.some(x => Math.abs(x.t - M.lw.t) < 6e4)) E.push({ k: 'walk', t: M.lw.t, i: 'walk', h: dvl(d, 'long', seed(M.lw.t)), s: walkSub({ dur: M.lw.min, dist: M.lw.km }), w: 3 });
-  const born = d.home || d.created; if (d.home && In(d.home)) E.push({ k: 'home', t: d.home, i: 'cake', h: dvl(d, 'hello'), s: 'The day she came home'.replace('she', P.subj), w: 9 });
+  const born = d.home || d.birthday; if (d.birthday && In(d.birthday)) E.push({ k: 'bday', t: d.birthday, i: 'cake', h: `${d.name} was born`, s: 'Day one', w: 9 }); if (d.home && In(d.home)) E.push({ k: 'home', t: d.home, i: 'cake', h: dvl(d, 'hello'), s: 'The day she came home'.replace('she', P.subj), w: 9 });
   if (d.birthday) { const b = new Date(d.birthday); for (let y = new Date(from).getFullYear(); y <= new Date(to).getFullYear(); y++) { const t = new Date(y, b.getMonth(), b.getDate(), 9).getTime(); if (In(t) && t <= Date.now() && y > b.getFullYear() && t >= (born || 0)) { const n = y - b.getFullYear(); E.push({ k: 'bday', t, i: 'cake', h: lines(d).bday, s: `Turned ${n}`, w: 9 }); } } }
   { const by = {}; for (const x of c.log) if (x.by && x.by !== 'You') by[uidOf(x)] = x.by; for (const e of E) if (e.go && e.go[0] === 'log' && by[e.go[1]]) e.s = [e.s, `by ${by[e.go[1]]}`].filter(Boolean).join(', '); }
   return E.sort((a, b) => b.t - a.t);
@@ -6246,10 +6250,11 @@ const TOPC = { cloud: '#40494f', dawn: '#373b4b', day: '#334959', dusk: '#2b363b
 const TOPX = { t: 0 };
 // the strip behind the phone's clock matches whatever is at the top of the page right now
 function topTint() {
-  const sky = ['home', 'diary', 'now', 'read', 'learn', 'look', 'care'].includes(curView) && !PG.length && activeDog(), el = curView === 'read' ? $('stage') : document.querySelector(`#${VIEWS[curView] || 'vToday'} .zdusk`), on = sky && el && el.getBoundingClientRect().bottom > 24, c = !on ? PAPER.oat : curView === 'read' ? '#0d100d' : curView === 'learn' || el.getBoundingClientRect().top < -190 ? TINT.night : TOPC[sceneNow().scene] || TOPC.dusk;
-  if (TOPX.c === c) return; TOPX.c = c; document.documentElement.style.setProperty('--topc', c); document.documentElement.style.setProperty('background-color', c, 'important'); document.body.style.setProperty('background-color', c, 'important'); let s = $('topStrip'); if (!s) { s = document.createElement('div'); s.id = 'topStrip'; s.setAttribute('aria-hidden', 'true'); document.body.prepend(s); } s.style.backgroundColor = c; s.hidden = !on; const m = document.querySelector('meta[name=theme-color]'); if (m) { const n = m.cloneNode(); n.content = c; m.replaceWith(n); }
+  const sky = ['home', 'diary', 'now', 'read', 'learn', 'look', 'care'].includes(curView) && !PG.length && activeDog(), el = curView === 'read' ? $('stage') : document.querySelector(`#${VIEWS[curView] || 'vToday'} .zdusk`), on = sky && el && el.getBoundingClientRect().bottom > 24, dk = ['walkDone', 'walkView'].some(i => $(i) && !$(i).hidden), c = dk ? '#0d100d' : !on ? PAPER.oat : curView === 'read' ? '#0d100d' : curView === 'learn' || el.getBoundingClientRect().top < -190 ? TINT.night : TOPC[sceneNow().scene] || TOPC.dusk;
+  if (TOPX.c === c) return; TOPX.c = c; document.documentElement.style.setProperty('--topc', c); document.documentElement.style.setProperty('background-color', c, 'important'); document.body.style.setProperty('background-color', c, 'important'); let s = $('topStrip'); if (s) s.remove(); { s = document.createElement('div'); s.id = 'topStrip'; s.setAttribute('aria-hidden', 'true'); document.body.prepend(s); } s.style.backgroundColor = c; const m = document.querySelector('meta[name=theme-color]'); if (m) { const n = m.cloneNode(); n.content = c; m.replaceWith(n); }
 }
 addEventListener('scroll', () => { if (TOPX.t) return; TOPX.t = setTimeout(() => { TOPX.t = 0; topTint(); }, 90); }, { passive: true });
+new MutationObserver(topTint).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 function paintHead() { document.body.dataset.v = curView; topTint(); }
 function paintToday() { refresh(); }
 function paintCareHero() { refresh(); }
@@ -6376,16 +6381,16 @@ function diaryHead(d, p, b) {
   let n = 0; for (let i = b * D; i < (b + 1) * D; i++) n += (M[ymd(dAgo(i))] || {}).w || 0; if (!n) return vsay(d, 'empty', { sass: 'Quiet, isn’t it. Suspicious.', posh: 'Nothing of note was recorded.', drama: 'NOTHING was written down!', sweet: 'A quiet stretch.', goof: 'I don’t remember this bit!', dark: 'No records. How convenient.', chill: 'Nothing here. That’s fine.' });
   if (p === 1) return V[0](n, weekMet(d, M, b) ? n : n + 1); if (p === 3) { const f = facts(d, 'walks', 3, M); if (f.ch != null && Math.abs(f.ch) >= .15) return f.ch < 0 ? V[2] : V[3]; } const t = V[1](n); return p === 3 ? t.replace('four weeks', 'three months').replace('ONE month', 'THREE months').replace(' this month', ' in three months').replace('Decent month', 'Decent stretch') : t;
 }
-const chartOf = (d, p, M) => ser(d, 'walks', p, M);
-function tailC(s) { const V = s.v, ok = V.filter(x => x != null).length > 1; return (E, W, H) => { const B = H + 58, x0 = 34, x1 = W - 66, n = V.length, mx = Math.max(...V.filter(x => x != null), 1e-6), pts = []; V.forEach((v, i) => { if (v != null) pts.push([x0 + (x1 - x0) * fx(s, i), B - v / mx * 58]); }); tailC.pts = V.map((v, i) => [x0 + (x1 - x0) * fx(s, i), v == null ? B : B - v / mx * 58]); tailC.B = B; const P = ok ? monoPts(pts, 6).reverse() : [[x1, B - 22], [x0, B - 22]], a = P[0]; return bez(E, [E[0] + 1, Math.max(E[1] + 12, a[1])], [a[0] + 24, a[1]], a, 14).concat(P); }; }
+const chartOf = (d, p, M) => { const s = ser(d, 'walks', p, M); if (p === 5) s.from = logFrom(d, points(p)); return s; };
+function tailC(s) { const V = s.v, ok = V.filter(x => x != null).length > 1; return (E, W, H) => { const B = H + 58, x0 = 34, x1 = W - 66, n = V.length, mx = Math.max(...V.filter(x => x != null), 1e-6), pts = []; V.forEach((v, i) => { if (v != null) pts.push([x0 + (x1 - x0) * fx(s, i), B - v / mx * 58]); }); tailC.pts = V.map((v, i) => [x0 + (x1 - x0) * fx(s, i), v == null ? B : B - v / mx * 58]); tailC.B = B; const P = ok ? monoPts(pts, 6).reverse() : [[x1, B - 22], [s.from ? Math.min(x1 - 20, x0 + (x1 - x0) * s.from / (n - 1)) : x0, B - 22]], a = P[0]; return bez(E, [E[0] + 1, Math.max(E[1] + 12, a[1])], [a[0] + 24, a[1]], a, 14).concat(P); }; }
 function drawDiary(d) { return tv(() => drawDiary0(d)); }
 function drawDiary0(d) {
   const { p, b, f } = DP, v = $('vDiary'), M = dayMap(d), P = pron(d), s = chartOf(d, p, M), n = s.v.length, unit = s.u, cnt = s.v.filter(x => x != null).length;
   if (!$('dhSky')) v.innerHTML = `<div class="zdusk di">${skyHTML('dhSky', '<div id="dhHd"></div>', '<button type="button" class="zface" id="dhFace"></button><div class="zsay"><h2 id="dhSay" data-say></h2><p id="dhCap" role="status"></p></div>')}<div class="zst ch" id="dhSt" tabindex="0" role="img"></div></div><div class="zboard" id="dhB"></div>`;
   setH('dhHd', zhead(d, `${cap(P.pos)} diary`, 1)); $('dhFace').dataset.z = zf('face', openAbout); $('dhFace').setAttribute('aria-label', d.name); const h = diaryHead(d, p, b); $('dhSay').textContent = h; $('dhSay').style.setProperty('--k', heroSize(h.length));
-  const capT = cnt > 1 ? `Walks: ${saySer(d, 'walks', p, M)[0]}` : b ? 'No walks written down then' : 'Walks draw this line as you log them'; $('dhCap').textContent = capT; $('dhCap').dataset.t = capT;
+  const capT = cnt > (p === 5 ? 0 : 1) ? `Walks: ${saySer(d, 'walks', p, M)[0]}` : b ? 'No walks written down then' : 'Walks draw this line as you log them'; $('dhCap').textContent = capT; $('dhCap').dataset.t = capT;
   const tl = tailC(s); heroDraw('dhSky', d, tl); const W = $('dhSky').clientWidth, H = $('dhSky').clientHeight; tl([W * .955, H - 14], W, H); const pts = tailC.pts, st = $('dhSt'); st.dataset.n = n; st.setAttribute('aria-label', capT || 'Chart'); st.__s = s; st.__p = pts.map(q => [q[0], q[1] - H]); st.__u = unit; st.__per = !s.day;
-  setH('dhSt', `<svg viewBox="0 0 ${W} ${st.clientHeight || 92}" aria-hidden="true"><path d="M34 58H${W - 66}" stroke="#fff3dd" stroke-opacity=".22"/>${n <= 14 && cnt > 1 ? pts.map((q, i) => s.v[i] == null ? '' : lineDot(q[0], q[1] - H, s.v[i] ? 'on' : '')).join('') : ''}<g class="pk"></g>${lineLab(s.x, n, W, 80)}</svg>`);
+  setH('dhSt', `<svg viewBox="0 0 ${W} ${st.clientHeight || 92}" aria-hidden="true"><path d="M34 58H${W - 66}" stroke="#fff3dd" stroke-opacity=".22"/>${s.from ? gapLine(34, (cnt > 1 ? pts[s.v.findIndex(x => x != null)][0] : 34 + (W - 100) * s.from / (n - 1)) - 8, cnt > 1 ? pts[s.v.findIndex(x => x != null)][1] - H : 36) : ''}${n <= 14 && cnt > 1 ? pts.map((q, i) => s.v[i] == null ? '' : lineDot(q[0], q[1] - H, s.v[i] ? 'on' : '')).join('') : ''}<g class="pk"></g>${lineLab(s.x, n, W, 80)}</svg>`);
   const hb = howBeen(d, p), L = diaryOf(d, p, b).filter((FLT.find(x => x[0] === f) || FLT[0])[2]), old = 0;
   const five = `<div class="zfive">${Object.keys(HK).map(k => { const q = saySer(d, k, p, M)[0], sm = k === 'ill' ? (ser(d, 'ill', p).c.length || 'None') : /^(Nothing|Not weighed)/.test(q) ? '–' : q.replace(' a day', '').replace('No notes', 'None'); return `<button type="button" data-z="${zf('five' + k, () => openTrend(k, p))}">${zi(HK[k].i, 28)}<b>${esc(sm)}</b><small>${k === 'ill' ? 'Notes' : HK[k].n}</small></button>`; }).join('')}</div>`;
   setH('dhB', `${timeBar()}${five}${p === 2 ? goodWeeks(d, b) : ''}<div class="zflt" role="group" aria-label="Show">${FLT.map(x => `<button type="button" data-df="${x[0]}" aria-pressed="${x[0] === f}">${x[1]}</button>`).join('')}</div><ol class="dy">${b ? '' : `<li class="ad"><i><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" aria-hidden="true"><path d="M11 3v16M3 11h16"/></svg></i><button type="button" data-z="${zf('add', () => openAdd())}">Add to ${P.pos} diary</button></li>`}${hb && (f === 'all' || f === 'care') ? `<li class="hw"><i>${zi('scales', 26)}</i><button type="button" data-z="${zf('how', () => openHow(p))}"><small>How ${P.subj}’s been</small><h3>${esc(hb.t)}</h3><p>${esc(hb.s)}</p></button></li>` : ''}${L.map(e => entryHTML(d, e, p)).join('') || `<li class="ca nil"><i></i><div><h3>${b ? 'Nothing kept from then' : f === 'all' ? 'Nothing here yet' : 'Nothing like that here'}</h3><p>${f === 'all' && !b ? `Walks, clips, photos and anything you write land here on their own.` : ''}</p></div></li>`}</ol>${f === 'pics' ? zend('pol', `All ${P.pos} photos`, 'By place. Add more here', openAlbum) : p === 4 && !b ? zend('star', `${d.name}’s ${new Date().getFullYear()}, as a story`, 'Walks, moods and photos', () => openWrap()) : p === 1 && !b ? zend('said', `Share ${P.pos} week`, 'As a card or a story', () => { const x = $('hRecapShare'); x && x.click(); }) : ''}`); fillPics($('dhB'), d);
@@ -6816,7 +6821,7 @@ function habitsOf(d) {
   const c = careOf(d), M = dayMap(d), P = pron(d), out = [], wh = typicalHours(c, 'walk', 3), last = wh[wh.length - 1], n30 = c.log.filter(x => Date.now() - x.t < 30 * DAY);
   if (last != null) { const n = n30.filter(x => x.k === 'walk' && Math.abs(hOf(x.t) - last - .5) < 1.2).length; if (n >= 4) out.push({ w: `${last > 12 ? last - 12 : last || 12} o’clock`, line: `I start listening for the lead around ${last > 12 ? last - 12 : last || 12}.`, why: `${n} walks at about that time in the last month.`, k: 'like', s: 2, h: 1 }); }
   const f = playFav(d); if (f) out.push({ w: f.toLowerCase(), line: PLAYL[f] || 'The best game. No notes.', why: `Played ${n30.filter(x => x.k === 'play' && x.what === f).length} times in the last month, more than anything else.`, k: 'love', s: 3, h: 1 });
-  const sn = n30.reduce((a, x) => a + (x.sniffs || []).length, 0); if (sn >= 8) out.push({ w: 'sniffing', line: `${sn} sniff stops this month. I’m very well read.`, why: 'Counted on walks you recorded.', k: 'love', s: 3, h: 1 });
+  const sn = n30.reduce((a, x) => a + stopsOf(x).length, 0); if (sn >= 8) out.push({ w: 'a good sniff', line: `${sn} messages sniffed this month. I’m very well read.`, why: `Counted from ${P.pos} stops of 20 seconds or more, on walks you recorded. Some may have been red lights.`, k: 'like', s: 3, h: 1 });
   const wd = [0, 0, 0, 0, 0, 0, 0].map(() => [0, 0]); for (const [q, v] of Object.entries(M)) { const t = fromYmd(q); if (t && Date.now() - t < 70 * DAY && any(v) && q !== ymd(Date.now())) { const i = new Date(t).getDay(); wd[i][0] += v.min || 0; wd[i][1]++; } }
   const av = wd.map(([a, b]) => b >= 3 ? a / b : null), ok = av.filter(x => x != null); if (ok.length >= 5) { const mx = Math.max(...ok), i = av.indexOf(mx), rest = (ok.reduce((a, b) => a + b, 0) - mx) / (ok.length - 1); if (mx > rest * 1.25 && mx - rest >= 8) { const nm = new Date(2026, 1, 1 + i).toLocaleDateString('en-GB', { weekday: 'long' }); out.push({ w: `${nm}s`, line: `${nm}s are the good ones. More, please.`, why: `About ${Math.round(mx)} minutes of walking, against ${Math.round(rest)} on other days.`, k: 'love', s: 3, h: 1 }); } }
   return out;
@@ -7090,7 +7095,7 @@ async function shareCard2(m, look, fmt, src, quick) {
 // ---- what there is to share
 const hmn = d => voiceOf(d).callsYou || (pron(d).pos + ' human');
 function mReading(d, r, img) { const tg = (r.marks || []).slice(0, 4).map(x => x.label).filter(Boolean); return { d, k: 'read', kick: `${d.name}, translated`, txt: r.translation, tags: [r.state_label ? cap(r.state_label) : '', ...tg].filter(Boolean).slice(0, 4), marks: r.marks || [], box: r.box || null, pic: img || S.sessionImg[r.id] || safeImg(r.img) || dogPhoto(d) || '', name: `${slug(d.name)}-translated`, lab: 'What she said'.replace('she', pron(d).subj) }; }
-function mWalk(d, x) { const st = cardStats(d, x).slice(0, 3).map(([v, l]) => [/^\d+\.\d+$/.test(v) ? String(+(+v).toFixed(1)) : v, l]), you = voiceOf(d).callsYou, wp = walkPhotoOf(d, x), rt = x.route && x.route.length > 1 ? x.route : null; return { d, k: 'walk', kick: `${d.name} walked ${you || pron(d).pos + ' human'}`, txt: walkLine(d, x), stats: st, route: rt, sniffs: x.sniffs, pic: dogPhoto(d) || '', wp, name: `${slug(d.name)}-walk`, lab: 'The walk', looks: wp ? null : rt && !dogPhoto(d) ? ['poster', 'night'] : null }; }
+function mWalk(d, x) { const st = cardStats(d, x).slice(0, 3).map(([v, l]) => [/^\d+\.\d+$/.test(v) ? String(+(+v).toFixed(1)) : v, l]), you = voiceOf(d).callsYou, wp = walkPhotoOf(d, x), rt = x.route && x.route.length > 1 ? x.route : null; return { d, k: 'walk', kick: `${d.name} walked ${you || pron(d).pos + ' human'}`, txt: walkLine(d, x), stats: st, route: rt, sniffs: stopsOf(x), pic: dogPhoto(d) || '', wp, name: `${slug(d.name)}-walk`, lab: 'The walk', looks: wp ? null : rt && !dogPhoto(d) ? ['poster', 'night'] : null }; }
 function mBrain(d) { return { d, k: 'brain', brain: 1, kick: '', txt: `Inside ${d.name}’s head`, pic: '', name: `${slug(d.name)}-brain`, looks: ['poster', 'night'], lab: `${cap(pron(d).pos)} brain` }; }
 function mReview(d) { const Q = scoreOf(d); return { d, k: 'review', kick: `${d.name} reviews ${voiceOf(d).callsYou || pron(d).pos + ' human'}`, txt: `“${verdict(d, Q.s)}”`, stats: [[String(Q.s), 'out of 100'], ...Q.areas.filter(a => a.s != null).sort((a, b) => b.s - a.s).slice(0, 2).map(a => [String(a.s), a.n.toLowerCase()])], pic: dogPhoto(d) || '', name: `${slug(d.name)}-review`, lab: 'Your review' }; }
 function mWeek(d) { const M = dayMap(d), K = [...Array(7)].map((_, i) => M[ymd(dAgo(i))] || {}), s = q => K.reduce((a, v) => a + (v[q] || 0), 0), w = s('w'), min = s('min'), km = s('km'); return w < 3 ? null : { d, k: 'week', kick: `${d.name}’s week`, txt: HEADD[vk(d, vday(d, 'dh1'))][0](w, weekMet(d, M, 0) ? w : w + 1), stats: [[String(w), 'walks'], min ? [min >= 100 ? `${(min / 60).toFixed(1).replace('.0', '')}` : String(min), min >= 100 ? 'hours out' : 'minutes'] : null, km ? [km.toFixed(km < 10 ? 1 : 0).replace('.0', ''), 'km'] : null].filter(Boolean), pic: dogPhoto(d) || '', name: `${slug(d.name)}-week`, lab: 'This week' }; }
@@ -7785,7 +7790,7 @@ night=Lights out in five.|Bed. You too. No arguments.
 hungry={m}. Now. Thank you.|{m} was due. I’ve a clipboard.
 late={w}. Overdue. Do it today.
 same=Everything’s on schedule. My schedule.|Good. You’re following the plan.
-sniffs={N} {m} read. Replies delegated.
+sniffs={N} {m} sniffed. Replies delegated.
 usual=Route completed. No slacking observed.
 long=I set the pace. You coped.|Extra distance. I approved it.
 wet=It rained. We proceeded.
@@ -7859,7 +7864,7 @@ night=Is everybody finished? Good. Bed.|Turn that light off.
 hungry={m} is late. I expected as much.|{m}? No? Marvellous.
 late={w}’s overdue. I did say.
 same=Same as last week. Good. Leave it.|Nothing’s changed. I like it that way.
-sniffs={N} {m} read. Half were rubbish.
+sniffs={N} {m} sniffed. Half were rubbish.
 usual=Usual streets. They were fine, I suppose.
 long=That went on a bit. I liked it.|All that way. And back.
 wet=Wet. All of it. Even me.
@@ -7933,7 +7938,7 @@ night=Bonne nuit. The lamp, if you would.|I retire. Beautifully.
 hungry={m}? The kitchen sleeps, non?|{m} is late. How un-French.
 late={w} is overdue. Un petit effort, please.
 same=The same, but make it elegant.|My routine is a classic. Don’t touch it.
-sniffs={N} {m} read. Such drama. J’adore.
+sniffs={N} {m} sniffed. Such drama. J’adore.
 usual=The usual route. I elevated it.
 long=We went far. Paris, practically.|A grande promenade. My legs were magnificent.
 wet=It rained. I made it romantic.
@@ -8007,7 +8012,7 @@ night=Bed! But first, seventeen quick things.|Goodnight! Oh, and another thing.
 hungry={m}? Because we talked about {l}. At length.|I’ve said {l} nine times now.
 late={w}! It’s overdue! I’ve mentioned it, haven’t I?
 same=Same week, but I noticed forty new things about it.|Nothing new! Let me explain, in detail.
-sniffs={N} {m} read and I replied to every one!
+sniffs={N} {m} sniffed and I replied to every one!
 usual=The usual way, but wait till you hear about the hedge!
 long=It was so long I nearly ran out of things to say!|We walked for ages and I didn’t stop once. Talking, I mean.
 wet=It rained and I described it the whole way home!
@@ -8081,7 +8086,7 @@ night=Which side of the bed is ours?|Goodnight. I’m on your feet.
 hungry={m}? I’ll follow you to the kitchen.|It’s {l} time. I’ll help. I’ll be behind you.
 late={w}’s due. Hold my paw?
 same=Same week, same knee. Lovely.|Still beside you. That’s my routine.
-sniffs={N} {m} read. None from you, sadly.
+sniffs={N} {m} sniffed. None from you, sadly.
 usual=Our walk. I looked back at you the whole way.
 long=Ages, just us. Can we go again?|The longest I’ve had you to myself.
 wet=We got wet together. Romantic.
@@ -8155,7 +8160,7 @@ night=Is the door locked? Check it. Thank you.|Bedtime. I’ll just do one more 
 hungry=Did we forget {l}? I didn’t forget {l}.|{m} is usually now. Isn’t it now?
 late={w}’s overdue. I’ve been thinking about it since Tuesday.
 same=Nothing’s changed. Oh, thank goodness.|Same week as last week. I like that one.
-sniffs={N} {m} read. One was a bit vague.
+sniffs={N} {m} sniffed. One was a bit vague.
 usual=The usual way. I know where everything is on that one.
 long=We went so far. I remembered the way back, just in case.|Quite a distance. I packed mentally.
 wet=It rained. We coped. I’m proud of us.
@@ -8229,7 +8234,7 @@ night=Off to bed. Yours, by the way.|Goodnight. Don’t look under the rug.
 hungry={m}? Leave the bag open and turn round.|I’ve already had a look for {l}. Just saying.
 late={w} is overdue. I’ve said nothing. Until now.
 same=Same routine. That you know about.|A quiet week. Suspicious? Me?
-sniffs={N} {m} read. I left some rude replies.
+sniffs={N} {m} sniffed. I left some rude replies.
 usual=Same streets. I got away with most of it.
 long=Miles! I only did three things I shouldn’t.|So far that you forgot about the sock.
 wet=It rained. I rolled in it. You’re welcome.
@@ -8303,7 +8308,7 @@ night=One small supper and I’ll sleep.|Goodnight, fridge. Goodnight, you.
 hungry={m}. {m}. I can’t stress this enough.|Is it {l}? It smells like it should be {l}.
 late={w}’s overdue. Does it come with a treat?
 same=Same bowl, same time. That’s all I ask.|Nothing’s changed. I’m still peckish.
-sniffs={N} {m} read. One mentioned chicken.
+sniffs={N} {m} sniffed. One mentioned chicken.
 usual=The usual route, past the good bin.
 long=Miles! I’ll need feeding for that.|So far that I started thinking about gravy.
 wet=Wet out. The soup of walks.
@@ -8377,7 +8382,7 @@ night=Curtains closed. Pity. I was watching that.|Goodnight. I’ll hear if anyt
 hungry={m}? I heard the cupboard. I hear everything.|Someone’s cooking. Is it {l}? Is it us?
 late={w} is overdue. People will talk.
 same=Nothing to report. I looked very hard.|Same week. I know, I was watching.
-sniffs={N} {m} read. You won’t believe who.
+sniffs={N} {m} sniffed. You won’t believe who.
 usual=Same streets. Very different gossip.
 long=We went far. New sources.|Two whole estates. I’ve got notes.
 wet=Rain washed off half the news.
@@ -8451,7 +8456,7 @@ night=I’ll take the first watch.|Sleep. I’ve got this.
 hungry=A guard can’t work without {l}.|{m}, please. I’ve a house to protect.
 late={w} is overdue. I’m ready. I’m not afraid of it.
 same=All quiet. That’s because of me.|Same patrols. Same safe house.
-sniffs={N} {m} read. No threats. I replied firmly.
+sniffs={N} {m} sniffed. No threats. I replied firmly.
 usual=The usual patrol. All clear.
 long=We went further than any dog has gone.|A long one. I never once looked back.
 wet=It rained. I marched on.
@@ -8667,7 +8672,7 @@ const vday = (d, slot) => vhash(`${(d && (d.id || d.name)) || ''}|${slot}|${ymd(
 const at = (a, s) => a[(s >>> 0) % a.length], trOf = (d, s) => at(vt(d), s), vk = (d, s) => vkey(trOf(d, s));
 const vfill = (s, v) => s.replace(/\{(\w)\}/g, (_, k) => v[k] == null ? '' : v[k]).replace(/~/g, v.y ? ', ' + v.y : '').replace(/([^s\s]s)’s (?=(over)?due)/, '$1 are ');
 const BK = {}; for (const [t, s] of Object.entries(BANK)) { const o = BK[t] = {}; for (const l of s.trim().split('\n')) { const i = l.indexOf('='); o[l.slice(0, i)] = l.slice(i + 1).split('|'); } }
-const SNL = { sass: (N, m) => `${N} ${m} read. No reply.`, posh: (N, m) => `${N} ${m} received. I shall respond.`, drama: (N, m) => `${N} ${m}! ALL of them scandalous!`, sweet: (N, m) => `${N} ${m} read. Everyone says hello.`, goof: (N, m) => `${N} ${m}! One was a bin!`, dark: (N, m) => `${N} ${m} read. I know things now.`, chill: (N, m) => `${N} ${m} read. Nothing urgent.` };
+const SNL = { sass: (N, m) => `${N} ${m} sniffed. No reply.`, posh: (N, m) => `${N} ${m} sniffed. I shall respond.`, drama: (N, m) => `${N} ${m} sniffed! ALL of them scandalous!`, sweet: (N, m) => `${N} ${m} sniffed. Everyone says hello.`, goof: (N, m) => `${N} ${m} sniffed! One was a bin!`, dark: (N, m) => `${N} ${m} sniffed. I know things now.`, chill: (N, m) => `${N} ${m} sniffed. Nothing urgent.` };
 const USL = { sass: 'Adequate. Same time tomorrow.', posh: 'A most agreeable promenade.', drama: 'The greatest walk ever walked.', sweet: 'That was my favourite bit of today.', goof: 'I walked! With my legs! All four!', dark: 'The neighbourhood has been inspected.', chill: 'Nice one. Sofa now.' };
 // the ten newer voices slot into every table the first seven already fill
 for (const [t, o] of Object.entries(BK)) if (o.idle) {
@@ -8715,7 +8720,7 @@ const HM = { first: 0, done: 1, rain: 5, grim: 5, night: 6 };
 function headFor(d, k, arg) { const s = vday(d, 'h' + k); let v = HEAD[vk(d, s)][k]; if (typeof v === 'function') v = v(arg); if (!v) return ''; return vmix(d, at(v, s >>> 5), { m: HM[k] == null ? -1 : HM[k], mood: k === 'done' || k === 'night' ? 'glad' : 'want', s, max: 74, day: dayNo() }); }
 // small sets of one line a voice, kept next to the button they belong to
 const vsay = (d, slot, dict, s) => { s = s == null ? vday(d, slot) : s; const t = trOf(d, s); return dict[vkey(t)] || (BK[t][slot] || [])[0] || dict.sweet; };
-function walkLine(d, x) { const s = vhash('w' + x.t), n = (x.sniffs || []).length, K = vk(d, s); return n ? vmix(d, SNL[K](NUMW[n] || n, n === 1 ? 'message' : 'messages'), { mood: 'glad', s, max: 72 }) : vmix(d, USL[K], { m: 1, mood: 'glad', s, max: 84 }); }
+function walkLine(d, x) { const s = vhash('w' + x.t), n = stopsOf(x).length, K = vk(d, s); return n > 1 ? vmix(d, SNL[K](NUMW[n] || n, 'messages'), { mood: 'glad', s, max: 72 }) : vmix(d, USL[K], { m: 1, mood: 'glad', s, max: 84 }); }
 // ordinary walks and meals go round everything she might say before anything comes up twice, and an entry always reads the same
 const VPOOL = {}; function dvl(d, k, seed, t) {
   if (t && (k === 'plain' || k === 'meal')) {
@@ -10414,20 +10419,27 @@ const tv = f => { const o = TBK.d; TBK.d = backDays(DP.p, DP.b); try { return f(
 // what's true now, even while the page is looking at another week
 const nowOnly = f => { const o = TBK.d; TBK.d = 0; try { return f(); } finally { TBK.d = o; } };
 const timeBar = o => { const ah = o && o.ahead, p = ah ? Math.min(4, DP.p) : DP.p, b = ah ? PAH.b : DP.b, st = n => { if (ah) PAH.b = Math.max(0, PAH.b + n); else DP.b = Math.max(0, DP.b - n); haptic(5); refresh(); }, id = ah ? 'tma' : 'tm';
-  return `<div class="ztime"><div class="zper" role="group" aria-label="${ah ? 'How far ahead' : 'How far back'}">${PN.map((t, i) => i < 1 || (ah && i > 4) ? '' : `<button type="button" data-dp="${i}" aria-pressed="${i === p}">${t}</button>`).join('')}</div><div class="zpgr">${p < 5 ? `<button type="button" data-z="${zf(id + 'e', () => st(-1))}" aria-label="Earlier"${ah && !b ? ' disabled' : ''}>‹</button>` : '<i></i>'}<h2>${esc(ah ? aheadT(p, b) : spanT(activeDog(), p, b))}</h2>${p < 5 ? `<button type="button" data-z="${zf(id + 'l', () => st(1))}" aria-label="Later"${!ah && !b ? ' disabled' : ''}>›</button>` : '<i></i>'}</div></div>`; };
+  return `<div class="ztime"><div class="zper" role="group" aria-label="${ah ? 'How far ahead' : 'How far back'}">${PN.map((t, i) => i < 1 || (ah && i > 4) ? '' : `<button type="button" data-dp="${i}" aria-pressed="${i === p}">${t}</button>`).join('')}</div><div class="zpgr">${p < 5 ? `<button type="button" data-z="${zf(id + 'e', () => st(-1))}" aria-label="Earlier"${ah && !b ? ' disabled' : ''}>‹</button>` : '<i></i>'}<h2>${esc(ah ? aheadT(p, b) : spanT(activeDog(), p, b))}</h2>${p < 5 ? `<button type="button" data-z="${zf(id + 'l', () => st(1))}" aria-label="Later"${!ah && !b ? ' disabled' : ''}>›</button>` : '<i></i>'}</div>${!ah && p === 5 ? lifeNote(activeDog()) : ''}</div>`; };
 function rangeT(a, z) { const f = (x, o) => x.toLocaleDateString([], o), y = a.getFullYear() !== z.getFullYear(), sm = !y && a.getMonth() === z.getMonth(), mf = /^\D/.test(f(z, { day: 'numeric', month: 'long' })); return sm ? (mf ? `${f(a, { day: 'numeric', month: 'long' })} to ${f(z, { day: 'numeric' })}` : `${f(a, { day: 'numeric' })} to ${f(z, { day: 'numeric', month: 'long' })}`) : `${f(a, { day: 'numeric', month: 'short' })} to ${f(z, { day: 'numeric', month: 'short' })}`; }
 const monT = (a, z) => { const f = (x, y) => new Date(x).toLocaleDateString([], { month: 'short', ...(y ? { year: 'numeric' } : {}) }), s = new Date(a).getFullYear() === new Date(z).getFullYear(); return `${f(a, !s)} to ${f(z, 1)}`; };
-function spanT(d, p, back) { const b = back || 0; if (p === 5) { const t = bornOf(d); return t ? `Since ${new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}` : ''; } if (p === 4) return monT(monB(-11 - 12 * b), monB(-12 * b)); const D = spanDays(p); return rangeT(dAgo(b * D + D - 1), dAgo(b * D)); }
+function spanT(d, p, back) { const b = back || 0; if (p === 5) { const t = d.birthday || d.home || firstLog(d), y = { day: 'numeric', month: 'short', year: 'numeric' }; return t ? `${d.birthday ? 'Born' : d.home ? 'Home since' : 'Since'} ${new Date(t).toLocaleDateString([], y)}` : ''; } if (p === 4) return monT(monB(-11 - 12 * b), monB(-12 * b)); const D = spanDays(p); return rangeT(dAgo(b * D + D - 1), dAgo(b * D)); }
 const aheadT = (p, b) => { if (p === 4) return monT(monB(12 * b), monB(12 * b + 11)); const D = spanDays(p); return rangeT(dAgo(-b * D), dAgo(-(b * D + D - 1))); };
 // the points along a line for a period, oldest first: what each covers, its name, and the few labels under it
 function points(p) {
-  const L = p === 5 ? lifeDays() : 0, B = TBK.d, k = p < 3 ? 'd' : p === 3 ? 'w' : p === 4 ? 'm' : L <= 14 ? 'd' : L <= 119 ? 'w' : L <= 900 ? 'm' : 'q', end = dAgo(B), out = [], last = B ? null : 'Today', wd = x => x.toLocaleDateString([], { weekday: 'short' }), full = x => x.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+  const L = p === 5 ? lifeDays() : 0, B = TBK.d, ys = p === 5 && L > 430, k = p < 3 ? 'd' : p === 3 ? 'w' : p === 4 ? 'm' : L <= 14 ? 'd' : L <= 119 ? 'w' : L <= 900 ? 'm' : 'q', end = dAgo(B), out = [], last = B ? null : 'Today', wd = x => x.toLocaleDateString([], { weekday: 'short' }), full = x => x.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
   if (k === 'd') { const n = p < 3 ? spanDays(p) : Math.max(2, L); for (let i = 0; i < n; i++) { const a = B + n - 1 - i, x = dAgo(a); out.push({ a, z: a, l: a ? full(x) : 'Today so far', x: i === n - 1 && last ? last : n <= 7 || (n <= 14 && (n - 1 - i) % 2 === 0) ? wd(x) : n > 14 && i % 7 === 0 ? fmtDate(x) : '' }); } }
   else if (k === 'w') { const n = p === 3 ? 13 : Math.ceil(L / 7); let m0 = ''; for (let i = 0; i < n; i++) { const z = B + 7 * (n - 1 - i), a = z + 6, m = mShort(dAgo(z + 3)); let x = m !== m0 ? m : ''; m0 = m; if (i > n - 4) x = ''; if (i === n - 1 && last) x = last; out.push({ a, z, l: 'Week of ' + dLong(dAgo(a)), x }); } const f = out.findIndex((o, i) => i && o.x); if (f > 0 && f < 3 && n > 5) out[0].x = ''; }
-  else { const s = k === 'q' ? 3 : 1, e = new Date(end), born = L ? dAgo(L - 1) : null, span = p === 4 ? 12 : (e.getFullYear() - born.getFullYear()) * 12 + e.getMonth() - born.getMonth() + 1, n = Math.ceil(span / s), step = Math.max(1, Math.ceil(n / 5)), t0 = day0(Date.now()), ag = x => Math.round((t0 - day0(x)) / DAY); for (let i = 0; i < n; i++) { const m1 = new Date(e.getFullYear(), e.getMonth() - s * (n - 1 - i) - (s - 1), 1, 12), m2 = new Date(e.getFullYear(), e.getMonth() - s * (n - 1 - i) + 1, 0, 12); out.push({ a: ag(m1), z: Math.max(0, ag(m2)), l: s === 1 ? m1.toLocaleDateString([], { month: 'long', year: 'numeric' }) : `${mShort(m1)} to ${m2.toLocaleDateString([], { month: 'short', year: 'numeric' })}`, x: i === n - 1 && last ? last : (n - 1 - i) % step === 0 ? (n * s > 14 ? m2.toLocaleDateString([], { month: 'short' }) + ' ' + String(m2.getFullYear()).slice(2) : mShort(m2)) : '' }); } }
+  else { const s = k === 'q' ? 3 : 1, e = new Date(end), born = L ? dAgo(L - 1) : null, span = p === 4 ? 12 : (e.getFullYear() - born.getFullYear()) * 12 + e.getMonth() - born.getMonth() + 1, n = Math.ceil(span / s), step = Math.max(1, Math.ceil(n / 5)), t0 = day0(Date.now()), ag = x => Math.round((t0 - day0(x)) / DAY); for (let i = 0; i < n; i++) { const m1 = new Date(e.getFullYear(), e.getMonth() - s * (n - 1 - i) - (s - 1), 1, 12), m2 = new Date(e.getFullYear(), e.getMonth() - s * (n - 1 - i) + 1, 0, 12); out.push({ a: ag(m1), z: Math.max(0, ag(m2)), l: s === 1 ? m1.toLocaleDateString([], { month: 'long', year: 'numeric' }) : `${mShort(m1)} to ${m2.toLocaleDateString([], { month: 'short', year: 'numeric' })}`, x: i === n - 1 && last ? last : ys ? '' : (n - 1 - i) % step === 0 ? (n * s > 14 ? m2.toLocaleDateString([], { month: 'short' }) + ' ' + String(m2.getFullYear()).slice(2) : mShort(m2)) : '' }); }
+    // her life is marked in years: the one she was born in, then every January, thinned out so they never touch
+    if (ys) { const J = out.map((q, i) => { const t = dAgo(q.a), m = t.getMonth(); return m % 12 === 0 || (s === 3 && dAgo(q.z).getFullYear() !== t.getFullYear()) ? i : -1; }).filter(i => i > 0), yr = i => String(dAgo(out[i].z).getFullYear()), gap = Math.max(1, Math.ceil(38 / (Math.min(560, innerWidth) - 100) * (n - 1))); let at = 0; out[0].x = String(dAgo(out[0].a).getFullYear()); for (const i of J) if (i - at >= gap && (n - 1 - i) / (n - 1) * (Math.min(560, innerWidth) - 100) >= 38) { out[i].x = yr(i); at = i; } } }
   return { k, P: out, day: k === 'd', open: k === 'd' && !B };
 }
-function lifeDays() { const d = activeDog(), c = careOf(d), T = [...Object.keys(dayMap(d)).map(k => fromYmd(k)), ...(c.health || []).map(x => x.t), ...(c.weights || []).map(x => x.t), ...S.readings.map(r => r.t), ...behOf(d).map(x => x.t)].filter(t => t > 0 && t <= Date.now()); return T.length ? Math.max(2, Math.round((day0(Date.now()) - day0(Math.min(...T))) / DAY) + 1) : 2; }
+// her life starts the day she was born. If nobody's said, the day she came home, or else the first thing logged
+function lifeDays() { const d = activeDog(), t = d.birthday || d.home || firstLog(d); return Math.max(2, Math.round((day0(Date.now()) - day0(Math.min(t, firstLog(d)))) / DAY) + 1); }
+function firstLog(d) { const c = careOf(d), T = [...Object.keys(dayMap(d)).map(k => fromYmd(k)), ...(c.health || []).map(x => x.t), ...(c.weights || []).map(x => x.t), ...S.readings.map(r => r.t), ...behOf(d).map(x => x.t)].filter(t => t > 0 && t <= Date.now()); return T.length ? Math.min(...T) : Date.now(); }
+const logDays = d => Math.round((day0(Date.now()) - day0(firstLog(d))) / DAY) + 1;
+// years with nothing in them say so, so a flat line is never read as "all was well"
+function lifeNote(d) { const f = firstLog(d), b = d.birthday || d.home; if (!b) return `<p class="zsince"><button type="button" data-z="${zf('lifeb', () => openEditor(d.id))}">Add ${pron(d).pos} birthday to see ${pron(d).pos} whole life</button></p>`; return f - b > 45 * DAY ? `<p class="zsince">Nothing logged before ${dLong(f)}${new Date(f).getFullYear() === new Date().getFullYear() ? '' : ` ${new Date(f).getFullYear()}`}</p>` : ''; }
 const inPeriod = (t, p) => { const a = Math.round((day0(Date.now()) - day0(t)) / DAY); if (p === 5) return a >= 0; const Q = points(p).P; return a <= Q[0].a && a >= Q[Q.length - 1].z; };
 const PIN = ['', 'this week', 'in four weeks', 'in three months', 'this year', 'so far'], perIn = p => TBK.d ? 'in this time' : PIN[p];
 
@@ -10453,14 +10465,17 @@ function careHead(d) {
   const y = Q.map((_, i) => p === 1 ? [30, 22, 28, 20, 27, 22, 30][i] : 27 - Math.min(11, G[i].length * 7)), W0 = $('caSky').clientWidth, sw = Math.max(9, Math.round((W0 - 100) / (N - 1))); heroDraw('caSky', d, (E, W, H) => { const P = monoPts(y.map((v, i) => [LX(i, N, W), H + v]), 6), L = [[-12, H + 26], ...P].reverse(); return leadIn(E, L[0], L); });
   setH('caSt', Q.map((q, i) => { const g = G[i], big = p === 1, l = q.x; if (!big && !g.length && i) return ''; const nm = big ? l : p === 2 ? dLong(q.a + DAY / 2) : p === 3 ? `Week of ${dLong(q.a + DAY / 2)}` : new Date(q.a + DAY).toLocaleDateString([], { month: 'long' }); return `<button type="button" class="${g.length ? big ? 'due' : 'dot' : ''}" style="left:${LX(i, N, W0).toFixed(1)}px;--y:${y[i]}px${big ? '' : `;width:${sw}px;margin-left:${-sw / 2}px`}" data-z="${zf('cwk' + i, () => openCalAt(g.length ? g[0].t : q.a))}" aria-label="${esc(`${nm}: ${g.length ? g.map(x => x.h).join(', ') : 'nothing due'}`)}"><i>${big && g.length ? g.length > 1 ? g.length : zi(g[0].i, 18) : ''}</i></button>`; }).join('') + `<svg class="lb" viewBox="0 0 ${W0} 88" aria-hidden="true">${lineLab(Q.map(q => q.x), N, W0, 80)}</svg>`); setH('caT', timeBar({ ahead: 1 }));
 }
+// in Life, the stretch before anything was logged is dashed: not known, rather than flat
+const gapLine = (a, b, y) => b - a > 12 ? `<path d="M${a.toFixed(1)} ${y.toFixed(1)}H${b.toFixed(1)}" fill="none" stroke="#fff3dd" stroke-opacity=".42" stroke-width="2" stroke-linecap="round" stroke-dasharray=".1 7"/>` : '';
+function logFrom(d, Q) { const a = logDays(d) - 1, i = Q.P.findIndex(q => a <= q.a && a >= q.z); return i > 0 ? Math.min(i, Q.P.length - 1.6) : 0; }
 /* Health: flat when nothing was noted, dipping on the days something was */
 function healthHead(d, sk) {
   headBox($('vHealth'), 'he', 'cw hl', '<div id="heT"></div><div id="vhA"></div><div id="vhIns"></div><div id="vhB"></div>'); if (!$('vhIns').contains($('hIns'))) $('vhIns').append($('hIns'));
   const c = careOf(d), P = pron(d), t0 = day0(Date.now()), p = DP.p, Q = points(p), N = Q.P.length, off = {}; for (const x of c.health || []) if (x.type !== BETTER) { const k = ymd(x.t); off[k] = (off[k] || 0) + 1; } for (const e of c.cond || []) for (const [k, v] of Object.entries(e.d || {})) if (v === 0) off[k] = (off[k] || 0) + 1; const ago0 = k => Math.round((t0 - day0(fromYmd(k))) / DAY), D = Object.keys(off).map(k => [ago0(k), off[k]]);
   const V = Q.P.map(q => { const L = D.filter(x => x[0] <= q.a && x[0] >= q.z); return Q.day ? Math.min(3, L.reduce((a, x) => a + x[1], 0)) : Math.min(3, L.length); }), n = D.filter(x => x[0] <= Q.P[0].a && x[0] >= Q.P[N - 1].z).length, last = (c.health || []).filter(x => x.type !== BETTER).sort((a, b) => b.t - a.t)[0], days = last ? Math.round((t0 - day0(last.t)) / DAY) : null;
   headSay(d, 'he', 'Health', TBK.d ? n ? `${cap(NUML(n))} off day${n > 1 ? 's' : ''}` : 'Nothing noted then' : sk ? sk.lvl === 'note' ? 'You noted something' : `${cap(P.subj)}’s not ${P.subj === 'he' ? 'himself' : 'herself'}` : last ? days === 0 ? 'A note today' : `Nothing noted for ${dayN(days)}` : 'No health notes yet', TBK.d ? n ? 'The line dips on days you noted something' : 'Flat when nothing’s noted' : n ? `${cap(NUML(n))} off day${n > 1 ? 's' : ''} ${PIN[p]}` : 'Flat when nothing’s noted');
-  const dip = (q, W) => { const st = N > 1 ? (W - 100) / (N - 1) : 1; return 18 + V.reduce((m, v, i) => Math.max(m, v ? (9 + v * 8) * Math.exp(-(((q - i) * st / 21) ** 2)) : 0), 0); }; heroDraw('heSky', d, (E, W, H) => { const K = Math.max(2, Math.min(100, (N - 1) * Math.ceil(80 / Math.max(1, N - 1)) + 1)), P2 = [...Array(K)].map((_, i) => { const q = i / (K - 1) * (N - 1); return [LX(q, N, W), H + dip(q, W)]; }), L = [[-12, H + 18], ...P2].reverse(); return leadIn(E, L[0], L); });
-  const W = $('heSky').clientWidth; setH('heSt', `<svg class="lb" viewBox="0 0 ${W} 74" aria-hidden="true">${V.map((v, i) => v || N <= 14 ? lineDot(LX(i, N, W), dip(i, W), v ? 'on' : '') : '').join('')}${lineLab(Q.P.map(q => q.x), N, W, 66)}</svg>`); setH('heT', timeBar());
+  const i0 = p === 5 ? logFrom(d, Q) : 0, dip = (q, W) => { const st = N > 1 ? (W - 100) / (N - 1) : 1; return 18 + V.reduce((m, v, i) => Math.max(m, v ? (9 + v * 8) * Math.exp(-(((q - i) * st / 21) ** 2)) : 0), 0); }; heroDraw('heSky', d, (E, W, H) => { const K = Math.max(2, Math.min(100, (N - 1) * Math.ceil(80 / Math.max(1, N - 1)) + 1)), P2 = [...Array(K)].map((_, i) => { const q = i0 + i / (K - 1) * (N - 1 - i0); return [LX(q, N, W), H + dip(q, W)]; }), L = (i0 ? P2 : [[-12, H + 18], ...P2]).reverse(); return leadIn(E, L[0], L); });
+  const W = $('heSky').clientWidth; setH('heSt', `<svg class="lb" viewBox="0 0 ${W} 74" aria-hidden="true">${i0 ? gapLine(LX(0, N, W), LX(i0, N, W) - 8, dip(i0, W)) : ''}${V.map((v, i) => v || N <= 14 ? lineDot(LX(i, N, W), dip(i, W), v ? 'on' : '') : '').join('')}${lineLab(Q.P.map(q => q.x), N, W, 66)}</svg>`); setH('heT', timeBar());
 }
 
 /* The weather, back under her line on Today: what it is now, and when suits her best. Tap it for the forecast */
