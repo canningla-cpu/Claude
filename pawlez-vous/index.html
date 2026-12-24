@@ -1114,10 +1114,10 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   </div>
 </div>
 
-<script src="dsp.js?v=1798125796"></script>
-<script src="breeds.js?v=1798125796"></script>
-<script src="config.js?v=1798125796"></script>
-<script src="app.js?v=1798125796"></script>
+<script src="dsp.js?v=1798127296"></script>
+<script src="breeds.js?v=1798127296"></script>
+<script src="config.js?v=1798127296"></script>
+<script src="app.js?v=1798127296"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>.top .wrap{height:60px}
 .reward{position:fixed;left:50%;right:auto;top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);margin:0}
@@ -3540,7 +3540,9 @@ html:not([data-tint=honey]):not([data-tint=gold]) .zscene:before{content:"";posi
 .ctarow.three{grid-template-columns:1fr 1fr 54px!important}.shb{display:flex!important;align-items:center;justify-content:center;gap:9px;height:54px;border-radius:27px;background:var(--sun)!important;color:#1f1a10!important;font:500 17px var(--ui)!important;border:0;letter-spacing:-.002em!important}
 .tlb label span{display:grid!important;gap:3px;line-height:1.2!important}.tlb label b{line-height:1.2!important;margin:0!important;white-space:normal!important}
 .insvet,.wnote{background:#fbe0d4!important;color:#4e1a0c!important}.insvet :is(b,p),.wnote *{color:#4e1a0c!important}.insvet b{font-size:.94rem!important;letter-spacing:.006em!important}
-#topStrip[hidden]{display:none}#topStrip{position:fixed;top:0;left:0;right:0;height:4px;z-index:29;pointer-events:none}@media (min-width:561px){#topStrip{display:none}}
+#topStrip[hidden]{display:none}#topStrip,#botStrip{position:fixed;left:0;right:0}#topStrip{top:0;height:8px;z-index:29}#botStrip{bottom:0;height:10px;z-index:39}@media (min-width:561px){#topStrip,#botStrip{display:none}}
+/* a see-through overlay left lying over the page can still colour Safari's bars, so it goes completely when it's shut */
+.scrim{transition:opacity .25s,display .25s allow-discrete}.scrim:not(.on){display:none}@starting-style{.scrim.on{opacity:0}}
 .mw .w-ch{color:var(--sun)!important}.mw .w-told{color:#f5ead4!important}.zport{margin:0 20px;padding:19px 20px;background:var(--card);border-radius:26px}.zport p{font:400 19px/1.4 var(--dog)!important;color:var(--ink);letter-spacing:-.002em!important}
 .zstg{margin:0 8px 16px;border-radius:26px;background:var(--night);color:#d9cdb5}.zstg .hd{display:block!important;width:100%;padding:18px 20px 13px!important;font-size:15px!important;line-height:1.35!important;color:#d9cdb5!important;letter-spacing:.006em!important}.zstg b{display:block;font-size:19px;line-height:1.2;color:var(--cream);letter-spacing:-.002em}.zstg .hd small{font-size:15px;letter-spacing:.006em}.zstg .zseg{padding:0 14px 15px;margin:0;gap:8px}.zstg .zseg button{background:rgba(255,248,234,.13)!important;color:var(--cream)!important;font-size:15.500px!important;padding:0 6px!important;letter-spacing:.006em!important}.zstg .zseg [aria-pressed=true]{background:var(--sun)!important;color:#1f1a10!important}
 .zstg.one{display:grid!important;grid-template-columns:1fr 58px;gap:14px;align-items:center;width:calc(100% - 16px);margin:0 8px 16px!important;padding:17px 16px 17px 20px!important;background:var(--night)!important;color:#d9cdb5!important;font-size:15px!important;line-height:1.35!important;letter-spacing:.006em!important}.zstg.one small{display:block;color:var(--sun);font-size:14.500px;font-weight:500;letter-spacing:.006em}.zstg.one>i{width:58px;height:58px;border-radius:29px;display:grid;place-items:center;background:radial-gradient(closest-side,var(--night) 82%,transparent 84%),conic-gradient(var(--sun) calc(var(--f)*1%),rgba(255,248,234,.18) 0)}.zstg.one em{font:500 19px var(--dog);color:var(--cream);letter-spacing:-.002em}.zstg.one em small{display:inline;font-size:12.500px;color:#d9cdb5;font-weight:400;letter-spacing:.006em}
@@ -3826,8 +3828,8 @@ html:has(body.nodogyet),body.nodogyet{background:#0d100d!important}
 :root{--ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro",Geist,system-ui,sans-serif!important;--glass:color-mix(in srgb,var(--card) 82%,transparent);--gblur:blur(22px) saturate(1.8);--gl:inset 0 0 0 .5px rgba(255,255,255,.7),inset 0 1px .5px rgba(255,255,255,.9),0 0 0 .5px rgba(60,40,10,.06),0 8px 28px rgba(50,32,8,.16);--fill:rgba(120,92,48,.13);--fill2:rgba(120,92,48,.09);--sep:rgba(70,48,16,.14);--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='14' fill='none' stroke='%23817257' stroke-opacity='.62' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 1.500 6.500 7l-5 5.500'/%3E%3C/svg%3E")}
 /* the tab bar floats, and what's selected sits in its own pill */
 body #nav.znav{left:16px!important;right:16px!important;width:auto!important;max-width:528px;margin:0 auto;transform:none!important;bottom:calc(max(var(--sb,0px) - 12px,10px))!important;padding:4px!important;border-radius:33px!important;background:none!important;box-shadow:none!important}
-body #nav.znav::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:33px;background:var(--glass);-webkit-backdrop-filter:var(--gblur);backdrop-filter:var(--gblur);box-shadow:var(--gl);pointer-events:none}
-/* what scrolls underneath softens before it reaches the bars */
+body #nav.znav::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:33px;background:var(--glass);-webkit-backdrop-filter:var(--gblur);backdrop-filter:var(--gblur);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),inset 0 1px .5px rgba(255,255,255,.9),0 0 0 .5px rgba(60,40,10,.09),0 2px 7px rgba(50,32,8,.13);pointer-events:none}
+/* what scrolls underneath softens before it reaches the bars. The shadow dies out before the edge of the page, or Safari shows where it was cut */
 body #nav.znav::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:-28px;bottom:-30px;background:linear-gradient(color-mix(in srgb,var(--oat) 0%,transparent),var(--oat) 38px);pointer-events:none}
 body .znav>button{min-height:56px!important;padding:5px 0 5px!important;gap:1px!important;border-radius:28px!important;font-size:11px!important;font-weight:500!important;color:color-mix(in srgb,var(--ink) 74%,transparent)!important;letter-spacing:.006em!important}
 body .znav>button .zi{width:28px;height:28px;stroke:currentColor}
@@ -3891,6 +3893,9 @@ body #sheet>div:has(>#sheetClose){position:relative;min-height:44px;margin-botto
 body .zrd button{width:44px!important;padding:0!important;font-size:0!important;display:grid!important;place-items:center}body .zrd button::after{content:"";width:10px;height:18px;margin-left:-3px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='18' fill='none' stroke='%23fffaf0' stroke-width='2.400' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.300 1.700 1.800 9l6.500 7.300'/%3E%3C/svg%3E") center no-repeat}
 @media (max-width:374px){body :is(input,textarea)::placeholder{font-size:15px;letter-spacing:.006em}body .zbtn{padding:0 14px!important;font-size:15.500px!important;letter-spacing:.006em!important}body .ztwob .zbtn{font-size:15px!important;padding:0 6px!important;letter-spacing:.006em!important}}
 @media (max-width:374px){body .zhd.dk .zoff{font-size:14px!important;padding:0 12px!important;letter-spacing:.006em!important}body .zhd.zhd.zhd h1{font-size:clamp(16px,5.500vw,20px)!important;letter-spacing:-.002em!important}body .zsix b{font-size:16px!important;letter-spacing:.006em!important}body .zhd.dk .zic{width:40px!important;height:40px!important}}
+/* a lesson is dark to the bottom, so nothing pale fades up over its buttons. Where Translate and Log are away, the fade is short */
+body:has(.npage.sig) #nav.znav::before{display:none}body:has(.pg-aidSheet) #nav.znav::before{top:-28px}
+body .sig .npback{background:rgba(255,255,255,.12)!important;color:#fff!important;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2),inset 0 1px .5px rgba(255,255,255,.3)!important}
 </style>
 </body>
 </html>
