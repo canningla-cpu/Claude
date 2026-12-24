@@ -1117,10 +1117,10 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   </div>
 </div>
 
-<script src="dsp.js?v=1798135851"></script>
-<script src="breeds.js?v=1798135851"></script>
-<script src="config.js?v=1798135851"></script>
-<script src="app.js?v=1798135851"></script>
+<script src="dsp.js?v=1798137439"></script>
+<script src="breeds.js?v=1798137439"></script>
+<script src="config.js?v=1798137439"></script>
+<script src="app.js?v=1798137439"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>.top .wrap{height:60px}
 .reward{position:fixed;left:50%;right:auto;top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);margin:0}
@@ -3365,13 +3365,9 @@ body .card.prog .mline,body .prog .mline{background:none!important;border-radius
 .ceact .btn{width:auto!important;min-width:0!important;height:50px;border-radius:25px!important;padding:0 8px!important;white-space:nowrap;margin:0!important;grid-column:auto!important;flex:none}
 svg .shut{opacity:0}
 .dog .eyes{transform:none!important}
-.dog .lid{transition:transform .35s;transform-box:fill-box;transform-origin:50% 0}
-.dog[data-mood=happy] .lid,.dog[data-mood=alert] .lid{transform:scaleY(.45)}
-.dog[data-mood=calm] .lid{transform:scaleY(1.25)}
-.dog[data-mood=sleepy] .lid{transform:scaleY(3)}
+.dog .ey,.dog .shut{transition:opacity .3s}
+.dog[data-mood=sleepy] .ey{opacity:0}
 .dog[data-mood=sleepy] .shut{opacity:1}
-.dog[data-mood=worried] .lid{transform:scaleY(.6)}
-.dog[data-mood=grumpy] .lid{transform:scaleY(1.6)}
 .dog .zz{fill:#ffd9a3!important;font:300 20px var(--dog)!important;letter-spacing:-.002em!important}
 .cebud{width:150px!important;height:182px!important;margin:-128px auto 2px!important;filter:none!important}
 .cebud .buddy{width:100%;height:100%;overflow:visible}
@@ -3543,7 +3539,7 @@ html:not([data-tint=honey]):not([data-tint=gold]) .zscene:before{content:"";posi
 .ctarow.three{grid-template-columns:1fr 1fr 54px!important}.shb{display:flex!important;align-items:center;justify-content:center;gap:9px;height:54px;border-radius:27px;background:var(--sun)!important;color:#1f1a10!important;font:500 17px var(--ui)!important;border:0;letter-spacing:-.002em!important}
 .tlb label span{display:grid!important;gap:3px;line-height:1.2!important}.tlb label b{line-height:1.2!important;margin:0!important;white-space:normal!important}
 .insvet,.wnote{background:#fbe0d4!important;color:#4e1a0c!important}.insvet :is(b,p),.wnote *{color:#4e1a0c!important}.insvet b{font-size:.94rem!important;letter-spacing:.006em!important}
-#topStrip[hidden]{display:none}#topStrip,#botStrip{position:fixed;left:0;right:0}#topStrip{top:0;height:8px;z-index:29}#botStrip{bottom:0;height:10px;z-index:39}@media (min-width:561px){#topStrip,#botStrip{display:none}}
+#topStrip[hidden]{display:none}#topStrip,#botStrip{position:fixed;left:0;right:0}#topStrip{top:0;height:8px;z-index:29}#botStrip{bottom:0;height:10px;z-index:39}.opening :is(#topStrip,#botStrip){z-index:130}@media (min-width:561px){#topStrip,#botStrip{display:none}}
 /* a see-through overlay left lying over the page can still colour Safari's bars, so it goes completely when it's shut */
 .scrim{transition:opacity .25s,display .25s allow-discrete}.scrim:not(.on){display:none}@starting-style{.scrim.on{opacity:0}}
 .mw .w-ch{color:var(--sun)!important}.mw .w-told{color:#f5ead4!important}.zport{margin:0 20px;padding:19px 20px;background:var(--card);border-radius:26px}.zport p{font:400 19px/1.4 var(--dog)!important;color:var(--ink);letter-spacing:-.002em!important}
@@ -3801,6 +3797,12 @@ body #toast.toast{bottom:calc(158px + var(--sb,0px))!important}body:has(#viewNow
 .tr.busy .proc .hears{display:block}
 /* nothing here yet: both her ears are down */
 .zquiet.zn::before{content:"";display:block;width:56px;height:31px;margin:0 0 10px;background:var(--lead);opacity:.55;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -32 100 54.6'%3E%3Cpath d='M-19.4 -17C-19.4 -24.73 -25.67 -31 -33.4 -31C-42.7 -31 -49 -23.9 -49 -13.8C-49 0.6 -42.1 12.3 -33 19.5C-30 21.87 -26.2 18.7 -27.9 15.4C-30.85 9.7 -32.6 3.7 -32.95 -3.01C-25.42 -3.25 -19.4 -9.4 -19.4 -17ZM19.4 -17C19.4 -24.73 25.67 -31 33.4 -31C42.7 -31 49 -23.9 49 -13.8C49 0.6 42.1 12.3 33 19.5C30 21.87 26.2 18.7 27.9 15.4C30.85 9.7 32.6 3.7 32.95 -3.01C25.42 -3.25 19.4 -9.4 19.4 -17ZM-16.4 -1C-16.4 -2.88 -14.88 -4.4 -13 -4.4C-11.12 -4.4 -9.6 -2.88 -9.6 -1C-9.6 0.88 -11.12 2.4 -13 2.4C-14.88 2.4 -16.4 0.88 -16.4 -1ZM9.6 -1C9.6 -2.88 11.12 -4.4 13 -4.4C14.88 -4.4 16.4 -2.88 16.4 -1C16.4 0.88 14.88 2.4 13 2.4C11.12 2.4 9.6 0.88 9.6 -1ZM0 7.4C5.08 7.4 8.2 8.38 8.2 10.84C8.2 13.47 4.59 15.03 2.3 15.6L2.3 19.3C2.3 20.57 1.27 21.6 0 21.6C-1.27 21.6 -2.3 20.57 -2.3 19.3L-2.3 15.6C-4.59 15.03 -8.2 13.47 -8.2 10.84C-8.2 8.38 -5.08 7.4 0 7.4Z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -32 100 54.6'%3E%3Cpath d='M-19.4 -17C-19.4 -24.73 -25.67 -31 -33.4 -31C-42.7 -31 -49 -23.9 -49 -13.8C-49 0.6 -42.1 12.3 -33 19.5C-30 21.87 -26.2 18.7 -27.9 15.4C-30.85 9.7 -32.6 3.7 -32.95 -3.01C-25.42 -3.25 -19.4 -9.4 -19.4 -17ZM19.4 -17C19.4 -24.73 25.67 -31 33.4 -31C42.7 -31 49 -23.9 49 -13.8C49 0.6 42.1 12.3 33 19.5C30 21.87 26.2 18.7 27.9 15.4C30.85 9.7 32.6 3.7 32.95 -3.01C25.42 -3.25 19.4 -9.4 19.4 -17ZM-16.4 -1C-16.4 -2.88 -14.88 -4.4 -13 -4.4C-11.12 -4.4 -9.6 -2.88 -9.6 -1C-9.6 0.88 -11.12 2.4 -13 2.4C-14.88 2.4 -16.4 0.88 -16.4 -1ZM9.6 -1C9.6 -2.88 11.12 -4.4 13 -4.4C14.88 -4.4 16.4 -2.88 16.4 -1C16.4 0.88 14.88 2.4 13 2.4C11.12 2.4 9.6 0.88 9.6 -1ZM0 7.4C5.08 7.4 8.2 8.38 8.2 10.84C8.2 13.47 4.59 15.03 2.3 15.6L2.3 19.3C2.3 20.57 1.27 21.6 0 21.6C-1.27 21.6 -2.3 20.57 -2.3 19.3L-2.3 15.6C-4.59 15.03 -8.2 13.47 -8.2 10.84C-8.2 8.38 -5.08 7.4 0 7.4Z'/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* the logo's dog, on the pages before there's a dog */
+.ldbox{position:absolute;z-index:1;pointer-events:none}.ldog{display:block;width:100%;height:auto;overflow:visible}.ldog :is(.el,.er){transform-origin:0 35.820px}.ldog.l .el,.ldog.r .er{transform:scaleY(-1)}.ldi{transform-box:fill-box;transform-origin:50% 50%}
+@media (prefers-reduced-motion:no-preference){.ldog :is(.el,.er){transition:transform .4s cubic-bezier(.3,1.5,.5,1)}.ldi{animation:blink 5s infinite}}
+#hHero:not(.nodog) .ldbox{display:none}
+.tbrand .lgo path:first-child{display:none}.tbrand .lgo{margin-left:-54px;transform:translateY(-6px)}.ldbox[hidden]{display:none}@media (max-width:350px){.tbrand .lgo{margin-left:-41px}}
 
 /* older sheets, in the paper look */
 .nptitle,.nptitle h2{max-width:none!important;text-wrap:balance}.nptitle h2{padding-right:70px}
