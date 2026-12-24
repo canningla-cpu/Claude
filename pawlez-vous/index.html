@@ -920,14 +920,14 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   <input id="fsQ" type="search" placeholder="Search, e.g. grapes" autocomplete="off" style="width:100%">
   <div id="fsList"></div>
 </div>
-<div class="sheet tall" id="packSheet" role="dialog" aria-label="Your pack">
+<div class="sheet tall" id="packSheet" role="dialog" aria-label="Dog friends">
   <div class="grab"></div>
-  <div class="shead"><h2>Your pack</h2><button class="btn" data-close>Done</button></div>
+  <div class="shead"><h2>Dog friends</h2><button class="btn" data-close>Done</button></div>
   <div id="pkBody"></div>
 </div>
-<div class="sheet" id="pwSheet" role="dialog" aria-label="Plan a pack walk">
+<div class="sheet" id="pwSheet" role="dialog" aria-label="Plan a walk together">
   <div class="grab"></div>
-  <div class="shead"><h2>Plan a pack walk</h2><button class="btn" data-close>Cancel</button></div>
+  <div class="shead"><h2>Plan a walk together</h2><button class="btn" data-close>Cancel</button></div>
   <p class="small muted" style="margin:0 0 12px">You'll get a link to send. Friends don't need the app to open it, add it to their calendar or reply.</p>
   <label class="fl">When<input type="datetime-local" id="pwWhen"></label>
   <label class="fl">Where<input id="pwWhere" placeholder="e.g. the park, main gate" maxlength="80"></label>
@@ -1117,10 +1117,10 @@ select.sel{width:100%;font:0.941rem inherit;font-family:inherit;min-height:48px;
   </div>
 </div>
 
-<script src="dsp.js?v=1798151031"></script>
-<script src="breeds.js?v=1798151031"></script>
-<script src="config.js?v=1798151031"></script>
-<script src="app.js?v=1798151031"></script>
+<script src="dsp.js?v=1798152185"></script>
+<script src="breeds.js?v=1798152185"></script>
+<script src="config.js?v=1798152185"></script>
+<script src="app.js?v=1798152185"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <style>.top .wrap{height:60px}
 .reward{position:fixed;left:50%;right:auto;top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);margin:0}
@@ -3803,6 +3803,10 @@ body #toast.toast{bottom:calc(158px + var(--sb,0px))!important}body:has(#viewNow
 @media (prefers-reduced-motion:no-preference){.ldog :is(.el,.er){transition:transform .4s cubic-bezier(.3,1.5,.5,1)}.ldi{animation:blink 5s infinite}}
 #hHero:not(.nodog) .ldbox{display:none}
 .tbrand .lgo path:first-child{display:none}.tbrand .lgo{margin-left:-54px;transform:translateY(-6px)}.ldbox[hidden]{display:none}@media (max-width:350px){.tbrand .lgo{margin-left:-41px}}
+
+/* the family, behind her name: faces to change dog, and one card for each */
+.zdogs{display:flex;gap:4px;margin:2px -4px 14px;padding:4px 4px 2px;overflow-x:auto;scrollbar-width:none}.zdogs::-webkit-scrollbar{display:none}.zdogs button{flex:0 0 auto;width:78px;display:flex!important;flex-direction:column;align-items:center;gap:7px;padding:4px 0!important;background:none!important;color:var(--muted)!important;font-size:15.500px!important;text-align:center!important;box-shadow:none!important;letter-spacing:.006em!important}.zdogs i,.zhs .fc{display:block;width:60px;height:60px;border-radius:50%;overflow:hidden;background:var(--card);flex:none}.zdogs i{box-shadow:0 0 0 3px var(--oat,#f2eadb),0 0 0 4.500px rgba(90,60,20,.16)}.zdogs [aria-pressed=true] i{box-shadow:0 0 0 3px var(--oat,#f2eadb),0 0 0 6px var(--sun)}.zdogs [aria-pressed=true]{color:var(--ink)!important;font-weight:600}.zdogs :is(img,svg),.zhs .fc :is(img,svg){display:block;width:100%;height:100%;object-fit:cover;margin:0}.zdogs span{max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.zhs{display:block!important;width:100%;padding:14px 18px!important;border-radius:26px!important;background:var(--card)!important;text-align:left!important;color:var(--ink)!important;border:0!important}.zaw>.zsolo{padding-right:50px!important}.zpg .zseg.lv+.zfs{margin-top:20px!important}button.zhs .hd{display:grid;grid-template-columns:52px 1fr 10px;gap:14px;align-items:center}button.zhs .fc{width:52px;height:52px}button.zhs .zms{display:flex}button.zhs .nt{display:block;margin-top:9px;padding-top:9px;border-top:1px solid var(--line);font-size:15.500px;line-height:1.36;color:var(--muted);letter-spacing:.006em}button.zhs .nt.il{color:#a4321f}
 
 /* older sheets, in the paper look */
 .nptitle,.nptitle h2{max-width:none!important;text-wrap:balance}.nptitle h2{padding-right:70px}
