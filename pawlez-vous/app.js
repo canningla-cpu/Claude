@@ -443,14 +443,23 @@ $('keyForget').addEventListener('click', () => { store.set('apikey', ''); render
 renderKey();
 
 const blobB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(b); });
+// a long answer arrives in pieces, so the phone doesn't give up waiting for it
+async function readStream(r, beat) {
+  let buf = '', text = '', stop = '', usage = {}, bad = ''; const line = s => { if (!s.startsWith('data:')) return; let e; try { e = JSON.parse(s.slice(5)); } catch { return; } if (e.type === 'message_start') usage = { ...((e.message || {}).usage || {}) }; else if (e.type === 'content_block_delta' && e.delta && e.delta.type === 'text_delta') text += e.delta.text; else if (e.type === 'message_delta') { stop = (e.delta || {}).stop_reason || stop; usage = { ...usage, ...(e.usage || {}) }; } else if (e.type === 'error') bad = ((e.error || {}).message) || 'error'; };
+  const eat = t => { buf += t; let i; while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i).trim()); buf = buf.slice(i + 1); } };
+  if (r.body && r.body.getReader) { const rd = r.body.getReader(), dc = new TextDecoder(); for (;;) { const { done, value } = await rd.read(); if (done) break; if (beat) beat(); eat(dc.decode(value, { stream: true })); } } else eat(await r.text()); eat('\n');
+  if (bad || !stop) throw new Error(bad || 'cut off'); return { content: [{ type: 'text', text }], usage, stop_reason: stop };
+}
 // Ask Claude. tier: 'haiku' | 'sonnet'. Returns {text, usd}.
-async function ask(prompt, images, { tier = 'sonnet', maxTokens = 1400, signal, thorough = false } = {}) {
+// maxTokens is the room for the ANSWER. These models think first and that comes out of the same limit, so room for thinking is added on top.
+let plainAsk = false, STALL = 90000;
+async function ask(prompt, images, { tier = 'sonnet', maxTokens = 1400, signal, thorough = false, effort = '', long = 0 } = {}) {
   const sample = inClaude ? await withTimeout(samplerP, 20000, 'Couldn\'t connect to Claude from this page. Close it and open it again.') : null;
   if (inClaude && !sample) throw { message: 'Claude isn\'t available to this page right now. Close it and open it again.' };
   if (sample) {
     const ctl = new AbortController();
     if (signal) signal.addEventListener('abort', () => ctl.abort());
-    const kill = setTimeout(() => ctl.abort(), 120000);
+    const kill = setTimeout(() => ctl.abort(), long ? 240000 : 120000);
     try {
       let out;
       try { out = await sample(prompt, { images, modelTier: thorough ? 'complex' : tier === 'haiku' ? 'quick' : 'default', signal: ctl.signal }); }
@@ -477,20 +486,27 @@ async function ask(prompt, images, { tier = 'sonnet', maxTokens = 1400, signal, 
   const content = [];
   for (const b of images) content.push({ type: 'image', source: { type: 'base64', media_type: b.type || 'image/jpeg', data: await blobB64(b) } });
   content.push({ type: 'text', text: prompt });
-  let r;
-  try {
-    r = await fetch(viaServer ? SERVER : 'https://api.anthropic.com/v1/messages', {
-      method: 'POST', signal,
+  let r; const lvl = effort || (maxTokens <= 200 ? 'low' : ''), live = long && !viaServer, bodyOf = () => ({ model: m.id, max_tokens: maxTokens + (tier === 'haiku' ? 2000 : 8000), messages: [{ role: 'user', content }], ...(lvl && !plainAsk ? { output_config: { effort: lvl } } : {}), ...(live ? { stream: true } : {}) });
+  // a long answer that stops arriving is given up on, not waited for
+  const cut = live ? new AbortController() : null; let idle = 0; const beat = () => { clearTimeout(idle); idle = setTimeout(() => cut.abort(), STALL); }; if (live) { beat(); if (signal) signal.addEventListener('abort', () => cut.abort()); }
+  const send = () => fetch(viaServer ? SERVER : 'https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal: cut ? cut.signal : signal,
       headers: viaServer
         ? { 'content-type': 'application/json', 'x-access-code': store.get('accessCode', '') }
         : { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: m.id, max_tokens: maxTokens, messages: [{ role: 'user', content }] })
+      body: JSON.stringify(bodyOf())
     });
+  try {
+    r = await send();
+    // if a model ever turns the effort setting down, ask again without it
+    if (r.status === 400 && lvl && !plainAsk) { const t = await r.clone().text().catch(() => ''); if (/effort|output_config/i.test(t)) { plainAsk = true; r = await send(); } }
   } catch (e) {
+    clearTimeout(idle); if (cut && cut.signal.aborted && !(signal && signal.aborted)) throw { message: 'It took too long to answer', code: 'timeout' };
     if (e && e.name === 'AbortError') throw { message: 'Stopped.', code: 'abort' };
     throw { message: 'Couldn\'t reach Anthropic. Check your connection.', code: 'net' };
   }
-  let data = null; try { data = await r.json(); } catch {}
+  let data = null; try { data = r.ok && live && /event-stream/.test(r.headers.get('content-type') || '') ? await readStream(r, beat) : await r.json(); } catch (e) { clearTimeout(idle); if (r.ok && live) throw { message: 'The connection dropped part way through', code: 'net' }; }
+  clearTimeout(idle);
   if (!r.ok) {
     const msg = (data && data.error && data.error.message) || '';
     if (r.status === 401 && viaServer) { store.set('access', ''); throw { message: 'Your access code is no longer accepted. Reload the page and ask LaurCan for a new one.', code: 'nokey' }; }
@@ -1087,7 +1103,7 @@ const Store = (() => {
     },
     saveDog(dog) {
       const { id, ...body } = dog;
-      const local = () => { const list = store.get('dogs', []).filter(x => x.id !== id); list.push(dog); list.sort((a, b) => (a.created || 0) - (b.created || 0)); store.set('dogs', list); };
+      const local = () => { const list = store.get('dogs', []).filter(x => x.id !== id); list.push(dog); list.sort((a, b) => (a.created || 0) - (b.created || 0)); if (!store.set('dogs', list)) throw storeFull(); };
       return mode === 'db' ? queued('dog_' + id, async () => {
         const o = strip(body), c = o.care || {}, ref = db.doc(`${base}/dog_${id}`), Q = {}, qk = (y, m) => `${y}q${Math.floor((m - 1) / 3) + 1}`, at = k => Q[k] || (Q[k] = { day: {}, notes: [] }), have = lifeSaved[id] || (lifeSaved[id] = {});
         for (const [k, v] of Object.entries(c.day || {})) at(qk(k.slice(0, 4), +k.slice(5, 7))).day[k] = v; for (const n of c.notes || []) { const t = new Date(n.t); at(qk(t.getFullYear(), t.getMonth() + 1)).notes.push(n); } for (const k in have) at(k);
@@ -1096,7 +1112,7 @@ const Store = (() => {
         delete c.day; delete c.notes; delete c.folded;
         if (Array.isArray(c.log)) { const old = c.log.filter(x => x.route).sort((a, b) => a.t - b.t); let n = JSON.stringify(o).length; while (n > 235000 && old.length) { const x = old.shift(); n -= JSON.stringify(x.route).length; delete x.route; } }
         await ref.set(o);
-      }, local) : Promise.resolve(local());
+      }, local) : (async () => local())();
     },
     async listReadings(dogId) {
       await ready;
@@ -1104,14 +1120,12 @@ const Store = (() => {
         const q = await withTimeout(db.doc(`${base}/dog_${dogId}`).collection('readings').orderBy('t', 'desc').limit(500).get(), 15000, 'Couldn\'t load the diary.');
         return q.docs.map(d => ({ ...strip(d.data()), id: d.id }));
       }
-      return store.get('readings:' + dogId, []);
+      return clipsHere(dogId);
     },
     putReading(dogId, rec) {
       const { id, ...body } = rec;
-      const local = () => { const list = store.get('readings:' + dogId, []).filter(x => x.id !== id); list.push(rec); list.sort((a, b) => b.t - a.t);
-        let keep = list.slice(0, 150);
-        while (!store.set('readings:' + dogId, keep) && keep.length > 5) keep = keep.slice(0, keep.length - 10); };
-      return mode === 'db' ? queued('r_' + id, () => db.doc(`${base}/dog_${dogId}`).collection('readings').doc(id).set(strip(body)), local) : Promise.resolve(local());
+      const local = async () => { const slim = await slimClip(rec), list = store.get('readings:' + dogId, []).filter(x => x.id !== id); list.push(slim); list.sort((a, b) => b.t - a.t); if (!store.set('readings:' + dogId, list)) throw storeFull(); };
+      return mode === 'db' ? queued('r_' + id, () => db.doc(`${base}/dog_${dogId}`).collection('readings').doc(id).set(strip(body)), local) : local();
     },
     // Photos go to the platform's file store, never into database documents.
     async saveImage(dataUrl) {
@@ -1130,6 +1144,16 @@ const Store = (() => {
     }
   };
 })();
+// In a browser, the words of a clip live with everything else and its picture lives in the photo store, which is far bigger.
+// They used to sit together in 5 MB, and once that was full the oldest clips were dropped to make room. Nothing is dropped now.
+let fullAt = 0;
+function storeFull() { if (Date.now() - fullAt > 60000) { fullAt = Date.now(); setTimeout(() => toast('There’s no room left on this device for the app, so that wasn’t saved. Back up now.', () => openData(), 'Back up'), 50); } return { code: 'quota_exceeded', message: 'There’s no room left on this device for the app' }; }
+async function slimClip(r) { if (!/^data:image\//.test(r.img || '')) return r; try { await PicDB.put('clip:' + r.id, { full: r.img }); const back = await PicDB.get('clip:' + r.id); if (!back || back.full !== r.img) return r; S.sessionImg[r.id] = S.sessionImg[r.id] || r.img; return { ...r, img: '', pic: 1 }; } catch { return r; } }
+const clipPic = async r => safeImg(r.img) || (r.pic ? ((await PicDB.get('clip:' + r.id).catch(() => null)) || {}).full || '' : '');
+async function clipsHere(dogId) {
+  let L = store.get('readings:' + dogId, []); if (L.some(r => /^data:image\//.test(r.img || ''))) { const moved = new Set(); for (const r of L) if (/^data:image\//.test(r.img || '') && (await slimClip(r)).pic) moved.add(r.id); L = store.get('readings:' + dogId, []).map(r => moved.has(r.id) ? { ...r, img: '', pic: 1 } : r); store.set('readings:' + dogId, L); }
+  const need = L.filter(r => r.pic && !S.sessionImg[r.id]), pull = async Q => { for (const r of Q) { const u = await clipPic(r); if (u) S.sessionImg[r.id] = u; } }; await pull(need.slice(0, 12)); if (need.length > 12) pull(need.slice(12, 600)).then(() => { try { refresh(); } catch {} }); return L;
+}
 function shrink(dataUrl, max) {
   return new Promise(res => {
     if (!dataUrl) return res('');
@@ -1483,42 +1507,68 @@ const TRAITS = [
   { k: 'playfulness', n: 'Playfulness', d: 'how readily play starts and how much (playfulness)' },
   { k: 'persistence', n: 'Persistence', d: 'sticking at a goal such as begging, a toy or getting attention (MCPQ-R Motivation; perseverance)' }
 ];
+/* ---------- What she's like, and how sure I am ----------
+   The AI writes the paragraph and says which clips back each thing up. The app does the counting: one day is a first look,
+   and the same thing on other days makes it surer. Nothing here is ever thrown away because one answer went wrong. */
 let profBusy = false;
-function maybeUpdateProfile(force) {
-  const d = activeDog(); if (!d || profBusy) return;
-  const n = S.readings.length, fbn = S.readings.filter(r => r.feedback).length, p = d.profile;
-  if (!force) {
-    if (n < 3) return;
-    if (p && n - (p.basedOn || 0) < 3 && fbn - (p.feedbackCount || 0) < 3 && ((careOf(d).notes || []).length - ((d.mind || {}).notes || 0)) < 5 && ((d.mind || {}).told || 0) < 4) return;
-  }
-  updateProfile(d).catch(() => {});
+// when it was taken, not when it was translated
+const clipT = r => r.day && r.day.t && r.day.how !== 'unknown' && !r.day.off ? r.day.t : r.t, clipDays = L => new Set(L.map(r => ymd(clipT(r)))).size;
+const readable = () => S.readings.filter(r => r.dog_visible !== false && (r.translation || r.state));
+const newSince = p => { const t = (p || {}).generatedAt || 0; return S.readings.filter(r => r.t > t || ((r.reread || {}).at || 0) > t || ((r.feedback || {}).at || 0) > t).length; };
+// rewrite when there's something new: three clips, or any on a later day. Not more than once in two hours, so thirty photos in an afternoon don't cost ten rewrites.
+// A failed try waits an hour, then two, then four, so it can't run up a bill
+function profDue(d) {
+  const p = d.profile, m = d.mind || {}, E = m.err; if (S.readings.length < 3) return 0; if (E && Date.now() - E.t < Math.min(24, 2 ** ((E.n || 1) - 1)) * 3600000) return 0;
+  if (!p || !p.portrait || p.v !== 3) return 1; if (Date.now() - p.generatedAt < 2 * 3600000) return 0; const n = newSince(p), notes = (careOf(d).notes || []).length - (m.notes || 0); return n >= 3 || (n && ymd(p.generatedAt) !== ymd(Date.now())) || notes >= 5 || (m.told || 0) >= 4 ? 1 : 0;
 }
-async function updateProfile(d) {
-  if (profBusy) return; profBusy = true;
-  $('profRefresh').disabled = true; $('profAge').textContent = 'Updating the profile…';
-  try {
-    const P = pron(d);
-    const rows = S.readings.slice(0, 60).map(r => ({
-      date: new Date(r.t).toISOString().slice(0, 10), situation: r.situation || '', context: r.context || '', read_as: r.state_label, emotions: (r.emotions || []).map(e => `${e.name} ${e.share}%`).join(', '),
-      wants: r.wants || '', clues: (r.clues || []).slice(0, 2).map(c => c.clue), owner: r.feedback ? { rating: RATE_TXT[r.feedback.rating], note: r.feedback.note || '', felt: r.feedback.felt || [] } : null
-    }));
-    const prompt = `You are building a personality profile of ${d.name}, a dog (${breedLine(d)}, ${(Breeds.colourById[d.colour] || {}).n || ''}), from an app's diary of readings and the owner's feedback. Refer to the dog as ${P.subj}/${P.obj}/${P.pos}.
+function maybeUpdateProfile(force) { const d = activeDog(); if (!d || profBusy || !S.readings.length || (!inClaude && !canTranslate()) || (!force && !profDue(d))) return; updateProfile(d).catch(() => {}); }
+/* ---- things seen again: each one keeps the days it was seen on, for and against ---- */
+const belDays = b => Object.keys(b.d || {}).length, belNot = b => Object.keys(b.n || {}).length, belLast = b => Object.keys(b.d || {}).sort().pop() || '';
+// how sure: separate days, never the number of clips. Five clips in one afternoon is still one day
+function belSure(b) { const y = belDays(b), n = belNot(b), k = Math.min(5, y); return n && n * 2 >= y ? { k: Math.min(2, k), t: 'Not every time' } : { k, t: y < 2 ? 'Once so far' : y === 2 ? 'Maybe a habit' : y < 5 ? 'Probably a habit' : 'A habit' }; }
+const belOf = d => ((d.mind || {}).bel || []).filter(b => belDays(b)).sort((a, b) => belDays(b) - belNot(b) - belDays(a) + belNot(a) || (belLast(b) > belLast(a) ? 1 : -1));
+const dayT = k => { const t = fromYmd(k), g = Math.round((day0(Date.now()) - t) / DAY); return g <= 0 ? 'today' : g === 1 ? 'yesterday' : dLong(t); };
+function belLine(b) { const y = belDays(b), n = belNot(b), k = belLast(b), w = dayT(k), at = /^(today|yesterday)$/.test(w) ? w : `on ${w}`; return (y === 1 ? `Seen on one day so far: ${w}` : `Seen on ${NUML(y)} days, last ${at}`) + '.' + (n ? ` It didn’t happen on ${n === 1 ? 'another day when it might have' : `${NUML(n)} other days when it might have`}.` : '') + (Date.now() - fromYmd(k) > 60 * DAY ? ' Not seen lately.' : ''); }
+function takeBeliefs(d, p, rows) {
+  const m = mindOf(d), no = new Set((m.no || []).map(x => x.toLowerCase())), old = m.bel || [], out = [], idx = v => [...new Set((Array.isArray(v) ? v : []).map(Number))].filter(i => rows[i - 1]).map(i => rows[i - 1]), key = s => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), gone = new Set((p.dropped || []).map(String));
+  for (const x of (Array.isArray(p.beliefs) ? p.beliefs : []).slice(0, 10)) {
+    const say = cap(String((x || {}).say || '').replace(/[“”"]/g, '').replace(/[.\s]+$/, '').trim()).slice(0, 90); if (!say || no.has(say.toLowerCase())) continue; const was = old.find(b => b.id === x.id) || old.find(b => key(b.s) === key(say)), F = idx(x.clips), A = idx(x.against).filter(r => !F.includes(r)); if (out.some(o => (was && o.id === was.id) || key(o.s) === key(say)) || (!was && !F.length)) continue;
+    const b = was ? { ...was, s: say, d: { ...was.d }, n: { ...was.n } } : { id: 'b' + (m.bn = (m.bn || 0) + 1), s: say, d: {}, n: {}, c: [] }, k0 = was ? belSure(was).k : 0; for (const r of F) b.d[ymd(clipT(r))] = 1; for (const r of A) { const k = ymd(clipT(r)); if (!b.d[k]) b.n[k] = 1; } for (const k in b.d) delete b.n[k];
+    b.c = [...new Set([...F.map(r => r.id), ...(b.c || [])])].slice(0, 12); if (!belDays(b)) continue; const s1 = belSure(b); if (was && s1.k > k0 && s1.k >= 3) b.up = 1; out.push(b);
+  }
+  for (const b of old) if (!out.some(o => o.id === b.id) && !gone.has(b.id) && !no.has(b.s.toLowerCase())) out.push(b);
+  const up = out.filter(b => b.up); for (const b of out) delete b.up; m.bel = out.sort((a, b) => belDays(b) - belDays(a) || (belLast(b) > belLast(a) ? 1 : -1)).slice(0, 14); return up;
+}
+/* ---- what it's given ---- */
+// the last forty-five, then a spread of the older ones, so a long life isn't judged on one busy week
+function profRows() { const R = readable().slice().sort((a, b) => clipT(b) - clipT(a)), a = R.slice(0, 45), o = R.slice(45), n = 25; return a.concat(o.length <= n ? o : [...Array(n)].map((_, i) => o[Math.floor(i * o.length / n)])); }
+function recurBlock(d) {
+  const R = readable(), G = {}; for (const r of R) { const k = r.situation || 'other', g = G[k] = G[k] || { L: [], s: {} }; g.L.push(r); (g.s[r.state_label || r.state] = g.s[r.state_label || r.state] || []).push(r); }
+  const T = Object.entries(G).sort((a, b) => b[1].L.length - a[1].L.length).map(([k, g]) => `- ${k}: ${g.L.length} clips on ${clipDays(g.L)} days. ${Object.entries(g.s).sort((a, b) => clipDays(b[1]) - clipDays(a[1])).slice(0, 4).map(([s, L]) => `${s}: ${clipDays(L)} days`).join(', ')}`), B = belOf(d);
+  return `\nHOW OFTEN, COUNTED BY THE APP over all ${R.length} clips on ${clipDays(R)} separate days:\n${T.join('\n')}\n` + (B.length ? `\nKNOWN SO FAR, with the days each was seen on:\n${B.map(b => `- ${b.id}: "${b.s}" seen on ${belDays(b)} days${belNot(b) ? `, not on ${belNot(b)}` : ''}`).join('\n')}\n` : '');
+}
+function profPrompt(d, rows, short) {
+  const P = pron(d), L = rows.map((r, i) => JSON.stringify({ n: i + 1, day: ymd(clipT(r)), situation: r.situation || '', context: r.context || '', read_as: r.state_label, emotions: (r.emotions || []).map(e => `${e.name} ${e.share}%`).join(', '), wants: r.wants || '', clues: (r.clues || []).slice(0, 2).map(c => c.clue), owner: r.feedback ? { rating: RATE_TXT[r.feedback.rating], note: r.feedback.note || '', felt: r.feedback.felt || [] } : undefined }));
+  return `You are building a personality profile of ${d.name}, a dog (${breedLine(d)}, ${(Breeds.colourById[d.colour] || {}).n || ''}), from an app's diary of readings and the owner's feedback. Refer to the dog as ${P.subj}/${P.obj}/${P.pos}.
 
 PERSONALITY SCIENCE: researchers have not agreed one structure. Validated owner questionnaires include the MCPQ-R (Extraversion, Motivation, Training Focus, Amicability, Neuroticism), the Dog Personality Questionnaire (Fearfulness, Aggression towards people, Aggression towards animals, Activity/excitability, Responsiveness to training) and a large Finnish study (Insecurity, Training focus, Energy, Aggressiveness, Human sociability, Dog sociability, Perseverance). Those rate months of everyday behaviour; you only have short clips, so score ONLY these six clip-observable traits, 0-100, where 50 = a typical companion dog:
 ${TRAITS.map(t => `- ${t.k}: ${t.d}`).join('\n')}
 Account for breed: judge ${P.obj} against what is typical for ${P.pos} breed (e.g. lying around a lot is normal for giant breeds; herding stares are normal for herding breeds).
-EVIDENCE RULES: owner feedback is valuable but it is NOT ground truth. Owners are reliable on factual context (what happened, routines, history) and on patterns they see repeatedly; their interpretations of feelings are hypotheses. Test each owner view against the reading's observed clues, breed norms and the research: where it fits, give it weight (a reading rated "not really right" with a well-supported note should be reinterpreted; "partly right" is half-weight); where a single owner view conflicts with consistent clip evidence, don't adopt it, and note the disagreement in that trait's evidence or in calibration. Mark a tell as source "owner" only if the owner reported it and the clips don't contradict it. With fewer than 10 readings every confidence is "low"; 10-24 at most "medium"; 25+ can be "high" if consistent. Never overclaim; say what you don't yet know.
+EVIDENCE RULES: owner feedback is valuable but it is NOT ground truth. Owners are reliable on factual context (what happened, routines, history) and on patterns they see repeatedly; their interpretations of feelings are hypotheses. Test each owner view against the reading's observed clues, breed norms and the research: where it fits, give it weight (a reading rated "not really right" with a well-supported note should be reinterpreted; "partly right" is half-weight); where a single owner view conflicts with consistent clip evidence, don't adopt it, and note the disagreement in that trait's evidence or in calibration. Mark a tell as source "owner" only if the owner reported it and the clips don't contradict it.
+RECURRENCE RULES: what matters is how many SEPARATE DAYS something was seen on, not how many clips. Seen on three or more days: say it plainly, as a fact about how ${P.subj} behaves. Two days: "I think", "lately". One day: "once", "the other day", or leave it out. Lead with what keeps coming back. Something seen for the first time never outweighs something seen on many days. If newer clips go against something in KNOWN SO FAR, list them under "against" and soften it. Never write how many clips, days or readings there are, and never call this a first sketch or an early picture: the app counts and shows that itself.
 
 ${d.ownerView ? `OWNER'S OWN RATINGS (0-100): ${TRAITS.map(t => `${t.k} ${d.ownerView[t.k] ?? 50}`).join(', ')}. Report the clip-based score independently; where it differs, note it in that trait's evidence.\n` : ''}
-${lifeBlock(d)}
-DIARY (${rows.length} readings, newest first):
-${rows.map(r => JSON.stringify(r)).join('\n')}
+${lifeBlock(d)}${recurBlock(d)}
+DIARY (${rows.length} readings, newest first; "n" is the clip's number, "day" is when it was taken):
+${L.join('\n')}
 
-Reply with ONLY a JSON object:
+Reply with ONLY a JSON object, no line breaks or indentation inside it:
 {"archetype":"2-4 word affectionate title, e.g. 'The Watchful Sweetheart'",
- "portrait":"4-5 sentences in the FIRST PERSON, ${d.name} describing ${P.obj}self in ${P.pos} own voice (${voiceBlock(d)}): who I am, what I love, what gets to me, my quirks, what's breed-typical about me and what's just me. Charming, but every claim must come from the diary or owner notes",
+ "portrait":"4-5 sentences in the FIRST PERSON, ${d.name} describing ${P.obj}self in ${P.pos} own voice (${voiceBlock(d)}): who I am, what I love, what gets to me, my quirks, what's breed-typical about me and what's just me. Charming, but every claim must come from the diary or owner notes, said as firmly as RECURRENCE RULES allow",
+ "beliefs":[{"id":"the id from KNOWN SO FAR if it is the same thing, otherwise new","say":"<=10 words, first person: something I DO that could be seen again, and when, e.g. 'I whine at dogs on the telly'. What was seen, never what it means, and never a symptom or a sign of pain or illness","clips":[1,4],"against":[]}],
+ "dropped":["ids from KNOWN SO FAR that the clips or the owner show were wrong; usually empty"],
  "usual_mood":"short phrase",
- "traits":[{"key":"energy","score":60,"confidence":"low|medium|high","evidence":"one short line citing situations or owner notes"}],
+ "traits":[{"key":"energy","score":60,"evidence":"one short line citing situations or owner notes"}],
  "tells":[{"signal":"something ${P.subj} does","meaning":"what it means for ${P.obj}","source":"owner|observed"}],
  "loves":["up to 5 short items"],
  "unsettled_by":["up to 4 short items, or none"],
@@ -1529,16 +1579,38 @@ Reply with ONLY a JSON object:
  "needs":[{"need":"<=6 words","why":"<=12 words, first person, plain and practical"}],
  "changed":["<=12 words, first person: what's different from the previous profile, only if the evidence shows it; empty if nothing is"],
  "next_to_learn":"which kind of clip would teach the most next, and why, in one sentence"}
-Include all six traits in that order. Give 5-7 character words, all different and none of them flattery you can't back up, 5-9 opinions, 2-4 wants and 2-4 needs, each one specific to ${P.obj} and grounded in the diary, the log or the owner's notes. Never invent one to fill the list. Nothing about illness, injury or death in jest. In every evidence and why line, speak to the owner as "you": never write "the owner", and never mention ratings, scores or JSON.`;
-    const { text } = await ask(prompt, [], { tier: 'sonnet', maxTokens: 3200 });
-    const p = parseJson(text), was = d.profile; mindShift(d, was, p);
-    d.profile = { ...p, v: 2, generatedAt: Date.now(), basedOn: S.readings.length, feedbackCount: S.readings.filter(r => r.feedback).length };
-    await Store.saveDog(d);
-    renderMe(); refresh();
+Include all six traits in that order. Give 5-8 beliefs, each with every clip number that shows it: check all the clips, not only the newest. Give 5-7 character words, all different and none of them flattery you can't back up, 5-8 opinions, 2-4 wants and 2-4 needs, each one specific to ${P.obj} and grounded in the diary, the log or the owner's notes. Never invent one to fill the list. Nothing about illness, injury or death in jest. In every evidence and why line, speak to the owner as "you": never write "the owner", and never mention ratings, scores or JSON.${short ? '\n\nIMPORTANT: your last reply was cut off or was not valid JSON. Keep to the word limits, give the smaller number of each, and reply with ONLY the JSON object.' : ''}`;
+}
+function profRead(text, stop) { let p = null; try { p = parseJson(text); } catch {} if (!p) p = repairJson(text); return p && String(p.portrait || '').length > 40 && Array.isArray(p.traits) && p.traits.length >= 4 ? p : null; }
+async function updateProfile(d) {
+  if (profBusy) return; profBusy = true; MIND.busy = 1; const btn = $('profRefresh'), m = mindOf(d); if (btn) btn.disabled = true; $('profAge').textContent = 'Reading the clips again…'; if (curView === 'learn' || PG.length) refresh();
+  try {
+    const rows = profRows(), n = readable().length, dn = clipDays(readable()), fbn = S.readings.filter(r => r.feedback).length; let p = null, last = {}; for (let i = 0; i < 2 && !p; i++) { last = await ask(profPrompt(d, rows, i), [], { tier: 'sonnet', maxTokens: 4000, effort: 'medium', long: 1 }); p = profRead(last.text, last.stop); }
+    if (!p) throw { message: last.stop === 'max_tokens' ? 'The answer was cut short' : 'The answer came back garbled' };
+    // how sure the six traits are is the app's to say, from days and clips
+    const cf = n < 10 || dn < 3 ? 'low' : n < 25 || dn < 8 ? 'medium' : 'high'; for (const t of p.traits) t.confidence = cf;
+    const was = d.profile, up = takeBeliefs(d, p, rows); mindShift(d, was, p); if (up.length) m.ch = (m.ch || []).concat(up.slice(0, 2).map(b => ({ t: Date.now(), x: `${belSure(b).t}: ${lcfI(b.s)}` }))).slice(-30);
+    for (const k of ['beliefs', 'dropped']) delete p[k]; d.profile = { ...p, v: 3, generatedAt: Date.now(), basedOn: n, days: dn, feedbackCount: fbn }; delete m.err; await Store.saveDog(d);
     if (curView !== 'read') toast(was ? `${d.name}’s brain has been updated.` : `I’ve worked out who ${d.name} is.`, () => showTab('learn'), 'Look');
-  } catch (e) {
-    $('profAge').textContent = (e && e.message) ? `Couldn't update the profile: ${e.message}` : 'Couldn\'t update the profile just now.';
-  } finally { profBusy = false; $('profRefresh').disabled = false; }
+  } catch (e) { m.err = { t: Date.now(), n: ((m.err || {}).n || 0) + 1, m: String((e && e.message) || 'Something went wrong').replace(/[.\s]+$/, '').slice(0, 140) }; Store.saveDog(d).catch(() => {}); }
+  finally { profBusy = false; MIND.busy = 0; if (btn) btn.disabled = false; renderMe(); refresh(); }
+}
+const lcfI = s => /^I\b/.test(s) ? s : lcf(s);
+/* ---- on the page ---- */
+function portraitHTML(d) {
+  const p = d.profile || {}, m = d.mind || {}, P = pron(d), R = readable(), n = R.length, T = R.map(clipT), dn = clipDays(R), nw = p.portrait ? newSince(p) : 0, can = inClaude || canTranslate(), E = m.err; if (!p.portrait && !E && !(MIND.busy && n)) return '';
+  const A = n && Math.min(...T), Z = n && Math.max(...T), sm = n && mLong(A) === mLong(Z), old = p.v !== 3 && p.portrait, why = E ? E.m.split('. ')[0] : '';
+  const span = n ? `From ${n} translated clip${n === 1 ? '' : 's and photos'} on ${dn} day${dn === 1 ? '' : `s, ${sm ? new Date(A).getDate() : dLong(A)} to ${dLong(Z)}`}.` : '', wrote = p.generatedAt ? ` Written ${ymd(p.generatedAt) === ymd(Date.now()) ? 'today' : `on ${dLong(p.generatedAt)}`}.` : '';
+  const st = !p.portrait ? MIND.busy ? ' Being written now. It takes a minute or two.' : ' Nothing written yet.' : MIND.busy ? ' Being rewritten now. It takes a minute or two.' : wrote + (nw && !old && !E ? ` ${cap(NUML(nw))} new since then.` : ''), bad = E && !MIND.busy ? `The last try, ${ago(E.t).toLowerCase()}, didn’t work: ${/^Anthropic/.test(why) ? why : lcf(why)}.` : '';
+  return h2z('In my own words') + `<div class="zport">${p.portrait ? `<p data-say>${esc(p.portrait)}</p>` : ''}<div class="zpst"><p>${esc((span + st).trim())}</p>${bad ? `<p class="bad">${esc(bad)}</p>` : ''}${!MIND.busy && can && n && (E || nw || old) ? `<button type="button" class="zlnk" data-z="${zf('pfgo', () => { delete mindOf(d).err; maybeUpdateProfile(true); })}">${E ? 'Try again' : 'Rewrite it now'}</button>` : ''}</div></div>`;
+}
+const barS = k => `<i class="zsu" aria-hidden="true">${[1, 2, 3, 4, 5].map(i => `<u${i <= k ? ' class="on"' : ''}></u>`).join('')}</i>`;
+function beliefHTML(d) {
+  const B = belOf(d), P = pron(d); if (!B.length) return ''; return h2z('My habits, so far') + `<p class="zblh">The app gets surer each time it sees one on another day.</p><div class="zrows zbl">${B.slice(0, 8).map((b, i) => { const s = belSure(b); return `<button type="button" data-z="${zf('bel' + i, () => openBelief(b.id))}"><span><b>${esc(b.s)}</b><span class="su">${barS(s.k)}${s.t}</span></span></button>`; }).join('')}</div>`;
+}
+function openBelief(id) {
+  const d = activeDog(), P = pron(d), m = mindOf(d), b = (m.bel || []).find(x => x.id === id); if (!b) return; const s = belSure(b), L = (b.c || []).map(c => S.readings.find(r => r.id === c)).filter(Boolean).sort((x, y) => clipT(y) - clipT(x)), y = belDays(b), nx = belNot(b) ? '' : y < 2 ? 'If it’s seen on another day, this goes up.' : y < 5 ? `${cap(NUML(5 - y))} more day${y === 4 ? '' : 's'} would make it a habit.` : '';
+  qSheet(b.s, `<p class="wdl">${barS(s.k)}${s.t}</p><p class="wdp">${esc(belLine(b))} ${nx}</p>${L.length ? `<p class="zlb">The clips</p><div class="znx">${L.slice(0, 6).map((r, i) => `<div><button type="button" class="jb" data-z="${zf('blc' + i, () => { closeSheets(); setTimeout(() => openReading(r), 80); })}">${S.sessionImg[r.id] || safeImg(r.img) ? `<img class="bth" alt="" src="${esc(S.sessionImg[r.id] || safeImg(r.img))}">` : zi('said', 30)}<span><b>${esc(cap(dayT(ymd(clipT(r)))))}</b>${esc(r.state_label ? `Looked ${lcf(r.state_label)}` : r.context || 'Filmed')}</span></button></div>`).join('')}</div>` : ''}<button type="button" class="zlnk red" data-z="${zf('bln', () => { closeSheets(); const was = m.bel.slice(), no = (m.no || []).slice(); m.bel = m.bel.filter(x => x.id !== id); m.no = [...no, b.s].slice(-40); Store.saveDog(d).catch(() => {}); refresh(); toast('Gone. I’ll remember that.', () => { m.bel = was; m.no = no; Store.saveDog(d).catch(() => {}); refresh(); }, 'Undo'); })}">That’s not ${P.obj}</button>`);
 }
 $('profRefresh').addEventListener('click', () => { if (S.readings.length < 1) { toast('Film something first. I read dog minds, not empty ones.'); return; } maybeUpdateProfile(true); });
 
@@ -1621,7 +1693,7 @@ function renderMe() {
   const p = d.profile;
   if (p && p.portrait) {
     $('portrait').innerHTML = `<p style="margin:0;font-size:16.5px;line-height:1.55">${esc(p.portrait)}</p>${p.usual_mood ? `<p class="small" style="margin:10px 0 0"><b>Usual mood:</b> ${esc(p.usual_mood)}</p>` : ''}${p.next_to_learn ? `<p class="small muted" style="margin:6px 0 0"><b>To learn more:</b> ${esc(p.next_to_learn)}</p>` : ''}`;
-    $('profAge').textContent = `Based on ${p.basedOn} reading${p.basedOn === 1 ? '' : 's'} and ${p.feedbackCount} of your ratings · updated ${new Date(p.generatedAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}. It updates itself as you add more.`;
+    $('profAge').textContent = `${p.days ? `From ${p.basedOn} translated clip${p.basedOn === 1 ? '' : 's and photos'} on ${p.days} day${p.days === 1 ? '' : 's'}. ` : ''}Written on ${dLong(p.generatedAt)}. It’s rewritten as you translate more.`;
   } else {
     const n = S.readings.length;
     $('portrait').innerHTML = `<div class="locked">${n < 3 ? `Record ${3 - n} more clip${3 - n === 1 ? '' : 's'} to unlock ${esc(d.name)}'s personality.` : 'Tap Update to build the profile.'}<div class="dots">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div></div>`;
@@ -1874,7 +1946,7 @@ async function startApp() {
   if (inboundRep) setTimeout(() => repOpen(inboundRep), 1100); if (inboundPack) receivePack(inboundPack); else setTimeout(() => { try { packAward(); } catch {} }, 2500);
   setTimeout(() => { dailyLine(d); refreshWeather(); }, 1500);
   // profiles written before the dog had a first-person voice are rewritten once
-  if (d.profile && d.profile.v !== 2 && S.readings.length) maybeUpdateProfile(true);
+  setTimeout(() => maybeUpdateProfile(), 4000);
 }
 
 /* ---------- Live mode (Safari only: the Claude app doesn't allow the live camera) ---------- */
@@ -6931,7 +7003,7 @@ function mindUnder(d) {
   const P = pron(d), B = mindBasis(d); return `<div class="zboard mb">${mindWord(d)}<p class="mshint mc">${B.length ? MIND.busy ? `Thinking it over. Give me a minute.` : `Pieced together from ${andList(B)}. It changes as ${P.subj} does.` : `Nothing in here yet. Translate ${P.obj} once and it starts to fill.`}</p></div>`;
 }
 function mindMore(d) {
-  const p = d.profile || {}, m = d.mind || {}, P = pron(d), T = thoughtsOf(d), sh = (t, k) => { const L = T.on.filter(x => k.includes(x.k)).slice(0, 7); return L.length ? h2z(t) + `<ul class="zmlist lv">${L.map(x => `<li><b>${esc(cap(x.w))}</b>${esc(x.line || x.why)}</li>`).join('')}</ul>` : ''; }, li = (L, f) => `<ul class="zmlist">${L.map(f).join('')}</ul>`; let h = (p.portrait ? h2z('In my own words') + `<div class="zport"><p data-say>${esc(p.portrait)}</p></div>` : '') + sh('What I love', ['love', 'like']) + sh('What I can’t stand', ['no']) + sh('Jury’s out', ['meh']);
+  const p = d.profile || {}, m = d.mind || {}, P = pron(d), T = thoughtsOf(d), sh = (t, k) => { const L = T.on.filter(x => k.includes(x.k)).slice(0, 7); return L.length ? h2z(t) + `<ul class="zmlist lv">${L.map(x => `<li><b>${esc(cap(x.w))}</b>${esc(x.line || x.why)}</li>`).join('')}</ul>` : ''; }, li = (L, f) => `<ul class="zmlist">${L.map(f).join('')}</ul>`; let h = portraitHTML(d) + beliefHTML(d) + sh('What I love', ['love', 'like']) + sh('What I can’t stand', ['no']) + sh('Jury’s out', ['meh']);
   if ((p.wants || []).length) h += h2z('What I want') + li(p.wants.slice(0, 4), x => `<li><b>${esc(cap(x.want || ''))}</b>${esc(x.sign ? `You’ll know because ${lcf(x.sign)}` : '')}</li>`);
   if ((p.needs || []).length) h += h2z('What I need') + li(p.needs.slice(0, 4), x => `<li><b>${esc(cap(x.need || ''))}</b>${esc(x.why || '')}</li>`);
   if ((p.tells || []).length) h += h2z('When I do this, I mean') + li(p.tells.slice(0, 6), x => `<li><b>${esc(cap(x.signal || ''))}</b>${esc(cap(x.meaning || ''))}${x.source === 'owner' ? '. You taught me that one' : ''}</li>`);
@@ -6966,8 +7038,8 @@ function mindShift(d, was, p) {
   if (!was || !was.portrait) out.unshift('I worked out who I am'); m.ch = (m.ch || []).concat(out.map(x => ({ t: Date.now(), x }))).slice(-30); m.told = 0; m.notes = (careOf(d).notes || []).length;
 }
 
-// an older profile didn't hold any of this, so the first look at her brain asks for it once
-function mindFresh(d) { const p = d.profile; if (!p || p.character || MIND.tried === d.id || profBusy || S.readings.length < 3) return; if (!inClaude && !store.get('apikey', '')) return; MIND.tried = d.id; MIND.busy = 1; refresh(); updateProfile(d).catch(() => {}).finally(() => { MIND.busy = 0; refresh(); }); }
+// opening her brain catches up, if there's anything new
+function mindFresh() { if (!profBusy) maybeUpdateProfile(); }
 
 /* ---------- You: how her owner's doing, marked by her, on the five things every dog needs ---------- */
 const OWN = { id: '', rs: {} };
@@ -9586,7 +9658,7 @@ const spendCsv = d => saveFile(`${d.name} spending.csv`, csv([['Date', 'Category
 const NOBK = /key|token|access|spend$|voice|model|meWho$/i;
 async function backupAll() {
   toast('Packing everything up…'); const o = { app: 'pawlez-vous', v: 1, at: Date.now(), settings: S.settings, dogs: [], readings: {}, pics: {}, keep: {} };
-  for (const d of S.dogs) { o.dogs.push(d); try { o.readings[d.id] = await Store.listReadings(d.id); } catch { o.readings[d.id] = d.id === S.settings.activeDog ? S.readings : []; } for (const p of albumOf(d)) { const c = {}; for (const k of ['full', 'th']) { try { const u = await picSrc(p, k === 'full'); if (u) c[k] = u.startsWith('data:') ? u : (await imgData(u)).url; } catch {} } if (c.full || c.th) o.pics[p.id] = c; } }
+  for (const d of S.dogs) { o.dogs.push(d); try { o.readings[d.id] = await Store.listReadings(d.id); } catch { o.readings[d.id] = d.id === S.settings.activeDog ? S.readings : []; } if (Store.mode !== 'db') { const L = []; for (const r of o.readings[d.id]) L.push(r.pic ? { ...r, img: await clipPic(r) } : r); o.readings[d.id] = L; } for (const p of albumOf(d)) { const c = {}; for (const k of ['full', 'th']) { try { const u = await picSrc(p, k === 'full'); if (u) c[k] = u.startsWith('data:') ? u : (await imgData(u)).url; } catch {} } if (c.full || c.th) o.pics[p.id] = c; } }
   for (const k of ['pack', 'geo', 'geoName']) { const v = store.get(k, null); if (v != null && !NOBK.test(k)) o.keep[k] = v; } let s = JSON.stringify(o); s = s.replace(/sk-ant-[A-Za-z0-9_-]+/g, ''); const ok = await saveFile(`Pawlez-vous backup ${ymd(Date.now())}.json`, s, 'application/json'); if (ok) { store.set('bkAt', Date.now()); refresh(); toast('Backed up. Keep the file somewhere that isn’t this phone.'); }
 }
 function restorePick() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { const f = i.files[0]; if (!f) return; let o; try { o = JSON.parse(await f.text()); if (o.app !== 'pawlez-vous' || !Array.isArray(o.dogs) || !o.dogs.length) throw 0; } catch { toast('That isn’t a Pawlez-vous backup.'); return; } restoreAsk(o); }; i.click(); }
@@ -10568,8 +10640,8 @@ const SQ = {
 const FADE = 92 * DAY, clipsOf = k => S.readings.filter(r => r.situation === k && r.dog_visible !== false && r.valence != null && r.translation && !['no', 'off', 'wrong'].includes((r.feedback || {}).rating)).sort((a, b) => b.t - a.t), feltIn = (k, v) => v >= SQ[k].hi ? 0 : v < -.15 ? 2 : 1, guessOf = (d, k) => (((d.mind || {}).guess || {})[k] || {}).v;
 // what the clips say about one situation. One clip is a first look, never proof
 function sitWord(d, k) {
-  const L = clipsOf(k), n = L.length; if (!n) return null; const T = [0, 0, 0]; for (const r of L) T[feltIn(k, +r.valence || 0)]++; const m = Math.max(...T), v = m / n >= .6 ? T.indexOf(m) : 1, o = SQ[k].o[v], g = guessOf(d, k), mix = m / n < .6;
-  return { k: 'film', q: k, v, n, w: o[1], line: o[2], s: n === 1 ? 34 : n < 4 ? 50 : n < 6 ? 64 : 78, lab: n === 1 ? 'A first look' : mix ? 'It depends on the day' : n === 2 ? 'Both times so far' : m === n ? `Every time so far` : m / n >= .8 ? 'Nearly every time' : 'More often than not', T, last: L[0].t, old: Date.now() - L[0].t > FADE, g, held: g == null || n < 1 ? null : g === v };
+  const L = clipsOf(k), n = L.length; if (!n) return null; const y = clipDays(L); const T = [0, 0, 0]; for (const r of L) T[feltIn(k, +r.valence || 0)]++; const m = Math.max(...T), v = m / n >= .6 ? T.indexOf(m) : 1, o = SQ[k].o[v], g = guessOf(d, k), mix = m / n < .6;
+  return { k: 'film', q: k, v, n, y, w: o[1], line: o[2], s: y === 1 ? 34 : y < 3 ? 50 : y < 5 ? 64 : 78, lab: n === 1 ? 'A first look' : y === 1 ? 'All on one day, so it’s early' : mix ? 'It depends on the day' : n === 2 ? 'Both times so far' : m === n ? `Every time so far` : m / n >= .8 ? 'Nearly every time' : 'More often than not', T, last: L[0].t, old: Date.now() - L[0].t > FADE, g, held: g == null || n < 1 ? null : g === v };
 }
 const ownYou = s => String(s || '').replace(/\b[Oo]wner (?:rated|rates|put|scored) (?:it |her |him |this )?(?:at )?(\d+)(?: out of 100| ?\/ ?100)?/g, 'You put it at $1 out of 100').replace(/\b([Tt]he )?[Oo]wner(?:’s|'s) /g, 'your ').replace(/\b([Tt]he )?[Oo]wner (says|notes|reports|thinks|mentions|describes)\b/g, (_, a, v) => 'you ' + v.replace(/s$/, '')).replace(/\b([Tt]he )?[Oo]wner\b/g, 'you').replace(/(^|[.;:!?]\s+)([a-z])/g, (_, a, b) => a + (a.startsWith(';') || a.startsWith(':') ? b : b.toUpperCase())).trim();
 function characterOf(d) {
@@ -10583,7 +10655,7 @@ function characterOf(d) {
   return { on: out.sort((a, b) => b.s - a.s), log: logWords(d).filter(x => !out.some(o => o.w.toLowerCase() === x.w.toLowerCase())), blank: [...blank.slice(0, 2), ...said, ...blank.slice(2)] };
 }
 // what to film next: a guess to settle, then something never filmed, then something not seen for months, then a first look to repeat
-function nextFilm(d) { const T = characterOf(d), F = T.on.filter(x => x.k === 'film'), B = T.blank.filter(x => x.q), lg = new Set(T.log.filter(x => x.q && BDN[x.b][2]).map(x => x.q)), L = [...B.filter(x => lg.has(x.q)), ...B.filter(x => x.g != null && !lg.has(x.q)), ...B.filter(x => x.g == null && !lg.has(x.q)), ...F.filter(x => x.old), ...F.filter(x => !x.old && x.n < 3)]; return L.length ? L[(MIND.skip || 0) % L.length] : null; }
+function nextFilm(d) { const T = characterOf(d), F = T.on.filter(x => x.k === 'film'), B = T.blank.filter(x => x.q), lg = new Set(T.log.filter(x => x.q && BDN[x.b][2]).map(x => x.q)), L = [...B.filter(x => lg.has(x.q)), ...B.filter(x => x.g != null && !lg.has(x.q)), ...B.filter(x => x.g == null && !lg.has(x.q)), ...F.filter(x => x.old), ...F.filter(x => !x.old && x.y < 3)]; return L.length ? L[(MIND.skip || 0) % L.length] : null; }
 function filmFor(k) { MIND.film = { k, t: Date.now(), d: activeDog().id }; closeSheets(); showTab('now'); }
 function mindWord() { return ''; }
 const askW = (d, s) => cf(s, pron(d)), nClips = n => `${cap(NUML(n))} clip${n === 1 ? '' : 's'}`;
@@ -10601,16 +10673,16 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 function mindUnder(d) {
   const P = pron(d), B = mindBasis(d), T = characterOf(d), n = T.on.length, nl = T.log.length, q = T.blank.filter(x => x.q).length, w = nextFilm(d), Q = w && SQ[w.q];
   return `<div class="zboard mb"><ul class="zkey"><li class="f"><i></i><span><b>Seen on film</b>How ${P.subj} feels</span></li><li class="l"><i></i><span><b>From your log</b>What ${P.subj} does</span></li><li class="q"><i>?</i><span><b>Not filmed yet</b>Tap it and guess</span></li></ul>`
-    + (w ? `<div class="znf"><small>Next for ${P.pos} brain</small><h3>Film ${P.obj} ${esc(Q.at)}</h3><p>${w.k === 'film' ? w.old ? `I last saw this in ${mLong(w.last)}. Is ${P.subj} still “${esc(lcf(w.w))}”?` : `${nClips(w.n)} so far says “${esc(lcf(w.w))}”. Two or three more and I’d lean on it.` : T.log.some(x => x.q === w.q && BDN[x.b][2]) ? (x => `You’ve logged “${esc(lcf(x.w))}” ${NUML(x.n)} times. Film ${P.obj} ${esc(askW(d, Q.tip))}, and it shows how ${P.subj} feels about it.`)(T.log.find(x => x.q === w.q && BDN[x.b][2])) : w.g != null ? `You guessed “${esc(lcf(Q.o[w.g][0]))}”. Film ${P.obj} ${esc(askW(d, Q.tip))} and find out.` : `${esc(askW(d, Q.q))} Five seconds, ${esc(askW(d, Q.tip))}.`}</p><div><button type="button" class="zbtn" data-z="${zf('nff', () => filmFor(w.q))}">Film ${P.obj}</button><button type="button" class="zlnk" data-z="${zf('nfs', () => { MIND.skip = (MIND.skip || 0) + 1; refresh(); })}">Something else</button></div></div>` : '')
+    + (w ? `<div class="znf"><small>Next for ${P.pos} brain</small><h3>Film ${P.obj} ${esc(Q.at)}</h3><p>${w.k === 'film' ? w.old ? `I last saw this in ${mLong(w.last)}. Is ${P.subj} still “${esc(lcf(w.w))}”?` : `${nClips(w.n)} so far says “${esc(lcf(w.w))}”. Film it on two or three more days and I’d lean on it.` : T.log.some(x => x.q === w.q && BDN[x.b][2]) ? (x => `You’ve logged “${esc(lcf(x.w))}” ${NUML(x.n)} times. Film ${P.obj} ${esc(askW(d, Q.tip))}, and it shows how ${P.subj} feels about it.`)(T.log.find(x => x.q === w.q && BDN[x.b][2])) : w.g != null ? `You guessed “${esc(lcf(Q.o[w.g][0]))}”. Film ${P.obj} ${esc(askW(d, Q.tip))} and find out.` : `${esc(askW(d, Q.q))} Five seconds, ${esc(askW(d, Q.tip))}.`}</p><div><button type="button" class="zbtn" data-z="${zf('nff', () => filmFor(w.q))}">Film ${P.obj}</button><button type="button" class="zlnk" data-z="${zf('nfs', () => { MIND.skip = (MIND.skip || 0) + 1; refresh(); })}">Something else</button></div></div>` : '')
     + `<p class="mshint mc">${MIND.busy ? 'Thinking it over. Give me a minute.' : n ? `${cap(NUML(n))} word${n > 1 ? 's' : ''} from film${nl ? `, ${NUML(nl)} from your log` : ''}, ${q ? `${NUML(q)} thing${q > 1 ? 's' : ''} still to find out` : 'and nothing left to find out for now'}. Pieced together from ${andList(B)}. Log the same thing three times and it goes in too. Words fade after three months without a sign of them, because dogs change.` : S.readings.length ? `${nClips(S.readings.length)} so far. ${S.readings.length < 3 ? `${cap(NUML(3 - S.readings.length))} more and I’ll work out who ${P.subj} is.` : `${cap(P.pos)} words go in as I work them out. Filming one of these puts one in straight away.`}` : `Nothing in here yet. Film ${P.obj} once and the first word goes in.`}</p></div>`;
 }
 // on the page where you film: what this clip is for
 function filmForHTML(d) { const f = MIND.film; if (!f || f.d !== d.id || Date.now() - f.t > 6 * 3600000 || !SQ[f.k]) return ''; const Q = SQ[f.k], P = pron(d), g = guessOf(d, f.k); return `<div class="znf one"><small>For ${P.pos} brain</small><h3>${esc(cap(Q.at))}</h3><p>Film ${P.obj} ${esc(askW(d, Q.tip))}.${g != null ? ` You guessed “${esc(lcf(Q.o[g][0]))}”.` : ''}</p><button type="button" class="zx" data-z="${zf('ffx', () => { MIND.film = null; refresh(); })}" aria-label="Put this away">×</button></div>`; }
 // at the end of a reading: what it added
 function brainCard(r, d) {
-  if (!r || !d || r.dog_visible === false || !r.translation) return ''; const P = pron(d), k = r.situation, w = SQ[k] && sitWord(d, k), p = d.profile, left = Math.max(1, S.readings.length < 3 ? 3 - S.readings.length : 3 - (S.readings.length - ((p || {}).basedOn || 0)));
-  if (MIND.film && MIND.film.k === k) MIND.film = null; const more = `${left === 1 ? 'One more clip' : `${cap(NUML(left))} more clips`} and I’ll work ${P.pos} whole character out again.`;
-  return `<h3>What this adds to ${P.pos} brain</h3>` + (w ? `<p class="bcw"><b>${esc(w.w)}</b>${esc(w.lab)}</p><p>${nClips(w.n)} ${esc(SQ[k].at)}. ${w.g == null ? '' : `${esc(guessLine(d, w))} `}${w.n < 3 ? `${cap(NUML(3 - w.n))} more there and I’d lean on it.` : ''}</p>` : `<p>It goes towards who ${P.subj} is in general. ${more}</p>`) + `<button type="button" class="zbtn alt wide" data-z="${zf('bcg', () => showTab('learn'))}">See ${P.pos} brain</button>`;
+  if (!r || !d || r.dog_visible === false || !r.translation) return ''; const P = pron(d), k = r.situation, w = SQ[k] && sitWord(d, k), p = d.profile, left = 3 - (S.readings.length < 3 ? S.readings.length : newSince(p));
+  if (MIND.film && MIND.film.k === k) MIND.film = null; const more = MIND.busy || profDue(d) ? `I’m working ${P.pos} whole character out again now.` : left < 1 ? `I’ll work ${P.pos} whole character out again soon.` : `${left === 1 ? 'One more clip' : `${cap(NUML(left))} more clips`}, or one on another day, and I’ll work ${P.pos} whole character out again.`;
+  return `<h3>What this adds to ${P.pos} brain</h3>` + (w ? `<p class="bcw"><b>${esc(w.w)}</b>${esc(w.lab)}</p><p>${nClips(w.n)} ${esc(SQ[k].at)}. ${w.g == null ? '' : `${esc(guessLine(d, w))} `}${w.y < 3 ? `${cap(NUML(3 - w.y))} more day${w.y === 2 ? '' : 's'} there and I’d lean on it.` : ''}</p>` : `<p>It goes towards who ${P.subj} is in general. ${more}</p>`) + `<button type="button" class="zbtn alt wide" data-z="${zf('bcg', () => showTab('learn'))}">See ${P.pos} brain</button>`;
 }
 
 /* ---------- What she did: quick first, with the detail a behaviourist asks for underneath ----------
